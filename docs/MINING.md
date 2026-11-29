@@ -41,7 +41,7 @@ You need:
 - A way to register your hotkey on the subnet: **by proof of work, with no TAO** (see
   [REGISTER-POW.md](REGISTER-POW.md)), or by burning TAO with the network's wallet tool.
   The subnet treats both routes the same.
-- TAO or alpha for your escrow balance and your bond, when you start bidding on paid
+- TAO or alpha for your escrow balance and your bond (test TAO on testnet 615), when you start bidding on paid
   jobs (a newcomer can also earn the bond from seeded jobs first; see REGISTER-POW.md).
 
 This program never creates a key, never asks for a recovery phrase, never signs and
@@ -133,7 +133,9 @@ is, records are exchanged as files. See BUILD-NOTES for the list.
 ## 6. Tax, escrow and what you are paid
 
 - **Escrow.** A job's whole budget is locked before anyone bids. You are paid out of
-  that lock when the job is settled. You never have to chase a buyer.
+  that lock when the job is settled. You never have to chase a buyer. On testnet 615
+  this is test TAO only; on mainnet the escrow stays closed until the custody question
+  is answered and the owner approves it (see section 10).
 - **Job tax: 5%** of every settled job, withheld at settlement. On a job of USD 100
   the supplier receives USD 95 and the Treasury USD 5. Seeded jobs are not taxed.
 - **Emission tax: 10%** of the miner emission, withheld at source: the validator's
@@ -141,8 +143,9 @@ is, records are exchanged as files. See BUILD-NOTES for the list.
 - **Bond: USD 25**, held in escrow. It comes back when you leave in good standing.
 - The ledger holds TAO, alpha and other assets, and shows US dollars as a display, with
   the dated price behind every figure.
-- A withdrawal is a request in the ledger; the payout is signed by the people who hold
-  the escrow keys and entered when it is seen on chain.
+- A withdrawal is a request in the ledger; the payout is signed by the escrow key
+  holders (decided before the mainnet escrow opens; see section 10) and entered when it
+  is seen on chain.
 
 Your share of the miner row is: your part of the floor, plus your part of the supply
 pool, plus your part of the demand pool, each cut by any penalty and by the member cap.
@@ -206,8 +209,11 @@ python -m roa.economy record-verify --bundle monthly-record-bundle.json --owner 
 
 - One validator sets the weights. If it sets a wrong row, you can prove it; you cannot
   stop it. The owner can remove the operator.
-- The escrow is held by the independent legal entity behind the subnet. That is custody of your money
-  between deposit and payout.
+- Escrow today:
+  On testnet 615 the escrow holds only test TAO, which has no value. On mainnet, no
+  real deposit, bond or payout goes through the escrow until the custody question
+  (LQ-9; no legal adviser has been engaged yet) is answered in writing and the owner
+  approves it. Who holds the escrow keys is decided then.
 - Prices come from price sources. A wrong price changes dollar figures, not your
   holdings.
 - The rules and numbers can change by a published decision. An epoch's evidence names

@@ -175,9 +175,11 @@ Said plainly, so that nobody has to find out the hard way:
   epoch every day are not built.
 - The chain reads for Null consensus were written from the SDK's own source and have
   not been run against a live Null subnet.
-- The escrow is custody of other people's money. Whether and how the independent legal
-  entity that backs ROA may hold it is a question for the written review findings
-  (question LQ-9; no legal adviser has been engaged yet) before any real deposit.
+- Escrow today:
+  On testnet 615 the escrow holds only test TAO, which has no value. On mainnet, no
+  real deposit, bond or payout goes through the escrow until the custody question
+  (LQ-9; no legal adviser has been engaged yet) is answered in writing and the owner
+  approves it. Who holds the escrow keys is decided then.
 - The local chain image is not pinned, so local mode refuses to start.
 
 ## Report a problem

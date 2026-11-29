@@ -98,7 +98,7 @@ network's own tools.
 
 | Step | Who signs | Record |
 |---|---|---|
-| 1. A job is posted, its budget locked in escrow | the demand creator | `ROA-JOB/1` |
+| 1. A job is posted, its budget locked in escrow (test TAO on testnet 615; see section 10) | the demand creator | `ROA-JOB/1` |
 | 2. Suppliers bid (an ask, up to the budget) | each supplier | `ROA-BID/1` |
 | 3. The job is awarded | the demand creator | `ROA-AWARD/1` |
 | 4. The work is delivered (its hash, before the deadline) | the supplier | `ROA-DELIVERY/1` |
@@ -140,8 +140,8 @@ is, records are exchanged as files. See BUILD-NOTES for the list.
   the supplier receives USD 95 and the Treasury USD 5. Seeded jobs are not taxed.
 - **Emission tax: 10%** of the miner emission, withheld at source: the validator's
   weights give it to the Treasury UID before anything is shared.
-- **Bond: USD 25**, held in escrow. It comes back when you leave in good standing.
-- The ledger holds TAO, alpha and other assets, and shows US dollars as a display, with
+- **Bond: USD 25**, held in escrow (test TAO on testnet 615; on mainnet only once the escrow opens, see section 10). It comes back when you leave in good standing.
+- The ledger is designed to hold TAO, alpha and other assets (on testnet 615 only test TAO), and shows US dollars as a display, with
   the dated price behind every figure.
 - A withdrawal is a request in the ledger; the payout is signed by the escrow key
   holders (decided before the mainnet escrow opens; see section 10) and entered when it

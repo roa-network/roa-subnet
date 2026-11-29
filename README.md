@@ -80,7 +80,7 @@ published with the evidence that produced it.
 | Part | What it does | Where |
 |---|---|---|
 | Job marketplace | Demand posting, bids, award, delivery, acceptance, settlement; signed records | `roa/economy/market.py` |
-| Escrow ledger | Several assets held at once; US dollars shown as a display; hash-chained | `roa/economy/escrow.py`, `oracle.py`, `assets.py` |
+| Escrow ledger | Ledger design for several assets (testnet 615: test TAO only; no real money until the custody question is answered and the owner approves); US dollars shown as a display; hash-chained | `roa/economy/escrow.py`, `oracle.py`, `assets.py` |
 | Scoring | Proof of work (suppliers) and proof of contribution (demand creators) | `roa/economy/contribution.py` |
 | Anti-self-dealing | Related parties, funding trail, rings, one counterparty, a tax-backed ceiling | `roa/economy/selfdeal.py` |
 | Tax and Treasury | Job tax withheld at settlement; emission tax withheld at source; statements | `roa/economy/tax.py` |

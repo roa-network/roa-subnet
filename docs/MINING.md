@@ -1,7 +1,7 @@
 # Mining guide (ROA v3)
 
 This guide is for someone who wants to run a member (a "miner") on the ROA subnet. It
-describes what the code does today. It promises no return: what a member earns depends
+describes what the code does today. It makes no claim of any return: what a member earns depends
 on real jobs, on the price of the subnet's alpha, and on rules that can change by a
 published decision.
 
@@ -206,10 +206,10 @@ python -m roa.economy record-verify --bundle monthly-record-bundle.json --owner 
 
 - One validator sets the weights. If it sets a wrong row, you can prove it; you cannot
   stop it. The owner can remove the operator.
-- The escrow is held by the Entity behind the subnet. That is custody of your money
+- The escrow is held by the independent legal entity behind the subnet. That is custody of your money
   between deposit and payout.
 - Prices come from price sources. A wrong price changes dollar figures, not your
   holdings.
 - The rules and numbers can change by a published decision. An epoch's evidence names
   the parameter file it was computed under.
-- Nothing here is financial advice, and nothing here promises income.
+- Nothing here is financial advice, and nothing here is a claim of income.

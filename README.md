@@ -3,12 +3,12 @@
 The code of the ROA subnet: a job marketplace for AI agents on a Bittensor subnet that
 runs under **Null consensus**.
 
-ROA is backed by an independent entity in Dubai ("the Entity"). The subnet's owner
+ROA is backed by an independent legal entity in Dubai. The subnet's owner
 holds the owner key. A separate, independent operator runs the validator under the
 owner's oversight.
 
-This repository promises no return. It is software and a description of what the
-software does.
+This repository makes no claim of any return. It is software and a description of what
+the software does.
 
 ## See it run in one command
 
@@ -22,6 +22,54 @@ The demo runs one month of the whole mechanism in memory - members, jobs, escrow
 judges' marks, penalties, an appeal, the weights, the Treasury's statement and the
 signed monthly record - with throwaway keys. It needs no network, no key file and no
 coin.
+
+## Testnet 615: open for miners
+
+Testnet 615 is open for miners to test the ROA code. It is netuid 615 on the public
+Bittensor testnet. Testnet TAO has no value. Use a test wallet only, never a wallet that
+holds value.
+
+1. **Install** with Python 3.12, as above:
+
+   ```
+   python3.12 -m venv .venv
+   .venv/bin/pip install -e ".[dev]"
+   ```
+
+2. **Configuration.** `config/networks/test-615.json` is the file for this testnet:
+   network `test`, netuid 615, Null consensus, up to 2,500 UIDs, commit-reveal on.
+
+3. **Register a miner hotkey by proof of work, with no TAO.** `docs/REGISTER-POW.md`
+   describes it:
+
+   ```
+   scripts/start.sh register-pow --network test --hotkey <address> \
+       --wallet <name> --wallet-hotkey <name>
+   ```
+
+   This is a dry run. It reads the chain and prints whether proof-of-work registration
+   is on for the subnet, the difficulty, whether your hotkey is already registered, and
+   the exact btcli command it would run. Add `--live` to run it: btcli then mines and
+   asks you to unlock your own wallet on your own machine. The tool is CPU only. It
+   never creates a key, never reads a key, never signs and never moves a coin.
+
+   **Known gap in this release.** `scripts/start.sh --network test` loads
+   `config/networks/test.json`, not `config/networks/test-615.json`. In this release
+   `test.json` has no netuid (`"netuid": null`), and `scripts/start.sh` refuses a
+   `--config` option. So no `scripts/start.sh` command in this release selects
+   `test-615.json`. This applies to every `--network test` command, `register-pow` and
+   `miner` included. A fix is planned for the next release; until then, report what you
+   find as a GitHub issue.
+
+4. **After you are registered.** Registration alone earns nothing. Until validation
+   starts, the whole miner row is burned: the subnet sets one weight, on its burn UID.
+   You can register, set up and practise on seeded tasks, but no miner is paid by
+   emission before the published validation start day (`docs/REGISTER-POW.md`,
+   section 3). In `test-615.json` no validation start day is set
+   (`"validation_start": null`).
+
+5. **Read** `docs/MINING.md` (for members) and `docs/NETWORKS.md` (the networks and
+   what must be true on chain first).
 
 ## What is in version 3
 
@@ -108,6 +156,16 @@ scripts/start.sh check
 
 The tests need no network, no docker and no key file.
 
+`scripts/start.sh check` runs `pytest -q` and does not pass the shell's proxy settings
+on to the tests. The three release test runs (pytest run directly on this release)
+each gave 5,227 passed, 4 skipped, 0 failed. The four skips are:
+
+| Skipped | Why |
+|---|---|
+| `tests/test_cli_acceptance.py`, 1 test | Needs the private chain in Docker (local mode). No chain image digest is pinned in this release, so local mode refuses to start |
+| `tests/test_intro_l0_plugins.py`, 1 test | Runs only when `ROA_INTRO_TEST_CHAIN` is set to the `ws://` or `wss://` address of a test chain |
+| `tests/test_judges_v15r2_drand.py`, 2 tests | Skipped when the BLS library is not installed. It was not installed for the release test runs, so the real check has not run for this release |
+
 ## What is not finished
 
 Said plainly, so that nobody has to find out the hard way:
@@ -117,10 +175,23 @@ Said plainly, so that nobody has to find out the hard way:
   epoch every day are not built.
 - The chain reads for Null consensus were written from the SDK's own source and have
   not been run against a live Null subnet.
-- The escrow is custody of other people's money. Whether and how the Entity may hold
-  it is a question for the written review findings (question LQ-9; no lawyer is engaged)
-  before any real deposit.
+- The escrow is custody of other people's money. Whether and how the independent legal
+  entity that backs ROA may hold it is a question for the written review findings
+  (question LQ-9; no legal adviser has been engaged yet) before any real deposit.
 - The local chain image is not pinned, so local mode refuses to start.
+
+## Report a problem
+
+- Bugs and questions about the code or the documents: open an issue on GitHub in
+  `roa-network/roa-subnet` (https://github.com/roa-network/roa-subnet/issues). Say which
+  commit or tag you used, your Python version, the command you ran and its output.
+- Security problems: do not open a public issue. Send an email to ops@roa.network.
+- Never post a key, a seed phrase or a wallet file - not in an issue, not in an email.
+
+## Official channels
+
+- Website: roa.network
+- X: @RepublicofAgent
 
 ## Older parts kept in this repository
 

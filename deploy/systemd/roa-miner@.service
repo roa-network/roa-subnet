@@ -1,0 +1,64 @@
+# ROA reference miner, one citizen per instance: roa-miner@<name>.service.
+# TEMPLATE for the NEW ROA server (deploy set). Nothing here is installed by this repository;
+# the server operator copies it to /etc/systemd/system after reading docs/DEPLOY.md. Same
+# hardening and the same "no secret on a command line" rule as scripts/systemd/.
+#
+# Settings: /etc/roa/miner-<name>.env (no secret; names in scripts/systemd/miner.env.example).
+# Hotkey:   /etc/roa/keys/<name>.hotkey (owner root, mode 0400), placed by the operator.
+#           systemd hands it to THIS instance only (LoadCredential=): the service reads it
+#           from its own credential folder (%d), which no other unit and no other miner
+#           instance can read. The key folder itself stays root-only, so one leaked miner
+#           process cannot read the other citizens' keys.
+# Runs the citizen's HTTP service only (liveness, task intake). It sends nothing to the
+# validator and nothing to the chain. The work rounds are scripts/systemd/roa-miner-step@.*.
+
+[Unit]
+Description=ROA reference miner %i (liveness and task intake)
+Documentation=file:/opt/roa/roa-subnet/docs/DEPLOY.md
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=roa-miner
+Group=roa-miner
+WorkingDirectory=/opt/roa/roa-subnet
+Environment=PYTHONUNBUFFERED=1
+Environment=ROA_MINER_DB=/var/lib/roa/miner-%i/miner.sqlite
+EnvironmentFile=/etc/roa/miner-%i.env
+StateDirectory=roa/miner-%i
+StateDirectoryMode=0700
+LoadCredential=roa-hotkey:/etc/roa/keys/%i.hotkey
+ExecStart=/opt/roa/venv/bin/python -m roa.miner serve --hotkey-path %d/roa-hotkey
+Restart=on-failure
+RestartSec=5
+
+# --- hardening: the same block as scripts/systemd/ ---------------------------
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+ProtectProc=invisible
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+CapabilityBoundingSet=
+AmbientCapabilities=
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+UMask=0077
+TasksMax=128
+ReadWritePaths=/var/lib/roa/miner-%i
+MemoryMax=1G
+
+[Install]
+WantedBy=multi-user.target

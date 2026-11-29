@@ -1,0 +1,62 @@
+# ROA reference miner (one citizen agent per instance). TEMPLATE for a NEW server.
+# Nothing in this folder is installed by this repository. Read scripts/systemd/README.md first.
+#
+# Instance name = the citizen's short name, for example: roa-miner@citizen01.service
+# Settings:  /etc/roa/miner-<name>.env      (no secret in it; see miner.env.example)
+# Hotkey:    /etc/roa/keys/<name>.hotkey    (owner root, mode 0400; put there by the operator)
+#            handed to THIS instance only by systemd (LoadCredential=); the process reads it
+#            from its own credential folder (%d), so one miner process cannot read the
+#            hotkeys of the other citizens.
+#
+# This unit runs the citizen's HTTP service only (liveness and task intake). It sends
+# nothing to the validator and nothing to the chain.
+
+[Unit]
+Description=ROA reference miner %i (liveness and task intake)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=roa-miner
+Group=roa-miner
+WorkingDirectory=/opt/roa/roa-subnet
+Environment=PYTHONUNBUFFERED=1
+Environment=ROA_MINER_DB=/var/lib/roa/miner-%i/miner.sqlite
+EnvironmentFile=/etc/roa/miner-%i.env
+StateDirectory=roa/miner-%i
+StateDirectoryMode=0700
+LoadCredential=roa-hotkey:/etc/roa/keys/%i.hotkey
+ExecStart=/opt/roa/venv/bin/python -m roa.miner serve --hotkey-path %d/roa-hotkey
+Restart=on-failure
+RestartSec=5
+
+# --- hardening: the same block in every ROA unit ---------------------------
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+ProtectProc=invisible
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+CapabilityBoundingSet=
+AmbientCapabilities=
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+UMask=0077
+TasksMax=128
+ReadWritePaths=/var/lib/roa/miner-%i
+MemoryMax=1G
+
+[Install]
+WantedBy=multi-user.target

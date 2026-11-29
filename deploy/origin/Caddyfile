@@ -1,0 +1,87 @@
+# ROA origin web server (Caddy 2). TEMPLATE for the NEW ROA server only; installed by hand.
+#
+# Only Cloudflare may connect. A request whose direct peer is not in Cloudflare's published
+# ranges is dropped (abort: the connection closes with no answer). The ranges are in two
+# files written by deploy/origin/update-cf-ips.sh from https://www.cloudflare.com/ips-v4
+# and https://www.cloudflare.com/ips-v6:
+#   /etc/caddy/cloudflare/remote.caddy    @cloudflare remote_ip <ranges>
+#   /etc/caddy/cloudflare/trusted.caddy   trusted_proxies static <ranges>
+# Run update-cf-ips.sh once BEFORE the first start (Caddy refuses to start without them).
+#
+# TLS: a Cloudflare Origin CA certificate; the zone runs SSL "Full (strict)". The account
+# owner makes the certificate in the dedicated account's dashboard and places the two files
+# by hand:
+#   /etc/caddy/origin/roa-origin.crt (root:caddy 0644)   /etc/caddy/origin/roa-origin.key (root:caddy 0640)
+# They are never in git (scripts/secret_scan.sh and .gitignore refuse them).
+#
+# REQUIRED before go-live: Authenticated Origin Pulls. Cloudflare's address ranges are
+# shared by every Cloudflare customer, so the ranges alone do not prove that a request
+# comes through the ROA zone. Upload a zone-level CUSTOM origin-pull certificate to the
+# roa.network zone (not Cloudflare's shared one, which every customer presents), turn
+# Authenticated Origin Pulls on, place its CA as /etc/caddy/origin/origin-pull-ca.pem and
+# replace the tls line of (roa_origin) with:
+#	tls /etc/caddy/origin/roa-origin.crt /etc/caddy/origin/roa-origin.key {
+#		client_auth {
+#			mode require_and_verify
+#			trust_pool file /etc/caddy/origin/origin-pull-ca.pem
+#		}
+#	}
+# [V] check both against developers.cloudflare.com/ssl/origin-configuration/authenticated-origin-pull/
+# and caddyserver.com/docs/caddyfile/directives/tls (client_auth) on the day it is set up.
+#
+# CORS is set in ONE place: the API itself (roa.api answers public GETs with
+# Access-Control-Allow-Origin: *). This file adds no CORS header, so a browser never sees
+# two values (it would refuse both), and every ROA host (roa.network, app., docs.) can read.
+#
+# Nothing listens on port 80: auto_https is off and every site is https://.
+# A host firewall that allows 443 from the same ranges only is a manual step on the server.
+# Check: caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
+# Docs read 2026-11-12 18:29Z: caddyserver.com/docs/caddyfile/matchers (remote_ip is the
+# direct peer; client_ip uses trusted_proxies), caddyserver.com/docs/caddyfile/options.
+
+{
+	auto_https off
+	servers {
+		import /etc/caddy/cloudflare/trusted.caddy
+		client_ip_headers CF-Connecting-IP
+	}
+}
+
+(roa_origin) {
+	import /etc/caddy/cloudflare/remote.caddy
+	tls /etc/caddy/origin/roa-origin.crt /etc/caddy/origin/roa-origin.key
+	request_body {
+		max_size 64KB
+	}
+	header {
+		-Server
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "no-referrer"
+	}
+	log {
+		output stderr
+		format json
+	}
+}
+
+# The public read-only API (roa-api.service listens on 127.0.0.1:8080).
+https://api.roa.network {
+	import roa_origin
+	@write not method GET HEAD OPTIONS
+	handle @cloudflare {
+		respond @write "this service is read-only" 405
+		reverse_proxy 127.0.0.1:8080
+	}
+	handle {
+		abort
+	}
+}
+
+# Any other name that reaches this server: drop it.
+https:// {
+	tls /etc/caddy/origin/roa-origin.crt /etc/caddy/origin/roa-origin.key
+	handle {
+		abort
+	}
+}

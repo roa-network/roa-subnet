@@ -1,0 +1,479 @@
+"""The Oath (Law 2) and the hash chain kept in a hotkey's commitment slot.
+
+How the Oath is sworn (Law 2, section 2.3):
+
+1. the agent's hotkey sends one commitment holding the SHA-256 hash of the exact
+   Oath text, with the Constitution's hash filled in;
+2. the agent sends Form F-02: the same text, signed with its hotkey;
+3. the Clerk checks the signature against the hotkey the chain shows for the UID,
+   and checks that the hash on the chain is the hash of the text.
+
+The chain keeps ONE commitment per hotkey, and every later commitment replaces it
+(chain source, pallets/commitments). A ballot would therefore wipe the Oath from
+the chain's state. An owner ruling for the code: the slot carries a hash chain.
+
+    head_0 = the Oath hash                      (the first commitment)
+    head_n = H("slot-link", head_(n-1), kind, payload hash)
+
+Each later commitment carries the new head in a Sha256 field. Whoever has the list
+of links can walk from the Oath hash to the head that is on the chain now, so the
+Oath stays provable from the chain's state and not only from its block history.
+
+Open point decided here and flagged [A]: the Oath hash is the SHA-256
+of the six Oath lines joined by one line feed, with no line feed after the last line.
+
+Oath fix (#6616, CR fix3 point 2; 2026-11-15; suite run on the test server): the slot holds only the
+hotkey's LAST write, and since the ballot marker (#6616) a citizen's ballot is a set_commitment of
+two Sha256 fields (the marker, then the commit hash) that carries no slot-chain head. After a citizen
+votes, the slot therefore shows the marked ballot, and the old check (the Oath hash, or the head
+reached through the links, in the slot) failed until the next Oath write. verify_oath now finds the
+Oath commitment itself, in this order:
+
+1. "slot": the slot holds the Oath hash, is not a marked ballot, and was written inside the window
+   around the block named in Form F-02;
+2. "chain": the links lead from the Oath hash to the head in the slot (slot not a marked ballot);
+   with a block reader the Oath commitment itself must also lie in the window;
+3. "blocks": otherwise the block reader (chain.read_all_commitments over commitments_in_range, the
+   finalised blocks) reads the hotkey's direct set_commitment calls in the window around the block
+   named in Form F-02 (OATH_WINDOW_BEFORE / OATH_WINDOW_AFTER [A]) and takes the LAST one that holds
+   the Oath hash and is not a marked ballot.
+
+CR2 fix (CR2-04; #6636 item 1 and item 3): ONE meaning for the recorded Oath block on every path:
+OathCheck.oath_block is the block named in the signed Oath (Form F-02), never the block a commitment
+happened to be read in (that block is OathCheck.commitment_block, for information). The +-7,200 block
+window around that signed block applies on every path, the slot path included: an Oath hash in the
+slot written outside the window does not prove the Oath (the reader then searches the window, and
+refuses when nothing is there; without a reader the check refuses). So the same Oath gives the same
+answer whether or not the citizen voted afterwards. The registry's recorded Oath block, when the
+caller gives it, must be that same signed block (else FormError); the search window is the same.
+
+A marked ballot (sealed_vote.ballot_commit_from_fields, the marker defined there only) is never an
+Oath, whatever hash it carries, and never breaks the check. With no Oath commitment found the check
+refuses (FormError), as before. A block the reader cannot read stops the check (BlockReadError and its
+kinds propagate: never a refusal, never a silent miss). A backend without a block reader keeps the
+old slot-only check (refusal when the slot does not prove the Oath).
+
+CR3-FIX (6) (#6636 item 1): the links path WITHOUT a block reader is refused: the window around the
+block named in Form F-02 cannot be applied there (the Oath commitment's block is unknown), and an
+Oath proven outside the window would be accepted. CR3-FIX (7): not_before_block - an Oath renewal
+(registry.store.Registry.renew_oath) is proven only by an Oath commitment written AFTER that block,
+so an older Oath with the same hash can never prove a new one. #6682 Q1: the recorded Oath block is
+the block named in the signed Oath for a FIRST Oath and for a renewal alike (unchanged, pinned by a test).
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from typing import Any, Callable, Optional, Sequence
+
+from roa.common.canonical import hex_to_bytes32, is_sha256_hex, sha256_hex, tagged_hash
+from roa.common.chain import (
+    CALL_SET_COMMITMENT,
+    MAX_ANCHOR_WALK,
+    BlockReadError,
+    ChainBackend,
+    ChainCommitment,
+    CommitmentView,
+    check_anchor,
+    read_all_commitments,
+    sha256_field,
+)
+
+from .forms import (
+    F02,
+    FormError,
+    SignedForm,
+    build_f02,
+    oath_lines,
+    verify_block,
+)
+
+LINK_TAG = "slot-link/v1"
+
+KIND_BALLOT = "ballot"
+KIND_OATH_RENEWAL = "oath"
+KIND_ANCHOR = "anchor"
+LINK_KINDS = (KIND_BALLOT, KIND_OATH_RENEWAL, KIND_ANCHOR)
+
+#: How the Oath was proven (OathCheck.proven_by).
+PROVEN_SLOT = "slot"
+PROVEN_LINKS = "chain"
+PROVEN_BLOCKS = "blocks"
+
+#: Oath fix [A]: when the slot does not prove the Oath, the block reader looks for the Oath
+#: commitment from OATH_WINDOW_BEFORE blocks before to OATH_WINDOW_AFTER blocks after the block named
+#: in Form F-02 (one day of 12-second blocks each way; the Oath is sent just before Form F-02 is
+#: signed, Law 2, section 2.3), never past the finalised head.
+OATH_WINDOW_BEFORE = 7200
+OATH_WINDOW_AFTER = 7200
+
+
+def oath_text(constitution_sha256: str) -> str:
+    """The exact Oath text: six lines, single line feeds, no final line feed."""
+    return "\n".join(oath_lines(constitution_sha256))
+
+
+def oath_hash(constitution_sha256: str) -> str:
+    """The hash a hotkey records on-chain when it swears the Oath."""
+    return sha256_hex(oath_text(constitution_sha256).encode("utf-8"))
+
+
+def oath_commitment_info(constitution_sha256: str) -> dict:
+    """The 'info' argument of Commitments.set_commitment for the Oath."""
+    return {"fields": [sha256_field(oath_hash(constitution_sha256))]}
+
+
+# ----------------------------------------------------------------------------
+# The hash chain of one slot
+# ----------------------------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class SlotLink:
+    """One step of a hotkey's slot chain: what was added on top of the earlier head."""
+
+    kind: str
+    payload_sha256: str
+
+    def __post_init__(self) -> None:
+        if self.kind not in LINK_KINDS:
+            raise ValueError(f"unknown link kind {self.kind!r}")
+        if not is_sha256_hex(self.payload_sha256):
+            raise ValueError("payload_sha256 must be a SHA-256 hash in lower-case hex")
+
+    def to_dict(self) -> dict:
+        return {"kind": self.kind, "payload_sha256": self.payload_sha256}
+
+
+def next_head(previous_head: str, link: SlotLink) -> str:
+    """The head after one more link. Hex in, hex out."""
+    if not is_sha256_hex(previous_head):
+        raise ValueError("previous_head must be a SHA-256 hash in lower-case hex")
+    digest = tagged_hash(
+        LINK_TAG,
+        hex_to_bytes32(previous_head),
+        link.kind.encode("utf-8"),
+        hex_to_bytes32(link.payload_sha256),
+    )
+    return digest.hex()
+
+
+def walk_chain(first_head: str, links: Sequence[SlotLink]) -> str:
+    """The head reached from first_head through the links, in order."""
+    head = first_head
+    for link in links:
+        head = next_head(head, link)
+    return head
+
+
+def chain_reaches(first_head: str, links: Sequence[SlotLink], head_on_chain: str) -> bool:
+    """True when the links lead from first_head exactly to the head the chain shows."""
+    try:
+        return walk_chain(first_head, links) == head_on_chain
+    except ValueError:
+        return False
+
+
+# ----------------------------------------------------------------------------
+# Checking an Oath
+# ----------------------------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class OathCheck:
+    """Result of a good Oath check."""
+
+    hotkey: str
+    uid: int
+    constitution_sha256: str
+    oath_sha256: str
+    form_sha256: str
+    #: "slot" when the Oath hash itself is in the slot; "chain" when later links lead to the head;
+    #: "blocks" when the block reader found the Oath commitment behind a later write (oath fix).
+    proven_by: str
+    links: int
+    #: CR2-04 (an owner ruling item 3): the block named in the signed Oath (Form F-02), on EVERY path - the one
+    #: meaning of the recorded Oath block (store.py records it; a renewal records the block named in
+    #: the newly signed Oath).
+    oath_block: Optional[int] = None
+    #: The extrinsic index of the Oath commitment in commitment_block (when the block reader found it).
+    oath_extrinsic_index: Optional[int] = None
+    #: CR2-04, for information only: the block the Oath commitment itself was found in - the slot's
+    #: block ("slot"), the block the reader found it in ("blocks", and "chain" with a block reader), or
+    #: None ("chain" without a block reader: the slot's block is the later head's). Always inside the
+    #: window around oath_block when known.
+    commitment_block: Optional[int] = None
+    #: CR7 (review CR6-01): a finalised (number, hash) the registry RECORDS and passes as 'anchor' on a later
+    #: re-check (verify_oath(anchor=...)). Set only when this check read the WHOLE window on the block reader
+    #: (the finalised head had passed signed block + window_after) and tied its end: the anchor is then
+    #: between window end + 1 and window end + chain.MAX_ANCHOR_WALK, the only range a re-check accepts.
+    #: None otherwise (slot path, window not closed yet, or the window ended exactly at the head): record one
+    #: from a later check. Not part of equality.
+    recheck_anchor: Optional[tuple] = field(default=None, compare=False)
+
+
+def is_marked_ballot(view: Optional[CommitmentView]) -> bool:
+    """True when a commitment is exactly one marked ballot (the marker, then a commit hash, nothing
+    else: sealed_vote's rule, the marker defined there only). Such a write is never an Oath."""
+    if view is None:
+        return False
+    # Imported here, not at the top: the registry never imports the governance package at load time.
+    from roa.governance.sealed_vote import ballot_commit_from_fields
+
+    return (
+        ballot_commit_from_fields(
+            view.sha256, len(view.timelocked), len(view.failed_rounds), view.other_fields
+        )
+        is not None
+    )
+
+
+def holds_oath(view: Optional[CommitmentView], oath_sha256: str) -> bool:
+    """True when a commitment IS the canonical Oath commitment (oath_commitment_info): exactly one
+    Sha256 field equal to the Oath hash, and no timelocked, failed or other field.
+
+    CR5 (review CR4-04): a write that merely CONTAINS the Oath hash next to another field (two
+    hashes, a sealed field, a marked ballot) is not the Oath and never proves it."""
+    return (
+        view is not None
+        and tuple(view.sha256) == (oath_sha256,)
+        and len(view.timelocked) == 0
+        and len(view.failed_rounds) == 0
+        and view.other_fields == 0
+        and not is_marked_ballot(view)
+    )
+
+
+def has_block_reader(chain: Any) -> bool:
+    return callable(getattr(chain, "commitments_in_range", None))
+
+
+def _finalised_head(chain: Any) -> int:
+    head = getattr(chain, "finalised_head", None)
+    return int(head()) if callable(head) else int(chain.current_block())
+
+
+def find_oath_commitment(
+    chain: Any,
+    *,
+    netuid: int,
+    hotkey: str,
+    oath_sha256: str,
+    first_block: int,
+    last_block: int,
+    anchor: Optional[tuple] = None,
+) -> Optional[ChainCommitment]:
+    """The LAST direct set_commitment of the hotkey in the finalised blocks first_block..last_block
+    (both included) that holds the Oath hash and is not a marked ballot; None when there is none.
+
+    Read with the block reader, every page (read_all_commitments). A block that cannot be read
+    raises (BlockReadError and its kinds): the caller stops, nothing is skipped. A commitment
+    carried by another call (proxy, batch, ...) is not the hotkey's own Oath and is not taken.
+
+    CR6 (review CR5-01): anchor - an explicit finalised (number, hash) recorded earlier - is checked at entry
+    (chain.check_anchor) and passed to the block reader; it is needed when last_block is more than
+    chain.MAX_ANCHOR_WALK blocks below the finalised head (an Oath re-checked days after it was sworn)."""
+    return _find_oath(chain, netuid=netuid, hotkey=hotkey, oath_sha256=oath_sha256, first_block=first_block,
+                      last_block=last_block, anchor=anchor)[0]
+
+
+def _find_oath(chain: Any, *, netuid: int, hotkey: str, oath_sha256: str, first_block: int, last_block: int,
+               anchor: Optional[tuple]) -> tuple:
+    """(the Oath commitment or None, the page read): find_oath_commitment, keeping the page so that
+    verify_oath can give the anchor the read tied the window end to (CR7, OathCheck.recheck_anchor)."""
+    anchor = check_anchor(anchor)
+    page = read_all_commitments(chain, netuid, hotkey, first_block, last_block, anchor=anchor)
+    found: Optional[ChainCommitment] = None
+    for entry in page.entries:
+        if entry.call != CALL_SET_COMMITMENT or entry.hotkey != hotkey:
+            continue
+        if holds_oath(entry.view, oath_sha256):
+            found = entry  # entries come in (block, extrinsic index) order: the last one wins
+    return found, page
+
+
+def verify_oath(
+    form: SignedForm,
+    *,
+    netuid: int,
+    constitution_in_force: str,
+    chain: ChainBackend,
+    links: Sequence[SlotLink] = (),
+    recorded_oath_block: Optional[int] = None,
+    window_before: int = OATH_WINDOW_BEFORE,
+    window_after: int = OATH_WINDOW_AFTER,
+    not_before_block: Optional[int] = None,
+    anchor: Optional[tuple] = None,
+) -> OathCheck:
+    """Check Form F-02 and the on-chain record. Raises FormError on the first failure.
+
+    'links' is empty for a fresh Oath. For an Oath whose slot was later replaced by a write
+    that carries the head (an anchor, say), 'links' are the links from the Oath hash to the
+    present head.
+
+    Oath fix: when neither the slot nor the links prove the Oath (a marked ballot is the latest
+    write, for one), the block reader finds the Oath commitment itself, from window_before blocks
+    before to window_after blocks after the block named in Form F-02, never past the finalised
+    head. A marked ballot never counts as an Oath. No Oath commitment found: FormError. A block that
+    cannot be read: the reader's error propagates (no refusal is made on a failed read).
+
+    CR2-04 (#6636 items 1 and 3): Form F-02 must name a block (FormError otherwise). The window
+    around it applies on every path: the slot path proves the Oath only when the slot was written
+    inside the window, and the links path, when the backend has a block reader, also needs the Oath
+    commitment itself inside the window. OathCheck.oath_block is always the block named in Form F-02.
+    recorded_oath_block (the registry's record), when given, must equal that block: FormError when
+    it does not (one meaning of the recorded Oath block); the search is the same window.
+
+    CR3-FIX (6): links without a block reader: FormError (the window cannot be applied).
+    CR3-FIX (7): not_before_block, when given, is exclusive: the Oath commitment that proves the Oath
+    (slot, links or blocks path) must be at a block after it; FormError otherwise.
+
+    CR6 (review CR5-01): anchor (chain.check_anchor) is checked first, before anything else, and passed to
+    the block reader (find_oath_commitment) on the links and blocks paths. Without it an Oath whose window
+    ends more than chain.MAX_ANCHOR_WALK blocks below the finalised head (about 3 days after the Oath block
+    on the blocks path) stops with the reader's BlockReadError. Where the anchor comes from is the
+    registry's choice.
+    CR7 (review CR6-01) - which anchor: the window read ends at min(finalised head, signed + window_after), so a
+    usable anchor is a finalised block between signed + window_after + 1 and signed + window_after +
+    chain.MAX_ANCHOR_WALK. The head at the FIRST verification is normally far below that (the Oath is checked
+    minutes after it is sworn): such an anchor is refused HERE, at entry, before any block is read (it was
+    refused only after the whole window had been read). Record OathCheck.recheck_anchor instead: a check run
+    once the head has passed the window end gives it (it is what that read tied the window end to); a
+    re-check days later passes it as 'anchor'. Within MAX_ANCHOR_WALK blocks of the window end no anchor is
+    needed.
+    """
+    anchor = check_anchor(anchor)
+    if form.form_id != F02:
+        raise FormError("this is not Form F-02")
+    if len(form.signatures) != 1:
+        raise FormError("Form F-02 carries exactly one signature block")
+    if not is_sha256_hex(constitution_in_force):
+        raise FormError("the hash of the Constitution in force is not a SHA-256 hash")
+    if form.text != build_f02(constitution_in_force):
+        raise FormError(
+            "the Oath text is not the Oath of the Constitution in force, word for word"
+        )
+    block = form.signatures[0]
+    uid_hotkeys = chain.uid_hotkeys(netuid)
+    verify_block(form.text, block, expected_netuid=netuid, hotkey_of_uid=uid_hotkeys.get)
+    signed = block.block
+    if isinstance(signed, bool) or not isinstance(signed, int) or signed < 0:
+        raise FormError(
+            "Form F-02 names no block, so the Oath cannot be placed (#6636: the window and the "
+            "recorded Oath block are the block named in the signed Oath)"
+        )
+    for name, value in (("window_before", window_before), ("window_after", window_after)):
+        if isinstance(value, bool) or not isinstance(value, int) or value < 0:
+            raise ValueError(f"{name} is a whole number, zero or more")
+    if not_before_block is not None and (
+        isinstance(not_before_block, bool) or not isinstance(not_before_block, int) or not_before_block < 0
+    ):
+        raise ValueError("not_before_block is a whole number, zero or more")
+    if recorded_oath_block is not None:
+        if isinstance(recorded_oath_block, bool) or not isinstance(recorded_oath_block, int) or recorded_oath_block < 0:
+            raise ValueError("recorded_oath_block is a whole number, zero or more")
+        if recorded_oath_block != signed:
+            raise FormError(
+                f"the recorded Oath block {recorded_oath_block} is not the block named in Form F-02 ({signed}): "
+                "the recorded Oath block is the block named in the signed Oath (#6636 item 3)"
+            )
+    first = max(0, signed - window_before)
+    upper = signed + window_after
+    expected = oath_hash(constitution_in_force)
+    if anchor is not None and anchor[0] < upper + 1:
+        # CR7 (review CR6-01): refused at entry, before any read (see the docstring: which anchor).
+        raise BlockReadError(
+            f"the finalised anchor {anchor[0]} is below the end of the Oath window ({upper}) + 1: an Oath anchor is a "
+            f"finalised block between {upper + 1} and {upper + MAX_ANCHOR_WALK}; record OathCheck.recheck_anchor from "
+            "a check run after the window end, not the head at the first verification",
+            upper,
+        )
+    tied: dict = {}
+
+    def find_in_window(why: str) -> ChainCommitment:
+        """The Oath commitment in the finalised part of the window; FormError(why + ...) when none."""
+        last = min(_finalised_head(chain), upper)
+        lowest = first if not_before_block is None else max(first, not_before_block + 1)
+        if first > last:
+            raise FormError(why + f"; the block named in Form F-02 ({signed}) is past the finalised head")
+        if lowest > last:
+            raise FormError(
+                why + f"; no finalised block of the window is after block {not_before_block}, the latest block "
+                "an earlier Oath can prove (an Oath renewal needs a NEW Oath commitment)"
+            )
+        found, page = _find_oath(
+            chain, netuid=netuid, hotkey=block.hotkey, oath_sha256=expected,
+            first_block=lowest, last_block=last, anchor=anchor,
+        )
+        if last == upper and getattr(page, "anchor", None) is not None:
+            tied["anchor"] = page.anchor  # CR7: the whole window was read and its end tied to this block
+        if found is None:
+            raise FormError(why + f"; and no Oath commitment of this hotkey is in the finalised blocks {lowest} to {last}")
+        return found
+
+    slot = chain.commitment(netuid, block.hotkey)
+    reader = has_block_reader(chain)
+    proven_by: Optional[str] = None
+    commitment_block: Optional[int] = None
+    oath_extrinsic: Optional[int] = None
+    reason: Optional[str] = None
+    if slot is not None and not is_marked_ballot(slot):
+        if holds_oath(slot, expected):  # CR5: the canonical one-field Oath commitment only (was: any field)
+            if not_before_block is not None and slot.block <= not_before_block:
+                # CR3-FIX (7): an older Oath with the same hash never proves a renewal.
+                reason = (
+                    f"the Oath in the slot was written at block {slot.block}, not after block {not_before_block}: "
+                    "an earlier Oath never proves an Oath renewal"
+                )
+            elif first <= slot.block <= upper:
+                proven_by, commitment_block = PROVEN_SLOT, slot.block
+            else:
+                reason = (
+                    f"the Oath in the slot was written at block {slot.block}, outside the window {first} to "
+                    f"{upper} around the block named in Form F-02 ({signed})"
+                )
+        elif links and walk_chain(expected, links) in slot.sha256:
+            proven_by = PROVEN_LINKS
+    if proven_by == PROVEN_LINKS and not reader:
+        # CR3-FIX (6) (an owner ruling item 1): without a block reader the Oath commitment's block is unknown, so
+        # the +-7,200 block window cannot be applied on the links path: refused, never accepted unchecked.
+        raise FormError(
+            "the links lead from the Oath to the head on the chain, but this backend has no block reader, so "
+            "the window around the block named in Form F-02 cannot be applied: refused (#6636 item 1)"
+        )
+    if proven_by == PROVEN_LINKS and reader:
+        # CR2-04 (an owner ruling item 1): the window applies on this path too - the Oath commitment itself.
+        entry = find_in_window(
+            "the links lead from the Oath to the head on the chain, but the Oath commitment itself must lie "
+            "in the window around the block named in Form F-02"
+        )
+        commitment_block, oath_extrinsic = entry.block, entry.extrinsic_index
+    if proven_by is None:
+        # The reason the slot gave, kept as the start of the refusal (the messages as before).
+        if reason is None:
+            if slot is None:
+                reason = "the chain shows no commitment from this hotkey: the Oath is not on-chain"
+            elif links:
+                reason = "the links given do not lead from the Oath to the head on the chain"
+            else:
+                reason = "the hash on the chain is not the hash of the Oath text"
+        if is_marked_ballot(slot):
+            reason += " (the latest write is a marked ballot, which is never an Oath)"
+        if not reader:
+            raise FormError(reason)
+        entry = find_in_window(reason)
+        proven_by, commitment_block, oath_extrinsic = PROVEN_BLOCKS, entry.block, entry.extrinsic_index
+    assert block.uid is not None  # verify_block refuses a citizen form without a UID
+    return OathCheck(
+        hotkey=block.hotkey,
+        uid=block.uid,
+        constitution_sha256=constitution_in_force,
+        oath_sha256=expected,
+        form_sha256=form.sha256,
+        proven_by=proven_by,
+        links=len(links),
+        oath_block=signed,
+        oath_extrinsic_index=oath_extrinsic,
+        commitment_block=commitment_block,
+        recheck_anchor=tied.get("anchor"),
+    )

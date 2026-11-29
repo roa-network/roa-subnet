@@ -1,0 +1,13 @@
+/* The local Gazette of the ROA demo. No script anywhere: the banner cannot be closed. */
+body { margin: 0; font-family: system-ui, sans-serif; color: #1b1b1b; background: #fafaf7; line-height: 1.45; }
+.banner { position: sticky; top: 0; z-index: 10; background: #8a1c1c; color: #ffffff; font-weight: 700; padding: 0.7rem 1rem; text-align: center; letter-spacing: 0.02em; }
+nav { background: #ececE4; padding: 0.5rem 1rem; }
+nav a { margin-right: 1rem; color: #1b3a6b; }
+main { max-width: 72rem; margin: 0 auto; padding: 1rem; }
+footer { max-width: 72rem; margin: 2rem auto 1rem; padding: 0 1rem; color: #555555; font-size: 0.9rem; }
+h1 { font-size: 1.6rem; }
+h2 { font-size: 1.2rem; margin-top: 1.8rem; }
+table { border-collapse: collapse; width: 100%; font-size: 0.9rem; }
+th, td { border: 1px solid #d5d5cc; padding: 0.3rem 0.5rem; text-align: left; word-break: break-all; }
+th { background: #ececE4; }
+code { background: #ececE4; padding: 0.1rem 0.3rem; }

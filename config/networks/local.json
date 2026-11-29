@@ -1,0 +1,22 @@
+{
+  "schema": "roa.network-config/1",
+  "network": "local",
+  "endpoint": "ws://127.0.0.1:9944",
+  "netuid": null,
+  "validator_hotkey": null,
+  "treasury_uid": null,
+  "burn_uid": null,
+  "oversight_address": null,
+  "expect_epoch_consensus": "Null",
+  "expect_max_allowed_uids": 2500,
+  "expect_commit_reveal": false,
+  "allow_direct_hotkey": true,
+  "params_file": null,
+  "judge_schedule": null,
+  "data_dir": "./data/local",
+  "validation_start": null,
+  "treasury_fee_address": "5FHneW46xGXgs5mUiveU4sbTyGBzmstUspZC92UhjJM694ty",
+  "treasury_holder": "interim-signer",
+  "held_lock_signer": "5GrwvaEF5zXb26Fz9rcQpDWS57CtERHpNehXCPcNoHGKutQY",
+  "held_lock_signer_key_type": "sr25519"
+}

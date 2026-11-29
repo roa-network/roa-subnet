@@ -1,0 +1,56 @@
+# ROA spend gateway for the model judges. TEMPLATE for a NEW server.
+# Nothing in this folder is installed by this repository. Read scripts/systemd/README.md first.
+#
+# The provider keys live in /etc/roa/judges.env (owner root, mode 0600). systemd reads
+# that file as root and passes the values to the process environment. No key is ever
+# on a command line. The two addresses in ExecStart are PUBLIC addresses.
+
+[Unit]
+Description=ROA spend gateway (judge panel, USD 300 a month hard cap)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=roa-judges
+Group=roa-judges
+WorkingDirectory=/opt/roa/roa-subnet
+Environment=PYTHONUNBUFFERED=1
+Environment=ROA_JUDGE_SCHEDULE=/etc/roa/judge-schedule.json
+EnvironmentFile=/etc/roa/judges.env
+StateDirectory=roa/judges
+StateDirectoryMode=0700
+# Loopback or a private network only. This is NOT the public API.
+ExecStart=/opt/roa/venv/bin/python -m roa.judges serve --host 127.0.0.1 --port 8791 --db /var/lib/roa/judges/spend.sqlite --gateway-hotkey ${ROA_GATEWAY_HOTKEY} --trusted-caller ${ROA_VALIDATOR_HOTKEY}
+Restart=on-failure
+RestartSec=5
+
+# --- hardening: the same block in every ROA unit ---------------------------
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+ProtectProc=invisible
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+CapabilityBoundingSet=
+AmbientCapabilities=
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+UMask=0077
+TasksMax=128
+ReadWritePaths=/var/lib/roa/judges
+MemoryMax=1G
+
+[Install]
+WantedBy=multi-user.target

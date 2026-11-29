@@ -1,0 +1,11 @@
+# Pin of the local chain image for the ROA dry run (read by scripts/localnet_up.sh).
+#
+# TAG     v<spec_version> is an immutable mainnet release build of the official image
+#         ghcr.io/raofoundation/subtensor-localnet (Bittensor docs, local development guide).
+#         Mainnet ran spec version 490 on 2026-11-12 at 15:37 UTC (read from the chain).
+#         NOT CONFIRMED against the registry yet: check that the tag exists before
+#         the first pull.
+# DIGEST  after the first pull, paste the digest that localnet_up.sh prints
+#         (sha256:...), so that the image can never change under the same tag.
+TAG=v490
+DIGEST=

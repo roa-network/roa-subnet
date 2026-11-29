@@ -1,0 +1,21 @@
+{
+  "_note": "Recorded fixture. Values = testnet 615 reads recorded on testnet (blocks 8437811-8438264: Registered before start, NetworkRegisteredAt 8437435, StartCallDelay 0, owner hotkey UID 0, permit [True], RecycleOrBurn Burn, row [(0,65535)] after T12). SDK value shapes = live probe shapes (ScaleObj(.value), u64 plain, Vec as list). Account ids are placeholders of the SDK ss58 string shape (the log abbreviates them). Pair/enum/account shapes are [A] until the first live SDK run.",
+  "block": 8438264,
+  "block_hash": "0x1111111111111111111111111111111111111111111111111111111111111111",
+  "genesis": "0x8f9cf856bf558a14440e75569c9e58594757048d7b3a84b5d25f6bd978263105",
+  "spec_version": 493,
+  "values": {
+    "NetworksAdded[615]": true,
+    "SubnetState[615]": "Registered",
+    "FirstEmissionBlockNumber[615]": null,
+    "NetworkRegisteredAt[615]": 8437435,
+    "StartCallDelay[]": 0,
+    "SubnetOwner[615]": "5Dyrxg9VccccccccccccccccccccccccccccccccccccQzKK",
+    "SubnetOwnerHotkey[615]": "5FZKvHwkhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh",
+    "RecycleOrBurn[615]": "Burn",
+    "Uids[615,5FZKvHwkhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh]": 0,
+    "Keys[615,0]": "5FZKvHwkhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh",
+    "ValidatorPermit[615]": [true],
+    "Weights[615,0]": [[0, 65535]]
+  }
+}

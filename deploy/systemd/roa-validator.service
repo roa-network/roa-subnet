@@ -1,0 +1,62 @@
+# ROA validator scheduler (preview mode: every cycle it checks and plans; signs and sends nothing).
+# TEMPLATE for the NEW ROA server (deploy set). Nothing here is installed by this repository;
+# the server operator copies it to /etc/systemd/system after reading docs/DEPLOY.md. Same
+# hardening and the same "no secret on a command line" rule as scripts/systemd/.
+#
+# As written the validator runs WITHOUT --live: it can never sign or send. It runs the
+# minimal scheduler (--loop): every 300 s it takes the latest published day and shows what
+# it would send, with citizens the chain replaced since the snapshot left out. Turning
+# sending on is the Keeper's step after the dry run has passed, in a drop-in written on the
+# server (systemctl edit roa-validator.service) that adds the live flags and the key path;
+# the WriteGuard then still asks for every flag it needs. See docs/DEPLOY.md.
+# validator.env sets the network and the netuid; a preview against a chain also needs
+# --operator-address <public address> (add it in the drop-in).
+
+[Unit]
+Description=ROA validator scheduler (preview unless a drop-in adds --live)
+Documentation=file:/opt/roa/roa-subnet/docs/DEPLOY.md
+After=network-online.target roa-judges.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=roa-validator
+Group=roa-validator
+WorkingDirectory=/opt/roa/roa-subnet
+Environment=PYTHONUNBUFFERED=1
+EnvironmentFile=/etc/roa/validator.env
+StateDirectory=roa/validator
+StateDirectoryMode=0700
+ExecStart=/opt/roa/venv/bin/python -m roa.validator --loop --every-seconds 300 --publish-dir /var/lib/roa/publish --data-dir /var/lib/roa/validator
+Restart=on-failure
+RestartSec=30
+
+# --- hardening: the same block as scripts/systemd/ ---------------------------
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+ProtectProc=invisible
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+CapabilityBoundingSet=
+AmbientCapabilities=
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+UMask=0077
+TasksMax=128
+ReadWritePaths=/var/lib/roa/validator /var/lib/roa/publish
+MemoryMax=2G
+
+[Install]
+WantedBy=multi-user.target

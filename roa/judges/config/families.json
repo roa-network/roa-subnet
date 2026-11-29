@@ -1,0 +1,284 @@
+{
+  "_readme": [
+    "ROA Judge Schedule (template). This file is public. It holds NO key and NO secret.",
+    "Keys, service addresses and model names are read from the environment variables NAMED here.",
+    "Prices are US dollars per million tokens (input / output) as decimal strings.",
+    "The prices below are the list prices in plan v2 section 11.4.1 (read on 2026-11-12 at 15:52:30 UTC). They were not re-read since.",
+    "A family makes no paid call until prices_confirmed_utc is set by a person who has read the provider's live price page and terms.",
+    "openai and gemini are enabled by the owner's decision of 2026-11-13, recorded in approval_ref. Removing approval_ref disables them: the file is then refused while they are enabled.",
+    "Each family has its own monthly spend cap in config/caps.json (one cap per API key).",
+    "Routing (owner decision of 2026-11-13, routing update): openai, gemini, kimi and qwen are reached through OpenRouter with ONE key (route openrouter: api_key_env OPENROUTER_API_KEY, base_url_env ROA_JUDGE_OPENROUTER_BASE_URL); claude, zai, deepseek and minimax with their own keys (route direct).",
+    "key_file is a file NAME in the private folder named by the environment variable ROA_JUDGE_KEYS_DIR (mode 600). Keys are read in this process only (roa/judges/keyfiles.py); a name already in the environment wins.",
+    "Model ids are configuration, not code: each tier's model_env names a variable whose value is the model id (for OpenRouter a vendor/model id; see config/models.example.env). Spend caps stay one per family (config/caps.json), also for the families that share the OpenRouter key.",
+    "OpenRouter family prices (openai, gemini, kimi, qwen) re-read from https://openrouter.ai/api/v1/models on 2026-11-14 11:45Z, USD per million tokens; price_cache_in = cached input price. prices_confirmed_utc stays a person's sign-off.",
+    "2026-11-14 13:55Z gemini priced at the PINNED endpoint (google-ai-studio) 0.75/3.75 per M from /api/v1/models/google/gemini-3.8-flash/endpoints; the model-level list price 0.825/4.125 is the vertex/us endpoint."
+  ],
+  "schema": "roa.judge-schedule/1",
+  "tier_s_share_bp": 5000,
+  "seats_per_item": 3,
+  "limits": {
+    "max_task_bytes": 3000,
+    "max_rubric_bytes": 2000,
+    "max_delivery_bytes": 20000,
+    "prompt_overhead_bytes": 2000,
+    "max_in_tokens": 12000,
+    "max_out_tokens": 2000,
+    "bytes_per_token_estimate_x10": 30
+  },
+  "families": [
+    {
+      "family_id": "claude",
+      "display_name": "Claude",
+      "adapter": "anthropic",
+      "enabled": true,
+      "temperature": "0",
+      "owner_approval_required": false,
+      "approval_ref": null,
+      "api_key_env": "ROA_JUDGE_CLAUDE_API_KEY",
+      "base_url_env": "ROA_JUDGE_CLAUDE_BASE_URL",
+      "auth_scheme": "bearer",
+      "api_version": "2026-10-21",
+      "prices_confirmed_utc": null,
+      "tiers": {
+        "S": {
+          "model_env": "ROA_JUDGE_CLAUDE_S_MODEL",
+          "price_in": "4",
+          "price_out": "20"
+        },
+        "A": {
+          "model_env": "ROA_JUDGE_CLAUDE_A_MODEL",
+          "price_in": "2",
+          "price_out": "10"
+        }
+      },
+      "route": "direct",
+      "key_file": "anthropic-judge.env"
+    },
+    {
+      "family_id": "openai",
+      "display_name": "OpenAI",
+      "adapter": "openai_compatible",
+      "enabled": true,
+      "temperature": "0",
+      "owner_approval_required": true,
+      "approval_ref": "owner decision of 2026-11-13: OpenAI and Gemini may judge, each under its own monthly spend cap",
+      "api_key_env": "OPENROUTER_API_KEY",
+      "base_url_env": "ROA_JUDGE_OPENROUTER_BASE_URL",
+      "auth_scheme": "bearer",
+      "prices_confirmed_utc": null,
+      "tiers": {
+        "S": {
+          "model_env": "ROA_JUDGE_OPENAI_S_MODEL",
+          "price_in": "2",
+          "price_out": "12",
+          "price_cache_in": "0.2"
+        },
+        "A": {
+          "model_env": "ROA_JUDGE_OPENAI_A_MODEL",
+          "price_in": "0.2",
+          "price_out": "1.2",
+          "price_cache_in": "0.02"
+        }
+      },
+      "route": "openrouter",
+      "key_file": "openrouter-judges.env"
+    },
+    {
+      "family_id": "gemini",
+      "display_name": "Gemini",
+      "adapter": "openai_compatible",
+      "enabled": true,
+      "temperature": "0",
+      "owner_approval_required": true,
+      "approval_ref": "owner decision of 2026-11-13: OpenAI and Gemini may judge, each under its own monthly spend cap",
+      "api_key_env": "OPENROUTER_API_KEY",
+      "base_url_env": "ROA_JUDGE_OPENROUTER_BASE_URL",
+      "auth_scheme": "bearer",
+      "prices_confirmed_utc": null,
+      "tiers": {
+        "S": {
+          "model_env": "ROA_JUDGE_GEMINI_S_MODEL",
+          "price_in": "0.75",
+          "price_out": "3.75",
+          "price_cache_in": "0.075"
+        },
+        "A": {
+          "model_env": "ROA_JUDGE_GEMINI_A_MODEL",
+          "price_in": "0.75",
+          "price_out": "3.75",
+          "price_cache_in": "0.075"
+        }
+      },
+      "route": "openrouter",
+      "key_file": "openrouter-judges.env"
+    },
+    {
+      "family_id": "zai",
+      "display_name": "z.ai",
+      "adapter": "openai_compatible",
+      "enabled": true,
+      "temperature": "0",
+      "owner_approval_required": false,
+      "approval_ref": null,
+      "api_key_env": "ROA_JUDGE_ZAI_API_KEY",
+      "base_url_env": "ROA_JUDGE_ZAI_BASE_URL",
+      "auth_scheme": "bearer",
+      "prices_confirmed_utc": null,
+      "tiers": {
+        "S": {
+          "model_env": "ROA_JUDGE_ZAI_S_MODEL",
+          "price_in": "2.80",
+          "price_out": "8.80"
+        },
+        "A": {
+          "model_env": "ROA_JUDGE_ZAI_A_MODEL",
+          "price_in": "0.07",
+          "price_out": "1.40"
+        }
+      },
+      "route": "direct",
+      "key_file": "zai-judge.env",
+      "model_prices": {
+        "glm-5.3": {
+          "price_in": "2.80",
+          "price_out": "8.80",
+          "prices_confirmed_utc": null
+        }
+      }
+    },
+    {
+      "family_id": "deepseek",
+      "display_name": "DeepSeek",
+      "adapter": "openai_compatible",
+      "enabled": true,
+      "temperature": "0",
+      "owner_approval_required": false,
+      "approval_ref": null,
+      "api_key_env": "ROA_JUDGE_DEEPSEEK_API_KEY",
+      "base_url_env": "ROA_JUDGE_DEEPSEEK_BASE_URL",
+      "auth_scheme": "bearer",
+      "prices_confirmed_utc": null,
+      "tiers": {
+        "S": {
+          "model_env": "ROA_JUDGE_DEEPSEEK_S_MODEL",
+          "price_in": "0.892",
+          "price_out": "1.785"
+        },
+        "A": {
+          "model_env": "ROA_JUDGE_DEEPSEEK_A_MODEL",
+          "price_in": "0.30",
+          "price_out": "1.20"
+        }
+      },
+      "route": "direct",
+      "key_file": "deepseek-judge.env"
+    },
+    {
+      "family_id": "minimax",
+      "display_name": "MiniMax",
+      "adapter": "openai_compatible",
+      "enabled": true,
+      "temperature": "0",
+      "owner_approval_required": false,
+      "approval_ref": null,
+      "api_key_env": "ROA_JUDGE_MINIMAX_API_KEY",
+      "base_url_env": "ROA_JUDGE_MINIMAX_BASE_URL",
+      "auth_scheme": "bearer",
+      "prices_confirmed_utc": null,
+      "tiers": {
+        "S": {
+          "model_env": "ROA_JUDGE_MINIMAX_S_MODEL",
+          "price_in": "0.30",
+          "price_out": "1.20"
+        },
+        "A": {
+          "model_env": "ROA_JUDGE_MINIMAX_A_MODEL",
+          "price_in": "0.075",
+          "price_out": "0.30"
+        }
+      },
+      "route": "direct",
+      "key_file": "minimax-judge.env"
+    },
+    {
+      "family_id": "kimi",
+      "display_name": "Kimi",
+      "adapter": "openai_compatible",
+      "enabled": true,
+      "temperature": "0",
+      "owner_approval_required": false,
+      "approval_ref": null,
+      "api_key_env": "OPENROUTER_API_KEY",
+      "base_url_env": "ROA_JUDGE_OPENROUTER_BASE_URL",
+      "auth_scheme": "bearer",
+      "prices_confirmed_utc": null,
+      "tiers": {
+        "S": {
+          "model_env": "ROA_JUDGE_KIMI_S_MODEL",
+          "price_in": "2",
+          "price_out": "10",
+          "price_cache_in": "0.2"
+        },
+        "A": {
+          "model_env": "ROA_JUDGE_KIMI_A_MODEL",
+          "price_in": "2",
+          "price_out": "10",
+          "price_cache_in": "0.2"
+        }
+      },
+      "route": "openrouter",
+      "key_file": "openrouter-judges.env"
+    },
+    {
+      "family_id": "qwen",
+      "display_name": "Qwen",
+      "adapter": "openai_compatible",
+      "enabled": true,
+      "temperature": "0",
+      "owner_approval_required": false,
+      "approval_ref": null,
+      "api_key_env": "OPENROUTER_API_KEY",
+      "base_url_env": "ROA_JUDGE_OPENROUTER_BASE_URL",
+      "auth_scheme": "bearer",
+      "prices_confirmed_utc": null,
+      "tiers": {
+        "S": {
+          "model_env": "ROA_JUDGE_QWEN_S_MODEL",
+          "price_in": "2",
+          "price_out": "6",
+          "price_cache_in": "0.25"
+        },
+        "A": {
+          "model_env": "ROA_JUDGE_QWEN_A_MODEL",
+          "price_in": "2",
+          "price_out": "6",
+          "price_cache_in": "0.25"
+        }
+      },
+      "route": "openrouter",
+      "key_file": "openrouter-judges.env"
+    },
+    {
+      "family_id": "local",
+      "display_name": "Local GLM-5.3-Flash",
+      "adapter": "openai_compatible",
+      "enabled": true,
+      "temperature": "0",
+      "owner_approval_required": false,
+      "approval_ref": null,
+      "is_local": true,
+      "api_key_env": "ROA_JUDGE_LOCAL_API_KEY",
+      "base_url_env": "ROA_JUDGE_LOCAL_BASE_URL",
+      "auth_scheme": "bearer",
+      "prices_confirmed_utc": "not-needed-no-charge-per-call",
+      "tiers": {
+        "S": {
+          "model_env": "ROA_JUDGE_LOCAL_MODEL",
+          "price_in": "0",
+          "price_out": "0"
+        }
+      },
+      "route": "direct"
+    }
+  ]
+}

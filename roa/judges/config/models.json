@@ -1,0 +1,37 @@
+{
+  "_readme": [
+    "ROA judges: model ids and service addresses as CONFIGURATION. Public file: it holds NO key.",
+    "Each name is a model_env or base_url_env named in families.json; the value is what the judge service uses.",
+    "For the OpenRouter families (openai, gemini, kimi, qwen) a model id is vendor/model.",
+    "null = not chosen yet: the family is not ready (readiness names the missing variable) and makes no call.",
+    "Precedence (keyfiles.environ_with_key_files): a name set in the process environment wins over this file, and this file wins over key files. In a ROA-keys-only run (run615, serve --roa-keys-only) ambient addresses and model ids are dropped first and key files supply ONLY keys (v12), so this file (pinned by sha256 in run615 and parsed from the verified bytes) is the only source of model ids and addresses. null = not chosen: that family/tier is not ready and makes no call.",
+    "v12 [A]: the direct-route addresses (z.ai, Anthropic, DeepSeek, MiniMax) and the null model ids MUST be checked against each provider's official docs and filled in by a person before the run; the file's new sha256 then goes into STATE and --models-sha256.",
+    "[A] Confirm every model id against the provider's live model list before the first paid call.",
+    "Model ids checked against https://openrouter.ai/api/v1/models on 2026-11-14 11:45Z (qwen3-max retired 2026-10-09 -> qwen3.8-max-0902).",
+    "z.ai S = glm-5.4 on the DIRECT z.ai route only (2026-11-23). Its list price is UNCONFIRMED: no z.ai pricing page is in the repository, so families.json keeps the glm-5.3 S rates as a placeholder and prices_confirmed_utc null; the 615 runner refuses to start until a person confirms the glm-5.4 price from z.ai's official pricing page and dates it. v11: the fallback glm-5.3 has its OWN price row (families.json zai.model_prices.glm-5.3, unsigned in the shipped file); the runner refuses while it is unsigned, and a fallback call is reserved and settled at glm-5.3's own rates. The fallback happens ONCE and only when z.ai answers with its STRUCTURED not-offered signal for glm-5.4 (v13: HTTP 400/404, not billed, JSON error body with code 1211, or message exactly 'Model does not exist.' or 'Model glm-5.4 does not exist.'; free text, another code or another model's name is never a fallback; wording to be re-checked on z.ai's error-code page before the run), on the same direct route, logged (attempt error_code model-fallback, ledger event, log line). Without a signed glm-5.3 row the seat stays vacant and the item waits."
+  ],
+  "schema": "roa.judge-models/1",
+  "values": {
+    "ROA_JUDGE_OPENROUTER_BASE_URL": "https://openrouter.ai/api/v1",
+    "ROA_JUDGE_ZAI_BASE_URL": "https://api.z.ai/api/paas/v4",
+    "ROA_JUDGE_CLAUDE_BASE_URL": "https://api.anthropic.com",
+    "ROA_JUDGE_DEEPSEEK_BASE_URL": "https://api.deepseek.com",
+    "ROA_JUDGE_MINIMAX_BASE_URL": "https://api.minimax.io/v1",
+    "ROA_JUDGE_CLAUDE_S_MODEL": null,
+    "ROA_JUDGE_CLAUDE_A_MODEL": null,
+    "ROA_JUDGE_DEEPSEEK_S_MODEL": null,
+    "ROA_JUDGE_DEEPSEEK_A_MODEL": null,
+    "ROA_JUDGE_MINIMAX_S_MODEL": null,
+    "ROA_JUDGE_MINIMAX_A_MODEL": null,
+    "ROA_JUDGE_ZAI_A_MODEL": null,
+    "ROA_JUDGE_KIMI_S_MODEL": "moonshotai/kimi-k3.1-pro",
+    "ROA_JUDGE_KIMI_A_MODEL": "moonshotai/kimi-k3.1-pro",
+    "ROA_JUDGE_QWEN_S_MODEL": "qwen/qwen3.8-max-0902",
+    "ROA_JUDGE_QWEN_A_MODEL": "qwen/qwen3.8-max-0902",
+    "ROA_JUDGE_OPENAI_S_MODEL": "openai/gpt-5.6-terra",
+    "ROA_JUDGE_OPENAI_A_MODEL": "openai/gpt-5.6-luna",
+    "ROA_JUDGE_GEMINI_S_MODEL": "google/gemini-3.8-flash",
+    "ROA_JUDGE_GEMINI_A_MODEL": "google/gemini-3.8-flash",
+    "ROA_JUDGE_ZAI_S_MODEL": "glm-5.4"
+  }
+}

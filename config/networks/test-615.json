@@ -1,0 +1,22 @@
+{
+  "schema": "roa.network-config/1",
+  "network": "test",
+  "endpoint": null,
+  "netuid": 615,
+  "validator_hotkey": null,
+  "treasury_uid": null,
+  "burn_uid": 0,
+  "oversight_address": null,
+  "expect_epoch_consensus": "Null",
+  "expect_max_allowed_uids": 2500,
+  "expect_commit_reveal": true,
+  "allow_direct_hotkey": false,
+  "params_file": null,
+  "judge_schedule": null,
+  "data_dir": "./data/test-615",
+  "validation_start": null,
+  "treasury_fee_address": "5DGBeiXV5StpYuPEpdv662TVfyZvEHX6VmQSYQgerhaW3SrE",
+  "treasury_holder": "interim-signer",
+  "held_lock_signer": "5FvgaWuZpjwRthXCAxVNKCTMzUyonaNczB9NU2VwDT1DhyNx",
+  "held_lock_signer_key_type": "sr25519"
+}

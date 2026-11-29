@@ -1,0 +1,56 @@
+# ROA public read-only API behind Caddy (deploy/origin/Caddyfile -> 127.0.0.1:8080).
+# TEMPLATE for the NEW ROA server (deploy set). Nothing here is installed by this repository;
+# the server operator copies it to /etc/systemd/system after reading docs/DEPLOY.md. Same
+# hardening and the same "no secret on a command line" rule as scripts/systemd/.
+#
+# Holds no key, no database and no chain connection. It may talk to loopback only:
+# Caddy on the same host is the only client, and the service needs nothing outside.
+# CORS: the API answers public GETs with Access-Control-Allow-Origin: * (the only place).
+
+[Unit]
+Description=ROA public read-only API (api.roa.network, via Caddy)
+Documentation=file:/opt/roa/roa-subnet/docs/DEPLOY.md
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=roa-api
+Group=roa-api
+WorkingDirectory=/opt/roa/roa-subnet
+Environment=PYTHONUNBUFFERED=1
+ExecStart=/opt/roa/venv/bin/python -m roa.api --publish-dir /var/lib/roa/publish --host 127.0.0.1 --port 8080
+Restart=on-failure
+RestartSec=5
+IPAddressDeny=any
+IPAddressAllow=localhost
+
+# --- hardening: the same block as scripts/systemd/ ---------------------------
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+ProtectProc=invisible
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+CapabilityBoundingSet=
+AmbientCapabilities=
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+UMask=0077
+TasksMax=128
+ReadOnlyPaths=/var/lib/roa/publish
+MemoryMax=512M
+
+[Install]
+WantedBy=multi-user.target

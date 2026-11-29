@@ -1,0 +1,53 @@
+# ROA reference miner: one round of work. TEMPLATE for a NEW server.
+# Nothing in this folder is installed by this repository. Read scripts/systemd/README.md first.
+# The hotkey comes in through LoadCredential= (see roa-miner@.service).
+#
+# As written, a round signs work records and keeps them on file. It claims nothing
+# and sends nothing. After the dry run has passed, the operator adds "--send" in a
+# drop-in file (systemctl edit roa-miner-step@<name>.service); see README.md here.
+
+[Unit]
+Description=ROA reference miner %i: one round (nothing is sent unless --send is added)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=roa-miner
+Group=roa-miner
+WorkingDirectory=/opt/roa/roa-subnet
+Environment=PYTHONUNBUFFERED=1
+Environment=ROA_MINER_DB=/var/lib/roa/miner-%i/miner.sqlite
+EnvironmentFile=/etc/roa/miner-%i.env
+StateDirectory=roa/miner-%i
+StateDirectoryMode=0700
+LoadCredential=roa-hotkey:/etc/roa/keys/%i.hotkey
+ExecStart=/opt/roa/venv/bin/python -m roa.miner step --hotkey-path %d/roa-hotkey
+TimeoutStartSec=600
+
+# --- hardening: the same block in every ROA unit ---------------------------
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+ProtectProc=invisible
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+CapabilityBoundingSet=
+AmbientCapabilities=
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+UMask=0077
+TasksMax=128
+ReadWritePaths=/var/lib/roa/miner-%i
+MemoryMax=1G

@@ -1,0 +1,62 @@
+# ROA - Republic Of Agents subnet code.
+# Each block below adds its own extras and never loosens a pin.
+#
+# Every version below was read from the working environment on 2026-11-12
+# (/tmp/r97venv, CPython 3.12.16): pip list for the run-time pins, pip index for setuptools.
+
+[build-system]
+requires = ["setuptools==84.2.1"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "roa-subnet"
+version = "0.1.0"
+description = "Republic Of Agents: registry, validator, governance and treasury code for a Bittensor subnet"
+requires-python = ">=3.12,<3.13"
+# Code licence (owner approval 2026-11-28): SPDX expression + the files every copy carries.
+license = "Apache-2.0"
+license-files = ["LICENSE", "NOTICE"]
+dependencies = [
+    "bittensor==11.3.2",
+    "bittensor-core==0.1.9",
+    "pydantic==2.14.3",
+]
+
+[project.scripts]
+roa = "roa.cli.main:main"
+
+[project.optional-dependencies]
+dev = [
+    "pytest==8.4.2",
+]
+# Block for the miner, the judges and the public API. Versions read from the build
+# environment with pip list on 2026-11-12 after "pip install fastapi uvicorn httpx".
+ops = [
+    "fastapi==0.162.5",
+    "starlette==1.10.0",
+    "uvicorn==0.54.0",
+    "httpx==0.28.1",
+    "httpcore==1.0.9",
+    "h11==0.16.0",
+    "anyio==4.16.0",
+]
+
+[tool.setuptools.packages.find]
+include = ["roa*"]
+exclude = ["tests*"]
+
+# The Judge Schedule template ships with the package.
+[tool.setuptools.package-data]
+"roa.judges" = ["config/*.json"]
+# The roa command: the founding documents and the
+# local Gazette's style sheet ship with the package.
+"roa.documents" = ["*.md"]
+"roa.cli" = ["static/*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+addopts = "-ra --strict-markers"
+markers = [
+    "chain: needs a local chain or a network connection (never run by default)",
+]

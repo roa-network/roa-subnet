@@ -1,0 +1,22 @@
+{
+  "_readme": [
+    "ROA judge spend caps, CANONICAL-V3 row 10 (month 1). This file is public. It holds NO key and NO secret.",
+    "One cap per outside family per calendar month, in whole US dollars: one cap per API key; never above USD 90 per family.",
+    "Per call USD 0.15, per job USD 0.60, per day USD 25 (roa/judges/budget.py Caps).",
+    "A family whose spend has reached its cap is left out of the draw until the next month.",
+    "The caps plus the reserve add up to the month's hard ceiling (USD 300) and can never add up to more. USD 600 only by a new owner decision.",
+    "The local model is free and has no cash cap. 5% of scored jobs are known-answer tasks."
+  ],
+  "schema": "roa.judge-caps/1",
+  "month_usd": {
+    "claude": 80,
+    "openai": 45,
+    "gemini": 45,
+    "zai": 40,
+    "deepseek": 15,
+    "minimax": 10,
+    "kimi": 25,
+    "qwen": 30
+  },
+  "reserve_usd": 10
+}

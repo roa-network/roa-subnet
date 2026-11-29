@@ -1,0 +1,48 @@
+# ROA private local chain: subtensor v490, single-authority 'dev' chain. Instances: fast | real | exact.
+# Loopback only (RPC 127.0.0.1:19944, p2p 127.0.0.1:30433); no mDNS, no peers, no telemetry, no metrics.
+# The process sees only /root/roa-localchain: /home (incl. the other tenant) and the rest of /root are hidden.
+# Start on demand only: no [Install] section, never enabled at boot.
+# Owner decision #6039 c (2026-11-13). Installed by the owner as /etc/systemd/system/roa-localchain@.service.
+[Unit]
+Description=ROA private local chain (subtensor v490, %i)
+After=network.target
+ConditionPathExists=/root/roa-localchain/bin/%i/node-subtensor
+
+[Service]
+Type=simple
+User=root
+EnvironmentFile=-/root/roa-localchain/mode-%i.env
+ExecStart=/root/roa-localchain/bin/%i/node-subtensor --chain dev --one --force-authoring \
+  --base-path /root/roa-localchain/data-%i \
+  --rpc-port 19944 --listen-addr /ip4/127.0.0.1/tcp/30433 \
+  --no-mdns --reserved-only --no-telemetry --no-prometheus \
+  --unsafe-force-node-key-generation
+Restart=no
+TimeoutStopSec=90
+Nice=10
+CPUQuota=200%
+MemoryMax=8G
+TasksMax=512
+LimitNOFILE=65536
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+AmbientCapabilities=
+ProtectSystem=strict
+ProtectHome=tmpfs
+BindPaths=/root/roa-localchain
+ReadWritePaths=/root/roa-localchain
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+RestrictNamespaces=yes
+RestrictSUIDSGID=yes
+RestrictRealtime=yes
+LockPersonality=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_NETLINK
+IPAddressDeny=any
+IPAddressAllow=localhost

@@ -1,0 +1,53 @@
+# ROA: never commit secrets, keys, wallets, environment files or local state.
+# scripts/secret_scan.sh enforces the same rules on the files themselves.
+
+# environment files (commit *.env.example with names only)
+.env
+.env.*
+!.env.example
+*.env
+!*.env.example
+
+# keys, certificates and wallets
+*.pem
+*.key
+*.p12
+*.pfx
+*.jks
+*.keystore
+*.ppk
+*.hotkey
+*.coldkey
+*.asc
+*.gpg
+id_rsa
+id_dsa
+id_ecdsa
+id_ed25519
+coldkey
+hotkeys/
+.bittensor/
+.netrc
+.git-credentials
+
+# tokens and deny lists belong outside the repo; these catch copies by mistake
+*.token
+*cf-token*
+*cf_token*
+scan-denylist*
+
+# local state and build output
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.venv/
+venv/
+*.egg-info/
+build/
+dist/
+*.sqlite
+*.sqlite3
+*.db
+.wrangler/
+node_modules/

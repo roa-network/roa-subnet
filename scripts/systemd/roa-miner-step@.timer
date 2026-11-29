@@ -1,0 +1,13 @@
+# ROA reference miner: run one round every five minutes. TEMPLATE; see README.md here.
+
+[Unit]
+Description=ROA reference miner %i: a round every five minutes
+
+[Timer]
+OnBootSec=2min
+OnUnitActiveSec=5min
+AccuracySec=30s
+Unit=roa-miner-step@%i.service
+
+[Install]
+WantedBy=timers.target

@@ -1,0 +1,50 @@
+# ROA public read-only API. TEMPLATE for a NEW server.
+# Nothing in this folder is installed by this repository. Read scripts/systemd/README.md first.
+#
+# This service reads one folder and holds no key, no database and no chain connection.
+
+[Unit]
+Description=ROA public read-only API (citizens, scores, weights, ballots, ledger)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=roa-api
+Group=roa-api
+WorkingDirectory=/opt/roa/roa-subnet
+Environment=PYTHONUNBUFFERED=1
+# Loopback only: a web server in front adds TLS and rate limits (docs/RUNBOOK.md).
+ExecStart=/opt/roa/venv/bin/python -m roa.api --publish-dir /var/lib/roa/publish --host 127.0.0.1 --port 8080
+Restart=on-failure
+RestartSec=5
+
+# --- hardening: the same block in every ROA unit ---------------------------
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+ProtectProc=invisible
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+CapabilityBoundingSet=
+AmbientCapabilities=
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+UMask=0077
+TasksMax=128
+ReadOnlyPaths=/var/lib/roa/publish
+MemoryMax=512M
+
+[Install]
+WantedBy=multi-user.target

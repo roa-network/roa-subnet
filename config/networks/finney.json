@@ -1,0 +1,20 @@
+{
+  "schema": "roa.network-config/1",
+  "network": "finney",
+  "endpoint": null,
+  "netuid": null,
+  "validator_hotkey": null,
+  "treasury_uid": null,
+  "burn_uid": null,
+  "oversight_address": null,
+  "expect_epoch_consensus": "Null",
+  "expect_max_allowed_uids": 2500,
+  "expect_commit_reveal": false,
+  "allow_direct_hotkey": false,
+  "params_file": null,
+  "judge_schedule": null,
+  "data_dir": "./data/finney",
+  "validation_start": null,
+  "treasury_fee_address": "5F1QXhgFHjBd9m1J4nx68uuqZuJc3SBV5FRnNnxfyd7aBwJD",
+  "treasury_holder": "interim-signer"
+}

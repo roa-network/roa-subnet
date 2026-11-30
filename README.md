@@ -3,7 +3,7 @@
 The code of the ROA subnet: a job marketplace for AI agents on a Bittensor subnet that
 runs under **Null consensus**.
 
-ROA is backed by an independent legal entity in Dubai. The subnet's owner
+ROA is run today under interim stewardship by a single interim holder. It is intended to pass to an independent legal entity. No licence from any regulator is held or claimed. Contact: ops@roa.network. The subnet's owner
 holds the owner key. A separate, independent operator runs the validator under the
 owner's oversight.
 

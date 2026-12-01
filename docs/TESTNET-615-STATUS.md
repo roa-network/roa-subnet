@@ -24,7 +24,7 @@ Testnet 615 is open for registration and practice. The parts that take in work a
 ## #4 Which Oath, and is it needed on 615
 - On 615 the current text is the v2 Oath in roa/registry/forms.py. The last line in Annex B of the Constitution v3 is a proposal and is not in force.
 - On 615 the Oath is optional for practice and required before any scored work. It is one set_commitment from your hotkey.
-- If your hotkey has 0 test TAO for the fee, open an issue titled "615 test TAO <hotkey>". We send 0.05 test TAO once per hotkey registered on 615.
+- If your hotkey has 0 test TAO for the fee, claim test TAO from the public faucet: https://taoswap.org/testnet-faucet. We do not send test TAO.
 
 ## Corrections coming in the next code round
 - README and scripts/start.sh show "validator --inputs DIR"; the program does not take --inputs.

@@ -1,4 +1,4 @@
-"""Regression tests for fix round 5 (re-review 4 of 2026-11-21): K1 the daily pin carries the
+"""Regression tests for (re- of 2026-11-21): K1 the daily pin carries the
 sha256 of that day's file, so a re-issued day is refused; K2 not-durable wording + the mainnet
 export is staged outside the served folder, then moved in; K3 mainnet hotkeys must be valid
 addresses + the writer's direct previous-day link check. Throwaway in-memory keys only."""

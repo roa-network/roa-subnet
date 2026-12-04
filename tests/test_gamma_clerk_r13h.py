@@ -1,8 +1,8 @@
-"""R13h rules of the Gamma Clerk (an owner ruling).
+"""rules of the Gamma Clerk.
 
-Every test here must FAIL on the R13g Clerk and pass on the R13h Clerk, except the two
-marked COVERAGE; each docstring says why.  Only names that exist in R13g are imported;
-R13h behaviour is reached inside the test bodies, so the file loads on R13g and fails
+Every test here must FAIL on the Clerk and pass on the Clerk, except the two
+marked COVERAGE; each docstring says why. Only names that exist in are imported;
+behaviour is reached inside the test bodies, so the file loads on and fails
 test by test.  Fake read-only chain, no network, no keys: the decision verifier is the
 test-only stand-in in _gamma_decider.py.  Time is in seconds.
 """
@@ -28,7 +28,7 @@ hours = E.hours
 ARMED = {"decision_verifier": D.fake_verifier, "deciders": D.DECIDERS}
 UTC_NOW = 1_800_000_000  # a plausible UTC epoch second for the strict self-test
 VEC_BYTES = b"strict-self-test"
-# FIX-N (gamma R13i, stricter): the vector also names a SECOND, different address (the verifier must refuse it)
+# (gamma, stricter): the vector also names a SECOND, different address (the verifier must refuse it)
 VEC = (D.DECIDERS[0], D.DECIDERS[1], VEC_BYTES, bytes.fromhex(D.fake_sig(D.DECIDERS[0], VEC_BYTES)))
 
 
@@ -60,9 +60,9 @@ def two_readers():
     return a, b
 
 
-# ---------------------- (1) review M1: the one-notice hold uses the fixed cap instant
-def test_r13h_one_notice_hold_caps_at_the_first_impossible_instant():
-    """R13g wrote the notify_verdict 'notice-pair-missing' hold with no cap_at, so a first
+# ---------------------- (1): the one-notice hold uses the fixed cap instant
+def test_one_notice_hold_caps_at_the_first_impossible_instant():
+    """wrote the notify_verdict 'notice-pair-missing' hold with no cap_at, so a first
     notice recorded at 200 h fixed the cap at 200 h: 20 tempos instead of 11."""
     ch, ck, per, n = released_recovered_job()
     r = ck.notify_verdict("j1", "payer", hours(200))
@@ -74,16 +74,16 @@ def test_r13h_one_notice_hold_caps_at_the_first_impossible_instant():
     assert ck.payout_due("j1", "accepted", 20, now=hours(300))["due"] == n * per
 
 
-# --------------------- (2) review H1: an older snapshot with a written hold is refused
-def test_r13h_older_snapshot_is_refused_at_startup():
-    """R13g kept STATE_VERSION 'gamma-clerk-r13f': an R13f snapshot whose missing-notice
+# --------------------- (2): an older snapshot with a written hold is refused
+def test_older_snapshot_is_refused_at_startup():
+    """kept STATE_VERSION 'gamma-clerk-': an snapshot whose missing-notice
     hold carried the cap of its hold time (here 20 tempos) loaded and kept naming them.
-    R13h bumps the version and refuses older snapshots (a person reconciles)."""
+    bumps the version and refuses older snapshots (a person reconciles)."""
     ch, ck, per, n = released_recovered_job()
     c = GammaClerk(ch, [], 0, state=ck.state(), clock=lambda: hours(150))
     assert c.sweep_notice_holds() == ["j1"]
     st = c.state()
-    st["jobs"]["j1"]["parts"]["accepted"]["tempos_at_hold"] = 20  # as an R13f sweep wrote it
+    st["jobs"]["j1"]["parts"]["accepted"]["tempos_at_hold"] = 20  # as an sweep wrote it
     for old in ("gamma-clerk-r13f", "gamma-clerk-r13g"):
         e = raises(ClerkError, GammaClerk, ch, [], 0, state=dict(st, state_version=old))
         assert "version" in str(e), old
@@ -91,9 +91,9 @@ def test_r13h_older_snapshot_is_refused_at_startup():
     assert GammaClerk(ch, [], 0, state=c.state()).payout_due("j1", "accepted", 20)["due"] == n * per
 
 
-# --------------------- (3) review M1: strict start-up self-test, not identity only
-def test_r13h_strict_self_test_checks_that_the_parts_work():
-    """R13g strict accepted a clock returning 0, a verifier that says yes to everything
+# --------------------- (3): strict start-up self-test, not identity only
+def test_strict_self_test_checks_that_the_parts_work():
+    """strict accepted a clock returning 0, a verifier that says yes to everything
     and two reader objects for one endpoint; it also had no verifier_vector argument."""
     a, b = two_readers()
     full = {"peer_reader": b, "clock": lambda: UTC_NOW, "decision_verifier": D.fake_verifier,
@@ -106,7 +106,7 @@ def test_r13h_strict_self_test_checks_that_the_parts_work():
            ("clock", lambda: next(back)), ("clock", lambda: float(UTC_NOW)),
            ("decision_verifier", lambda *_a: True), ("decision_verifier", lambda *_a: False),
            ("decision_verifier", boom), ("verifier_vector", None),
-           ("verifier_vector", (VEC[0], VEC[1], VEC[2], VEC[3][:32])))  # FIX-N: R13i form, signature cut
+           ("verifier_vector", (VEC[0], VEC[1], VEC[2], VEC[3][:32])))  # form, signature cut
     for k, v in bad:
         raises(ClerkError, GammaClerk, a, [T.PUB], a.enable, strict=True, **dict(full, **{k: v}))
     for ea, eb in (("own-node-1", "own-node-1"), ("", "own-node-2"), (None, "own-node-2")):
@@ -116,22 +116,22 @@ def test_r13h_strict_self_test_checks_that_the_parts_work():
     assert isinstance(GammaClerk(a, [T.PUB], a.enable, strict=True, **full).reader, GC.TwoReaders)
 
 
-def test_r13h_stored_decision_without_a_verifier_is_an_incident():
-    """R13g raised a plain ClerkError for a ledger holding a decision but started with no
-    verifier; under an owner ruling a stored decision that cannot be checked is structural."""
+def test_stored_decision_without_a_verifier_is_an_incident():
+    """raised a plain ClerkError for a ledger holding a decision but started with no
+    verifier; under a stored decision that cannot be checked is structural."""
     ch, ck = decided()
     raises(ClerkIncident, GammaClerk, ch, [], 0, state=ck.state())
 
 
-def test_r13h_same_reader_twice_is_refused_in_every_mode():
-    """R13g refused peer_reader is reader only under strict (review L1)."""
+def test_same_reader_twice_is_refused_in_every_mode():
+    """refused peer_reader is reader only under strict."""
     a, _ = two_readers()
     raises(ClerkError, GammaClerk, a, [T.PUB], a.enable, peer_reader=a)
 
 
-# ------------------------------------------------ (4) review L3: a settlement record
-def test_r13h_non_dict_settlement_is_an_incident():
-    """R13g skipped a settlement that is not a dict on a job with no hold."""
+# ------------------------------------------------ (4): a settlement record
+def test_non_dict_settlement_is_an_incident():
+    """skipped a settlement that is not a dict on a job with no hold."""
     ch, ck = T.funded()
     ck.reserve(JobIntent("j1", "p1", 100 * U, 0, 500_000, "v1"), 0)
     ck.settle("j1", 50 * U, BIG, now=1000)
@@ -141,9 +141,9 @@ def test_r13h_non_dict_settlement_is_an_incident():
     assert "bad-settlement" in str(e)
 
 
-# --------------------------- (5) review L1: a notice before the last moving write
-def test_r13h_notice_before_the_last_moving_write_is_refused():
-    """R13g notify_verdict checked write_hw only: after a score entry at clock 50 h, a
+# --------------------------- (5): a notice before the last moving write
+def test_notice_before_the_last_moving_write_is_refused():
+    """notify_verdict checked write_hw only: after a score entry at clock 50 h, a
     notice written at clock 45 h was accepted."""
     ch, ck = E.recovered_job(written=10, signed=5)
     tick = [hours(50)]
@@ -159,10 +159,10 @@ def test_r13h_notice_before_the_last_moving_write_is_refused():
 
 
 # ------------------------------------------------------------------- COVERAGE
-def test_r13h_coverage_moving_path_takes_job_id_by_keyword():
-    """COVERAGE (review L4), expected to pass on R13g too: def run(self, job_id, *a, **k)
+def test_coverage_moving_path_takes_job_id_by_keyword():
+    """COVERAGE, expected to pass on too: def run(self, job_id, *a, **k)
     already binds job_id given by keyword, so the TypeError in the finding does not
-    occur; R13h reads it explicitly (a[0] or k['job_id']) and this pins that commit_hw
+    occur; reads it explicitly (a[0] or k['job_id']) and this pins that commit_hw
     still advances for a keyword call."""
     ch, ck = T.funded()
     ck.reserve(JobIntent("j1", "p1", 100 * U, 0, 500_000, "v1", (30 * U, 20 * U)), 0)
@@ -172,8 +172,8 @@ def test_r13h_coverage_moving_path_takes_job_id_by_keyword():
     assert c.s["jobs"]["j1"].get("commit_hw") == 1000 + hours(200)
 
 
-def test_r13h_coverage_clocked_commit_after_a_decision_keeps_the_record_valid():
-    """COVERAGE (review L1), expected to pass on R13g too: commit_hw is not in the job
+def test_coverage_clocked_commit_after_a_decision_keeps_the_record_valid():
+    """COVERAGE, expected to pass on too: commit_hw is not in the job
     digest, so a clocked moving write after a decision leaves the stored record valid at
     a restart, and the restarted Clerk still refuses an earlier clock time."""
     ch, ck = decided()
@@ -190,7 +190,7 @@ def test_r13h_coverage_clocked_commit_after_a_decision_keeps_the_record_valid():
 
 if __name__ == "__main__":
     fails = 0
-    tests = [(n, f) for n, f in sorted(globals().items()) if n.startswith("test_r13h_") and callable(f)]
+    tests = [(n, f) for n, f in sorted(globals().items()) if n.startswith("test_") and callable(f)]
     for n, f in tests:
         try:
             f(); print("PASS", n)

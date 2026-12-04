@@ -53,14 +53,14 @@ RULE_QUALITY = "R3-quality-gate"
 RULE_RATE = "R4-rate-ceiling"
 RULE_RING = "R5-ring"
 RULE_PAIR = "R6-one-counterparty"
-RULE_FEE = "R0-rail-f-fee"  # RAIL-F (an owner ruling): a Rail F job without a credited Treasury fee counts for nobody
-RULE_TWO_KEYS = "R9-two-keys"  # DEFS (an owner ruling, J1): no customer key for the work (money only)
+RULE_FEE = "R0-rail-f-fee"  # RAIL-F: a Rail F job without a credited Treasury fee counts for nobody
+RULE_TWO_KEYS = "R9-two-keys"  # DEFS (J1): no customer key for the work (money only)
 RULE_CATEGORY = "R10-wrong-category"  # DEFS J7: wrong category in an ENFORCED category
 RULE_CATEGORY_FLAG = "R10-category-flag"  # DEFS J7: flag only (credit kept)
 RULE_DIRECT_AWARD = "R8-direct-award"  # SD1: doc 09 11.2/11.3, fewer than 3 bidding clusters -> a = 0.5
 FLAG_PRICE = "F-price-3x-median"  # SD1: doc 09 11.3 price check; a flag for the Verifiers, counts are unchanged
 
-# SD1 (F2): doc 09 11.2 "the funding graph within 3 hops in 30 days"
+# doc 09 11.2 "the funding graph within 3 hops in 30 days"
 FUNDING_MAX_HOPS = 3
 FUNDING_WINDOW_DAYS = 30
 # SD1: doc 09 11.2 "Bids from one cluster count as one. Fewer than 3 clusters is a direct award (a = 0.5)"
@@ -95,7 +95,7 @@ def _identities(members: Members, address: str | None) -> set[str]:
         return set()
     member = members.get(address)
     if member is None and hasattr(members, "by_hotkey_key"):
-        member = members.by_hotkey_key(address)  # DEFS fix5: any SS58 encoding of a member hotkey
+        member = members.by_hotkey_key(address)  # any SS58 encoding of a member hotkey
     return {address} if member is None else {address, member.hotkey, member.coldkey}
 
 
@@ -105,7 +105,7 @@ def _demand_party(job: SettledJob) -> str:
 
 
 def _cluster(members: Members, address: str) -> str:
-    """The Operator cluster a party belongs to (CN-MI19 nets flows between clusters): its
+    """The Operator cluster a party belongs to (nets flows between clusters): its
     declared operator group, else its coldkey, else the bare address."""
     member = members.get(address)
     if member is None:
@@ -126,7 +126,7 @@ def _edge_day(stamp: Any) -> _dt.date:
     return _dt.date.fromisoformat(str(stamp)[:10])
 
 
-#: G11 (an owner ruling): a RECEIVED transfer links the wallet that received it only when it was at
+#: G11: a RECEIVED transfer links the wallet that received it only when it was at
 #: least USD 25 and the wallet then spent from it (anti-dust). A transfer the wallet MADE itself
 #: always links it. Owner number.
 FUNDING_MIN_RECEIVED_USD_MICRO = 25_000_000
@@ -139,22 +139,22 @@ def edge_is_measured(edge: Sequence[Any]) -> bool:
 
 
 def require_measured(edges: Iterable[Sequence[Any]], where: str) -> None:
-    """G11 (#6929): on mainnet / a live market every funding edge must be measured; an
+    """G11: on mainnet / a live market every funding edge must be measured; an
     unmeasured [a, b] / [a, b, t] edge cannot be checked against the anti-dust rule."""
     for edge in edges:
         if not edge_is_measured(normalise_edge(edge)):
             raise ValueError(f"{where}: a funding edge without direction, time and USD value cannot be checked "
-                             "against the anti-dust rule (#6929); the chain reader gives [from, to, utc, usd_micro]")
+                             "against the anti-dust rule; the chain reader gives [from, to, utc, usd_micro]")
 
 
 def normalise_edge(edge: Any) -> tuple[Any, ...]:
-    """G9 (review G-02, review G-12): the ONE form of a funding edge. [a, b] is an untimed edge
+    """G9: the ONE form of a funding edge. [a, b] is an untimed edge
     (it counts always); [a, b, t] is timed, t a UTC day "YYYY-MM-DD" or a UTC time
     "YYYY-MM-DDTHH:MM:SSZ". A None time, a number, a malformed or unreal time, or any other
     shape is refused with ValueError (write [a, b] when the time is not known). Returns a tuple
     that serialises and rebuilds to itself.
 
-    G11 (#6929): the MEASURED form [from, to, utc, usd_micro] or [from, to, utc, usd_micro,
+    G11: the MEASURED form [from, to, utc, usd_micro] or [from, to, utc, usd_micro,
     spent] - from SENT usd_micro to `to` at the full UTC time utc; spent (bool, optional) says
     whether `to` spent from its wallet after it (when absent it is read from the later edges
     `to` sent). The unmeasured forms keep their old meaning (a link both ways) and are refused
@@ -195,34 +195,34 @@ def normalise_edge(edge: Any) -> tuple[Any, ...]:
 
 
 def _pair_total(edge: tuple[Any, ...], measured: Sequence[tuple[Any, ...]]) -> int:
-    """G13 (review G12-04 A): the value one sender sent one receiver over all measured edges in
+    """the value one sender sent one receiver over all measured edges in
     the window (slices under USD 25 are summed, so value cut in slices is still seen)."""
     return sum(int(e[3]) for e in measured if e[0] == edge[0] and e[1] == edge[1])
 
 
 def _received_counts(edge: tuple[Any, ...], measured: Sequence[tuple[Any, ...]]) -> bool:
-    """G11 (#6929): does a measured transfer link its RECEIVER? Only when it was at least
+    """G11: does a measured transfer link its RECEIVER? Only when it was at least
     USD 25 and the receiver spent from its wallet afterwards (explicit flag, else a later
     measured transfer the receiver sent, among the edges given).
-    G13 (review G12-04 A): "at least USD 25" is the SUM of what this sender sent this receiver
+    "at least USD 25" is the SUM of what this sender sent this receiver
     in the window, not one edge alone."""
     if edge[3] < FUNDING_MIN_RECEIVED_USD_MICRO and _pair_total(edge, measured) < FUNDING_MIN_RECEIVED_USD_MICRO:
         return False
     if len(edge) == 5:
         return bool(edge[4])
-    # G13 owner ruling: spent = sent out to anyone OTHER than the original sender
+    # G13: spent = sent out to anyone OTHER than the original sender
     return any(other[0] == edge[1] and other[1] != edge[0] and other[2] > edge[2] for other in measured)
 
 
 def _fanout_pairs(measured: Sequence[tuple[Any, ...]]) -> set[tuple[str, str]]:
-    """Rail F build (review G13-09): value fanned out through SEVERAL middle wallets. For a sender A
+    """value fanned out through SEVERAL middle wallets. For a sender A
     and a final receiver R, the value that reached R through A's first-hop receivers M is summed
     over all M: per middle the smaller of what A sent M and what M sent R at or after A's first
     transfer to M (a middle cannot pass on more than it got from A). When that sum is at least
     USD 25 and R spent from its wallet afterwards (to anyone other than A and those middles), A and
     R are linked like a strong transfer. Bounded: exactly two hops, measured edges only; edges are
     indexed by sender once, so the work is O(sum over senders of out-degree x the middles'
-    out-degree). It only ADDS links. Rail F FIX-2 (RF-08): an explicit spent flag on the middles'
+    out-degree). It only ADDS links. Rail F: an explicit spent flag on the middles'
     transfers to R wins (as in the direct rule), and a middle that passed on nothing is not counted."""
     out_sum: dict[tuple[str, str], int] = {}
     first: dict[tuple[str, str], str] = {}
@@ -278,7 +278,7 @@ def _edge_in_window(edge: tuple[Any, ...], end: _dt.date | None, last: _dt.date 
     if len(edge) == 2:
         return True
     if close_utc is not None:
-        # G11 (review G10-02, an owner ruling "clusters frozen exactly at bid close"): a full-time edge
+        # a full-time edge
         # counts only at or before the close second; a day-only edge only on a day BEFORE the close
         # day (its time on the close day is unknown, so it cannot be placed before the close).
         stamp = str(edge[2])
@@ -303,7 +303,7 @@ def funding_links(
     close_utc: str | None = None,
     strong_only: bool = False,
 ) -> dict[str, set[str]]:
-    """SD1 (F2): who is linked to whom by the funding graph within max_hops transfers.
+    """who is linked to whom by the funding graph within max_hops transfers.
 
     An edge is (a, b) or (a, b, utc) (normalise_edge; any other form raises ValueError). A
     timestamped edge counts when its day is from window_days before as_of up to as_of, or up
@@ -313,7 +313,7 @@ def funding_links(
     Returns address -> the addresses reachable in 1..max_hops hops (bounded breadth-first
     walk; never the address itself).
 
-    G11 (an owner ruling, anti-dust): a MEASURED edge (normalise_edge) is STRONG when its receiver
+    G11 (anti-dust): a MEASURED edge (normalise_edge) is STRONG when its receiver
     took at least USD 25 and spent from it; a strong edge links both ends at any hop, like an
     unmeasured edge. A weak measured edge (dust, or never spent) links only the wallet that MADE
     it: it is used only as a first hop out of its own sender, and the pair (sender, receiver) is
@@ -341,7 +341,7 @@ def funding_links(
             continue
         graph.setdefault(a, set()).add(b)
         graph.setdefault(b, set()).add(a)
-    for a, b in sorted(_fanout_pairs(measured)):  # Rail F build (review G13-09): fan-out through middles
+    for a, b in sorted(_fanout_pairs(measured)):  # fan-out through middles
         graph.setdefault(a, set()).add(b)
         graph.setdefault(b, set()).add(a)
     links: dict[str, set[str]] = {}
@@ -368,7 +368,7 @@ def funding_links(
 def links_for_jobs(
     jobs: Sequence[SettledJob], funding_edges: Iterable[Sequence[Any]], scoring_day: str | None = None
 ) -> tuple[dict[str, dict[str, set[str]]], dict[str, set[str]]]:
-    """G9 (review G-01, review G-01): the funding links of each settled job, dated by ITS day.
+    """G9: the funding links of each settled job, dated by ITS day.
 
     For a job settled on day D scored on day S the window is D - 30 days .. S (S >= D): money
     sent before the job (up to 30 days) AND money sent back after it, up to the scoring day,
@@ -386,7 +386,7 @@ def links_for_jobs(
             continue
         until = scoring if scoring is not None and scoring > day else None
         by_day[day] = funding_links(edges, day, until=until)
-        # G11 (an owner ruling): the union feeds the cluster merge (R5, caps): STRONG links only
+        # G11: the union feeds the cluster merge (R5, caps): STRONG links only
         for node, linked in funding_links(edges, day, until=until, strong_only=True).items():
             union.setdefault(node, set()).update(linked)
     if not jobs and edges:
@@ -395,7 +395,7 @@ def links_for_jobs(
 
 
 def funding_clusters(members: Members, addresses: Iterable[str], links: Mapping[str, set[str]]) -> dict[str, str]:
-    """G9 (review G-07, review G-05): the Operator cluster of each address, with clusters that the
+    """G9: the Operator cluster of each address, with clusters that the
     funding graph links (3 hops / 30 days, funding_links) merged into one. A merged cluster
     keeps the smallest label of its parts, so a cluster no edge touches keeps its own label
     (cluster_of) and the cluster-keyed draw hash is unchanged for it. Used for the open-award
@@ -487,7 +487,7 @@ def price_flags(
     window's jobs, min_jobs or more in the category) is flagged for the Verifiers. The list is
     published (aggregate: job id, kind, price, median); counts are not changed here.
 
-    G9 (review G-08): a THIN category (fewer than min_jobs jobs, e.g. a fresh kind an operator
+    G9: a THIN category (fewer than min_jobs jobs, e.g. a fresh kind an operator
     uses only for its own jobs) is checked against the market-wide median of all the window's
     jobs (when that has min_jobs or more); the flag then says median_scope "market"."""
     units = dict(judged_units or {})
@@ -517,7 +517,7 @@ def price_flags(
             continue
         median, scope = medians.get(job.kind), "category"
         if median is None:
-            median, scope = market, "market"  # G9 (review G-08): thin category
+            median, scope = market, "market"  # G9: thin category
         if median is None:
             continue
         if price[job.job_id] > multiple * median:
@@ -550,9 +550,9 @@ def count_jobs(
     is, and a kickback sent after settlement (up to the scoring day) is caught too. The R5
     ring check works on clusters merged by the funding links (funding_clusters). An award
     factor is exactly 10000 or 5000 (anything else is refused)."""
-    links_by_day, all_links = links_for_jobs(jobs, funding_edges, scoring_day)  # SD1 (F2) + G9
+    links_by_day, all_links = links_for_jobs(jobs, funding_edges, scoring_day)
     factors = dict(award_factor_bp or {})
-    for job_id, value in factors.items():  # G9 (review G-10): one form
+    for job_id, value in factors.items():  # G9: one form
         if isinstance(value, bool) or value not in (BP, DIRECT_AWARD_FACTOR_BP):
             raise ValueError(f"the award factor of {job_id} must be {BP} or {DIRECT_AWARD_FACTOR_BP}")
     rates = dict(rate_card or {})
@@ -565,7 +565,7 @@ def count_jobs(
         demand[index] = 0
         reasons[index].append(rule)
 
-    # RAIL-F (an owner ruling): fee reads (fee_reader.read_fee rows). A hash shared by two rows = both refused.
+    # RAIL-F: fee reads (fee_reader.read_fee rows). A hash shared by two rows = both refused.
     from roa.economy.contribution import fee_read_credit  # lazy: contribution imports market
     from roa.economy.fee_reader import reused_tx_jobs
 
@@ -581,7 +581,7 @@ def count_jobs(
         why = members.related(job.poster, job.supplier)
         if why is None and job.credit_to is not None:
             why = members.related(job.credit_to, job.supplier)
-        requester = getattr(job, "requester", None)  # DEFS fix3 (review M3): the seeded task's customer key
+        requester = getattr(job, "requester", None)  # the seeded task's customer key
         if why is None and requester is not None:
             why = members.related(requester, job.supplier)
         if why is not None:
@@ -590,7 +590,7 @@ def count_jobs(
         payers = _identities(members, job.poster) | _identities(members, job.credit_to) | _identities(members, requester)
         makers = _identities(members, job.supplier)
         links = links_by_day[job.settled_day]
-        # SD1 (F2): up to 3 hops / 30 days. G13 (review G12-04 B): both directions, so a transfer the
+        # up to 3 hops / 30 days. both directions, so a transfer the
         # supplier made itself (a weak first hop out of its own wallet) links it to the payer too
         if any(b in links.get(a, ()) or a in links.get(b, ()) for a in payers for b in makers):
             zero(index, RULE_FUNDING)
@@ -628,10 +628,10 @@ def count_jobs(
             reasons[index].append(RULE_DIRECT_AWARD)
 
     # R5: rings among open trade. Work on totals per ordered pair of Operator clusters
-    # (payer cluster -> supplier cluster; CN-MI19).
+    # (payer cluster -> supplier cluster).
     open_index = [i for i, job in enumerate(jobs) if job.demand_class == CLASS_OPEN and supply[i] > 0]
     flow: dict[tuple[str, str], int] = {}
-    # G9 (review G-07, review G-05): clusters joined by the funding graph count as one in the ring check
+    # G9: clusters joined by the funding graph count as one in the ring check
     merged = funding_clusters(
         members, [p for i in open_index for p in (_demand_party(jobs[i]), jobs[i].supplier)], all_links
     )

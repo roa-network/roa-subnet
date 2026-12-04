@@ -1,19 +1,18 @@
-"""FIX-Z part 4, row Z-4 = Z4-1 (RC2 audit review M4; an owner ruling; v15 S1b).
+"""Binding of Rail F payer-refusal refunds and delivery-time clock skew floor.
 
-A Rail F payer refusal ends the job with ONE Desk refund record (FIX-V) saved with its close intent before the refusal's
-journal unit (FIX-Y3 finding 10). The frozen replay (an earlier candidate tree market.py _replay_one REFUND_SCHEMA, branch
+A Rail F payer refusal ends the job with ONE Desk refund record saved with its close intent before the refusal's
+journal unit. The frozen replay (an earlier candidate tree market.py _replay_one REFUND_SCHEMA, branch
 'reason refused and rail fee and the job in ctx fee_refused') took ANY Desk-signed 'refused' refund of the job dated at or
 after the delivery as the refusal's refund: it never checked that the refund was the one signed for THAT refusal, nor
 its time. Now the refund names the refusal it closes (REFUSAL_REF_KEY = the refusal's payload hash) and carries the
 Desk's clock at the refusal; replay takes it only so (anything else STOPS, RF1_REFUND_UNBOUND). The live refusal also
-gets the bounded delivery-time floor of FIX-Z3-3 (a clock stepped back <= ANSWER_SKEW_SECONDS after the delivery is
+gets the bounded delivery-time floor of -3 (a clock stepped back <= ANSWER_SKEW_SECONDS after the delivery is
 taken live AND at replay; beyond it the refusal is refused live, nothing changed) - before, live took any step back and
 every later start STOPPED ('cannot come before its delivery').
 
-FAILS on CANDIDATE-RELEASE-2 (an earlier candidate tree): the refund carries no binding; an unbound / re-timed refund is
-taken by the start; a 5 s step back stops the restart; a 601 s step back is taken live. Keep guards: the FIX-Y3 cut tests
+FAILS on an earlier release (an earlier candidate tree): the refund carries no binding; an unbound / re-timed refund is
+taken by the start; a 5 s step back stops the restart; a 601 s step back is taken live. Keep guards: the cut tests
 (tests/test_merge_fixY3_railf_refusal_cut.py) run unchanged. Set-up copied from tests/test_merge_fixY3_railf_refusal_cut.py
-(judges s1c Host, all three files, real restarts). Written on a host without pytest: NOT run here; the test server decides.
 """
 
 from __future__ import annotations
@@ -31,7 +30,7 @@ from roa.economy import signed as S
 import test_merge_fixI_part_decisions as I
 
 CLOSE = s1c.CLOSE
-ROA_JUDGES_OPEN_CATEGORIES = True  # conftest (FIX-M/FIX-W): this module drives the judges' Host (s1c)
+ROA_JUDGES_OPEN_CATEGORIES = True  # conftest: this module drives the judges' Host (s1c)
 end_every_process = s1c.end_every_process
 
 AFTER = "2026-11-17T00:00:00Z"
@@ -80,8 +79,8 @@ def _forge_refund(host, w, change):
     host.files(ledger, json.dumps(raw, sort_keys=True).encode(), s1c._chain([unit["records"] for unit in units]))
 
 
-def test_fixZ4_1_the_live_refund_names_the_refusal_it_closes_and_restarts_take_it(tmp_path):
-    """Fails on fixY: the refund record has no refusal_sha256."""
+def test_the_live_refund_names_the_refusal_it_closes_and_restarts_take_it(tmp_path):
+    """Fails on an earlier release: the refund record has no refusal_sha256."""
     host, w, refusal = _refused(tmp_path)
     refunds = _refunds(w.market)
     assert len(refunds) == 1 and refunds[0][M.REFUSAL_REF_KEY] == refusal
@@ -95,8 +94,8 @@ def test_fixZ4_1_the_live_refund_names_the_refusal_it_closes_and_restarts_take_i
 
 
 @pytest.mark.parametrize("case", ["no binding", "another refusal", "time an hour later", "time an hour earlier"])
-def test_fixZ4_1_a_refund_not_bound_to_its_refusal_stops_every_start(tmp_path, case):
-    """Fails on fixY: there an unbound or re-timed 'refused' refund of f after its delivery was taken (the start passed);
+def test_a_refund_not_bound_to_its_refusal_stops_every_start(tmp_path, case):
+    """Fails on an earlier release: there an unbound or re-timed 'refused' refund of f after its delivery was taken (the start passed);
     the 'another refusal' record was refused only for its unknown field (another text)."""
     host, w, refusal = _refused(tmp_path)
 
@@ -117,9 +116,9 @@ def test_fixZ4_1_a_refund_not_bound_to_its_refusal_stops_every_start(tmp_path, c
         assert "nothing was changed" in text
 
 
-def test_fixZ4_1_the_binding_key_on_any_other_refund_stops_the_start(tmp_path):
+def test_the_binding_key_on_any_other_refund_stops_the_start(tmp_path):
     """An expired Rail E job's refund (REFUND_EXPIRED, the escrow rail) carrying a refusal binding: STOP (the key is
-    written only on a Rail F refusal's refund). Fails on fixY with another text (the unknown field)."""
+    written only on a Rail F refusal's refund). Fails on an earlier release with another text (the unknown field)."""
     host, w = s1c._first(tmp_path)
     s1c._post(w, "x", bidders=())  # no bid: it expires at its deadline (as test_judges_v15_s1b's job x)
     w.clock.now = "2026-11-20T00:00:01Z"  # past the default deadline: nothing delivered
@@ -139,8 +138,8 @@ def test_fixZ4_1_the_binding_key_on_any_other_refund_stops_the_start(tmp_path):
 
 
 @pytest.mark.parametrize("back", [1, 5, DEF.ANSWER_SKEW_SECONDS])
-def test_fixZ4_1_a_refusal_after_a_small_clock_step_back_is_taken_and_replays(tmp_path, back):
-    """Fails on fixY: the refund's time is before the delivery's receipt time; the live market took it and the restart
+def test_a_refusal_after_a_small_clock_step_back_is_taken_and_replays(tmp_path, back):
+    """Fails on an earlier release: the refund's time is before the delivery's receipt time; the live market took it and the restart
     STOPPED ('the refund of a refused Rail F delivery cannot come before its delivery')."""
     host, w = _delivered(tmp_path)
     w.clock.now = I._plus(CLOSE, -back)
@@ -154,8 +153,8 @@ def test_fixZ4_1_a_refusal_after_a_small_clock_step_back_is_taken_and_replays(tm
         assert w.market.status("f") == M.STATUS_REFUNDED and len(_refunds(w.market)) == 1
 
 
-def test_fixZ4_1_beyond_the_bound_the_live_refusal_is_refused_and_nothing_changes(tmp_path):
-    """Fails on fixY: a refusal at a clock 601 s before the delivery was taken (and every later start stopped)."""
+def test_beyond_the_bound_the_live_refusal_is_refused_and_nothing_changes(tmp_path):
+    """Fails on an earlier release: a refusal at a clock 601 s before the delivery was taken (and every later start stopped)."""
     host, w = _delivered(tmp_path)
     w.clock.now = I._plus(CLOSE, -(DEF.ANSWER_SKEW_SECONDS + 1))
     before, records = host.files(), len(w.market.journal())

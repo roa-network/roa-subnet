@@ -1,8 +1,8 @@
-"""Fix pass 6 (an owner ruling): one test per fix. Ids as in FIX-LOG6.md.
+""": one test per fix. Ids as in the specification.md.
 
 Round-6 audits: AUDIT-FABLE6 (F6-*), AUDIT-GLM6 (G6-*), AUDIT-DEEPSEEK6 (DS6-*).
-Written without a test run (the fix seat cannot run tests): the test server runs the full suite.
-CR10 (an owner ruling STRICT AUDITS, test contract, L110): every audit is given the official registered set of the round,
+Written without a test run (the fix seat cannot run tests): the test suite runs the full suite.
+(STRICT AUDITS, test contract, L110): every audit is given the official registered set of the round,
 the set its count used: _registered(week), the hotkeys the chain registers.
 """
 
@@ -44,7 +44,7 @@ def _ballot(tally, hotkey):
 
 
 def _stamped(result):
-    """CR3-FIX (2) (an owner ruling): these results are counted from hand-built lists that stand for MARKED
+    """: these results are counted from hand-built lists that stand for MARKED
     ballots read from the chain. Publishing needs the marked format stamp, which in production only
     the chain path gives (tally.count_commit_reveal_from_chain, council.count_election_from_chain);
     a list count is stamped sealed_vote.LIST_BALLOT_FORMAT and is never published, so the test
@@ -63,7 +63,7 @@ class _Job:
 # ------------------------------------------------------------ ballots (A, D, G6-1) ----
 
 
-def test_f6_a1_the_ballot_root_cannot_be_rebuilt_from_public_data_and_guessed_lines():
+def test_the_ballot_root_cannot_be_rebuilt_from_public_data_and_guessed_lines():
     from test_governance_tally import Week, _cr_commits, _registered
 
     week = Week()
@@ -83,7 +83,7 @@ def test_f6_a1_the_ballot_root_cannot_be_rebuilt_from_public_data_and_guessed_li
     assert replace(tally, ballots=stripped).ballots_root() != published
 
 
-def test_f6_a1_a_void_ballot_record_keeps_the_clerks_nonce():
+def test_a_void_ballot_record_keeps_the_clerks_nonce():
     from test_governance_tally import Week, _cr_commits, _registered
 
     week = Week()
@@ -101,7 +101,7 @@ def test_f6_a1_a_void_ballot_record_keeps_the_clerks_nonce():
         SV.leaf_nonce(b"short", week.record.sha256, voter)
 
 
-def test_f6_a2_a_voter_gets_a_proof_and_an_auditor_can_recount():
+def test_a_voter_gets_a_proof_and_an_auditor_can_recount():
     from test_governance_tally import Week, _cr_commits, _registered
 
     week = Week()
@@ -126,7 +126,7 @@ def test_f6_a2_a_voter_gets_a_proof_and_an_auditor_can_recount():
     wrong = replace(tally, results=tuple(replace(result, yes=result.yes + 1) for result in tally.results))
     with pytest.raises(SV.SealedVoteError, match="counting the record again"):
         audit_commit_reveal(week.record, commits, wrong, registered_at_round=_registered(week))
-    # CR7: the record now carries the count's registered set, so a dropped ballot is refused one check earlier
+    # the record now carries the count's registered set, so a dropped ballot is refused one check earlier
     # ("the registered set ... names a voter with no ballot record"); either refusal is the same contract.
     with pytest.raises(SV.SealedVoteError,
                        match="missing from the record|registered set in the record names a voter with no ballot record"):
@@ -136,7 +136,7 @@ def test_f6_a2_a_voter_gets_a_proof_and_an_auditor_can_recount():
         audit_commit_reveal(week.record, commits, week.tally(), registered_at_round=_registered(week))
 
 
-def test_f6_a3_a_timelock_tally_is_never_published_as_aggregate_only():
+def test_a_timelock_tally_is_never_published_as_aggregate_only():
     from test_governance_tally import Week, _cr_commits, _registered
 
     week = Week()
@@ -148,13 +148,13 @@ def test_f6_a3_a_timelock_tally_is_never_published_as_aggregate_only():
     commits, reveals = _cr_commits(week, "YN--------")
     counted = count_commit_reveal(week.record, commits, reveals, _registered(week))
     assert counted.ballot_mode == "commit-reveal" and _stamped(counted).public_dict()["aggregate_only"] is True
-    # CR3-FIX (2) (an owner ruling): the list count itself is internal only and is refused for publishing.
+    # the list count itself is internal only and is refused for publishing.
     assert counted.ballot_format == SV.LIST_BALLOT_FORMAT
     with pytest.raises(SV.OldBallotFormatError):
         counted.public_dict()
 
 
-def test_f6_d1_a_junk_reveal_in_a_voters_name_does_not_void_its_ballot():
+def test_a_junk_reveal_in_a_voters_name_does_not_void_its_ballot():
     from test_governance_tally import Week, _cr_commits, _registered
 
     week = Week()
@@ -179,7 +179,7 @@ def test_f6_d1_a_junk_reveal_in_a_voters_name_does_not_void_its_ballot():
         SV.candidate_reveals(["not a reveal"])
 
 
-def test_f6_d2_the_clerk_signs_a_receipt_a_voter_can_show():
+def test_the_clerk_signs_a_receipt_a_voter_can_show():
     clerk, other = throwaway_keypair(), throwaway_keypair()
     head = SV.commitment("scope", "v1", bytes([1]) * 32, "a")
     receipt = SV.make_receipt(clerk, "scope", "v1", head, 160)
@@ -196,7 +196,7 @@ def test_f6_d2_the_clerk_signs_a_receipt_a_voter_can_show():
         SV.receipt_message("scope", "v1", "not-a-hash", 160)
 
 
-def test_f6_d5_a_received_block_is_a_whole_number():
+def test_a_received_block_is_a_whole_number():
     for bad in (True, -1, "160", 1.5):
         with pytest.raises(SV.SealedVoteError):
             SV.Reveal("v1", bytes([1]) * 32, "a", received_block=bad)
@@ -222,14 +222,14 @@ def test_g6_1_registration_deadline_and_window_on_the_commit_reveal_path():
     assert _stamped(counted).public_dict()["void_counts"].get(VOID_OUTSIDE_WINDOW) == 1
 
 
-# ------------------------------------------------------------- Council (E, DS6-e, G6-8) ----
+# ------------------------------------------------------------- Council ----
 
 
 def _contribution(n: int) -> dict:
     return {f"k{i}": 100 for i in range(n)}
 
 
-def test_f6_e1_published_totals_hold_no_weighted_figure():
+def test_published_totals_hold_no_weighted_figure():
     from test_v31_council_election import cand
 
     contribution = _contribution(6)
@@ -243,7 +243,7 @@ def test_f6_e1_published_totals_hold_no_weighted_figure():
     assert result.counts[0].weighted > 0  # kept in the Clerk's private record
 
 
-def test_f6_e3_seats_are_filled_in_the_order_of_the_count():
+def test_seats_are_filled_in_the_order_of_the_count():
     from test_v31_council_election import cand
 
     linked = CE.LinkFacts(contributor=True)
@@ -262,7 +262,7 @@ def test_f6_e3_seats_are_filled_in_the_order_of_the_count():
     assert CE.fill_vacancy(CE.SEAT_OMBUD, result.runners_up, by_id, interim_holder=None, seated_owner_linked=1)["filled_by"] is None
 
 
-def test_f6_e4_a_councillor_from_a_partys_cluster_steps_aside():
+def test_a_councillor_from_a_partys_cluster_steps_aside():
     from test_v31_council_election import SEED, bench
 
     appeal = CE.Appeal("a1", parties=("m1", "k5"))
@@ -329,7 +329,7 @@ def test_g6_8_owner_veto_check_summary_and_signing():
 # --------------------------------------------------------------- copies (B, G6-2) ----
 
 
-def test_f6_b1_published_shingle_hashes_are_keyed_with_the_days_texts():
+def test_published_shingle_hashes_are_keyed_with_the_days_texts():
     from test_v31_codegaps4 import NEAR, WORK, _items
 
     jobs = [_Job("j0", "hka"), _Job("j1", "hkb")]
@@ -347,7 +347,7 @@ def test_f6_b1_published_shingle_hashes_are_keyed_with_the_days_texts():
         CP.shingle_hash("one two three four five", b"short")
 
 
-def test_f6_b5_a_near_finding_must_name_a_first_original():
+def test_a_near_finding_must_name_a_first_original():
     from test_v31_codegaps4 import NEAR, WORK, _items
 
     a, b, c = _items([_Job(f"j{n}", f"hk{n}") for n in range(3)], [WORK, WORK, NEAR])  # b copies a; c is near
@@ -365,10 +365,10 @@ def test_f6_b5_a_near_finding_must_name_a_first_original():
         CP.report_from_public(publics, forged)
 
 
-# ------------------------------------------------------------- pipeline (B, C, DS6-c) ----
+# ------------------------------------------------------------- pipeline ----
 
 
-def test_f6_b2_every_job_credited_today_needs_its_delivery_item():
+def test_every_job_credited_today_needs_its_delivery_item():
     from test_v31_codegaps4 import OTHER, WORK, _items, _world_inputs
 
     inputs, jobs = _world_inputs()
@@ -379,7 +379,7 @@ def test_f6_b2_every_job_credited_today_needs_its_delivery_item():
     assert PL.rebuild(json.loads(json.dumps(result.evidence))).evidence_sha256 == result.evidence_sha256
 
 
-def test_f6_b2_the_command_counts_the_jobs_due_today(tmp_path):
+def test_the_command_counts_the_jobs_due_today(tmp_path):
     from test_eco_pipeline_record_networks import busy_world, inputs_for
 
     from roa.economy import __main__ as CLI
@@ -391,7 +391,7 @@ def test_f6_b2_the_command_counts_the_jobs_due_today(tmp_path):
     assert CLI._jobs_due_today(tmp_path, inputs.params, "2030-01-01") == 0
 
 
-def test_f6_b4_a_near_finding_must_be_signed_by_the_clerk_in_the_network_file():
+def test_a_near_finding_must_be_signed_by_the_clerk_in_the_network_file():
     from test_eco_pipeline_record_networks import config
     from test_v31_codegaps4 import NEAR, OTHER, WORK, _items, _sign, _world_inputs
 
@@ -419,7 +419,7 @@ def test_f6_b4_a_near_finding_must_be_signed_by_the_clerk_in_the_network_file():
         NW.parse_config(config(clerk_ss58=clerk.ss58_address, validator_hotkey=clerk.ss58_address))
 
 
-def test_f6_c3_every_ended_month_is_claimed_and_one_start_day_holds():
+def test_every_ended_month_is_claimed_and_one_start_day_holds():
     from test_v31_codegaps4 import _file
 
     first = _file(_day(0), 300)
@@ -448,7 +448,7 @@ def test_ds6_c1_c2_a_chain_names_its_start_day_and_is_checked_from_month_1():
 # ------------------------------------------------------- the commands (B-2, C-2, G6-3) ----
 
 
-def test_f6_c2_the_validator_command_takes_lane_b_facts_from_the_chain(tmp_path):
+def test_the_validator_command_takes_lane_b_facts_from_the_chain(tmp_path):
     from roa.economy import __main__ as CLI
 
     evidence = tmp_path / "evidence"
@@ -474,7 +474,7 @@ def test_f6_c2_the_validator_command_takes_lane_b_facts_from_the_chain(tmp_path)
     assert CLI._lane_b_facts(evidence, inputs, None, S, _day(5)) == {"lane_b_council": {4: "wait"}}
 
 
-def test_f6_c2_verify_checks_a_whole_chain_of_evidence_files(tmp_path):
+def test_verify_checks_a_whole_chain_of_evidence_files(tmp_path):
     from test_eco_pipeline_record_networks import busy_world, inputs_for
 
     from roa.economy.__main__ import EXIT_ERROR, EXIT_OK, main
@@ -496,7 +496,7 @@ def test_f6_c2_verify_checks_a_whole_chain_of_evidence_files(tmp_path):
     assert err.getvalue()
 
 
-# ------------------------------------------------------------ weights (DS6-d, G6-5) ----
+# ------------------------------------------------------------ weights ----
 
 
 def test_ds6_d_chain_commit_reveal_on_while_the_rules_expect_off_is_refused():

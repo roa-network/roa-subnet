@@ -1,10 +1,10 @@
-"""Run-wide spend guard (judges v9 audit V8 review H2; v10 audit V9; v11 audit V10: a HARD cap on billed spend).
+"""Run-wide spend guard (judges v9; v10; v11: a HARD cap on billed spend).
 
 A test run (for example the testnet 615 judge-attack run) may use more than one SpendLedger
 (MAIN and DRAIN) plus metered outside calls made without a ledger (the P0 canary). This guard
 is ONE shared stop over all of them, enforced in code before a paid call leaves.
 
-v11 (audit V10 review H1 / review H1 / review M1 / review INFO-1): the admission rule bounds BILLED spend
+v11 (review INFO-1): the admission rule bounds BILLED spend
 in aggregate, not one reservation:
 
     settled + overbill_pct/100 * SUM(open worst cases) + new call's (overbill_pct/100 * worst)
@@ -22,7 +22,7 @@ in aggregate, not one reservation:
                        Any settle above its reservation latches the abort at once.
 
 What the code guarantees WITHOUT any assumption about how much a provider over-bills (v12, audit
-V11 review H1 / review H1 / review M1 / review INFO-1 / review INFO-1):
+/ / / review INFO-1 / review INFO-1):
     (a) admission: a call leaves only while settled + overbill_pct/100 * SUM(open worst) + its own
         counted share + headroom <= hard (and the abort latch is not set);
     (b) settle: the settle that records a charge above its reservation, or that takes billed (or
@@ -34,9 +34,9 @@ So billed <= hard holds whenever the in-flight over-bills above overbill_pct of 
 to <= headroom (USD 2 on the 615 run); beyond that the code stops every further send at once but
 cannot un-bill a charge that already happened. RESIDUAL (documented, accepted by the owner): the outer
 stop for that case is provider-side: every ROA judge key is capped at USD 10/day by the owner on the
-provider account (FIX-JUDGES-V12, open items).
+provider account (FIX-JUDGES-, open items).
 
-v13 (audit V12 review H1 / review H1 / review H1 / review H1): the HARD aggregate ceiling is stated on the
+v13: the HARD aggregate ceiling is stated on the
 MAXIMUM POSSIBLE BILL of each call, not on a 2x guess:
 
     worst_microusd of every reservation = the call's maximum possible bill = (prompt bytes + framing
@@ -53,7 +53,7 @@ MAXIMUM POSSIBLE BILL of each call, not on a 2x guess:
     reported output above max_out_tokens (bound_broken), latches the abort IN THE SAME transaction.
     No admitted request may START after the latch: start(call_id) is the dispatch gate, called right
     before the HTTP request; it refuses (and releases) a reserved call once the latch is set.
-    (v15 wording, audit V14 review M2: start() and recheck() are checks under the guard lock, not an atomic
+    (v15 wording,: start() and recheck() are checks under the guard lock, not an atomic
     step with the send; see the v15 note on the gates below.)
 
 So, as long as each provider bills no more than its own published price for the tokens it was allowed
@@ -62,7 +62,7 @@ provider billing above its own maximum (price changed after signing, hidden toke
 a billing error): that call is recorded unclipped, the run latches at once and nothing more starts.
 The owner's USD 10/day caps on every ROA judge key are the outer stop for that residual.
 
-v14 (audit V13): the BILLED ceiling. A guard denial (run-hard-cap, run-max-bill, unbounded-call) latches
+v14: the BILLED ceiling. A guard denial (run-hard-cap, run-max-bill, unbounded-call) latches
 the abort in the same committed transaction: the run is STOPPED, every later send is refused (cheaper
 seats included) and the runner ends STOP (exit 3). A settle that takes billed above hard, or any bill above
 the call's own published maximum (its reservation), latches at once. With every provider billing within its
@@ -71,7 +71,7 @@ billing ABOVE its own published maximum is recorded unclipped (billed - hard <= 
 its maximum); the outer stop is the owner's USD 10/day cap on each ROA judge key. recheck(call_id) re-reads
 the latch as the last re-check before the HTTP send (adapters call it through JudgeCall.gate).
 
-v15 note on the gates (audit V14 review M2; INFO for the other seats): what start() and recheck() are and are
+v15 note on the gates (INFO for the other seats): what start() and recheck() are and are
 not. Both read the persisted latch under the guard lock and give the lock back BEFORE the HTTP library
 builds and writes the request. recheck() is therefore the LAST RE-CHECK before the send, not an atomic step
 with it: a latch that another thread commits after the re-check returned and before the bytes leave does
@@ -79,17 +79,17 @@ not stop that one request. Nothing is lost in the money bound: that request was 
 its maximum bill, and the ceiling arithmetic above already includes every admitted call. The serial 615
 run has no second sender. Socket-level atomicity is not claimed anywhere in this package.
 
-v13 (audit V12 review H2 / review H2 / review M2 / review H2): ONE run id = ONE guard file. A new guard file
+v13: ONE run id = ONE guard file. A new guard file
 gets a random guard_uid; with a run_id it also writes a registry file (v14: in ONE host-wide folder,
 roa-run-<sha(run_id)>.id, created exclusively). A FRESH guard file (or one at another path) naming a
 run id already registered is refused; ledgers are bound to (run id, guard_uid), so a replacement guard
 can never take over a run's ledgers and P0 spend + the latch survive in the one guard file.
 
-v15 (audit V14 review M1 / review M1 / review M1 / review L1 / review L3): the registry folder is ONE FIXED
+v15: the registry folder is ONE FIXED
 path of the host (RUN_REGISTRY_DIR = /var/lib/roa/run-registry). No environment variable and no HOME decide
 it. The folder must be a plain folder (no link on the way), owned by the account that runs the guard, mode
 exactly 0700; anything else is refused. A new entry counts only after the folder itself was synced to disk
-(a failed folder sync refuses the run). Entries of older versions (v13: .roa-run-<sha>.id beside the guard
+(a failed folder sync refuses the run). Entries of older versions (v13.roa-run-<sha>.id beside the guard
 file; v14: <account home>/.roa/run-registry) are read, never written: an old entry of THIS guard file (same
 path, same guard_uid) is carried over into the fixed folder, any other old entry for the run id is refused.
 A v14 registry that lived somewhere else ($ROA_RUN_REGISTRY_DIR, another HOME) cannot be found: the runbook
@@ -98,9 +98,9 @@ requires fresh run ids on the first v15 run.
 Persistence (state_path): ONE SQLite file is the write-ahead record of the run. The spend ledgers
 settle the guard FIRST (inside their own open transaction) and commit their row second, so a crash
 between the two leaves the actual charge and any abort latch in the guard; at attach the guard
-re-applies its settled amounts to ledger rows left open (v11, audit V10 review H2 / review H2). A
+re-applies its settled amounts to ledger rows left open (v11). A
 single-writer lease (an exclusive lock on <state_path>.lock, held until close) refuses a second
-process or a second guard object on the same run (v11, review L3: no concurrent crash recovery).
+process or a second guard object on the same run (v11,: no concurrent crash recovery).
 Calls left open by a crash are counted at overbill_pct of their worst case (assume billed). Limits:
 a restart may tighten them and the tighter values are persisted; it may never loosen them.
 It holds no key and no text; it only counts micro-dollars.
@@ -133,7 +133,7 @@ HARD_615_MICROUSD = 10 * MICRO
 ABORT_615_MICROUSD = 8 * MICRO
 #: v11: the 615 run counts each open reservation at >= 2x its worst case.
 MIN_OVERBILL_PCT_615 = 200
-#: v15 (audit V14 D1): the ONE run-id registry folder of this host (one run id = one guard file, in ANY
+#: v15 (D1): the ONE run-id registry folder of this host (one run id = one guard file, in ANY
 #: directory, from ANY shell). A fixed path: no environment variable and no HOME decide it.
 RUN_REGISTRY_DIR = "/var/lib/roa/run-registry"
 
@@ -259,7 +259,7 @@ class RunGuard:
                 self._db.execute("PRAGMA synchronous = FULL")
             self._db.executescript(_SCHEMA)
             self._caps_total = 0
-            self._ledgers: list[Any] = []  # v12 (review F-2): strong references, never id() of a dead object
+            self._ledgers: list[Any] = []  # strong references, never id() of a dead object
             with self._tx():
                 self._load_limits()
                 self.run_key = self._bind_run(run_id)
@@ -268,7 +268,7 @@ class RunGuard:
                 # (overbill_pct of its worst case: "assume billed"); the persisted latch is kept as is
                 opened = self._db.execute("SELECT COUNT(*) FROM calls WHERE state = 'open'").fetchone()[0]
                 if opened:
-                    # v12 (audit V11 review M1): remembered, so attach() books these ledger rows at their
+                    # v12: remembered, so attach() books these ledger rows at their
                     # worst case (close_stale) instead of treating the 2x crash count as a provider charge
                     self._db.execute("INSERT OR IGNORE INTO recovered (call_id) SELECT call_id FROM calls WHERE state = 'open'")
                     self._db.execute(
@@ -294,7 +294,7 @@ class RunGuard:
 
     @staticmethod
     def _sync_folder(folder: str) -> None:
-        """v15 (audit V14 review M1 / review M1): the folder entry must reach the disk; a failed sync is a refusal,
+        """v15: the folder entry must reach the disk; a failed sync is a refusal,
         never a silent pass (v14 swallowed the error)."""
         try:
             dfd = os.open(folder, os.O_RDONLY)
@@ -307,7 +307,7 @@ class RunGuard:
 
     @classmethod
     def registry_dir(cls) -> str:
-        """v15 (audit V14 review M1 / review M1 / review M1 / review L1 / review L3): ONE run-id registry for the
+        """v15: ONE run-id registry for the
         whole host at ONE FIXED path (REGISTRY_DIR), independent of the guard file's directory, of HOME and
         of every environment variable. Made 0700 when missing. It must be a plain folder with no link on the
         way, owned by the account that runs the guard, mode exactly 0700: anything else is refused."""
@@ -411,7 +411,7 @@ class RunGuard:
                 raise RunStateInUse("this run id is already owned by another guard file (one run id = one guard file; refused)")
 
     def _register(self, run_id: str) -> None:
-        """v13 (audit V12 review H2 / review H2): one run id = one guard file. The registry file names the
+        """v13: one run id = one guard file. The registry file names the
         guard_uid and path that own the run id; a fresh or other guard file is refused. v15: the file lives
         in the one fixed folder; an older version's entry must be this very guard file (then it is carried
         over), else the run id is refused; the folder is synced at EVERY start and the sync must succeed."""
@@ -451,7 +451,7 @@ class RunGuard:
                                  (_now(), f"{len(carried)} entry(ies) of an older version named this guard file"))
 
     def bind_pin(self, name: str, value: str) -> None:
-        """v13 (audit V12 review M4 / review M4): a reviewed setting (schedule/models/phases sha, caps, key
+        """v13: a reviewed setting (schedule/models/phases sha, caps, key
         folder) is bound to the run at first use; a resume with another value is refused."""
         if not isinstance(name, str) or not name or not isinstance(value, str):
             raise ValueError("a pin is a name and a text value")
@@ -468,7 +468,7 @@ class RunGuard:
             return None if row is None else str(row[0])
 
     def _bind_run(self, run_id: str | None) -> str:
-        """v12 (audit V11 review M1 / review M1 / review L3): the state file belongs to ONE run. A restart
+        """v12: the state file belongs to ONE run. A restart
         must name the same run id (resume bound to the same run); the run key also binds the ledgers."""
         row = self._db.execute("SELECT v FROM run WHERE k = 'run_id'").fetchone()
         if row is None:
@@ -517,7 +517,7 @@ class RunGuard:
         parts = [int(x) for x in str(row[0]).split("/")]
         old_hard, old_abort, old_head = parts[:3]
         old_over = parts[3] if len(parts) > 3 else 100
-        # v11 (audit V10 review M2 / review H2): compared with the LAST persisted (tightest) limits
+        # v11: compared with the LAST persisted (tightest) limits
         if (self.hard_microusd > old_hard or self.abort_microusd > old_abort or self.headroom_microusd < old_head
                 or self.overbill_pct < old_over):
             raise ValueError("a restarted run may not raise its hard/abort line or lower its headroom/over-bill margin")
@@ -574,7 +574,7 @@ class RunGuard:
         lease = None
         if on_disk and self.state_path:
             real = os.path.realpath(path)
-            # v12 (audit V11 review M1 / review M1): the single-writer lease covers the ledgers too, and
+            # v12: the single-writer lease covers the ledgers too, and
             # each ledger file is bound to this run (label <-> path, and the run key in the ledger)
             lease = self._take_lease(real)
             try:
@@ -599,12 +599,12 @@ class RunGuard:
             for call_id in ledger.open_call_ids():
                 state = known.get(call_id)
                 if call_id in recovered:
-                    continue  # v12 (review M1): a crash-recovered in-flight row: close_stale books its worst case
+                    continue  # v12: a crash-recovered in-flight row: close_stale books its worst case
                 if state is not None and state[0] == "settled":
                     recover(call_id, state[1])
                 elif state is not None and state[0] == "released":
                     ledger.release(call_id, "released in the run guard before a crash")
-        ledger.close_stale(0)  # v10 (review H2.4 / review L3): pre-attach open rows = settled at worst
+        ledger.close_stale(0)  # v10 (.4): pre-attach open rows = settled at worst
         try:
             with self._tx():
                 if self._db.execute("SELECT 1 FROM ledgers WHERE label = ?", (name,)).fetchone() is None:
@@ -677,7 +677,7 @@ class RunGuard:
             if reason is not None:
                 raise RunAborted("run-aborted", reason)
             if self._db.execute("SELECT 1 FROM calls WHERE call_id = ?", (call_id,)).fetchone() is not None:
-                raise ValueError("duplicate call_id: refused")  # v10 (review L1); v11 (review INFO): before the cap check
+                raise ValueError("duplicate call_id: refused")  # v10; v11 (review INFO): before the cap check
             committed = self._committed_db()
             share = self._counted(worst_microusd)
             open_max = int(self._db.execute("SELECT COALESCE(SUM(worst_microusd), 0) FROM calls WHERE state = 'open'").fetchone()[0])
@@ -692,7 +692,7 @@ class RunGuard:
                 # bill + this call's maximum bill <= hard (the counted share above is >= this)
                 denied = ("run-max-bill", f"{max_bill} > {self.hard_microusd} (billed + open maximum bills + this call)")
             if denied is not None:
-                # v14 (audit V13 review M2 / review M2 / review M3, owner rule): a guard denial is a run STOP, never a
+                # v14 (owner rule): a guard denial is a run STOP, never a
                 # vacancy: the abort latch is set and COMMITTED with this transaction, so every later send is
                 # refused too, cheaper seats included (RunAborted 'run-aborted'); the runner ends STOP, exit 3.
                 self._set_abort(f"guard denial ({denied[0]}): {denied[1]}")
@@ -704,7 +704,7 @@ class RunGuard:
             raise RunAborted(denied[0], denied[1])
 
     def start(self, call_id: str) -> None:
-        """v13 (audit V12 review M2 / review M2): the dispatch gate, called right before the request leaves.
+        """v13: the dispatch gate, called right before the request leaves.
         Once the abort latch is set, no admitted request may start: it is released (costs nothing) and
         RunAborted is raised. Only an open reservation can start, and only once."""
         reason = None
@@ -726,12 +726,12 @@ class RunGuard:
             raise RunAborted("run-aborted", reason)
 
     def recheck(self, call_id: str) -> None:
-        """v14 (audit V13 review M1 / review M1 / review L1 / review): the LAST RE-CHECK before the request bytes
+        """v14: the LAST RE-CHECK before the request bytes
         leave (called by the HTTP adapter right before the send, after start()). Under the guard lock it
         re-reads the persisted latch; once set, the started-but-unsent call is refused (RunAborted) and the
         caller releases it (nothing left this machine).
 
-        v15 wording (audit V14 review M2): a re-check, not an atomic step with the send. The lock is given back
+        v15 wording: a re-check, not an atomic step with the send. The lock is given back
         before the HTTP library writes the request, so a latch set after this method returns cannot stop or
         un-send that one request; it is already admitted and counted at its maximum bill in the ceiling."""
         with self._tx():
@@ -745,7 +745,7 @@ class RunGuard:
             raise RunAborted("run-aborted", reason)
 
     def settle(self, call_id: str, booked_microusd: int, *, assumed: bool = False, bound_broken: bool = False) -> None:
-        """Record one call's charge. assumed=True (v12, audit V11 review L1 / review INFO-1: an unknown outcome)
+        """Record one call's charge. assumed=True (v12, / review INFO-1: an unknown outcome)
         books the call at its COUNTED share (overbill_pct of its worst case, like crash recovery) and is
         not itself an over-bill. Any charge above the reservation, or billed/committed spend above the hard
         line, latches the abort in this same transaction (before any further send can be admitted)."""
@@ -785,7 +785,7 @@ class RunGuard:
 
     def metered(self, ask: Callable[[str, str], Any], worst_microusd: int, *, floor_microusd: int = 1,
                 cost_of: Callable[[Any], int | None] | None = None) -> Callable[[str, str], Any]:
-        """Wrap an outside call made without a ledger. v11 (audit V10 review H1 / review L2 / review L1):
+        """Wrap an outside call made without a ledger. v11:
         a zero or below-floor worst case is refused; the call is booked at its ACTUAL cost when
         cost_of(result) reports one (above the reservation = abort), else at the worst case."""
         _whole("worst_microusd", worst_microusd)

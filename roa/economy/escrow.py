@@ -121,7 +121,7 @@ class EscrowError(RoaError):
 
 
 class CommitUncertain(RoaError):
-    """DEFS r15 (M1): a bound ledger could NOT prove whether its last entry is on disk. The file was renamed over the
+    """: a bound ledger could NOT prove whether its last entry is on disk. The file was renamed over the
     old book (the new book, with the entry, was visible on disk) and the flush of the directory then failed; the
     old book was written back, best effort, and that write may have failed too. So the disk may hold the entry or
     not, and after a power loss either book may come back.
@@ -150,7 +150,7 @@ class CommitUncertain(RoaError):
 
 
 class _AfterRename(OSError):
-    """DEFS r15 (M1): a ledger write failed AFTER its rename (the directory flush): the file holds the new book."""
+    """: a ledger write failed AFTER its rename (the directory flush): the file holds the new book."""
 
 
 def _need(condition: bool, message: str) -> None:
@@ -159,12 +159,12 @@ def _need(condition: bool, message: str) -> None:
 
 
 def path_alias_problem(path: str | os.PathLike[str]) -> str | None:
-    """DEFS r18: None, or why a book (the escrow ledger, the Desk file) may not be bound or written at `path`. A book
+    """None, or why a book (the escrow ledger, the Desk file) may not be bound or written at `path`. A book
     is written beside itself and renamed (<file>.tmp, then the file), so the name it is given must BE the file:
 
     * the path, made absolute, is its own real path: no link at the file itself and none in a folder above it. A
       link at the file compares equal to its target when resolved, but the rename replaces the LINK, not the file
-      it points to: from then on the name and the book it stood for are two things (r17 compared resolved paths,
+      it points to: from then on the name and the book it stood for are two things (compared resolved paths,
       then stored and wrote the spelling it was given);
     * the write path beside it (<file>.tmp) is not a link: the new book would be written THROUGH it to another
       file, and the rename would then put that link in the book's place.
@@ -176,7 +176,7 @@ def path_alias_problem(path: str | os.PathLike[str]) -> str | None:
     if os.path.realpath(absolute) != absolute:
         return ("the path is a link, or passes through one (an alias): a book is bound and written at its real "
                 "path only")
-    # DEFS r18d (review V18C L4): the write path is examined with lstat itself. r18 used os.path.islink, which answers
+    # the write path is examined with lstat itself. used os.path.islink, which answers
     # False for EVERY lookup failure (no permission, a folder that is a file, an I/O error): a write path that could
     # not be examined passed as "not a link". Now only "there is nothing there" passes; any other failure of the
     # lookup refuses the path before anything is written (fail closed)
@@ -193,9 +193,9 @@ def path_alias_problem(path: str | os.PathLike[str]) -> str | None:
 
 
 def path_spelling_problem(path: str | os.PathLike[str]) -> str | None:
-    """DEFS r18b (review V18 M2): None, or why the SPELLING of a book's path is refused. A path with a ".." step has two
+    """: None, or why the SPELLING of a book's path is refused. A path with a ".." step has two
     readings: the lexical one (os.path.abspath drops the step and the folder before it) and the one the system
-    walks (it enters that folder first; when the folder is a link, ".." leaves from the link's target). r18
+    walks (it enters that folder first; when the folder is a link, ".." leaves from the link's target).
     checked and bound the first and read the second: a durable load could read one file and bind another. A
     book's path is spelled without "..". Reads nothing."""
     parts = Path(os.fspath(path)).parts
@@ -205,9 +205,9 @@ def path_spelling_problem(path: str | os.PathLike[str]) -> str | None:
 
 
 def clear_write_path(temporary: str | os.PathLike[str]) -> None:
-    """DEFS r18b (review V18 M2): make the write path of a book (<file>.tmp) free before it is written. Whatever name is
+    """: make the write path of a book (<file>.tmp) free before it is written. Whatever name is
     left there (the rest of a failed write, or a second NAME of the book itself: a hard link) is removed, never
-    opened: r18 opened it for writing, which emptied the file behind the name, and when that file was the book
+    opened: opened it for writing, which emptied the file behind the name, and when that file was the book
     the book was gone before the rename. The caller then creates the write path anew and exclusively (open mode
     "x"). Removing a name does not touch the file other names still point to. Raises OSError when the name cannot
     be removed (a folder, no permission): the write is refused before anything is opened."""
@@ -367,16 +367,16 @@ class EscrowLedger:
         self._job_closed: set[str] = set()
         self._seen_chain_refs: set[str] = set()
         self._lock = threading.RLock()
-        # DEFS r14 (M ledger durability): the durable path of this ledger (None = kept in memory only; the caller
+        # (M ledger durability): the durable path of this ledger (None = kept in memory only; the caller
         # saves it). Once a path is bound (persist_to, or load(..., durable=True)) EVERY entry is written to that
         # file and flushed (file and directory) BEFORE the call that made it returns.
         self._path: Path | None = None
-        # DEFS r15 (M1): set once a bound write could not prove its commit (CommitUncertain). From then on this
+        # set once a bound write could not prove its commit (CommitUncertain). From then on this
         # object refuses every entry: only a fresh load from the file clears it
         self._uncertain: dict[str, Any] | None = None
-        # DEFS r17 / r18: the ONE gate of this ledger (None = no marketplace has taken this book). It is asked before
+        # /: the ONE gate of this ledger (None = no marketplace has taken this book). It is asked before
         # every entry and before a bind or a save (bind_gate). A STRONG reference: the gate lives as long as the
-        # ledger does. (r17 kept a list of weak references and asked the newest one alive: the gate went away
+        # ledger does. (kept a list of weak references and asked the newest one alive: the gate went away
         # with the last outside reference to its marketplace, and a newer marketplace took its place unasked)
         self._gate: Callable[[str, Path | None], str | None] | None = None
 
@@ -403,7 +403,7 @@ class EscrowLedger:
 
     @property
     def durable(self) -> bool:
-        """DEFS r14: True when this ledger is bound to a file: every entry is on disk (file and directory flushed)
+        """True when this ledger is bound to a file: every entry is on disk (file and directory flushed)
         before the call that made it returns. False: the ledger lives in memory and its caller saves it."""
         return self._path is not None
 
@@ -413,20 +413,20 @@ class EscrowLedger:
 
     @property
     def commit_uncertain(self) -> dict[str, Any] | None:
-        """DEFS r15 (M1): None, or the entry whose commit this ledger could not prove (kind, job_id, entry_hash,
+        """: None, or the entry whose commit this ledger could not prove (kind, job_id, entry_hash,
         seq, head_before, restored, error). While it is set the ledger is fenced: every entry is refused with
         CommitUncertain. It is cleared only by loading the ledger again from its file."""
         return None if self._uncertain is None else dict(self._uncertain)
 
     @property
     def gate(self) -> Callable[[str, Path | None], str | None] | None:
-        """DEFS r18: the gate bound to this ledger (bind_gate), or None. Whoever takes the binding over reads it
+        """the gate bound to this ledger (bind_gate), or None. Whoever takes the binding over reads it
         here and names it (bind_gate(new, replaces=...))."""
         return self._gate
 
     @property
     def book_lock(self) -> Any:
-        """DEFS r18b (review V18 M1): the ledger's own re-entrant lock, the ONE lock of the two books. Every entry and the
+        """: the ledger's own re-entrant lock, the ONE lock of the two books. Every entry and the
         gate's compare-and-swap run under it already; a marketplace also holds it for each whole Desk write and for
         the whole handover (swap, then the check that the Desk file is still the one it read). So a Desk write
         of the old marketplace is either finished before the swap (and then seen by that check) or starts after
@@ -435,14 +435,14 @@ class EscrowLedger:
 
     def bind_gate(self, gate: Callable[[str, Path | None], str | None], *,
                   replaces: Callable[[str, Path | None], str | None] | None = None) -> None:
-        """DEFS r17: a marketplace built on this ledger registers its gate here. gate(kind, target) returns None, or
+        """a marketplace built on this ledger registers its gate here. gate(kind, target) returns None, or
         the reason why the ledger must not write now. It is asked BEFORE every entry (target None; kind = the entry
         kind) and before a bind or a save (kind "bind" / "save", target = the path that would be written). A
         reason refuses the call with EscrowError: nothing is written, nothing moved. The marketplace uses it so
         that no money of a job moves while its own book (the Desk file) has a write that is not flushed yet, and
         so that no ledger write is made while the two books share a path.
 
-        DEFS r18: ONE binding, held strongly, changed only by an explicit handover.
+        ONE binding, held strongly, changed only by an explicit handover.
         * A ledger has at most one gate. It is a strong reference, a bound method and a plain function alike: the
           gate does not go away when nobody else holds the marketplace (no garbage collection can open the
           ledger). There is no call that takes a gate off again: once a marketplace has taken this book, the
@@ -468,12 +468,12 @@ class EscrowLedger:
             self._gate = gate
 
     def _gate_refusal(self, kind: str, target: Path | None = None) -> str | None:
-        """DEFS r17 / r18: None, or why the ledger's gate refuses this write (see bind_gate)."""
+        """/: None, or why the ledger's gate refuses this write (see bind_gate)."""
         gate = self._gate
         return None if gate is None else gate(kind, target)
 
     def _fenced(self, what: str) -> None:
-        """DEFS r15 (M1) / r17: raise CommitUncertain when this ledger is fenced (the commit of its last entry could
+        """/: raise CommitUncertain when this ledger is fenced (the commit of its last entry could
         not be proved). `what` names the step that is refused."""
         held = self._uncertain
         if held is None:
@@ -486,24 +486,24 @@ class EscrowLedger:
             head_before=held["head_before"], restored=held["restored"])
 
     def persist_to(self, path: str | os.PathLike[str]) -> None:
-        """DEFS r14: bind this ledger to a file and write it there now, durably. From here on every entry (lock,
+        """bind this ledger to a file and write it there now, durably. From here on every entry (lock,
         settle, refund, ...) is on disk before its call returns; an entry that cannot be written is taken back
         and its call raises EscrowError (nothing moved). A failed first write leaves the ledger unbound.
-        DEFS r17: the bind goes through the fence and the gate, as every entry does. A FENCED ledger is not bound
+        the bind goes through the fence and the gate, as every entry does. A FENCED ledger is not bound
         or written anywhere (CommitUncertain): its memory may be one entry behind its file, and writing it out
         would put the older book over the newer one. A bound ledger is not bound again to ANOTHER path (the paths
         of a running book do not change; a ledger that is to live elsewhere is loaded from that file). A path
         that is, or whose write path is, the existing file of a marketplace's other book is refused by that
         marketplace's gate before anything is written.
-        DEFS r18: the ledger is bound at its REAL path only (path_alias_problem): a path that is a link, or passes
+        the ledger is bound at its REAL path only (path_alias_problem): a path that is a link, or passes
         through one, or whose write path (.tmp) is a link, is refused, and the binding that is stored is that real
-        absolute path (r17 compared resolved paths and then stored and wrote the spelling it was given: a link
+        absolute path (compared resolved paths and then stored and wrote the spelling it was given: a link
         at the file passed the compare, and the first write replaced the link, not the book). Every later write
         checks the bound path again (_write). The gate also refuses a path RESERVED by the marketplace's other
         book while that book's file does not exist yet."""
         with self._lock:
             self._fenced("bind (persist_to)")
-            # DEFS r18b (review V18 M2): one reading of the path only (no ".." step), as for a durable load
+            # one reading of the path only (no ".." step), as for a durable load
             spelling = path_spelling_problem(path)
             _need(spelling is None, f"the ledger is not bound to this path: {spelling}")
             alias = path_alias_problem(path)
@@ -520,7 +520,7 @@ class EscrowLedger:
             self._path = target
 
     def adopt_file(self, path: str | os.PathLike[str]) -> bool:
-        """FIX-Y5 (an owner ruling Q3 one writer; judges v15 decision 15 'a plain start changes no file'): bind this
+        """(one writer; decision 15 'a plain start changes no file'): bind this
         ledger to the file that ALREADY holds its book, WITHOUT writing it. True = bound. False = the file does not hold
         exactly the bytes persist_to would write for this book now: nothing is bound and nothing is written (the caller
         decides; Marketplace._start_from_files then binds with persist_to, as before). Every rule of persist_to applies
@@ -575,19 +575,19 @@ class EscrowLedger:
             return True
 
     def open_jobs(self) -> list[str]:
-        """DEFS r14: the job ids whose lock is still open (locked once, not closed, still holding units), sorted.
+        """the job ids whose lock is still open (locked once, not closed, still holding units), sorted.
         Read only. Used at a marketplace start to find a lock that no recovery record covers."""
         with self._lock:
             return sorted(job_id for job_id in self._job_payer
                           if job_id not in self._job_closed and self.holdings(job_account(job_id)))
 
     def job_payer(self, job_id: str) -> str | None:
-        """DEFS r14: the account that funded a job's lock (a party account or the Treasury's seed budget), or None."""
+        """the account that funded a job's lock (a party account or the Treasury's seed budget), or None."""
         held = self._job_payer.get(job_id)
         return None if held is None else held[0]
 
     def has_job(self, job_id: str) -> bool:
-        """DEFS fix12 (M1): True when this ledger has ever held a lock for the job id (open or closed). Read only."""
+        """: True when this ledger has ever held a lock for the job id (open or closed). Read only."""
         return job_id in self._job_payer
 
     def job_locked(self, job_id: str) -> tuple[str, int] | None:
@@ -613,12 +613,12 @@ class EscrowLedger:
         admit: Any = None,
         when: str | None = None,
     ) -> Entry:
-        # v15r5h (an owner ruling): `when` = the entry's time when the caller has ALREADY read the clock for this
+        # `when` = the entry's time when the caller has ALREADY read the clock for this
         # very entry (_movement_time: one reading, inside the lock, checked by the caller's gate). None = read it here.
         # MERGE: DEFS `admit` and judges `when` are both kept; admit is asked with that same single time (below).
-        # DEFS r15 (M1): fenced. Memory and the file may disagree by one entry: nothing more is entered
+        # fenced. Memory and the file may disagree by one entry: nothing more is entered
         self._fenced(f"entry ({kind})")
-        # DEFS r17: the gate of the marketplace on this ledger (bind_gate). A reason refuses the entry before
+        # the gate of the marketplace on this ledger (bind_gate). A reason refuses the entry before
         # anything is checked or written: a definite refusal, nothing moved
         refusal = self._gate_refusal(kind)
         if refusal is not None:
@@ -656,12 +656,12 @@ class EscrowLedger:
                 _need(quote.asset == price_asset, "the quote is for another asset")
                 usd = quote.value_usd_micro(price_units)
                 quotes.append(quote.to_dict())
-        # DEFS r18f (review V18E F3; an owner ruling): ONE reading of the clock for this entry, made here, inside the
+        # ONE reading of the clock for this entry, made here, inside the
         # ledger's lock (every caller of _post holds it) and before any balance or file is changed. `admit`, when
         # given, is asked with exactly that time: it raises to refuse the entry (nothing is written, nothing
         # moved). The time it was asked with is the time written on the entry, so a check of "how old is the
         # decision at the close" and the close itself can never read two different times
-        # MERGE: when the caller's gate already read the clock (judges v15r5h), that reading IS the stamp, so the
+        # MERGE: when the caller's gate already read the clock (judges), that reading IS the stamp, so the
         # gate, admit and the entry all see one and the same time
         stamp = self._clock() if when is None else when
         if admit is not None:
@@ -696,11 +696,11 @@ class EscrowLedger:
         self._entries.append(entry)
         self._balances = {key: units for key, units in after.items() if units != 0}
         if self._path is not None:
-            # DEFS r14 (M ledger durability): a bound ledger writes the entry to its file and flushes the file and
+            # (M ledger durability): a bound ledger writes the entry to its file and flushes the file and
             # its directory BEFORE the entry stands. A write that fails takes the entry back (memory is as it
             # was) and refuses the call, so a caller never acts (a Desk write, a published settlement, a
             # dropped recovery record) on a movement that is not on disk
-            # DEFS r15 (M1): two different failures. BEFORE the rename (the file beside, its flush, the rename
+            # two different failures. BEFORE the rename (the file beside, its flush, the rename
             # itself): the ledger file is the old book, untouched: a definite refusal (EscrowError, nothing was
             # written). AFTER the rename (the directory flush): the file held the new book, and no retry can prove
             # what a power loss would bring back: the commit is UNCERTAIN (CommitUncertain) and the ledger is fenced
@@ -737,7 +737,7 @@ class EscrowLedger:
         return entry
 
     def _movement_time(self, gate: Callable[[str], None] | None) -> str | None:
-        """v15r5h (an owner ruling): the time a job's money moves at. Called INSIDE the ledger lock, right before
+        """: the time a job's money moves at. Called INSIDE the ledger lock, right before
         the entry is written. With a gate: the clock is read ONCE, the gate is asked about that very reading (it
         raises to refuse: nothing was written, nothing moved), and the same reading is the entry's time (_post is
         given it and reads no clock again). So what the gate allowed is exactly what the book records, however
@@ -987,7 +987,7 @@ class EscrowLedger:
         tax is taken from the accepted amount; the supplier receives the rest of it.
         Needs a price for the job's asset at this moment: no price, no settlement.
 
-        v15r5h (an owner ruling): gate(time), when given, is asked inside the lock about the ONE clock reading
+        : gate(time), when given, is asked inside the lock about the ONE clock reading
         this entry is written with (_movement_time); it raises to refuse and nothing is written.
         """
         with self._lock:
@@ -1038,7 +1038,7 @@ class EscrowLedger:
                 gross,
                 need_price=True,
                 quote=quote,
-                admit=admit,  # DEFS r18f: asked with the time of this entry, before anything is written (_post)
+                admit=admit,  # asked with the time of this entry, before anything is written (_post)
                 when=when,
             )
             self._job_closed.add(job_id)
@@ -1090,7 +1090,7 @@ class EscrowLedger:
             moves += [Move(party(address), asset, units) for address, units in payouts]
             if refund > 0:
                 moves.append(Move(payer_account, asset, refund))
-            when = self._movement_time(gate)  # v15r5h (an owner ruling): one clock reading, checked, then written
+            when = self._movement_time(gate)  # one clock reading, checked, then written
             entry = self._post(
                 KIND_SETTLE,
                 moves,
@@ -1108,7 +1108,7 @@ class EscrowLedger:
                 paid,
                 need_price=True,
                 quote=quote,
-                admit=admit,  # DEFS r18f: asked with the time of this entry, before anything is written (_post)
+                admit=admit,  # asked with the time of this entry, before anything is written (_post)
                 when=when,
             )
             self._job_closed.add(job_id)
@@ -1134,9 +1134,9 @@ class EscrowLedger:
                gate: Callable[[str], None] | None = None) -> Entry:
         """Give a job's whole lock back to its payer (no delivery, or a lost dispute).
 
-        DEFS r18f: admit(time), when given, is asked inside the ledger's lock with the time this entry will carry,
+        admit(time), when given, is asked inside the ledger's lock with the time this entry will carry,
         before anything is written; it raises to refuse the refund (settle and settle_split take it too).
-        v15r5h (an owner ruling): gate(time), when given: as in settle()."""
+        : gate(time), when given: as in settle()."""
         with self._lock:
             _need(job_id in self._job_payer, "this job has no lock")
             _need(job_id not in self._job_closed, "this job is already closed")
@@ -1159,7 +1159,7 @@ class EscrowLedger:
             return entry
 
     def refund_less_fee(self, job_id: str, fee_units: int, note: str = "") -> Entry:
-        """G11 (an owner ruling): a job cancelled AFTER its bid close still owes the Treasury fee.
+        """G11: a job cancelled AFTER its bid close still owes the Treasury fee.
         The fee goes to the Treasury tax account; the rest of the lock goes back to its payer.
         A refund entry (so a reload closes the job as before), with the fee in its ref."""
         with self._lock:
@@ -1228,7 +1228,7 @@ class EscrowLedger:
             _need(isinstance(category, str) and bool(category.strip()) and len(category) <= 40, "a payment names its category")
             _need(
                 not any(word in category.lower() for word in ("contribution", "contributor", "repay")),
-                "a contributor's logged cost is a contribution: never repaid from any ROA source (#5947 Q2, #5968 item 3);"
+                "a contributor's logged cost is a contribution: never repaid from any ROA source;"
                 " the only repayment is the Validator Operator's, from its fee",
             )
             _need(
@@ -1396,13 +1396,13 @@ class EscrowLedger:
 
     def save(self, path: str | os.PathLike[str]) -> None:
         """Write the ledger to a file in one step (write beside, then rename).
-        DEFS r14: the write is DURABLE: the new file is flushed before the rename and the directory after it.
-        DEFS r17: the save goes through the fence and the gate. A FENCED ledger is not written anywhere
+        the write is DURABLE: the new file is flushed before the rename and the directory after it.
+        the save goes through the fence and the gate. A FENCED ledger is not written anywhere
         (CommitUncertain): its memory may be one entry behind its own file, and a save over that file would put the
         older book over the newer one. A path that is, or whose write path is, the existing file of a
         marketplace's other book is refused by that marketplace's gate (EscrowError) before anything is written.
         A failed write raises OSError, as before.
-        DEFS r18: the target is a REAL path (path_alias_problem), as for a bind: a link, a path through a link or
+        the target is a REAL path (path_alias_problem), as for a bind: a link, a path through a link or
         a write path (.tmp) that is a link is refused (EscrowError) before anything is written; and the gate
         refuses a path reserved by the marketplace's other book also while that book's file does not exist yet.
         A save to any other path is a COPY (an export): it is not a write of the bound ledger file, and it is
@@ -1417,11 +1417,11 @@ class EscrowLedger:
             self._write(target)
 
     def _write(self, target: Path) -> None:
-        """DEFS r14 (M ledger durability): write beside, flush the file (fsync), rename, flush the directory (fsync).
+        """(M ledger durability): write beside, flush the file (fsync), rename, flush the directory (fsync).
         Raises OSError; the caller decides what a failure means.
-        DEFS r15 (M1): a failure AFTER the rename is raised as _AfterRename (an OSError): the file holds the new
+        : a failure AFTER the rename is raised as _AfterRename (an OSError): the file holds the new
         book. Any other OSError came before the rename: the file is as it was.
-        DEFS r18: EVERY write resolves its path again first (path_alias_problem). A bound path that has become a
+        EVERY write resolves its path again first (path_alias_problem). A bound path that has become a
         link since the bind, a link put into a folder above it, or a link at the write path (.tmp) is an OSError
         raised BEFORE anything is opened: for an entry that is a definite refusal (EscrowError, the entry is
         taken back, the file is untouched)."""
@@ -1430,7 +1430,7 @@ class EscrowLedger:
             raise OSError(errno.ELOOP, alias)
         target.parent.mkdir(parents=True, exist_ok=True)
         temporary = target.with_name(target.name + ".tmp")
-        # DEFS r18b (review V18 M2): the write path is made anew and exclusively (clear_write_path, then mode "x"). r18
+        # the write path is made anew and exclusively (clear_write_path, then mode "x").
         # opened whatever was there with "w": a second name of the book itself at <file>.tmp (a hard link) had the
         # book emptied before the rename, and a failure before the rename was then NOT "the file is as it was"
         clear_write_path(temporary)
@@ -1451,17 +1451,17 @@ class EscrowLedger:
     @classmethod
     def load(cls, path: str | os.PathLike[str], oracle: PriceOracle, clock: Callable[[], str],
              *, durable: bool = False) -> "EscrowLedger":
-        """DEFS r14: durable=True binds the loaded ledger to its file (every later entry is on disk before its call
+        """durable=True binds the loaded ledger to its file (every later entry is on disk before its call
         returns). The default keeps the old contract: a ledger in memory that its caller saves.
-        DEFS r17: durable=True also makes the book that was just read a DURABLE head before the ledger is bound to
+        durable=True also makes the book that was just read a DURABLE head before the ledger is bound to
         it: the file and its directory are flushed (fsync). A process that died between a rename and its
         directory flush leaves a file that reads well and that a power loss could still take back; the next
         entry, and every record the marketplace drops on the strength of this book, must not stand on that. A
         flush that fails refuses the load (EscrowError: no bound ledger; the file is untouched).
-        DEFS r18: durable=True binds at the REAL path only, as persist_to does (path_alias_problem): a path that is
+        durable=True binds at the REAL path only, as persist_to does (path_alias_problem): a path that is
         a link or passes through one is refused before the file is read, and the binding is the real absolute
         path. A plain load (durable=False) binds nothing and reads whatever path it is given, as before.
-        DEFS r18b (review V18 M2): durable=True binds EXACTLY the file it read. r18 checked the lexically normalised
+        durable=True binds EXACTLY the file it read. checked the lexically normalised
         path, read the path as it was spelled, and bound the normalised one: with a ".." step after a linked
         folder those were two files. Now: a spelling with ".." is refused; ONE target (the real absolute path) is
         chosen before anything is opened; that target is opened once, without following a link, and the book is

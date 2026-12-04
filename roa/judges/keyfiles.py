@@ -16,7 +16,7 @@ Rules:
     - an error names the file and the line number, never a value;
     - only the names the schedule asks for are taken from a file (its key, its address
       and its model names); anything else in the file is ignored;
-    - v12 (audit V11 review M3 / review M3): in a ROA-keys-only run a key file supplies ONLY the key
+    - v12: in a ROA-keys-only run a key file supplies ONLY the key
       (api_key_env or its alias); route, model ids and service addresses come only from the pinned
       models file (parsed from the verified bytes, never re-read by path);
     - a name already set in the process environment is not overwritten.
@@ -52,7 +52,7 @@ class KeyFileError(ValueError):
     """A key file cannot be used. The message never contains a value."""
 
 
-#: v15 (audit V14 review L2; an owner decision): the only modes a key file may have: read and write, or read
+#: v15: the only modes a key file may have: read and write, or read
 #: only, for its owner; no other bit (v14 looked at the group/other bits only, so 0700 or 04600 passed).
 KEY_FILE_MODES = (0o600, 0o400)
 
@@ -66,7 +66,7 @@ class _KeyFileRefused(Exception):
 
 
 def _open_checked(path: str | os.PathLike[str], root: str | None = None) -> int:
-    """v15 (audit V14 review L2 / review M5): open a key file ONCE and check the OPEN file (fstat on the
+    """v15: open a key file ONCE and check the OPEN file (fstat on the
     descriptor, not a second look-up by name): a regular file, owned by the account that runs the judges,
     mode exactly 0600 or 0400. With root (the real path of the ROA key folder): the file that was opened
     must also be the very file its resolved name inside the folder leads to (same device and inode).
@@ -190,7 +190,7 @@ def parse_models(data: bytes, name: str = "models.json") -> dict[str, str]:
     return out
 
 
-#: v9 (audit V8 review M5): generic provider credential names that must not reach a ROA judge run from
+#: v9: generic provider credential names that must not reach a ROA judge run from
 #: the ambient environment (names only; values are never read here).
 AMBIENT_CREDENTIAL_NAMES = (
     "ANTHROPIC_API_KEY", "OPENAI_API_KEY", "OPENROUTER_API_KEY", "GEMINI_API_KEY", "GOOGLE_API_KEY",
@@ -213,18 +213,18 @@ def roa_keys_only_preflight(schedule: Schedule, environ: Mapping[str, str]) -> l
     if not folder:
         problems.append(f"missing:{KEYS_DIR_ENV}")
     elif not Path(folder).is_dir():
-        problems.append(f"not-a-folder:{KEYS_DIR_ENV}")  # v10 (audit V9 review L2): a missing folder is refused
+        problems.append(f"not-a-folder:{KEYS_DIR_ENV}")  # v10: a missing folder is refused
     else:
         problems.extend(key_file_problems(schedule, folder))
     return problems
 
 
 def key_file_problems(schedule: Schedule, folder: str) -> list[str]:
-    """v14 (audit V13 review L2 / review M5 / review M5 / review L4): every enabled outside family that needs a key
+    """v14: every enabled outside family that needs a key
     names a key_file, and that file is CONFINED to the ROA key folder (its real path, symlinks resolved, is
     inside the folder), is a regular file and is mode 0600 or stricter. Names only, never a value.
 
-    v15 (audit V14 review L2 / review M5 / review L4; an owner decision): EVERY enabled outside family names a key
+    v15: EVERY enabled outside family names a key
     file: auth scheme 'none' is no exemption (v14 skipped such a family). The file is opened and the open
     file is checked (_open_checked): regular, owned by the account that runs the judges, mode exactly 0600
     or 0400, and the very file its name inside the folder leads to. The later read
@@ -267,7 +267,7 @@ def environ_with_key_files(schedule: Schedule, environ: Mapping[str, str], *, ro
     so a key can come ONLY from the ROA key files; an ambient value can never override or stand in."""
     merged = dict(environ)
     if roa_keys_only:
-        # v10 (audit V9 review L2 / review L2, owner rule 4): ambient service addresses and model ids are
+        # v10 (owner rule 4): ambient service addresses and model ids are
         # dropped too, so an ambient *_BASE_URL can never send a ROA key elsewhere; they come only from
         # the models file and the ROA key files.
         for name in credential_names(schedule) | config_names(schedule):

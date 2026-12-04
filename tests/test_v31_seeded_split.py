@@ -1,4 +1,4 @@
-"""v3.1 (BUILD-NOTES item 1): a seeded task pays its drawn suppliers by rank.
+"""v3.1: a seeded task pays its drawn suppliers by rank.
 
 Plan (economy, Lane B): each seeded task goes to 3 suppliers drawn by public randomness;
 credit = r x q x rank share, rank shares 0.6 / 0.3 / 0.1 by panel score, so a task never

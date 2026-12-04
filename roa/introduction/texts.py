@@ -4,8 +4,8 @@ Both texts are part of the rules hash (IntroParams.rules_sha256), so a card sign
 one wording can never be filed under another. A signed card cannot be changed, so the
 wording must be final before any card is signed on a live network.
 
-DISCLOSURE_TEXT: wording given by the Owner in the brief of 2026-11-21 (#9273/#9283) and
-CONFIRMED byte for byte by the Owner in #9309 (2026-11-21). The test
+DISCLOSURE_TEXT: wording given by the Owner in the brief of 2026-11-21 and
+CONFIRMED byte for byte by the Owner in (2026-11-21). The test
 test_disclosure_text_is_pinned locks these exact bytes: any change fails it on purpose.
 """
 

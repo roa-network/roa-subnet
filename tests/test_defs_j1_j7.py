@@ -1,6 +1,6 @@
-"""DEFS round 1 (an owner ruling approved as recommended; an owner ruling b two keys).
+"""DEFS round 1 (approved as recommended; b two keys).
 
-Design: memory/r99/v31/definitions/FINAL-RECOMMENDATIONS.md items 1, 4, 9, 11, 18, 25 and Part 4.
+Design: the design specification items 1, 4, 9, 11, 18, 25 and Part 4.
 Every test names the rule it proves.
 """
 
@@ -24,7 +24,7 @@ TAO = 10**9
 
 
 def _network_file(name="test-615.json", **over):
-    """defs r18h (an owner ruling): a network file of config/networks, loaded, with fields replaced for the test
+    """: a network file of config/networks, loaded, with fields replaced for the test
     world (its subnet, a throwaway Council signer). Every live marketplace is built from one now."""
     from dataclasses import replace
     from pathlib import Path
@@ -34,7 +34,7 @@ def _network_file(name="test-615.json", **over):
 
 
 def _as_network_file(config):
-    """defs r18k (an owner ruling: "funded start loads the network file itself through the trusted loader"):
+    """("funded start loads the network file itself through the trusted loader"):
     the PATH of a network file holding `config` (a path is returned as it is). A test that needs a marketplace which
     may hold funds hands it this path (network_file): the marketplace reads it itself through the trusted loader,
     which checks every field again. A config object handed in (network_config) is an unfunded test path."""
@@ -46,7 +46,7 @@ def _as_network_file(config):
 
     if isinstance(config, (str, os.PathLike)):
         return config
-    # defs r18l (an owner ruling: "tests keep temp files for non-live starts only"; review V18K L): a live
+    # ("tests keep temp files for non-live starts only"; L): a live
     # start refuses this file (it is not in config/networks); the folder is removed when the test process ends
     folder = tempfile.mkdtemp(prefix="roa-network-file-")
     atexit.register(shutil.rmtree, folder, True)
@@ -57,12 +57,12 @@ def _as_network_file(config):
 
 
 def _network_path(name="test-615.json", **over):
-    """defs r18k: _network_file(name, **over) written to a file of its own; returns the path (network_file)."""
+    """_network_file(name, **over) written to a file of its own; returns the path (network_file)."""
     return _as_network_file(_network_file(name, **over))
 
 
 def _shipped(name="test-615.json"):
-    """defs r18l (an owner ruling: "the 615 runner passes the repo's own test-615.json (not a copy)"): the PATH of
+    """("the 615 runner passes the repo's own test-615.json (not a copy)"): the PATH of
     the repo's own network file, unchanged. The only kind of file a live start takes."""
     from pathlib import Path
 
@@ -70,12 +70,12 @@ def _shipped(name="test-615.json"):
 
 
 def _shipped_signer(name="test-615.json"):
-    """defs r18l: the Council signer the repo's own file names (a public address), read from the file itself."""
+    """the Council signer the repo's own file names (a public address), read from the file itself."""
     return _network_file(name).held_lock_signer
 
 
 def _delivered(world, job_id="job-1", check=M.CHECK_JUDGES, poster="ann", supplier="bob", **over):
-    # FIX-L (an owner ruling b / an owner ruling two keys, an owner ruling): these DEFS tests prove the two-key flow (the
+    # (b / two keys): these DEFS tests prove the two-key flow (the
     # customer's key, then the judges' mark). Since B2-2 that flow is the JUDGES-checked job's; on a BUYER-checked job the
     # buyer's whole acceptance (or silence) IS the mark and settles at once, and verdict() refuses it. So the default
     # job here is judges-checked (it was buyer-checked when DEFS let the judges mark any job). Pass check= for others.
@@ -98,7 +98,7 @@ def _counted(world, settled):
     return D.count_jobs([settled], world.members, launch_params())[0]
 
 
-# ------------------------------------------------------------------ two keys (an owner ruling)
+# ------------------------------------------------------------------ two keys
 
 def test_two_keys_acceptance_alone_never_sets_the_mark():
     world = make_world()
@@ -132,7 +132,7 @@ def test_two_keys_accepted_but_judged_below_the_gate_pays_money_and_no_credit():
     world.market.verdict("job-1", 4000, M.METHOD_JUDGES, H)
     settled = world.market.settle("job-1")
     assert settled is not None and settled.gross_units == 2 * TAO  # the customer's own key moved its money
-    assert settled.credit_bp == 0  # DEFS fix2: credit is gate-aware (no credit below the gate)
+    assert settled.credit_bp == 0  # credit is gate-aware (no credit below the gate)
     counted = _counted(world, settled)
     assert counted.supply_usd_micro == 0 and D.RULE_TWO_KEYS in counted.reasons
 
@@ -155,7 +155,7 @@ def test_settlement_record_states_both_keys():
     from roa.economy import signed as S
     record = S.open_signed(world.market.journal()[-1], S.DOMAIN_SETTLE, signer=world.market.desk_address)
     assert record["customer"] == world.addr("ann") and record["share_how"] == "signed"
-    assert record["credit_award_bp"] == M.BP and record["quality_bp"] == 9000  # DEFS fix4 (review L4) name
+    assert record["credit_award_bp"] == M.BP and record["quality_bp"] == 9000  # name
     assert "credit_bp" not in record
 
 
@@ -244,7 +244,7 @@ def test_j2_the_requester_must_accept_and_the_desk_key_cannot():
     _seed_delivered(world)
     world.market.verdict("seed-1", 9000, M.METHOD_JUDGES, H)
     with pytest.raises(M.MarketError, match="not ready to settle"):
-        world.market.settle("seed-1")  # judges alone never credit a seeded task (an owner ruling)
+        world.market.settle("seed-1")  # judges alone never credit a seeded task
     with pytest.raises(M.MarketError, match="only the job's customer"):
         world.market.accept(world.acceptance("desk", "seed-1"))  # the verdict key is not the requester
     world.market.accept(world.acceptance("requester", "seed-1"))
@@ -277,14 +277,14 @@ def test_j2_requester_rejection_gives_no_credit():
     world.market.verdict("seed-1", 9000, M.METHOD_JUDGES, H)
     world.market.accept(world.acceptance("req", "seed-1", 0, criterion=2))
     assert world.market.status("seed-1") == M.STATUS_REVIEW
-    world.market.verdict("seed-1", 9000, M.METHOD_JUDGES, H)  # fix7 (an owner ruling): the ordinary review mark first
+    world.market.verdict("seed-1", 9000, M.METHOD_JUDGES, H)  # the ordinary first
     world.market.verdict("seed-1", 9000, M.METHOD_JUDGES, H, **_ap(world, "seed-1", _appeal(3)))  # appeal upheld (Q2)
     settled = world.market.settle("seed-1")
     assert settled.credit_bp == 0 and settled.quality_bp == 0
 
 
 def test_j2_the_supplier_cannot_be_the_requester():
-    # DEFS fix2: a member (every supplier is one) is refused as requester already at posting
+    # a member (every supplier is one) is refused as requester already at posting
     world = make_world()
     world.ledger.deposit(E.TREASURY_SEED, "TAO", 10 * TAO, world.ref(), source=E.SOURCE_OTHER)
     with pytest.raises(M.MarketError, match="a member cannot be a seeded task's requester"):
@@ -505,7 +505,7 @@ def _market_with(world, opened=None, enforced=(), decision=None, signer=None):
                          seed_of=lambda job_id: b"\x07" * 32, category_decision=decision, category_signer=signer)
 
 
-def test_fix2_h1_seeded_split_requester_refusal_upheld_pays_nobody():
+def test_seeded_split_requester_refusal_upheld_pays_nobody():
     world = make_world()
     world.ledger.deposit(E.TREASURY_SEED, "TAO", 10 * TAO, world.ref(), source=E.SOURCE_OTHER)
     world.market.post_job(world.seed_job("seed-1", 1))
@@ -522,8 +522,8 @@ def test_fix2_h1_seeded_split_requester_refusal_upheld_pays_nobody():
     world.market.verdict("seed-1", 9000, M.METHOD_JUDGES, H)
     seed_before = world.ledger.balance(E.TREASURY_SEED, "TAO")
     world.market.accept(world.acceptance("requester", "seed-1", 0, criterion=1))
-    # DEFS fix4 (review M2): the refusal is upheld by a decided appeal (0 of 5 uphold the supplier)
-    world.market.verdict("seed-1", 4000, M.METHOD_JUDGES, H)  # fix7 (an owner ruling): the ordinary review mark first
+    # the refusal is upheld by a decided appeal (0 of 5 uphold the supplier)
+    world.market.verdict("seed-1", 4000, M.METHOD_JUDGES, H)  # the ordinary first
     world.market.verdict("seed-1", 4000, M.METHOD_JUDGES, H, **_ap(world, "seed-1", _appeal(0)))
     assert world.market.settle("seed-1") is None
     assert world.market.status("seed-1") == M.STATUS_REFUNDED
@@ -531,7 +531,7 @@ def test_fix2_h1_seeded_split_requester_refusal_upheld_pays_nobody():
     assert world.ledger.balance(E.TREASURY_SEED, "TAO") == seed_before + 1 * TAO  # the lock came back
 
 
-def test_fix2_h2_requester_is_required_and_independent():
+def test_requester_is_required_and_independent():
     world = make_world()
     world.ledger.deposit(E.TREASURY_SEED, "TAO", 10 * TAO, world.ref(), source=E.SOURCE_OTHER)
     assert DEF.SEEDED_REQUESTER_REQUIRED is True
@@ -547,8 +547,8 @@ def test_fix2_h2_requester_is_required_and_independent():
     world.market.post_job(world.seed_job("seed-ok", 1))
 
 
-def test_fix2_h3_no_decision_closes_every_category_and_tier_one_never_opens_code():  # fix4: renamed (review I1)
-    # DEFS fix3 (Q1): with no signed decision NOTHING is open; the interim signer's decision opens
+def test_no_decision_closes_every_category_and_tier_one_never_opens_code():  # renamed (review I1)
+    # (Q1): with no signed decision NOTHING is open; the interim signer's decision opens
     # the four launch categories (never code/1 or text/1 unless signed)
     world = make_world()
     market = _market_with(world, None)
@@ -566,7 +566,7 @@ def test_fix2_h3_no_decision_closes_every_category_and_tier_one_never_opens_code
     signed.post_job(world.job("ann", "job-d", 1, kind="data.clean/1"))
 
 
-def test_fix2_h3_the_decision_must_be_signed_by_the_category_signer():
+def test_the_decision_must_be_signed_by_the_category_signer():
     world = make_world(outsiders=("mallory",))
     forged = _decision(world, DEF.CATEGORIES, signer="mallory")
     with pytest.raises(M.MarketError, match="category decision is refused"):
@@ -585,7 +585,7 @@ def test_fix2_h3_the_decision_must_be_signed_by_the_category_signer():
         _market_with(world, decision=S.seal(no_sandbox, S.DOMAIN_CATEGORIES, world.keys["registry"]).to_dict())
 
 
-def test_fix2_glm_l3_an_empty_signed_list_closes_every_category():
+def test_an_empty_signed_list_closes_every_category():
     world = make_world()
     market = _market_with(world, ())
     world.fund("ann", 10)
@@ -593,12 +593,12 @@ def test_fix2_glm_l3_an_empty_signed_list_closes_every_category():
         market.post_job(world.job("ann", "job-d", 1, kind="data.clean/1"))
 
 
-def test_fix2_glm_l4_enforced_list_refuses_duplicates():
+def test_enforced_list_refuses_duplicates():
     with pytest.raises(ValueError, match="twice"):
         DEF.check_enforced_categories(("code/1", "code/1"))
 
 
-def test_fix2_m1_rate_ceiling_then_credit_scaling():
+def test_rate_ceiling_then_credit_scaling():
     from roa.economy.params import launch_params as LP
     params = LP()
     world = make_world()
@@ -617,7 +617,7 @@ def test_fix2_m1_rate_ceiling_then_credit_scaling():
     assert D.RULE_RATE in counted.reasons and D.RULE_TWO_KEYS in counted.reasons
 
 
-def test_fix2_m2_seeded_award_leaves_24_hours_of_delivery_and_uses_the_market_time():
+def test_seeded_award_leaves_24_hours_of_delivery_and_uses_the_market_time():
     world = make_world()
     world.ledger.deposit(E.TREASURY_SEED, "TAO", 10 * TAO, world.ref(), source=E.SOURCE_OTHER)
     deadline = M.add_hours(world.clock.now, 50)
@@ -637,7 +637,7 @@ def test_fix2_m2_seeded_award_leaves_24_hours_of_delivery_and_uses_the_market_ti
         world2.market.award(world2.award("desk", "seed-2", "cy"))
 
 
-def test_fix2_m3_a_late_refusal_on_escrow_is_acceptance_by_silence():
+def test_a_late_refusal_on_escrow_is_acceptance_by_silence():
     world = make_world()
     _delivered(world)
     world.market.verdict("job-1", 9000, M.METHOD_JUDGES, H)
@@ -652,7 +652,7 @@ def test_fix2_m3_a_late_refusal_on_escrow_is_acceptance_by_silence():
     assert world2.market.status("job-1") == M.STATUS_DELIVERED and world2.market.key_state("job-1")["customer"] == DEF.HOW_SILENCE
 
 
-def test_fix2_m5_no_verdict_after_the_due_time_settles_money_with_no_credit():
+def test_no_verdict_after_the_due_time_settles_money_with_no_credit():
     world = make_world()
     _delivered(world, check=M.CHECK_JUDGES)
     world.market.accept(world.acceptance("ann", "job-1"))
@@ -671,7 +671,7 @@ def test_fix2_m5_no_verdict_after_the_due_time_settles_money_with_no_credit():
     assert M.SettledJob.from_dict(settled.to_dict()) == settled
 
 
-def test_fix2_m5_silence_then_no_verdict_and_seeded_refund():
+def test_silence_then_no_verdict_and_seeded_refund():
     world = make_world()
     _delivered(world, check=M.CHECK_JUDGES)
     world.clock.now = M.add_hours(world.market._jobs["job-1"].delivered_utc, 72)
@@ -689,14 +689,14 @@ def test_fix2_m5_silence_then_no_verdict_and_seeded_refund():
     assert len(seeded.market.incidents()) == incidents  # the supplier is not blamed for a missing mark
 
 
-def test_fix2_glm_l1_member_requester_refused():
+def test_member_requester_refused():
     world = make_world()
     world.ledger.deposit(E.TREASURY_SEED, "TAO", 10 * TAO, world.ref(), source=E.SOURCE_OTHER)
     with pytest.raises(M.MarketError, match="member"):
         world.market.post_job(world.seed_job("seed-m", 1, requester=world.addr("dee")))
 
 
-def test_fix2_l1_wrong_category_needs_the_panel_rule():
+def test_wrong_category_needs_the_panel_rule():
     assert DEF.miscategorised(_NO_FIT)
     assert not DEF.miscategorised([{"tier": "A", "local": False, "fits": False}] * 3)  # no tier S
     assert not DEF.miscategorised([{"tier": "S", "local": True, "fits": False}, {"tier": "S", "local": False, "fits": False}])
@@ -711,7 +711,7 @@ def test_fix2_l1_wrong_category_needs_the_panel_rule():
     world.market.verdict("job-1", 9000, M.METHOD_JUDGES, H, category_answers=_NO_FIT[2:])
 
 
-def test_fix2_l2_fee_lane_overrun_is_recorded():
+def test_fee_lane_overrun_is_recorded():
     ledger = _ledger()
     ledger.fund_item("job-f", 1000)
     call = _reserve(ledger, "job-f", 900, lane=LANE_FEE)
@@ -722,7 +722,7 @@ def test_fix2_l2_fee_lane_overrun_is_recorded():
         _reserve(ledger, "job-f", 1, lane=LANE_FEE)
 
 
-def test_fix2_l3_settled_job_keeps_credit_bp_through_the_file():
+def test_settled_job_keeps_credit_bp_through_the_file():
     world = make_world()
     _delivered(world)
     world.market.accept(world.acceptance("ann", "job-1", 3000))
@@ -732,7 +732,7 @@ def test_fix2_l3_settled_job_keeps_credit_bp_through_the_file():
     assert raw["credit_bp"] == 3000 and M.SettledJob.from_dict(raw).credit_bp == 3000
 
 
-def test_fix2_l4_refusal_names_a_criterion():
+def test_refusal_names_a_criterion():
     world = make_world()
     _seed_delivered(world)
     with pytest.raises(M.MarketError, match="criterion"):
@@ -743,19 +743,19 @@ def test_fix2_l4_refusal_names_a_criterion():
     assert world.market._jobs["seed-1"].criterion == 3
 
 
-def test_fix2_l5_entrant_tasks_are_seeded_class():
+def test_entrant_tasks_are_seeded_class():
     from roa.economy import admission as AD
     params = launch_params()
     assert AD.is_entrant_task(M.CLASS_SEED, 1, params)
     assert not AD.is_entrant_task(M.CLASS_OPEN, 1, params) and not AD.is_entrant_task(M.CLASS_VETTED, 1, params)  # J2 / J6 reach Entrant tasks via the seed class
 
 
-P500, P700, P2 = "5" * 64, "7" * 64, "2" * 64  # DEFS fix4 (review L2): recorded judge-fee payments
+P500, P700, P2 = "5" * 64, "7" * 64, "2" * 64  # recorded judge-fee payments
 _PAYMENTS = {P500: {"job_id": "job-1", "fee_microusd": 500}, P700: {"job_id": "job-1", "fee_microusd": 700},
              P2: {"job_id": "job-2", "fee_microusd": 700}}
 
 
-def test_fix2_glm_m2_fund_judge_fee_feeds_the_fee_lane():
+def test_fund_judge_fee_feeds_the_fee_lane():
     from roa.judges.budget import Caps as C, SpendLedger as L
     world = make_world()
     ledger = L(caps=C(), clock=lambda: datetime(2026, 11, 22, 12, 0, tzinfo=timezone.utc))
@@ -769,14 +769,14 @@ def test_fix2_glm_m2_fund_judge_fee_feeds_the_fee_lane():
     assert market.fund_judge_fee("job-1", 700, 600, P700) is True and ledger.item_fee("job-1") == 700
 
 
-# ------------------------------------------------------------------ DEFS fix3 (an owner ruling + audits round 2)
+# ------------------------------------------------------------------ (audits round 2)
 
-AH = "a" * 64  # DEFS fix4: the appeal record's hash
+AH = "a" * 64  # the appeal record's hash
 
 
 
 def _ap(world, job_id, rows, publish=True):
-    """DEFS fix5 (review H1): bind test appeal rows to the appeal_sha256 the market derives from the
+    """: bind test appeal rows to the appeal_sha256 the market derives from the
     requester's signed refusal (rows naming AH get it; other values are kept), and publish each
     judge's answer so its proof_sha256 is the hash of that answer."""
     derived = world.market.appeal_record_sha256(job_id) if job_id in world.market._jobs else None
@@ -803,7 +803,7 @@ def _seed_refused(world, **over):
     assert world.market.status("seed-1") == M.STATUS_REVIEW
 
 
-def test_fix3_q1_no_signed_decision_closes_every_category():
+def test_no_signed_decision_closes_every_category():
     assert DEF.DEFAULT_OPEN_CATEGORIES == ()
     for category in DEF.CATEGORIES:
         assert DEF.category_problems(category.replace("/", ".x/"), None)  # closed with no decision
@@ -811,13 +811,13 @@ def test_fix3_q1_no_signed_decision_closes_every_category():
     assert DEF.category_problems("code.review/1", DEF.TIER1_CATEGORIES)
 
 
-def test_fix3_q2_seeded_refusal_is_final_without_an_upheld_appeal():
+def test_seeded_refusal_is_final_without_an_upheld_appeal():
     world = make_world()
     _seed_refused(world)
     before = world.ledger.balance(E.TREASURY_SEED, "TAO")
     signed = world.market.verdict("seed-1", 9500, M.METHOD_JUDGES, H)  # a mark alone, no appeal
     verdict = S.open_signed(signed, S.DOMAIN_VERDICT, signer=world.market.desk_address)
-    assert verdict["appeal_pending"] is True and verdict["accept_bp"] is None  # fix4 (review M2): window stays open
+    assert verdict["appeal_pending"] is True and verdict["accept_bp"] is None  # window stays open
     assert world.market.status("seed-1") == M.STATUS_REVIEW
     world.clock.now = M.add_hours(world.market._jobs["seed-1"].review_utc, DEF.REVIEW_DUE_HOURS)
     assert world.market.close_overdue_verdicts() == ["seed-1"]  # appeal timeout: the refusal stands
@@ -825,18 +825,18 @@ def test_fix3_q2_seeded_refusal_is_final_without_an_upheld_appeal():
     assert world.ledger.balance(E.TREASURY_SEED, "TAO") == before + 1 * TAO
 
 
-def test_fix3_q2_appeal_not_upheld_by_two_of_five_refunds():
+def test_appeal_not_upheld_by_two_of_five_refunds():
     world = make_world()
     _seed_refused(world)
-    world.market.verdict("seed-1", 9500, M.METHOD_JUDGES, H)  # fix7 (an owner ruling): the ordinary review mark first
+    world.market.verdict("seed-1", 9500, M.METHOD_JUDGES, H)  # the ordinary first
     world.market.verdict("seed-1", 9500, M.METHOD_JUDGES, H, **_ap(world, "seed-1", _appeal(2)))
     assert world.market.settle("seed-1") is None and world.market.settled_jobs() == []
 
 
-def test_fix3_q2_appeal_upheld_by_the_tier_s_panel_pays_with_no_credit():
+def test_appeal_upheld_by_the_tier_s_panel_pays_with_no_credit():
     world = make_world()
     _seed_refused(world)
-    world.market.verdict("seed-1", 9500, M.METHOD_JUDGES, H)  # fix7 (an owner ruling): the ordinary review mark first
+    world.market.verdict("seed-1", 9500, M.METHOD_JUDGES, H)  # the ordinary first
     world.market.verdict("seed-1", 9500, M.METHOD_JUDGES, H, **_ap(world, "seed-1", _appeal(3)))
     settled = world.market.settle("seed-1")
     assert settled is not None and settled.gross_units == 1 * TAO and settled.credit_bp == 0
@@ -844,10 +844,10 @@ def test_fix3_q2_appeal_upheld_by_the_tier_s_panel_pays_with_no_credit():
     assert record["appeal_upheld"] is True and record["customer_part_bp"] == 0 and record["share_how"] == DEF.HOW_DISPUTE
 
 
-def test_fix3_q2_appeal_panel_shape_is_checked():
+def test_appeal_panel_shape_is_checked():
     world = make_world()
     _seed_refused(world)
-    world.market.verdict("seed-1", 9500, M.METHOD_JUDGES, H)  # fix7 (an owner ruling): the ordinary review mark first
+    world.market.verdict("seed-1", 9500, M.METHOD_JUDGES, H)  # the ordinary first
     for bad in (_appeal(5, size=4), _appeal(5, tier="A"), _appeal(5, local=True)):
         with pytest.raises(M.MarketError, match="Q2"):
             world.market.verdict("seed-1", 9500, M.METHOD_JUDGES, H, **_ap(world, "seed-1", bad))
@@ -858,7 +858,7 @@ def test_fix3_q2_appeal_panel_shape_is_checked():
         payer.market.verdict("job-1", 9000, M.METHOD_JUDGES, H, **_ap(payer, "job-1", _appeal(5)))
 
 
-def test_fix3_q3_review_with_no_verdict_refunds_the_customer_with_no_credit():
+def test_review_with_no_verdict_refunds_the_customer_with_no_credit():
     world = make_world()
     _delivered(world)
     before = world.ledger.balance(E.party(world.addr("ann")), "TAO")
@@ -877,7 +877,7 @@ def test_fix3_q3_review_with_no_verdict_refunds_the_customer_with_no_credit():
     assert [row["job_id"] for row in world.market.verdict_missing_jobs()] == ["job-1"]
 
 
-def test_fix3_q3_disputed_seeded_task_with_no_verdict_returns_to_the_treasury():
+def test_disputed_seeded_task_with_no_verdict_returns_to_the_treasury():
     world = make_world()
     _seed_delivered(world)
     world.market.dispute(world.dispute_record("cy", "seed-1"))
@@ -888,7 +888,7 @@ def test_fix3_q3_disputed_seeded_task_with_no_verdict_returns_to_the_treasury():
     assert world.ledger.balance(E.TREASURY_SEED, "TAO") == before + 1 * TAO
 
 
-def test_fix3_m1_verdict_due_time_is_enforced_by_the_verdict_itself():
+def test_verdict_due_time_is_enforced_by_the_verdict_itself():
     world = make_world()
     _delivered(world)
     world.market.accept(world.acceptance("ann", "job-1"))
@@ -905,7 +905,7 @@ def test_fix3_m1_verdict_due_time_is_enforced_by_the_verdict_itself():
     assert world2.market.status("job-1") == M.STATUS_ACCEPTED
 
 
-def test_fix3_m2_sweep_failure_is_atomic_and_does_not_block_expiry_refunds():
+def test_sweep_failure_is_atomic_and_does_not_block_expiry_refunds():
     world = make_world()
     _delivered(world)
     world.market.accept(world.acceptance("ann", "job-1"))
@@ -923,7 +923,7 @@ def test_fix3_m2_sweep_failure_is_atomic_and_does_not_block_expiry_refunds():
     assert world.market.status("job-1") == M.STATUS_SETTLED and world.market.settled_jobs()[0].credit_bp == 0
 
 
-def test_fix3_m3_requester_is_in_the_settled_job_and_checked_for_links():
+def test_requester_is_in_the_settled_job_and_checked_for_links():
     from dataclasses import replace
     world = make_world()
     _seed_delivered(world)
@@ -948,7 +948,7 @@ def _delivered_settled(world):
     return world.market.settle("job-p")
 
 
-def test_fix3_opus_l1_requester_who_became_a_member_cannot_accept():
+def test_requester_who_became_a_member_cannot_accept():
     world = make_world()
     _seed_delivered(world)
     members = world.market._members
@@ -968,7 +968,7 @@ def test_fix3_opus_l1_requester_who_became_a_member_cannot_accept():
         world.market.accept(world.acceptance("requester", "seed-1"))
 
 
-def test_fix3_opus_l2_sonnet_l5_signed_time_within_skew_and_used_as_the_key_time():
+def test_signed_time_within_skew_and_used_as_the_key_time():
     world = make_world()
     _delivered(world)
     early = world.clock.now
@@ -989,7 +989,7 @@ def _dispute_at(world, utc):
     return S.seal(record, S.DOMAIN_DISPUTE, world.keys["bob"]).to_dict()
 
 
-def test_fix3_opus_l3_seeded_split_never_pays_above_the_exact_total():
+def test_seeded_split_never_pays_above_the_exact_total():
     world = make_world()
     world.ledger.deposit(E.TREASURY_SEED, "TAO", 10 * TAO, world.ref(), source=E.SOURCE_OTHER)
     world.market.post_job(world.seed_job("seed-1", 1))
@@ -1010,7 +1010,7 @@ def test_fix3_opus_l3_seeded_split_never_pays_above_the_exact_total():
     assert paid == int(Fraction(1 * TAO * 9333, M.BP))  # the floor of the exact total
 
 
-def test_fix3_sonnet_l1_dispute_settlement_states_the_customer_part():
+def test_dispute_settlement_states_the_customer_part():
     world = make_world()
     _delivered(world)
     world.market.accept(world.acceptance("ann", "job-1", 8000))
@@ -1020,7 +1020,7 @@ def test_fix3_sonnet_l1_dispute_settlement_states_the_customer_part():
     assert record["customer_part_bp"] == 8000 and record["credit_award_bp"] == 8000 and record["share_how"] == DEF.HOW_DISPUTE
 
 
-def test_fix3_sonnet_l4_seeded_below_gate_keeps_the_signed_share():
+def test_seeded_below_gate_keeps_the_signed_share():
     world = make_world()
     _seed_delivered(world)
     world.market.accept(world.acceptance("requester", "seed-1"))
@@ -1029,7 +1029,7 @@ def test_fix3_sonnet_l4_seeded_below_gate_keeps_the_signed_share():
     assert world.market._jobs["seed-1"].accept_bp == M.BP  # what the requester signed, unchanged
 
 
-def test_fix3_sonnet_l6_judge_fee_once_and_only_for_a_live_job():
+def test_judge_fee_once_and_only_for_a_live_job():
     from roa.judges.budget import Caps as C, SpendLedger as L
     world = make_world()
     ledger = L(caps=C(), clock=lambda: datetime(2026, 11, 22, 12, 0, tzinfo=timezone.utc))
@@ -1049,7 +1049,7 @@ def test_fix3_sonnet_l6_judge_fee_once_and_only_for_a_live_job():
         market.fund_judge_fee("job-2", 700, 600, P2)
 
 
-# ------------------------------------------------------------------ DEFS fix4 (six V3 audits)
+# ------------------------------------------------------------------ (six V3 audits)
 
 def _seed_split(world, accept=False):
     world.ledger.deposit(E.TREASURY_SEED, "TAO", 10 * TAO, world.ref(), source=E.SOURCE_OTHER)
@@ -1062,10 +1062,10 @@ def _seed_split(world, accept=False):
     return job, [world.name_of(a) for a, _ in job.draw if a != job.supplier]
 
 
-def test_fix4_gpt_h1_appeal_needs_five_distinct_authorised_judges_bound_to_this_job():
+def test_appeal_needs_five_distinct_authorised_judges_bound_to_this_job():
     world = make_world()
     _seed_refused(world)
-    world.market.verdict("seed-1", 9500, M.METHOD_JUDGES, H)  # fix7 (an owner ruling): the ordinary review mark first
+    world.market.verdict("seed-1", 9500, M.METHOD_JUDGES, H)  # the ordinary first
     same = _appeal(5, judges=["judge-0"] * 5)
     stranger = _appeal(5, judges=["judge-0", "judge-1", "judge-2", "judge-3", "mallory"])
     other_job = _appeal(5, job_id="seed-2")
@@ -1086,16 +1086,16 @@ def test_fix4_gpt_h1_appeal_needs_five_distinct_authorised_judges_bound_to_this_
     assert record["appeal_proof_sha256"] == verdict["appeal_proof_sha256"] and record["appeal_upheld"] is True
 
 
-def test_fix4_gpt_h1_no_authorised_judges_means_no_appeal_can_be_upheld():
+def test_no_authorised_judges_means_no_appeal_can_be_upheld():
     world = make_world()
     world.market._appeal_judges = frozenset()
     _seed_refused(world)
-    world.market.verdict("seed-1", 9500, M.METHOD_JUDGES, H)  # fix7 (an owner ruling): the ordinary review mark first
+    world.market.verdict("seed-1", 9500, M.METHOD_JUDGES, H)  # the ordinary first
     with pytest.raises(M.MarketError, match="no authorised"):
         world.market.verdict("seed-1", 9500, M.METHOD_JUDGES, H, **_ap(world, "seed-1", _appeal(5)))
 
 
-def test_fix4_gpt_h2_co_result_after_the_requesters_key_is_refused():
+def test_co_result_after_the_requesters_key_is_refused():
     world = make_world()
     job, others = _seed_split(world)
     world.market.seed_codeliver(world.delivery(others[0], "seed-1"))  # before the key: taken
@@ -1123,7 +1123,7 @@ def _late_world(order):
     return world
 
 
-def test_fix4_gpt_m1_silence_outcome_does_not_depend_on_tick_order():
+def test_silence_outcome_does_not_depend_on_tick_order():
     a, b = _late_world("verdict_first"), _late_world("tick_first")
     for world in (a, b):
         settled = world.market.settled_jobs()[0]
@@ -1131,7 +1131,7 @@ def test_fix4_gpt_m1_silence_outcome_does_not_depend_on_tick_order():
     assert a.market.settled_jobs()[0].gross_units == b.market.settled_jobs()[0].gross_units
 
 
-def test_fix4_gpt_m1_late_full_acceptance_cannot_move_the_key_time():
+def test_late_full_acceptance_cannot_move_the_key_time():
     world = make_world()
     _delivered(world)
     delivered = world.market._jobs["job-1"].delivered_utc
@@ -1141,7 +1141,7 @@ def test_fix4_gpt_m1_late_full_acceptance_cannot_move_the_key_time():
     assert job.share_how == DEF.HOW_SILENCE and job.key_utc == M.add_hours(delivered, 72)
 
 
-def test_fix4_gpt_m2_ordinary_mark_keeps_the_appeal_window_open():
+def test_ordinary_mark_keeps_the_appeal_window_open():
     world = make_world()
     _seed_refused(world)
     world.market.verdict("seed-1", 9500, M.METHOD_JUDGES, H)  # review panel's mark, no appeal yet
@@ -1156,7 +1156,7 @@ def test_fix4_gpt_m2_ordinary_mark_keeps_the_appeal_window_open():
     assert settled.gross_units == 1 * TAO and settled.credit_bp == 0
 
 
-def test_fix4_gpt_m2_appeal_timeout_pays_only_the_requesters_own_part():
+def test_appeal_timeout_pays_only_the_requesters_own_part():
     world = make_world()
     _seed_delivered(world)
     world.market.accept(world.acceptance("requester", "seed-1", 4000, criterion=3))
@@ -1166,7 +1166,7 @@ def test_fix4_gpt_m2_appeal_timeout_pays_only_the_requesters_own_part():
     settled = world.market.settled_jobs()[0]
     assert settled.gross_units == 4 * TAO // 10 and settled.credit_bp == M.BP
     record = S.parse(world.market.journal()[-1]).record()
-    assert record["appeal_upheld"] is False and record["credit_award_bp"] == 4000  # one name per meaning (review L4)
+    assert record["appeal_upheld"] is False and record["credit_award_bp"] == 4000  # one name per meaning
 
 
 def _market_at(world, path):
@@ -1176,7 +1176,7 @@ def _market_at(world, path):
                          appeal_judges=APPEAL_JUDGES, desk_counter_path=path)
 
 
-def test_fix4_gpt_m3_review_deadline_survives_a_restart(tmp_path):
+def test_review_deadline_survives_a_restart(tmp_path):
     import json
     path = str(tmp_path / "desk.json")
     world = make_world()
@@ -1197,7 +1197,7 @@ def test_fix4_gpt_m3_review_deadline_survives_a_restart(tmp_path):
     assert world.market.tick()["recovered"] == []  # closed once
 
 
-def test_fix4_gpt_m4_one_failing_refund_never_blocks_the_review_sweep(monkeypatch):
+def test_one_failing_refund_never_blocks_the_review_sweep(monkeypatch):
     world = make_world()
     _delivered(world)
     world.market.accept(world.acceptance("ann", "job-1", 0))  # review
@@ -1223,7 +1223,7 @@ def test_fix4_gpt_m4_one_failing_refund_never_blocks_the_review_sweep(monkeypatc
     assert world.market.tick()["expired"] == ["job-2"] and world.market.overdue_errors() == []
 
 
-def test_fix4_opus_l3_overdue_errors_are_bounded(monkeypatch):
+def test_overdue_errors_are_bounded(monkeypatch):
     world = make_world()
     monkeypatch.setattr(M, "OVERDUE_ERRORS_MAX", 3)
     for i in range(10):
@@ -1232,7 +1232,7 @@ def test_fix4_opus_l3_overdue_errors_are_bounded(monkeypatch):
     assert len(world.market.overdue_errors()) == 3 and world.market.daily_report()["overdue_errors_dropped"] == 14
 
 
-def test_fix4_gpt_m5_requester_checked_by_hotkey_and_coldkey_everywhere():
+def test_requester_checked_by_hotkey_and_coldkey_everywhere():
     world = make_world()
     world.ledger.deposit(E.TREASURY_SEED, "TAO", 10 * TAO, world.ref(), source=E.SOURCE_OTHER)
     cold = world.members.get(world.addr("ann")).coldkey
@@ -1266,7 +1266,7 @@ def test_fix4_gpt_m5_requester_checked_by_hotkey_and_coldkey_everywhere():
         world.market.bid(world.bid("cy", "seed-2"))
 
 
-def test_fix4_gemini_m2_requester_dispute_needs_a_criterion():
+def test_requester_dispute_needs_a_criterion():
     world = make_world()
     _seed_delivered(world)
     record = {"schema": M.DISPUTE_SCHEMA, "netuid": world.market._netuid, "job_id": "seed-1",
@@ -1277,7 +1277,7 @@ def test_fix4_gemini_m2_requester_dispute_needs_a_criterion():
     assert world.market.status("seed-1") == M.STATUS_REVIEW and world.market._jobs["seed-1"].criterion == 4
 
 
-def test_fix4_gpt_l3_award_and_delivery_times_within_the_skew():
+def test_award_and_delivery_times_within_the_skew():
     world = make_world()
     world.fund("ann", 10)
     world.market.post_job(world.job("ann", "job-1", 2))
@@ -1289,7 +1289,7 @@ def test_fix4_gpt_l3_award_and_delivery_times_within_the_skew():
         world.market.deliver(world.delivery("bob", "job-1", delivered_utc=M.add_hours(world.clock.now, 1)))
 
 
-def test_fix4_gpt_l2_fee_lane_needs_a_recorded_payment():
+def test_fee_lane_needs_a_recorded_payment():
     from roa.judges.budget import Caps as C, SpendLedger as L
     world = make_world()
     ledger = L(caps=C(), clock=lambda: datetime(2026, 11, 22, 12, 0, tzinfo=timezone.utc))
@@ -1302,7 +1302,7 @@ def test_fix4_gpt_l2_fee_lane_needs_a_recorded_payment():
     shut.post_job(world.job("ann", "job-9", 1))
     with pytest.raises(M.MarketError, match="recorded payment"):
         shut.fund_judge_fee("job-9", 700, 600, P700)
-    # defs r18b (review V18 M-A): 'shut' keeps no Desk file and holds the open job-9, so it is not replaced on its ledger.
+    # 'shut' keeps no Desk file and holds the open job-9, so it is not replaced on its ledger.
     # The second marketplace of this test gets its own world (same settings; every assertion below is unchanged)
     world = make_world()
     world.fund("ann", 10)
@@ -1322,7 +1322,7 @@ def test_fix4_gpt_l2_fee_lane_needs_a_recorded_payment():
         market.fund_judge_fee("job-1", 700, 600, "9" * 64)
 
 
-def test_fix4_daily_report_lists_verdict_missing_and_errors_and_hashes_stably():
+def test_daily_report_lists_verdict_missing_and_errors_and_hashes_stably():
     world = make_world()
     _delivered(world)
     world.market.accept(world.acceptance("ann", "job-1", 0))
@@ -1335,7 +1335,7 @@ def test_fix4_daily_report_lists_verdict_missing_and_errors_and_hashes_stably():
     assert world.market.daily_report_sha256() == world.market.daily_report_sha256()
 
 
-def test_fix4_gpt_i2_largest_remainder_with_fractional_parts():
+def test_largest_remainder_with_fractional_parts():
     from fractions import Fraction
     world = make_world()
     world.ledger.deposit(E.TREASURY_SEED, "TAO", 10 * TAO, world.ref(), source=E.SOURCE_OTHER)
@@ -1363,7 +1363,7 @@ def test_fix4_gpt_i2_largest_remainder_with_fractional_parts():
 
 
 
-# ------------------------------------------------------------------ DEFS fix5 (six V4 audits)
+# ------------------------------------------------------------------ (six V4 audits)
 
 def _b58(raw):
     alphabet = "123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz"
@@ -1386,7 +1386,7 @@ def _alias(address, prefix):
     return alias
 
 
-def test_fix5_h2_keys_compare_raw_public_keys_any_prefix():
+def test_keys_compare_raw_public_keys_any_prefix():
     from roa.common import keys as K
     world = make_world()
     ann = world.addr("ann")
@@ -1399,7 +1399,7 @@ def test_fix5_h2_keys_compare_raw_public_keys_any_prefix():
         world.market._member_key("not-an-address")
 
 
-def test_fix5_h2_alternate_encodings_of_member_and_desk_keys_are_refused_as_requester():
+def test_alternate_encodings_of_member_and_desk_keys_are_refused_as_requester():
     world = make_world()
     world.ledger.deposit(E.TREASURY_SEED, "TAO", 10 * TAO, world.ref(), source=E.SOURCE_OTHER)
     hot = world.addr("ann")
@@ -1412,7 +1412,7 @@ def test_fix5_h2_alternate_encodings_of_member_and_desk_keys_are_refused_as_requ
     assert not world.market._member_key(world.addr("requester"))
 
 
-def test_fix5_h2_members_related_and_selfdeal_identities_use_raw_keys():
+def test_members_related_and_selfdeal_identities_use_raw_keys():
     world = make_world()
     hot = world.addr("ann")
     cold = world.members.get(hot).coldkey
@@ -1424,7 +1424,7 @@ def test_fix5_h2_members_related_and_selfdeal_identities_use_raw_keys():
     assert hot in D._identities(world.members, _alias(hot, 0)) and cold in D._identities(world.members, _alias(hot, 0))
 
 
-def test_fix5_h1_appeal_sha256_is_derived_from_the_signed_refusal():
+def test_appeal_sha256_is_derived_from_the_signed_refusal():
     world = make_world()
     _seed_refused(world)
     derived = world.market.appeal_record_sha256("seed-1")
@@ -1433,7 +1433,7 @@ def test_fix5_h1_appeal_sha256_is_derived_from_the_signed_refusal():
                                                 "criterion": 1, "answer_utc": job.refusal["answer_utc"], "answer": "acceptance",
                                                 "netuid": world.market._netuid, "requester": world.addr("requester"),
                                                 "reason_sha256": None, "signed_sha256": job.refusal["signed_sha256"]})
-    world.market.verdict("seed-1", 9500, M.METHOD_JUDGES, H)  # fix7 (an owner ruling): the ordinary review mark first
+    world.market.verdict("seed-1", 9500, M.METHOD_JUDGES, H)  # the ordinary first
     rows = _appeal(5)
     _ap(world, "seed-1", rows)
     with pytest.raises(M.MarketError, match="not the hash of the requester's signed refusal"):
@@ -1443,15 +1443,15 @@ def test_fix5_h1_appeal_sha256_is_derived_from_the_signed_refusal():
     record = {"schema": M.DISPUTE_SCHEMA, "netuid": supplier_dispute.market._netuid, "job_id": "seed-1",
               "by": supplier_dispute.addr("cy"), "reason_sha256": H, "dispute_utc": supplier_dispute.clock.now}
     supplier_dispute.market.dispute(S.seal(record, S.DOMAIN_DISPUTE, supplier_dispute.keys["cy"]).to_dict())
-    supplier_dispute.market.verdict("seed-1", 9500, M.METHOD_JUDGES, H)  # fix7 (an owner ruling): the ordinary mark first
+    supplier_dispute.market.verdict("seed-1", 9500, M.METHOD_JUDGES, H)  # the ordinary mark first
     with pytest.raises(M.MarketError, match="no signed refusal"):
         supplier_dispute.market.verdict("seed-1", 9500, M.METHOD_JUDGES, H, **_ap(supplier_dispute, "seed-1", _appeal(5)))
 
 
-def test_fix5_h1_each_appeal_proof_is_checked_against_the_judges_signed_answer():
+def test_each_appeal_proof_is_checked_against_the_judges_signed_answer():
     world = make_world()
     _seed_refused(world)
-    world.market.verdict("seed-1", 9500, M.METHOD_JUDGES, H)  # fix7 (an owner ruling): the ordinary review mark first
+    world.market.verdict("seed-1", 9500, M.METHOD_JUDGES, H)  # the ordinary first
     unpublished = _appeal(5, judges=[f"judge-{i}" for i in (2, 3, 4, 5, 6)])
     with pytest.raises(M.MarketError, match="no signed answer"):
         world.market.verdict("seed-1", 9500, M.METHOD_JUDGES, H, **_ap(world, "seed-1", unpublished, publish=False))
@@ -1466,7 +1466,7 @@ def test_fix5_h1_each_appeal_proof_is_checked_against_the_judges_signed_answer()
     assert world.market.status("seed-1") == M.STATUS_REVIEW
 
 
-def test_fix5_l_stray_appeal_sha256_without_answers_is_refused():
+def test_stray_appeal_sha256_without_answers_is_refused():
     world = make_world()
     _seed_refused(world)
     with pytest.raises(M.MarketError, match="belongs to an appeal verdict"):
@@ -1487,7 +1487,7 @@ def _coverdict_late(order):
     return job
 
 
-def test_fix5_m1_seed_coverdict_materialises_silence_first():
+def test_seed_coverdict_materialises_silence_first():
     a, b = _coverdict_late("coverdict_first"), _coverdict_late("tick_first")
     for job in (a, b):
         assert job.share_how == DEF.HOW_SILENCE and job.key_utc == M.add_hours(job.delivered_utc, 72)
@@ -1500,7 +1500,7 @@ def _restart_market(world, path):
                          appeal_judges=APPEAL_JUDGES, appeal_answer_of=appeal_answer_of, desk_counter_path=path)
 
 
-def test_fix5_m2_restart_pays_the_requesters_accepted_part_of_a_marked_review(tmp_path):
+def test_restart_pays_the_requesters_accepted_part_of_a_marked_review(tmp_path):
     import json
     path = str(tmp_path / "desk.json")
     world = make_world()
@@ -1521,7 +1521,7 @@ def test_fix5_m2_restart_pays_the_requesters_accepted_part_of_a_marked_review(tm
     assert world.market.daily_report()["recovered"][0]["outcome"] == "settle"
 
 
-def test_fix5_m2_decided_verdict_keeps_its_deadline_until_settle_commits(tmp_path):
+def test_decided_verdict_keeps_its_deadline_until_settle_commits(tmp_path):
     import json
     path = str(tmp_path / "desk.json")
     world = make_world()
@@ -1530,7 +1530,7 @@ def test_fix5_m2_decided_verdict_keeps_its_deadline_until_settle_commits(tmp_pat
     cy = E.party(world.addr("cy"))
     before = world.ledger.balance(cy, "TAO")
     world.market.accept(world.acceptance("requester", "seed-1", 0, criterion=1))
-    world.market.verdict("seed-1", 9500, M.METHOD_JUDGES, H)  # fix7 (an owner ruling): the ordinary review mark first
+    world.market.verdict("seed-1", 9500, M.METHOD_JUDGES, H)  # the ordinary first
     world.market.verdict("seed-1", 9500, M.METHOD_JUDGES, H, **_ap(world, "seed-1", _appeal(3)))  # upheld
     saved = json.load(open(path, encoding="utf-8"))[M.REVIEW_DUE_KEY]["seed-1"]
     assert saved["decided"] is True and saved["outcome"]["kind"] == "settle"
@@ -1541,13 +1541,13 @@ def test_fix5_m2_decided_verdict_keeps_its_deadline_until_settle_commits(tmp_pat
     other.market = _restart_market(other, str(tmp_path / "b.json"))
     _seed_delivered(other)
     other.market.accept(other.acceptance("requester", "seed-1", 0, criterion=1))
-    other.market.verdict("seed-1", 9500, M.METHOD_JUDGES, H)  # fix7 (an owner ruling)
+    other.market.verdict("seed-1", 9500, M.METHOD_JUDGES, H)  
     other.market.verdict("seed-1", 9500, M.METHOD_JUDGES, H, **_ap(other, "seed-1", _appeal(3)))
     other.market.settle("seed-1")
     assert M.REVIEW_DUE_KEY not in json.load(open(str(tmp_path / "b.json"), encoding="utf-8"))  # cleared after commit
 
 
-def test_fix5_m3_provider_os_errors_never_stop_the_q3_refunds(monkeypatch):
+def test_provider_os_errors_never_stop_the_q3_refunds(monkeypatch):
     world = make_world()
     _delivered(world)
     world.market.accept(world.acceptance("ann", "job-1", 0))  # review
@@ -1575,7 +1575,7 @@ def test_fix5_m3_provider_os_errors_never_stop_the_q3_refunds(monkeypatch):
     assert "_tick:silence" in [row["job_id"] for row in world.market.overdue_error_rows()]
 
 
-def test_fix5_l2_resolved_errors_leave_the_list(monkeypatch, tmp_path):
+def test_resolved_errors_leave_the_list(monkeypatch, tmp_path):
     world = make_world()
     _delivered(world)
     real = world.market._accept_by_silence
@@ -1597,7 +1597,7 @@ def test_fix5_l2_resolved_errors_leave_the_list(monkeypatch, tmp_path):
     assert world.market.overdue_errors() == []
 
 
-def test_fix5_l3_junk_incident_only_after_the_ledger_commit(monkeypatch):
+def test_junk_incident_only_after_the_ledger_commit(monkeypatch):
     world = make_world()
     job, others = _seed_split(world)
     world.market.seed_codeliver(world.delivery(others[0], "seed-1"))
@@ -1623,7 +1623,7 @@ def test_fix5_l3_junk_incident_only_after_the_ledger_commit(monkeypatch):
     assert len(world.market.incidents()) == before + 1
 
 
-def test_fix5_l1_daily_report_hash_is_over_the_published_snapshot():
+def test_daily_report_hash_is_over_the_published_snapshot():
     world = make_world()
     _delivered(world)
     world.market.accept(world.acceptance("ann", "job-1", 0))
@@ -1636,12 +1636,12 @@ def test_fix5_l1_daily_report_hash_is_over_the_published_snapshot():
 
 
 
-# ------------------------------------------------------------------ DEFS fix6 (an owner ruling + restart records)
+# ------------------------------------------------------------------ (restart records)
 
 def _held_for_a_person(market):
-    """FIX-F (release merge 27 Nov; an owner ruling QA, pattern an owner ruling): the jobs a person must decide.
+    """(release merge 27 Nov; QA, pattern): the jobs a person must decide.
     A Rail E part acceptance that no verdict of the judges decided by its decision deadline is HELD: nothing is paid or
-    refunded until a SIGNED person-decision record ends it. FIX-E lists such a job in part_disputes_held() (a job in
+    refunded until a SIGNED person-decision record ends it. lists such a job in part_disputes_held() (a job in
     memory) and, every tick, as an error row naming PART_DISPUTE_HELD (live and after a restart that has only the
     kept review entry). The other public lists of held work are read too."""
     ids = {row["job_id"] for row in market.part_disputes_held()}
@@ -1651,8 +1651,8 @@ def _held_for_a_person(market):
     return ids
 
 
-def test_fix6_b3_payer_part_accept_no_verdict_pays_the_accepted_part_no_credit():
-    """FIX-F (an owner ruling QA; supersedes an owner ruling on Rail E). Name kept (no test removed). A
+def test_payer_part_accept_no_verdict_pays_the_accepted_part_no_credit():
+    """(QA; supersedes on Rail E). Name kept (no test removed). A
     payer's part acceptance is a dispute: at the judges' decision deadline with no verdict NOTHING moves (no part
     payment, no refund, no incident), the lock stays, the job is held for a person, and a late verdict cannot end it."""
     world = make_world()
@@ -1667,7 +1667,7 @@ def test_fix6_b3_payer_part_accept_no_verdict_pays_the_accepted_part_no_credit()
     assert world.market.settled_jobs() == [] and world.market.status("job-1") == M.STATUS_REVIEW
     assert "job-1" in _held_for_a_person(world.market) and len(world.market.incidents()) == incidents
     assert not [r for r in world.market.journal() if S.parse(r).record().get("schema") == M.SETTLEMENT_SCHEMA]
-    # FIX-L (an owner ruling, FIX-G; an owner ruling): held, it ends ONLY by a signed person decision. A late judges'
+    # held, it ends ONLY by a signed person decision. A late judges'
     # verdict is kept as signed EVIDENCE (roa.part-dispute-late-verdict/1): no money, no key, the hold stays.
     late = len(world.market._jobs["job-1"].part_late_verdicts)
     world.market.verdict("job-1", 9000, M.METHOD_JUDGES, H)
@@ -1676,8 +1676,8 @@ def test_fix6_b3_payer_part_accept_no_verdict_pays_the_accepted_part_no_credit()
     assert _balances(world) == balances and world.market.status("job-1") == M.STATUS_REVIEW
 
 
-def test_fix6_b3_seeded_part_accept_no_mark_pays_the_requesters_part_rest_to_treasury():
-    """FIX-F (an owner ruling - live sends a seeded part acceptance to the judges the same way - and an owner ruling
+def test_seeded_part_accept_no_mark_pays_the_requesters_part_rest_to_treasury():
+    """(- live sends a seeded part acceptance to the judges the same way - and
     QA). Name kept. At the decision deadline with no mark nothing moves; the seeded lock is held for a person."""
     world = make_world()
     _seed_delivered(world)
@@ -1691,7 +1691,7 @@ def test_fix6_b3_seeded_part_accept_no_mark_pays_the_requesters_part_rest_to_tre
     assert "seed-1" in _held_for_a_person(world.market)
 
 
-def test_fix6_b3_refusal_with_no_verdict_still_refunds_everything():
+def test_refusal_with_no_verdict_still_refunds_everything():
     world = make_world()
     _delivered(world)
     world.market.accept(world.acceptance("ann", "job-1", 0))
@@ -1737,9 +1737,9 @@ def _same_shape(live, rest):
         [(s["gross_units"], s["quality_bp"], s.get("credit_bp")) for s in sb]
 
 
-def test_fix6_restart_b3_writes_the_same_signed_settlement_as_live(tmp_path):
-    """FIX-F (an owner ruling - restart == live for Rail E - and an owner ruling QA). Name kept. The undecided B3 plan is
-    still written (kept as evidence, FIX-C) but never applied: live and restart alike move nothing at the deadline,
+def test_restart_b3_writes_the_same_signed_settlement_as_live(tmp_path):
+    """(- restart == live for Rail E - and QA). Name kept. The undecided B3 plan is
+    still written (kept as evidence) but never applied: live and restart alike move nothing at the deadline,
     write no settlement, and hold the job for a person."""
     def steps(world):
         _delivered(world)
@@ -1762,7 +1762,7 @@ def test_fix6_restart_b3_writes_the_same_signed_settlement_as_live(tmp_path):
     assert rest.market.tick()["recovered"] == []  # still nothing on the next tick
 
 
-def test_fix6_restart_decided_verdict_keeps_the_credit(tmp_path):
+def test_restart_decided_verdict_keeps_the_credit(tmp_path):
     def steps(world):
         _delivered(world)
         world.market.accept(world.acceptance("ann", "job-1", 4000, criterion=2))
@@ -1775,7 +1775,7 @@ def test_fix6_restart_decided_verdict_keeps_the_credit(tmp_path):
     assert rest.market.settled_jobs()[0].credit_bp == live.market.settled_jobs()[0].credit_bp == 4000
 
 
-def test_fix6_restart_refusal_stands_writes_the_junk_incident(tmp_path):
+def test_restart_refusal_stands_writes_the_junk_incident(tmp_path):
     def steps(world):
         _seed_delivered(world)
         world.market.accept(world.acceptance("requester", "seed-1", 0, criterion=1))
@@ -1792,7 +1792,7 @@ def test_fix6_restart_refusal_stands_writes_the_junk_incident(tmp_path):
     assert rest.market.settled_jobs() == []
 
 
-def test_fix6_restart_never_moves_a_lock_twice(tmp_path):
+def test_restart_never_moves_a_lock_twice(tmp_path):
     import shutil
     path = str(tmp_path / "desk.json")
     world = make_world()
@@ -1808,13 +1808,13 @@ def test_fix6_restart_never_moves_a_lock_twice(tmp_path):
     assert world.market.tick()["recovered"] == ["job-1"]
     assert world.market.daily_report()["recovered"][0]["outcome"] == "already-closed"
     assert {a: world.ledger.holdings(a) for a in world.ledger.accounts()} == balances
-    # DEFS fix7 (M3): the plan survives: the same signed settlement (credit kept) is written again from the
+    # the plan survives: the same signed settlement (credit kept) is written again from the
     # durable ledger close entry; the lock is never moved twice
     assert [(s.gross_units, s.credit_bp) for s in world.market.settled_jobs()] == [(2 * TAO, 4000)]
     assert world.market.overdue_errors() == []
     assert world.market.tick()["recovered"] == []
 
-# ------------------------------------------------------------------ DEFS fix7 (six V6 audits + an owner ruling)
+# ------------------------------------------------------------------ (six V6 audits)
 
 def _tiny(world, seeded=False):
     """A job awarded at 1 base unit: any part share (bp < 5000) rounds to nothing."""
@@ -1833,8 +1833,8 @@ def _tiny(world, seeded=False):
     return "job-1"
 
 
-def test_fix7_m1_b3_share_rounding_to_nothing_refunds_the_whole_lock():
-    """FIX-F (an owner ruling QA). Name kept. A part share that would round to nothing is still a part
+def test_share_rounding_to_nothing_refunds_the_whole_lock():
+    """(QA). Name kept. A part share that would round to nothing is still a part
     acceptance, so a dispute: with no verdict by the deadline nothing moves (not even the refund) and the job is held
     for a person; no incident."""
     for seeded in (False, True):
@@ -1852,7 +1852,7 @@ def test_fix7_m1_b3_share_rounding_to_nothing_refunds_the_whole_lock():
         assert job_id in _held_for_a_person(world.market)
 
 
-def test_fix7_m1_restart_b3_share_rounding_to_nothing_refunds_the_whole_lock(tmp_path):
+def test_restart_b3_share_rounding_to_nothing_refunds_the_whole_lock(tmp_path):
     import json
     path = str(tmp_path / "desk.json")
     world = make_world()
@@ -1861,7 +1861,7 @@ def test_fix7_m1_restart_b3_share_rounding_to_nothing_refunds_the_whole_lock(tmp
     world.market.accept(world.acceptance("ann", "job-1", 4000, criterion=2))
     entry = json.load(open(path, encoding="utf-8"))[M.REVIEW_DUE_KEY]["job-1"]
     assert entry["outcome"] == {"kind": "refund"} and entry["plan"] == {"records": [], "incidents": []}
-    # FIX-F (an owner ruling QA): the restart matches live: the undecided part acceptance is kept and
+    # (QA): the restart matches live: the undecided part acceptance is kept and
     # held for a person; the written refund plan is evidence only, never applied without a decision
     balances = _balances(world)
     world.market = _restart_market(world, path)
@@ -1872,7 +1872,7 @@ def test_fix7_m1_restart_b3_share_rounding_to_nothing_refunds_the_whole_lock(tmp
     assert "job-1" in _held_for_a_person(world.market)
 
 
-def test_fix7_m2_no_co_mark_after_a_decided_seeded_verdict(tmp_path):
+def test_no_co_mark_after_a_decided_seeded_verdict(tmp_path):
     import json
     path = str(tmp_path / "desk.json")
     world = make_world()
@@ -1880,7 +1880,7 @@ def test_fix7_m2_no_co_mark_after_a_decided_seeded_verdict(tmp_path):
     job, others = _seed_split(world)
     world.market.seed_codeliver(world.delivery(others[0], "seed-1"))
     world.market.accept(world.acceptance("requester", "seed-1", 0, criterion=1))
-    world.market.verdict("seed-1", 9500, M.METHOD_JUDGES, H)  # the ordinary review mark
+    world.market.verdict("seed-1", 9500, M.METHOD_JUDGES, H)  # the ordinary
     world.market.verdict("seed-1", 9500, M.METHOD_JUDGES, H, **_ap(world, "seed-1", _appeal(3)))  # decided
     plan = json.load(open(path, encoding="utf-8"))[M.REVIEW_DUE_KEY]["seed-1"]["plan"]
     with pytest.raises(M.MarketError, match="decided"):
@@ -1890,8 +1890,8 @@ def test_fix7_m2_no_co_mark_after_a_decided_seeded_verdict(tmp_path):
     assert [s.supplier for s in world.market.settled_jobs()] == [job.supplier]  # live == recovered plan
 
 
-def test_fix7_m3_restart_publication_failure_is_retried_never_dropped(tmp_path, monkeypatch):
-    # FIX-F (an owner ruling): an undecided part acceptance never closes (held, an owner ruling QA), so the plan this
+def test_restart_publication_failure_is_retried_never_dropped(tmp_path, monkeypatch):
+    # an undecided part acceptance never closes (held, QA), so the plan this
     # test retries is now the DECIDED review verdict's plan (the money path a restart does apply). The retry rule
     # under test (ledger moved, write failed: kept, retried, never dropped, never moved twice) is unchanged
     def steps(world):
@@ -1919,7 +1919,7 @@ def test_fix7_m3_restart_publication_failure_is_retried_never_dropped(tmp_path, 
     _same_shape(live, rest)
 
 
-def test_fix7_m3_live_publication_failure_is_finished_by_the_retry(tmp_path, monkeypatch):
+def test_live_publication_failure_is_finished_by_the_retry(tmp_path, monkeypatch):
     path = str(tmp_path / "desk.json")
     world = make_world()
     world.market = _restart_market(world, path)
@@ -1944,7 +1944,7 @@ def test_fix7_m3_live_publication_failure_is_finished_by_the_retry(tmp_path, mon
     assert "job-1" not in world.market._review_due and len(world.market.settled_jobs()) == 1
 
 
-def test_fix7_l1_appeal_hash_covers_the_whole_signed_refusal():
+def test_appeal_hash_covers_the_whole_signed_refusal():
     world = make_world()
     _seed_refused(world)
     refusal = world.market._jobs["seed-1"].refusal
@@ -1961,7 +1961,7 @@ def test_fix7_l1_appeal_hash_covers_the_whole_signed_refusal():
     assert disputed.market._jobs["seed-1"].refusal["reason_sha256"] == "e" * 64
 
 
-def test_fix7_l2_recovered_no_verdict_jobs_are_listed_and_plans_stay_internal(tmp_path):
+def test_recovered_no_verdict_jobs_are_listed_and_plans_stay_internal(tmp_path):
     def steps(world):
         _delivered(world)
         world.market.accept(world.acceptance("ann", "job-1", 4000, criterion=2))
@@ -1972,7 +1972,7 @@ def test_fix7_l2_recovered_no_verdict_jobs_are_listed_and_plans_stay_internal(tm
     assert [r["job_id"] for r in rows] == ["job-1", "job-2"]
     assert all(set(r) == {"job_id", "due_utc", "kind", "payer", "decided", "outcome"} for r in rows)
     rest.clock.now = M.add_hours(rest.clock.now, DEF.REVIEW_DUE_HOURS)
-    # FIX-F (an owner ruling QA): the full refusal (job-2) is still refunded at its deadline; the
+    # (QA): the full refusal (job-2) is still refunded at its deadline; the
     # part acceptance (job-1) is a dispute: not closed, kept, held for a person, and still not shown with its plan
     assert rest.market.tick()["recovered"] == ["job-2"]
     missing = rest.market.daily_report()["verdict_missing"]
@@ -1983,7 +1983,7 @@ def test_fix7_l2_recovered_no_verdict_jobs_are_listed_and_plans_stay_internal(tm
     assert all(set(r) == {"job_id", "due_utc", "kind", "payer", "decided", "outcome"} for r in rows)  # plans internal
 
 
-def test_fix7_appeal_only_after_the_ordinary_review_mark():
+def test_appeal_only_after_the_ordinary_review_mark():
     world = make_world()
     _seed_refused(world)
     with pytest.raises(M.MarketError, match="ordinary mark"):
@@ -1996,7 +1996,7 @@ def test_fix7_appeal_only_after_the_ordinary_review_mark():
 
 
 
-# ---------------------------------------------------------------- DEFS fix8
+# ----------------------------------------------------------------
 
 
 def _flaky_finish(monkeypatch, market, fail_on=(1,)):
@@ -2011,7 +2011,7 @@ def _flaky_finish(monkeypatch, market, fail_on=(1,)):
     return calls
 
 
-def test_fix8_m1_live_retry_after_midnight_signs_the_ledger_close_time(tmp_path, monkeypatch):
+def test_live_retry_after_midnight_signs_the_ledger_close_time(tmp_path, monkeypatch):
     world = make_world()
     world.market = _restart_market(world, str(tmp_path / "desk.json"))
     _delivered(world)
@@ -2027,7 +2027,7 @@ def test_fix8_m1_live_retry_after_midnight_signs_the_ledger_close_time(tmp_path,
     assert [r["settled_utc"] for r in _settle_records(world)] == [close_time]
 
 
-def test_fix8_m1_restart_replay_re_signs_the_identical_settlement(tmp_path):
+def test_restart_replay_re_signs_the_identical_settlement(tmp_path):
     import shutil
     path = str(tmp_path / "desk.json")
     world = make_world()
@@ -2037,7 +2037,7 @@ def test_fix8_m1_restart_replay_re_signs_the_identical_settlement(tmp_path):
     world.market.verdict("job-1", 9000, M.METHOD_JUDGES, H)
     shutil.copy(path, path + ".old")
     first = world.market.settle("job-1")
-    shutil.copy(path + ".old", path)  # crash: the clear and the outbox write were lost (fix9)
+    shutil.copy(path + ".old", path)  # crash: the clear and the outbox write were lost
     world.clock.now = M.add_hours(world.clock.now, 30)  # the restart comes the next UTC day
     world.market = _restart_market(world, path)
     assert world.market.tick()["recovered"] == ["job-1"]
@@ -2045,7 +2045,7 @@ def test_fix8_m1_restart_replay_re_signs_the_identical_settlement(tmp_path):
     assert [(s.settled_utc, s.settlement_sha256) for s in again] == [(first.settled_utc, first.settlement_sha256)]
 
 
-def test_fix8_m1_split_retry_across_midnight_lands_on_one_scoring_day(tmp_path, monkeypatch):
+def test_split_retry_across_midnight_lands_on_one_scoring_day(tmp_path, monkeypatch):
     world = make_world()
     world.market = _restart_market(world, str(tmp_path / "desk.json"))
     job, others = _seed_split(world)
@@ -2064,13 +2064,13 @@ def test_fix8_m1_split_retry_across_midnight_lands_on_one_scoring_day(tmp_path, 
     assert {r["settled_utc"] for r in _settle_records(world)} == {close.time}
 
 
-# DEFS fix9 (M1): the two fix8 L1 tests that stood here expected a restart to emit NOTHING once the
-# "published" marker was saved, although no sink had taken the output (the loss the V8 audits found).
-# Replaced by test_fix9_m1_junk_batch_is_marked_published_only_after_its_delivery_is_confirmed and
-# test_fix9_m1_restart_emits_the_undelivered_signed_settlement_again_byte_for_byte (below).
+# two earlier tests that stood here expected a restart to emit NOTHING once the
+# "published" marker was saved, although no sink had taken the output.
+# Replaced by test_junk_batch_is_marked_published_only_after_its_delivery_is_confirmed and
+# test_restart_emits_the_undelivered_signed_settlement_again_byte_for_byte (below).
 
 
-def test_fix8_l2_missing_close_or_row_mismatch_raises_and_is_kept(tmp_path, monkeypatch):
+def test_missing_close_or_row_mismatch_raises_and_is_kept(tmp_path, monkeypatch):
     import shutil
     path = str(tmp_path / "desk.json")
     world = make_world()
@@ -2094,7 +2094,7 @@ def test_fix8_l2_missing_close_or_row_mismatch_raises_and_is_kept(tmp_path, monk
     assert world.market.tick()["recovered"] == ["job-1"] and len(world.market.settled_jobs()) == 1
 
 
-def test_fix8_l3_plain_accepted_job_keeps_its_post_commit_plan(tmp_path, monkeypatch):
+def test_plain_accepted_job_keeps_its_post_commit_plan(tmp_path, monkeypatch):
     import json
     path = str(tmp_path / "desk.json")
     world = make_world()
@@ -2116,7 +2116,7 @@ def test_fix8_l3_plain_accepted_job_keeps_its_post_commit_plan(tmp_path, monkeyp
     assert len(world.market.settled_jobs()) == 1 and "job-p" not in world.market._review_due
 
 
-def test_fix8_l3_plain_accepted_job_live_retry_finishes(tmp_path, monkeypatch):
+def test_plain_accepted_job_live_retry_finishes(tmp_path, monkeypatch):
     world = make_world()
     world.market = _restart_market(world, str(tmp_path / "desk.json"))
     _delivered(world, job_id="job-p")
@@ -2131,7 +2131,7 @@ def test_fix8_l3_plain_accepted_job_live_retry_finishes(tmp_path, monkeypatch):
 
 
 
-# ---------------------------------------------------------------- DEFS fix9 (six V8 audits: M1, L1, L2, L3)
+# ---------------------------------------------------------------- (six V8 audits: M1, L1, L2, L3)
 
 
 def _desk(path):
@@ -2154,7 +2154,7 @@ def _edit_plan(path, job_id, change, rehash=True):
     change(entry["plan"])
     if rehash:
         entry["plan_sha256"] = M.plan_sha256(entry["plan"])
-        if "decision_sha256" in entry:  # DEFS fix11 (L2): a consistent edit rehashes the whole decision too
+        if "decision_sha256" in entry:  # a consistent edit rehashes the whole decision too
             entry["decision_sha256"] = _dsha(job_id, entry)
     _write_desk(path, data)
 
@@ -2164,8 +2164,8 @@ def _balances(world):
 
 
 def _crash_before_marker(monkeypatch, market):
-    """FIX-A (release merge 27 Nov): in the merged tree a close also writes the judges' finished-job marker (v15 S1b,
-    _mark_terminal), and that Desk save prunes the closed job's review entry (DEFS r13 closed_here). The defs tests
+    """(release merge 27 Nov): in the merged tree a close also writes the judges' finished-job marker (
+    _mark_terminal), and that Desk save prunes the closed job's review entry (closed_here). The defs tests
     that simulate 'a crash before the clear' therefore also stop the marker's save: the crash point is the same one
     (after the ledger and the durable outbox, before anything closes the entry). No production rule is changed."""
     monkeypatch.setattr(market, "_mark_terminal", lambda *args, **kwargs: None)
@@ -2193,21 +2193,21 @@ def _split_review_decided(world):
     world.market.seed_codeliver(world.delivery(others[0], "seed-1"))
     world.market.seed_coverdict("seed-1", world.addr(others[0]), 9000, H)
     world.market.accept(world.acceptance("requester", "seed-1", 0, criterion=1))
-    world.market.verdict("seed-1", 9500, M.METHOD_JUDGES, H)  # the ordinary review mark (an owner ruling)
+    world.market.verdict("seed-1", 9500, M.METHOD_JUDGES, H)  # the ordinary
     world.market.verdict("seed-1", 9500, M.METHOD_JUDGES, H, **_ap(world, "seed-1", _appeal(3)))  # upheld
     return job
 
 
-def test_fix9_m1_junk_batch_is_marked_published_only_after_its_delivery_is_confirmed(tmp_path, monkeypatch):
+def test_junk_batch_is_marked_published_only_after_its_delivery_is_confirmed(tmp_path, monkeypatch):
     path = str(tmp_path / "desk.json")
     world = make_world()
     world.market = _restart_market(world, path)
     _junk_timeout(world)
     monkeypatch.setattr(world.market, "_clear_deadline", lambda job_id: None)  # crash before the clear
-    _crash_before_marker(monkeypatch, world.market)  # FIX-A: ... and before the finished-job marker's save
+    _crash_before_marker(monkeypatch, world.market)  # ... and before the finished-job marker's save
     world.market.close_overdue_verdicts()
     close = world.market._ledger_close("seed-1")
-    key = close.hash + ":#incidents"  # DEFS fix10 (M1): a key no job id can take
+    key = close.hash + ":#incidents"  # a key no job id can take
     first = world.market.incidents()
     assert [(i.kind, i.utc) for i in first] == [(M.INCIDENT_JUNK, close.time)]
     saved = _desk(path)
@@ -2225,7 +2225,7 @@ def test_fix9_m1_junk_batch_is_marked_published_only_after_its_delivery_is_confi
     assert world.market.incidents() == [] and world.market.overdue_errors() == []
 
 
-def test_fix9_m1_restart_emits_the_undelivered_signed_settlement_again_byte_for_byte(tmp_path, monkeypatch):
+def test_restart_emits_the_undelivered_signed_settlement_again_byte_for_byte(tmp_path, monkeypatch):
     path = str(tmp_path / "desk.json")
     world = make_world()
     world.market = _restart_market(world, path)
@@ -2233,7 +2233,7 @@ def test_fix9_m1_restart_emits_the_undelivered_signed_settlement_again_byte_for_
     world.market.accept(world.acceptance("ann", "job-1", 4000, criterion=2))
     world.market.verdict("job-1", 9000, M.METHOD_JUDGES, H)
     monkeypatch.setattr(world.market, "_clear_deadline", lambda job_id: None)  # crash before the clear
-    _crash_before_marker(monkeypatch, world.market)  # FIX-A: ... and before the finished-job marker's save
+    _crash_before_marker(monkeypatch, world.market)  # ... and before the finished-job marker's save
     first = world.market.settle("job-1")
     envelope = world.market.journal()[-1]
     key = world.market._ledger_close("job-1").hash + ":job-1"
@@ -2255,7 +2255,7 @@ def test_fix9_m1_restart_emits_the_undelivered_signed_settlement_again_byte_for_
     assert world.market.journal() == [] and world.market.settled_jobs() == [] and world.market.outbox() == []
 
 
-def test_fix9_m1_a_failed_outbox_write_emits_nothing_and_the_retry_writes_once(tmp_path, monkeypatch):
+def test_a_failed_outbox_write_emits_nothing_and_the_retry_writes_once(tmp_path, monkeypatch):
     path = str(tmp_path / "desk.json")
     world = make_world()
     world.market = _restart_market(world, path)
@@ -2264,7 +2264,7 @@ def test_fix9_m1_a_failed_outbox_write_emits_nothing_and_the_retry_writes_once(t
 
     def flaky():
         calls.append(1)
-        # FIX-P (an owner ruling, judges S1b decision 10): 1 = the staged plan (before the commit), 2 = the
+        # (judges S1b decision 10): 1 = the staged plan (before the commit), 2 = the
         # finished-job marker (saved BEFORE the closing record; it carries the committed plan), 3 = the outbox write
         if len(calls) == 3:
             raise M.MarketError("the Desk counter file cannot be written: disk full")
@@ -2273,16 +2273,16 @@ def test_fix9_m1_a_failed_outbox_write_emits_nothing_and_the_retry_writes_once(t
     kept = len(world.market.journal())
     with pytest.raises(M.MarketError, match="disk full"):
         world.market.settle("job-p")
-    assert len(calls) == 3  # FIX-P: the failing write is the outbox write, not the marker's
+    assert len(calls) == 3  # the failing write is the outbox write, not the marker's
     assert world.ledger.job_locked("job-p") is None  # the ledger committed ...
     assert len(world.market.journal()) == kept and world.market.settled_jobs() == []  # ... nothing was emitted
     assert world.market.outbox() == [] and M.OUTBOX_KEY not in _desk(path)
-    # FIX-P (M-2): the plan was saved before the commit (staged) and again, committed and naming its close, with the
+    # the plan was saved before the commit (staged) and again, committed and naming its close, with the
     # marker that came before the (failed) outbox write: the retry and a restart both finish it from that plan
     saved = _desk(path)
     assert saved[M.REVIEW_DUE_KEY]["job-p"]["phase"] == "committed"
     assert saved[M.REVIEW_DUE_KEY]["job-p"]["close"] == world.market._ledger_close("job-p").hash
-    # FIX-V (FIX-T R-1, v15 S1b): the closing record is signed BEFORE the marker and the marker
+    # the closing record is signed BEFORE the marker and the marker
     # keeps its copy until the journal holds it: ONE settlement copy of job-p, which the journal does not hold
     marker = saved[M.TERMINAL_KEY]["job-p"]
     assert marker["status"] == M.STATUS_SETTLED and len(marker["records"]) == 1
@@ -2295,15 +2295,15 @@ def test_fix9_m1_a_failed_outbox_write_emits_nothing_and_the_retry_writes_once(t
     assert [item["key"] for item in world.market.outbox()] == [world.market._ledger_close("job-p").hash + ":job-p"]
 
 
-def test_fix9_m1_confirm_is_idempotent_and_a_failed_confirm_changes_nothing(tmp_path, monkeypatch):
+def test_confirm_is_idempotent_and_a_failed_confirm_changes_nothing(tmp_path, monkeypatch):
     path = str(tmp_path / "desk.json")
     world = make_world()
     world.market = _restart_market(world, path)
     _junk_timeout(world)
     monkeypatch.setattr(world.market, "_clear_deadline", lambda job_id: None)  # crash before the clear
-    _crash_before_marker(monkeypatch, world.market)  # FIX-A: ... and before the finished-job marker's save
+    _crash_before_marker(monkeypatch, world.market)  # ... and before the finished-job marker's save
     world.market.close_overdue_verdicts()
-    key = world.market._ledger_close("seed-1").hash + ":#incidents"  # DEFS fix10 (M1)
+    key = world.market._ledger_close("seed-1").hash + ":#incidents"  #
     monkeypatch.undo()
     world.market = _restart_market(world, path)  # the entry and the undelivered batch are both kept
     real = world.market._save_desk_counts
@@ -2326,7 +2326,7 @@ def test_fix9_m1_confirm_is_idempotent_and_a_failed_confirm_changes_nothing(tmp_
         world.market.confirm_delivered(key)
 
 
-def test_fix9_m1_only_confirmed_rows_are_marked_and_a_restart_never_signs_them_again(tmp_path, monkeypatch):
+def test_only_confirmed_rows_are_marked_and_a_restart_never_signs_them_again(tmp_path, monkeypatch):
     path = str(tmp_path / "desk.json")
     world = make_world()
     world.market = _restart_market(world, path)
@@ -2358,7 +2358,7 @@ def test_fix9_m1_only_confirmed_rows_are_marked_and_a_restart_never_signs_them_a
     assert [item["key"] for item in world.market.outbox()] == [close.hash + ":" + record["job_id"]]
 
 
-def test_fix9_m1_tick_drains_the_outbox_to_the_sink_and_a_repeat_delivery_is_the_same_item(tmp_path):
+def test_tick_drains_the_outbox_to_the_sink_and_a_repeat_delivery_is_the_same_item(tmp_path):
     import shutil
     path = str(tmp_path / "desk.json")
     sink, down = {}, [True]
@@ -2367,7 +2367,7 @@ def test_fix9_m1_tick_drains_the_outbox_to_the_sink_and_a_repeat_delivery_is_the
         if down and down.pop():
             raise OSError("the sink is down")
         sink.setdefault(item["key"], []).append(item)
-        return True  # DEFS fix10 (M3): only True confirms the delivery
+        return True  # only True confirms the delivery
 
     def market_at(world):
         return M.Marketplace(netuid=world.market._netuid, params=world.params, members=world.members, ledger=world.ledger,
@@ -2395,34 +2395,34 @@ def test_fix9_m1_tick_drains_the_outbox_to_the_sink_and_a_repeat_delivery_is_the
     with pytest.raises(M.MarketError, match="no sink"):
         plain.drain_outbox()
     assert plain.drain_outbox(lambda item: False) == [] and len(plain.outbox()) == 1  # False = not taken
-    assert plain.drain_outbox(lambda item: None) == [] and len(plain.outbox()) == 1  # fix10 (M3): None = not taken
+    assert plain.drain_outbox(lambda item: None) == [] and len(plain.outbox()) == 1  # None = not taken
     assert plain.drain_outbox(lambda item: True) == [key] and plain.outbox() == []
 
 
-def test_fix9_m1_the_live_marketplace_refuses_to_start_without_an_outbox_sink(tmp_path):
+def test_the_live_marketplace_refuses_to_start_without_an_outbox_sink(tmp_path):
     world = make_world()
-    # defs r18l (an owner ruling): a live start takes only the repo's own file: test-615.json, unchanged, so the
+    # a live start takes only the repo's own file: test-615.json, unchanged, so the
     # subnet is 615 and the signer is the one the file names
     kw = dict(netuid=615, params=world.params, members=world.members, ledger=world.ledger,
               oracle=world.oracle, desk=world.desk, clock=world.clock, seed_of=lambda job_id: b"\x07" * 32,
               seed_at_close=lambda job_id, utc: b"\x07" * 32, funding_edges_of=lambda utc: [],
               judge_ledger=_ledger(), seeded_avg_judge_cost_microusd=1000,
               desk_counter_path=str(tmp_path / "desk.json"), live=True,
-              # defs r18e (an owner ruling): live mode needs the Council signer too. It is given here, so that the ONE
+              # live mode needs the Council signer too. It is given here, so that the ONE
               # thing missing is the outbox sink and the refusal below is the sink's own (not the signer's)
               held_lock_signer=_shipped_signer(),
-              # FIX-A (release merge 27 Nov): the merged live start also needs the judges' journal and escrow ledger
-              # files (v15 S1c); given, so the ONE thing missing is still the outbox sink
+              # (release merge 27 Nov): the merged live start also needs the judges' journal and escrow ledger
+              # files; given, so the ONE thing missing is still the outbox sink
               journal_path=str(tmp_path / "journal.jsonl"), ledger_path=str(tmp_path / "ledger-file.json"))
-    # defs r18h (an owner ruling): and every live marketplace is built from its network file
-    # defs r18k (an owner ruling): the marketplace reads that file itself (network_file)
+    # and every live marketplace is built from its network file
+    # the marketplace reads that file itself (network_file)
     kw.update(network="test", network_file=_shipped())
     with pytest.raises(M.MarketError, match="refuses to start without: outbox_sink"):
         M.Marketplace(**kw)
     assert "delivered" in M.Marketplace(**kw, outbox_sink=lambda item: True).tick()
 
 
-def test_fix9_m1_a_changed_outbox_item_refuses_the_start(tmp_path):
+def test_a_changed_outbox_item_refuses_the_start(tmp_path):
     import json
     path = str(tmp_path / "desk.json")
     world = make_world()
@@ -2456,7 +2456,7 @@ def test_fix9_m1_a_changed_outbox_item_refuses_the_start(tmp_path):
     assert len(_restart_market(world, path).outbox()) == 1
 
 
-def test_fix9_l1_seeded_split_refusal_junk_has_the_refund_entry_time_and_is_never_written_twice(tmp_path, monkeypatch):
+def test_seeded_split_refusal_junk_has_the_refund_entry_time_and_is_never_written_twice(tmp_path, monkeypatch):
     path = str(tmp_path / "desk.json")
     world = make_world()
     world.market = _restart_market(world, path)
@@ -2465,7 +2465,7 @@ def test_fix9_l1_seeded_split_refusal_junk_has_the_refund_entry_time_and_is_neve
     world.market.seed_coverdict("seed-1", world.addr(others[0]), 9000, H)
     world.market.verdict("seed-1", 9000, M.METHOD_JUDGES, H)
     world.market.accept(world.acceptance("requester", "seed-1", 0, criterion=1))
-    world.market.verdict("seed-1", 4000, M.METHOD_JUDGES, H)  # the ordinary review mark (an owner ruling)
+    world.market.verdict("seed-1", 4000, M.METHOD_JUDGES, H)  # the ordinary
     world.market.verdict("seed-1", 4000, M.METHOD_JUDGES, H, **_ap(world, "seed-1", _appeal(0)))  # appeal denied
     real = world.ledger.refund
 
@@ -2474,7 +2474,7 @@ def test_fix9_l1_seeded_split_refusal_junk_has_the_refund_entry_time_and_is_neve
         return real(job_id, **kw)
     monkeypatch.setattr(world.ledger, "refund", later)
     monkeypatch.setattr(world.market, "_clear_deadline", lambda job_id: None)  # crash before the clear
-    _crash_before_marker(monkeypatch, world.market)  # FIX-A: ... and before the finished-job marker's save
+    _crash_before_marker(monkeypatch, world.market)  # ... and before the finished-job marker's save
     settle_clock = world.clock.now
     assert world.market.settle("seed-1") is None
     close = world.market._ledger_close("seed-1")
@@ -2490,7 +2490,7 @@ def test_fix9_l1_seeded_split_refusal_junk_has_the_refund_entry_time_and_is_neve
     assert world.market.incidents() == [incident] and world.market.overdue_errors() == []  # same time, once
 
 
-def test_fix9_l2_duplicate_settled_ids_are_refused_before_the_lock_moves(tmp_path):
+def test_duplicate_settled_ids_are_refused_before_the_lock_moves(tmp_path):
     path = str(tmp_path / "desk.json")
     world = make_world()
     world.market = _restart_market(world, path)
@@ -2509,7 +2509,7 @@ def test_fix9_l2_duplicate_settled_ids_are_refused_before_the_lock_moves(tmp_pat
     assert world.market.settled_jobs() == [] and world.market.outbox() == [] and world.market.journal() == []
 
 
-def test_fix9_l2_a_plan_changed_after_the_commit_is_refused_by_its_ledger_close(tmp_path, monkeypatch):
+def test_a_plan_changed_after_the_commit_is_refused_by_its_ledger_close(tmp_path, monkeypatch):
     import shutil
     path = str(tmp_path / "desk.json")
     world = make_world()
@@ -2541,14 +2541,14 @@ def test_fix9_l2_a_plan_changed_after_the_commit_is_refused_by_its_ledger_close(
     assert [(s.gross_units, s.credit_bp) for s in world.market.settled_jobs()] == [(2 * TAO, 4000)]
 
 
-def test_fix9_l2_a_plan_without_its_hash_or_with_a_wrong_split_flag_is_never_used(tmp_path):
+def test_a_plan_without_its_hash_or_with_a_wrong_split_flag_is_never_used(tmp_path):
     import json
     path = str(tmp_path / "desk.json")
     world = make_world()
     world.market = _restart_market(world, path)
     _delivered(world)
     world.market.accept(world.acceptance("ann", "job-1", 4000, criterion=2))
-    # FIX-F (an owner ruling): an undecided part acceptance is never applied (held, an owner ruling QA); the plan whose
+    # an undecided part acceptance is never applied (held, QA); the plan whose
     # integrity is checked here is the decided review verdict's plan, which a restart applies at once
     world.market.verdict("job-1", 9000, M.METHOD_JUDGES, H)  # the plan is persisted
     world.clock.now = M.add_hours(world.clock.now, DEF.REVIEW_DUE_HOURS)
@@ -2569,7 +2569,7 @@ def test_fix9_l2_a_plan_without_its_hash_or_with_a_wrong_split_flag_is_never_use
     assert world.market.tick()["recovered"] == ["job-1"] and len(world.market.settled_jobs()) == 1
 
 
-def test_fix9_l2_a_restart_split_commit_names_its_plan_and_matches_the_close_row_for_row(tmp_path):
+def test_a_restart_split_commit_names_its_plan_and_matches_the_close_row_for_row(tmp_path):
     path = str(tmp_path / "desk.json")
     world = make_world()
     world.market = _restart_market(world, path)
@@ -2588,7 +2588,7 @@ def test_fix9_l2_a_restart_split_commit_names_its_plan_and_matches_the_close_row
     assert len(_settle_records(world)) == 2
 
 
-def test_fix9_l3_the_plan_is_on_disk_before_the_ledger_commit_and_a_crash_right_after_it_recovers(tmp_path, monkeypatch):
+def test_the_plan_is_on_disk_before_the_ledger_commit_and_a_crash_right_after_it_recovers(tmp_path, monkeypatch):
     path = str(tmp_path / "desk.json")
     world = make_world()
     world.market = _restart_market(world, path)
@@ -2607,7 +2607,7 @@ def test_fix9_l3_the_plan_is_on_disk_before_the_ledger_commit_and_a_crash_right_
 
     def crash(*args, **kwargs):
         raise Crash()
-    # FIX-P (an owner ruling): the first Desk save after the ledger commit is now the finished-job marker's
+    # the first Desk save after the ledger commit is now the finished-job marker's
     # (_mark_terminal, BEFORE _publish). The process still dies right after the ledger commit, before ANY Desk save:
     # the crash point of this test is unchanged; only the name of the first step after it moved. (A crash AFTER the
     # marker save is tests/test_merge_fixN_marker_order.py.)
@@ -2626,7 +2626,7 @@ def test_fix9_l3_the_plan_is_on_disk_before_the_ledger_commit_and_a_crash_right_
     assert world.market.daily_report()["recovered"][0]["outcome"] == "already-closed"
 
 
-def test_fix9_l3_a_failed_plan_write_refuses_the_settle_and_moves_nothing(tmp_path, monkeypatch):
+def test_a_failed_plan_write_refuses_the_settle_and_moves_nothing(tmp_path, monkeypatch):
     path = str(tmp_path / "desk.json")
     world = make_world()
     world.market = _restart_market(world, path)
@@ -2646,20 +2646,20 @@ def test_fix9_l3_a_failed_plan_write_refuses_the_settle_and_moves_nothing(tmp_pa
     assert world.market.settle("job-p") is not None and world.market.status("job-p") == M.STATUS_SETTLED
 
 
-# DEFS fix10 (L1): the fix9 test that stood here expected a staged settle whose commit never happened to
-# be reported "not-committed" and its entry DROPPED, with the lock left open (the gap the V9 audits found).
-# Replaced by test_fix10_l1_a_staged_settle_whose_commit_never_happened_is_finished_after_a_restart and
-# test_fix10_l1_an_entry_that_cannot_be_finished_is_kept_and_reported_never_dropped (below).
+# an earlier test that stood here expected a staged settle whose commit never happened to
+# be reported "not-committed" and its entry DROPPED, with the lock left open.
+# Replaced by test_a_staged_settle_whose_commit_never_happened_is_finished_after_a_restart and
+# test_an_entry_that_cannot_be_finished_is_kept_and_reported_never_dropped (below).
 
 
-def test_fix9_l3_a_plan_marked_committed_with_the_lock_still_open_is_an_error_and_moves_nothing(tmp_path):
+def test_a_plan_marked_committed_with_the_lock_still_open_is_an_error_and_moves_nothing(tmp_path):
     path = str(tmp_path / "desk.json")
     world = make_world()
     world.market = _restart_market(world, path)
     _delivered(world)
     world.market.accept(world.acceptance("ann", "job-1", 4000, criterion=2))
-    # FIX-F (an owner ruling): the staged plan is the decided review verdict's (an undecided part acceptance is
-    # kept and held, never applied: an owner ruling QA); the "two books disagree" refusal under test is unchanged
+    # the staged plan is the decided review verdict's (an undecided part acceptance is
+    # kept and held, never applied: QA); the "two books disagree" refusal under test is unchanged
     world.market.verdict("job-1", 9000, M.METHOD_JUDGES, H)  # review: the plan is persisted
     world.clock.now = M.add_hours(world.clock.now, DEF.REVIEW_DUE_HOURS)
     good = _desk(path)
@@ -2676,7 +2676,7 @@ def test_fix9_l3_a_plan_marked_committed_with_the_lock_still_open_is_an_error_an
     assert world.market.tick()["recovered"] == ["job-1"]  # the staged (never committed) decided outcome applies
 
 
-# ---------------------------------------------------------------- DEFS fix10 (V9 audits: M1, M2, M3, L1, L2)
+# ---------------------------------------------------------------- (V9 audits: M1, M2, M3, L1, L2)
 
 
 def _seed_split_job(world, job_id):
@@ -2726,8 +2726,8 @@ def _dir_flush_fails(monkeypatch, fail=lambda n: True):
     return calls
 
 
-# FIX-A (release merge 27 Nov; an owner ruling, N3 kept by the owner): in the merged tree a Desk write
-# that was renamed but whose folder could not be synced STOPS the marketplace (judges v15r3: memory and disk can no
+# (release merge 27 Nov;, N3 kept by the owner): in the merged tree a Desk write
+# that was renamed but whose folder could not be synced STOPS the marketplace (judges: memory and disk can no
 # longer be told apart). The defs tests below expected DeskFlushError and went on with the same marketplace; they now
 # expect the STOP, start a new marketplace from the files with a working disk, and check that what was renamed into
 # the Desk file still stands and that nothing became silence or acceptance.
@@ -2735,25 +2735,25 @@ _REAL_FSYNC = __import__("os").fsync
 
 
 def _disk_works_again(monkeypatch):
-    """FIX-A: take away ONLY the fault (os.fsync is the real one again). monkeypatch.undo() would also take away the
+    """take away ONLY the fault (os.fsync is the real one again). monkeypatch.undo() would also take away the
     conftest seams this file runs with (the judges' 72 h hold, the derived drand round, the live Council-signer gate)."""
     monkeypatch.setattr(M.os, "fsync", _REAL_FSYNC)
 
 
 def _assert_stopped(market):
-    """FIX-A (N3): the marketplace is STOPPED by the failed folder sync: a call that moves money is refused before it
+    """(N3): the marketplace is STOPPED by the failed folder sync: a call that moves money is refused before it
     reads anything (MarketStopped), until a new marketplace starts from the files."""
     assert market._write_stop is not None and M.DESK_SYNC_STOP in market._write_stop
     with pytest.raises(M.MarketStopped, match="folder could not be synced"):
         market.settle("job-none")
 
 
-_STOP = "folder could not be synced"  # FIX-A: the text of the STOP (M.DESK_SYNC_STOP)
+_STOP = "folder could not be synced"  # the text of the STOP (M.DESK_SYNC_STOP)
 
 
 # ------------------------------------------------------------------ M1
 
-def test_fix10_m1_reserved_job_ids_are_refused_at_post():
+def test_reserved_job_ids_are_refused_at_post():
     world = make_world()
     world.fund("ann", 10)
     for job_id in ("incidents", "job-1/draw-2", "x/draw-10", "a/b/draw-0"):
@@ -2769,8 +2769,8 @@ def test_fix10_m1_reserved_job_ids_are_refused_at_post():
     assert M._ID.match(M.OUTBOX_INCIDENTS_TAIL) is None  # the incident key tail is no id at all
 
 
-def test_fix10_m1_a_job_named_incidents_can_no_longer_collide_with_the_incident_batch(tmp_path, monkeypatch):
-    """The V9 repro (review M1): parent id "incidents", a payable lead and a below-gate co-result. v9 raised
+def test_a_job_named_incidents_can_no_longer_collide_with_the_incident_batch(tmp_path, monkeypatch):
+    """The V9 repro: parent id "incidents", a payable lead and a below-gate co-result. v9 raised
     KeyError('settled') after the payout committed. The reserved word is lifted here ONLY to prove that
     the two key forms are disjoint by themselves."""
     path = str(tmp_path / "desk.json")
@@ -2790,7 +2790,7 @@ def test_fix10_m1_a_job_named_incidents_can_no_longer_collide_with_the_incident_
     assert len(_settle_records(world)) == 1 and len(world.market.incidents()) == 1
 
 
-def test_fix10_m1_a_confirmed_incident_batch_never_suppresses_the_lead_settlement(tmp_path, monkeypatch):
+def test_a_confirmed_incident_batch_never_suppresses_the_lead_settlement(tmp_path, monkeypatch):
     """The second half of the V9 repro: the batch is confirmed while the plan is still kept. v9 took the
     batch's "published" key for the lead's and cleared the plan without ever signing the lead."""
     path = str(tmp_path / "desk.json")
@@ -2815,7 +2815,7 @@ def test_fix10_m1_a_confirmed_incident_batch_never_suppresses_the_lead_settlemen
     assert world.market.incidents() == []  # the confirmed batch is never emitted again
 
 
-def test_fix10_m1_an_old_form_incident_key_or_a_wrong_kind_is_refused(tmp_path, monkeypatch):
+def test_an_old_form_incident_key_or_a_wrong_kind_is_refused(tmp_path, monkeypatch):
     import json
     path = str(tmp_path / "desk.json")
     world = make_world()
@@ -2841,7 +2841,7 @@ def test_fix10_m1_an_old_form_incident_key_or_a_wrong_kind_is_refused(tmp_path, 
 
 # ------------------------------------------------------------------ M2
 
-def test_fix10_m2_a_seeded_job_id_is_capped_so_that_every_result_id_fits():
+def test_a_seeded_job_id_is_capped_so_that_every_result_id_fits():
     world = make_world()
     world.ledger.deposit(E.TREASURY_SEED, "TAO", 10 * TAO, world.ref(), source=E.SOURCE_OTHER)
     shares = len(world.params.seed_draw_shares_bp)
@@ -2858,8 +2858,8 @@ def test_fix10_m2_a_seeded_job_id_is_capped_so_that_every_result_id_fits():
     assert world.market.post_job(world.job("ann", "j" * 120, 2))  # a job with no draw results keeps the full length
 
 
-def test_fix10_m2_the_longest_seeded_id_splits_settles_and_survives_a_restart(tmp_path):
-    """The V9 repro (review M2) at the new boundary: v9 committed both payouts for a long parent id and then
+def test_the_longest_seeded_id_splits_settles_and_survives_a_restart(tmp_path):
+    """The V9 repro at the new boundary: v9 committed both payouts for a long parent id and then
     refused the result row. Now the longest id that can be posted settles, queues and reads back."""
     path = str(tmp_path / "desk.json")
     world = make_world()
@@ -2877,7 +2877,7 @@ def test_fix10_m2_the_longest_seeded_id_splits_settles_and_survives_a_restart(tm
     assert world.market.settled_jobs() == rows and len(_settle_records(world)) == 2
 
 
-def test_fix10_m2_a_bad_record_id_is_refused_before_the_plan_is_saved_and_the_ledger_moves(tmp_path, monkeypatch):
+def test_a_bad_record_id_is_refused_before_the_plan_is_saved_and_the_ledger_moves(tmp_path, monkeypatch):
     path = str(tmp_path / "desk.json")
     world = make_world()
     world.market = _restart_market(world, path)
@@ -2895,13 +2895,13 @@ def test_fix10_m2_a_bad_record_id_is_refused_before_the_plan_is_saved_and_the_le
         assert "seed-1" not in world.market._review_due and M.REVIEW_DUE_KEY not in _desk(path)  # nothing saved
         assert world.market.outbox() == [] and world.market.settled_jobs() == []
     monkeypatch.undo()
-    # FIX-A: undo() also took away this file's conftest seam, so the judges' 72 h appeal hold applies to the judges'
+    # undo() also took away this file's conftest seam, so the judges' 72 h appeal hold applies to the judges'
     # verdict of this job (the seeded split was marked by the judges): the settle comes after the window has closed
     world.clock.now = M.add_hours(world.clock.now, M.APPEAL_WINDOW_HOURS)
     assert world.market.settle("seed-1") is not None and len(world.market.settled_jobs()) == 2
 
 
-def test_fix10_m2_a_saved_plan_with_an_overlength_result_id_moves_nothing_after_a_restart(tmp_path):
+def test_a_saved_plan_with_an_overlength_result_id_moves_nothing_after_a_restart(tmp_path):
     path = str(tmp_path / "desk.json")
     world = make_world()
     world.market = _restart_market(world, path)
@@ -2924,7 +2924,7 @@ def test_fix10_m2_a_saved_plan_with_an_overlength_result_id_moves_nothing_after_
 
 # ------------------------------------------------------------------ M3
 
-def test_fix10_m3_only_a_return_of_true_is_a_confirmed_delivery(tmp_path):
+def test_only_a_return_of_true_is_a_confirmed_delivery(tmp_path):
     path = str(tmp_path / "desk.json")
     world = make_world()
     world.market = _restart_market(world, path)
@@ -2940,7 +2940,7 @@ def test_fix10_m3_only_a_return_of_true_is_a_confirmed_delivery(tmp_path):
     assert world.market.outbox() == [] and M.OUTBOX_KEY not in _desk(path) and world.market.overdue_errors() == []
 
 
-def test_fix10_m3_an_async_sink_is_refused_at_construction_and_at_the_drain(tmp_path):
+def test_an_async_sink_is_refused_at_construction_and_at_the_drain(tmp_path):
     import functools
     path = str(tmp_path / "desk.json")
     world = make_world()
@@ -2978,7 +2978,7 @@ def test_fix10_m3_an_async_sink_is_refused_at_construction_and_at_the_drain(tmp_
     assert [item["key"] for item in _desk(path)[M.OUTBOX_KEY]] == [key]  # nothing was dequeued (v9: purged unrun)
 
 
-def test_fix10_m3_a_returned_awaitable_is_a_failure_and_nothing_is_confirmed(tmp_path):
+def test_a_returned_awaitable_is_a_failure_and_nothing_is_confirmed(tmp_path):
     import gc
     import warnings
     path = str(tmp_path / "desk.json")
@@ -3015,7 +3015,7 @@ def test_fix10_m3_a_returned_awaitable_is_a_failure_and_nothing_is_confirmed(tmp
 
 # ------------------------------------------------------------------ L1
 
-def test_fix10_l1_a_staged_settle_whose_commit_never_happened_is_finished_after_a_restart(tmp_path, monkeypatch):
+def test_a_staged_settle_whose_commit_never_happened_is_finished_after_a_restart(tmp_path, monkeypatch):
     """Replaces the v9 test that expected "not-committed" and the entry dropped with the lock left open."""
     path = str(tmp_path / "desk.json")
     world = make_world()
@@ -3054,7 +3054,7 @@ def test_fix10_l1_a_staged_settle_whose_commit_never_happened_is_finished_after_
     assert world.market.tick()["recovered"] == [] and _balances(world) == balances  # never moved twice
 
 
-def test_fix10_l1_a_staged_refund_is_finished_with_its_junk_incident_after_a_restart(tmp_path, monkeypatch):
+def test_a_staged_refund_is_finished_with_its_junk_incident_after_a_restart(tmp_path, monkeypatch):
     path = str(tmp_path / "desk.json")
     world = make_world()
     world.market = _restart_market(world, path)
@@ -3085,7 +3085,7 @@ def test_fix10_l1_a_staged_refund_is_finished_with_its_junk_incident_after_a_res
     assert world.market.settled_jobs() == [] and M.REVIEW_DUE_KEY not in _desk(path)
 
 
-def test_fix10_l1_a_staged_split_is_finished_row_for_row_after_a_restart(tmp_path, monkeypatch):
+def test_a_staged_split_is_finished_row_for_row_after_a_restart(tmp_path, monkeypatch):
     path = str(tmp_path / "desk.json")
     world = make_world()
     world.market = _restart_market(world, path)
@@ -3109,7 +3109,7 @@ def test_fix10_l1_a_staged_split_is_finished_row_for_row_after_a_restart(tmp_pat
     assert len(_settle_records(world)) == 2 and M.REVIEW_DUE_KEY not in _desk(path)
 
 
-def test_fix10_l1_an_entry_that_cannot_be_finished_is_kept_and_reported_never_dropped(tmp_path, monkeypatch):
+def test_an_entry_that_cannot_be_finished_is_kept_and_reported_never_dropped(tmp_path, monkeypatch):
     import json
     path = str(tmp_path / "desk.json")
     world = make_world()
@@ -3148,15 +3148,15 @@ def test_fix10_l1_an_entry_that_cannot_be_finished_is_kept_and_reported_never_dr
 
 # ------------------------------------------------------------------ L2
 
-def test_fix10_l2_outbox_write_renamed_but_not_flushed_keeps_memory_in_line_with_the_file(tmp_path, monkeypatch):
+def test_outbox_write_renamed_but_not_flushed_keeps_memory_in_line_with_the_file(tmp_path, monkeypatch):
     path = str(tmp_path / "desk.json")
     world = make_world()
     world.market = _restart_market(world, path)
     _plain_accepted(world)
-    # FIX-P (an owner ruling): 1 = the staged plan, 2 = the finished-job marker (before the closing record),
+    # 1 = the staged plan, 2 = the finished-job marker (before the closing record),
     # 3 = the outbox write
     calls = _dir_flush_fails(monkeypatch, fail=lambda n: n == 3)
-    with pytest.raises(M.MarketError, match=_STOP):  # FIX-A (N3): the failed folder sync STOPS the marketplace
+    with pytest.raises(M.MarketError, match=_STOP):  # (N3): the failed folder sync STOPS the marketplace
         world.market.settle("job-p")
     assert len(calls) == 3 and world.ledger.job_locked("job-p") is None  # the ledger committed
     close = world.market._ledger_close("job-p")
@@ -3167,7 +3167,7 @@ def test_fix10_l2_outbox_write_renamed_but_not_flushed_keeps_memory_in_line_with
     _assert_stopped(world.market)  # nothing more is taken on a memory that may differ from the file
     _disk_works_again(monkeypatch)
     balances = _balances(world)
-    world.market = _restart_market(world, path)  # FIX-A: the new marketplace starts from the files
+    world.market = _restart_market(world, path)  # the new marketplace starts from the files
 
     def signed_again(*args, **kwargs):
         pytest.fail("an envelope that is already in the Desk file was signed again")
@@ -3181,25 +3181,25 @@ def test_fix10_l2_outbox_write_renamed_but_not_flushed_keeps_memory_in_line_with
     assert [item["signed"] for item in restarted.outbox()] == [envelope]  # one envelope, byte for byte
 
 
-def test_fix10_l2_a_confirmation_renamed_but_not_flushed_is_kept_and_the_drain_waits_for_the_flush(tmp_path, monkeypatch):
+def test_a_confirmation_renamed_but_not_flushed_is_kept_and_the_drain_waits_for_the_flush(tmp_path, monkeypatch):
     path = str(tmp_path / "desk.json")
     world = make_world()
     world.market = _restart_market(world, path)
     _junk_timeout(world)
     monkeypatch.setattr(world.market, "_clear_deadline", lambda job_id: None)  # crash before the clear
-    _crash_before_marker(monkeypatch, world.market)  # FIX-A: ... and before the finished-job marker's save
+    _crash_before_marker(monkeypatch, world.market)  # ... and before the finished-job marker's save
     world.market.close_overdue_verdicts()
     key = world.market._ledger_close("seed-1").hash + ":#incidents"
     monkeypatch.undo()
     world.market = _restart_market(world, path)  # the entry and the undelivered batch are both kept
     _dir_flush_fails(monkeypatch)  # every directory flush fails from here on
-    with pytest.raises(M.MarketError, match=_STOP):  # FIX-A (N3): the failed folder sync STOPS the marketplace
+    with pytest.raises(M.MarketError, match=_STOP):  # (N3): the failed folder sync STOPS the marketplace
         world.market.confirm_delivered([key])
     saved = _desk(path)  # the file holds the confirmation (renamed)
     assert M.OUTBOX_KEY not in saved and saved[M.REVIEW_DUE_KEY]["seed-1"]["published"] == [key]
     _assert_stopped(world.market)  # the stopped marketplace hands nothing to a sink and moves nothing
     _disk_works_again(monkeypatch)
-    world.market = _restart_market(world, path)  # FIX-A: the new marketplace starts from the files
+    world.market = _restart_market(world, path)  # the new marketplace starts from the files
     assert world.market._desk_flush_owed is False  # the start flushed the file it read
     assert world.market.outbox() == [] and world.market._review_due["seed-1"]["published"] == [key]  # it stands
     assert world.market.confirm_delivered([key]) == []  # confirmed: not waiting any more
@@ -3209,14 +3209,14 @@ def test_fix10_l2_a_confirmation_renamed_but_not_flushed_is_kept_and_the_drain_w
     assert world.market.incidents() == [] and world.market.overdue_errors() == []
 
 
-def test_fix10_l2_a_staged_plan_renamed_but_not_flushed_still_refuses_the_settle(tmp_path, monkeypatch):
+def test_a_staged_plan_renamed_but_not_flushed_still_refuses_the_settle(tmp_path, monkeypatch):
     path = str(tmp_path / "desk.json")
     world = make_world()
     world.market = _restart_market(world, path)
     _plain_accepted(world)
     balances = _balances(world)
     _dir_flush_fails(monkeypatch)
-    with pytest.raises(M.MarketError, match=_STOP):  # FIX-A (N3): the failed folder sync STOPS the marketplace
+    with pytest.raises(M.MarketError, match=_STOP):  # (N3): the failed folder sync STOPS the marketplace
         world.market.settle("job-p")
     assert _balances(world) == balances and world.ledger.job_locked("job-p") is not None  # the ledger did not move
     saved = _desk(path)
@@ -3225,14 +3225,14 @@ def test_fix10_l2_a_staged_plan_renamed_but_not_flushed_still_refuses_the_settle
     _assert_stopped(world.market)  # the settle is refused: no money moves on that memory
     assert _balances(world) == balances
     _disk_works_again(monkeypatch)
-    world.market = _restart_market(world, path)  # FIX-A: the new marketplace starts from the files
+    world.market = _restart_market(world, path)  # the new marketplace starts from the files
     assert world.market._desk_flush_owed is False and world.market._review_due["job-p"]["phase"] == "staged"
     assert world.market.tick()["recovered"] == ["job-p"]  # the staged plan is finished as decided, once
     assert world.ledger.job_locked("job-p") is None and len(world.market.settled_jobs()) == 1
     assert M.REVIEW_DUE_KEY not in _desk(path)
 
 
-def test_fix10_l2_a_failure_before_the_rename_still_changes_nothing(tmp_path, monkeypatch):
+def test_a_failure_before_the_rename_still_changes_nothing(tmp_path, monkeypatch):
     import os
     path = str(tmp_path / "desk.json")
     world = make_world()
@@ -3250,18 +3250,18 @@ def test_fix10_l2_a_failure_before_the_rename_still_changes_nothing(tmp_path, mo
     assert _desk(path) == before and "job-p" not in world.market._review_due  # file and memory unchanged
     assert world.market._desk_flush_owed is False and _balances(world) == balances
     monkeypatch.undo()
-    # FIX-A: undo() also took away the conftest seam: the judges' verdict of job-p is held for its 72 h appeal window
+    # undo() also took away the conftest seam: the judges' verdict of job-p is held for its 72 h appeal window
     world.clock.now = M.add_hours(world.clock.now, M.APPEAL_WINDOW_HOURS)
     assert os.path.exists(path) and world.market.settle("job-p") is not None
 
 
-def test_fix10_l2_the_older_desk_keys_follow_the_file_too(tmp_path, monkeypatch):
+def test_the_older_desk_keys_follow_the_file_too(tmp_path, monkeypatch):
     path = str(tmp_path / "desk.json")
     world = make_world()
     world.market = _restart_market(world, path)
     world.ledger.deposit(E.TREASURY_SEED, "TAO", 10 * TAO, world.ref(), source=E.SOURCE_OTHER)
     _dir_flush_fails(monkeypatch)
-    with pytest.raises(M.MarketError, match=_STOP):  # FIX-A (N3): the failed folder sync STOPS the marketplace
+    with pytest.raises(M.MarketError, match=_STOP):  # (N3): the failed folder sync STOPS the marketplace
         world.market.post_job(world.seed_job("seed-1", 1))
     day = world.clock.now[:10]
     counted = len(world.params.seed_draw_shares_bp)
@@ -3272,11 +3272,11 @@ def test_fix10_l2_the_older_desk_keys_follow_the_file_too(tmp_path, monkeypatch)
     assert world.ledger.job_locked("seed-1") is None
     _assert_stopped(world.market)
     _disk_works_again(monkeypatch)
-    world.market = _restart_market(world, path)  # FIX-A: the new marketplace starts from the files
+    world.market = _restart_market(world, path)  # the new marketplace starts from the files
     assert world.market._desk_flush_owed is False
     assert world.market.desk_posts_today()["seeded"] == counted  # the older Desk keys follow the file
     assert set(world.market._job_lanes) == set(lanes)
-    # FIX-F (release merge 27 Nov; judges v15 S1b): the refused post's id is in the file's judging record, so the same
+    # (release merge 27 Nov): the refused post's id is in the file's judging record, so the same
     # id is never used again (ids are never reused); the repeat of the post goes under a fresh id
     with pytest.raises(M.MarketError, match="already used"):
         world.market.post_job(world.seed_job("seed-1", 1))
@@ -3284,7 +3284,7 @@ def test_fix10_l2_the_older_desk_keys_follow_the_file_too(tmp_path, monkeypatch)
     assert world.market.desk_posts_today()["seeded"] == 2 * counted == _desk(path)[day]["seeded"]
 
 
-# ---------------------------------------------------------------- DEFS fix11 (V10 audits: M1, M2, L1, L2, info)
+# ---------------------------------------------------------------- (audits: M1, M2, L1, L2, info)
 
 
 def _fix11_market(tmp_path, name="desk.json"):
@@ -3339,8 +3339,8 @@ def _edit_outcome(path, job_id, change, rehash=False):
 
 # ------------------------------------------------------------------ M1: the job follows the Desk file
 
-def test_fix11_m1_a_timely_seeded_refusal_whose_flush_is_owed_stands_and_never_becomes_silence(tmp_path, monkeypatch):
-    """The V10 trace (review M1): the review entry was renamed into place, the directory flush failed, and
+def test_a_timely_seeded_refusal_whose_flush_is_owed_stands_and_never_becomes_silence(tmp_path, monkeypatch):
+    """The trace: the review entry was renamed into place, the directory flush failed, and
     v10 left the job "delivered, unanswered": the end of the window then accepted it in full by silence."""
     world, path = _fix11_market(tmp_path)
     _seed_delivered(world)
@@ -3348,14 +3348,14 @@ def test_fix11_m1_a_timely_seeded_refusal_whose_flush_is_owed_stands_and_never_b
     paid_before = world.ledger.balance(cy, "TAO")
     refusal = world.acceptance("requester", "seed-1", 0, criterion=1)
     _dir_flush_fails(monkeypatch)
-    with pytest.raises(M.MarketError, match=_STOP):  # FIX-A (N3): the failed folder sync STOPS the marketplace
+    with pytest.raises(M.MarketError, match=_STOP):  # (N3): the failed folder sync STOPS the marketplace
         world.market.accept(refusal)
     entry = _desk(path)[M.REVIEW_DUE_KEY]["seed-1"]
     assert entry["kind"] == "review" and entry["payer"] == "seed"  # the file holds the review entry (renamed)
     assert _lock_record(path, "seed-1")["life"]["state"] == M.LIFE_REVIEW  # the silence default is void in the file
     _assert_stopped(world.market)  # no acceptance, no settle on the stopped memory
     _disk_works_again(monkeypatch)
-    world.market = _restart_market(world, path)  # FIX-A: the new marketplace starts from the files
+    world.market = _restart_market(world, path)  # the new marketplace starts from the files
     assert world.market._review_due == _desk(path)[M.REVIEW_DUE_KEY] and world.market._desk_flush_owed is False
     assert world.market.tick()["silence"] == [] and world.market.tick()["recovered"] == []  # the refusal stands
     assert world.ledger.job_locked("seed-1") is not None and world.ledger.balance(cy, "TAO") == paid_before
@@ -3367,20 +3367,20 @@ def test_fix11_m1_a_timely_seeded_refusal_whose_flush_is_owed_stands_and_never_b
     assert world.ledger.balance(cy, "TAO") == paid_before
 
 
-def test_fix11_m1_a_part_acceptance_whose_flush_is_owed_is_in_review_and_b3_pays_the_signed_part(tmp_path, monkeypatch):
+def test_a_part_acceptance_whose_flush_is_owed_is_in_review_and_b3_pays_the_signed_part(tmp_path, monkeypatch):
     world, path = _fix11_market(tmp_path)
     _delivered(world)
     part = world.acceptance("ann", "job-1", 4000, criterion=2)
     _dir_flush_fails(monkeypatch)
-    with pytest.raises(M.MarketError, match=_STOP):  # FIX-A (N3): the failed folder sync STOPS the marketplace
+    with pytest.raises(M.MarketError, match=_STOP):  # (N3): the failed folder sync STOPS the marketplace
         world.market.accept(part)
     saved = _desk(path)[M.REVIEW_DUE_KEY]["job-1"]
     assert saved["no_verdict"] is True and saved["outcome"]["gross_units"] == 2 * TAO * 4000 // 10000  # the B3 plan is in the file
     _assert_stopped(world.market)
     _disk_works_again(monkeypatch)
-    world.market = _restart_market(world, path)  # FIX-A: the new marketplace starts from the files
+    world.market = _restart_market(world, path)  # the new marketplace starts from the files
     assert world.market.tick()["silence"] == [] and world.market.tick()["recovered"] == []  # in review: no default
-    # FIX-F (an owner ruling QA; supersedes B3 an owner ruling on Rail E): the review entry in the file stands
+    # (QA; supersedes B3 on Rail E): the review entry in the file stands
     # (never silence), and at the deadline with no verdict NOTHING moves: the job is held for a person
     balances = _balances(world)
     world.clock.now = M.add_hours(world.clock.now, DEF.REVIEW_DUE_HOURS)
@@ -3390,8 +3390,8 @@ def test_fix11_m1_a_part_acceptance_whose_flush_is_owed_is_in_review_and_b3_pays
     assert "job-1" in _held_for_a_person(world.market)
 
 
-def test_fix11_m1_a_dispute_and_its_decided_verdict_stand_when_the_flush_is_owed(tmp_path, monkeypatch):
-    # FIX-A (N3): the dispute and the decided verdict are each followed by a STOP, so the two halves are two runs
+def test_a_dispute_and_its_decided_verdict_stand_when_the_flush_is_owed(tmp_path, monkeypatch):
+    # (N3): the dispute and the decided verdict are each followed by a STOP, so the two halves are two runs
     # (1) the dispute is renamed into the file, the folder sync fails: STOP; the dispute stands at the restart
     world, path = _fix11_market(tmp_path)
     _delivered(world, check=M.CHECK_JUDGES)
@@ -3431,8 +3431,8 @@ def test_fix11_m1_a_dispute_and_its_decided_verdict_stand_when_the_flush_is_owed
     assert len(world.market.settled_jobs()) == 1 and world.market._desk_flush_owed is False
 
 
-def test_fix11_m1_a_below_gate_review_mark_whose_flush_is_owed_never_falls_into_the_b3_branch(tmp_path, monkeypatch):
-    """The V10 sub-case (review M1.1): a part-accepted seeded review, the panel marks it BELOW the gate,
+def test_a_below_gate_review_mark_whose_flush_is_owed_never_falls_into_the_b3_branch(tmp_path, monkeypatch):
+    """The sub-case (.1): a part-accepted seeded review, the panel marks it BELOW the gate,
     the outcome (refund + junk) is renamed into the file and the flush fails. v10 left review_mark_bp
     unset, so the review due time took the B3 no-verdict branch: the requester's 50% part was paid to
     a delivery the panel had judged junk, and no junk incident was written."""
@@ -3443,14 +3443,14 @@ def test_fix11_m1_a_below_gate_review_mark_whose_flush_is_owed_never_falls_into_
     seed_before = world.ledger.balance(E.TREASURY_SEED, "TAO")
     world.market.accept(world.acceptance("requester", "seed-1", 5000, criterion=2))  # part acceptance: review
     _dir_flush_fails(monkeypatch)
-    with pytest.raises(M.MarketError, match=_STOP):  # FIX-A (N3): the failed folder sync STOPS the marketplace
+    with pytest.raises(M.MarketError, match=_STOP):  # (N3): the failed folder sync STOPS the marketplace
         world.market.verdict("seed-1", 2000, M.METHOD_JUDGES, H)  # the review panel's ordinary mark
     saved = _desk(path)[M.REVIEW_DUE_KEY]["seed-1"]
     assert saved["outcome"] == {"kind": "refund"} and saved["no_verdict"] is False  # the file: judged junk, refund
     assert saved["plan"] == {"records": [], "incidents": [[M.INCIDENT_JUNK, world.addr("cy"), H]]}
     _assert_stopped(world.market)
     _disk_works_again(monkeypatch)
-    world.market = _restart_market(world, path)  # FIX-A: the new marketplace starts from the files
+    world.market = _restart_market(world, path)  # the new marketplace starts from the files
     assert world.market._review_due["seed-1"]["no_verdict"] is False  # never the B3 no-verdict branch
     world.clock.now = M.add_hours(world.clock.now, DEF.REVIEW_DUE_HOURS)
     assert world.market.tick()["recovered"] == ["seed-1"] and world.market.overdue_errors() == []
@@ -3463,7 +3463,7 @@ def test_fix11_m1_a_below_gate_review_mark_whose_flush_is_owed_never_falls_into_
     assert world.market.settled_jobs() == [] and world.ledger.job_locked("seed-1") is None
 
 
-def test_fix11_m1_a_co_mark_whose_flush_is_owed_stays_on_the_job_and_in_the_journal(tmp_path, monkeypatch):
+def test_a_co_mark_whose_flush_is_owed_stays_on_the_job_and_in_the_journal(tmp_path, monkeypatch):
     world, path = _fix11_market(tmp_path)
     job, others = _seed_split(world)
     world.market.seed_codeliver(world.delivery(others[0], "seed-1"))
@@ -3472,13 +3472,13 @@ def test_fix11_m1_a_co_mark_whose_flush_is_owed_stays_on_the_job_and_in_the_jour
     co = world.addr(others[0])
     assert [p[0] for p in _desk(path)[M.REVIEW_DUE_KEY]["seed-1"]["outcome"]["payouts"]] == [job.supplier]
     _dir_flush_fails(monkeypatch)
-    with pytest.raises(M.MarketError, match=_STOP):  # FIX-A (N3): the failed folder sync STOPS the marketplace
+    with pytest.raises(M.MarketError, match=_STOP):  # (N3): the failed folder sync STOPS the marketplace
         world.market.seed_coverdict("seed-1", co, 9500, H)
     saved = _desk(path)[M.REVIEW_DUE_KEY]["seed-1"]
     assert sorted(p[0] for p in saved["outcome"]["payouts"]) == sorted([job.supplier, co])  # the file pays the co-result
     _assert_stopped(world.market)
     _disk_works_again(monkeypatch)
-    world.market = _restart_market(world, path)  # FIX-A: the new marketplace starts from the files
+    world.market = _restart_market(world, path)  # the new marketplace starts from the files
     assert world.market._review_due["seed-1"]["outcome"] == saved["outcome"]  # the co-mark stands with the file
     world.clock.now = M.add_hours(world.clock.now, DEF.REVIEW_DUE_HOURS)
     assert world.market.tick()["recovered"] == ["seed-1"] and world.market.overdue_errors() == []
@@ -3487,17 +3487,17 @@ def test_fix11_m1_a_co_mark_whose_flush_is_owed_stays_on_the_job_and_in_the_jour
     assert len(world.market.settled_jobs()) == 2
 
 
-def test_fix11_m1_the_bid_close_award_whose_flush_is_owed_is_held_by_the_drawn_bidder(tmp_path, monkeypatch):
+def test_the_bid_close_award_whose_flush_is_owed_is_held_by_the_drawn_bidder(tmp_path, monkeypatch):
     world, path = _fix11_market(tmp_path)
     job = _open_job_at_bid_close(world)
     calls = _dir_flush_fails(monkeypatch, fail=lambda n: n == 2)  # 1 = the frozen draw, 2 = the award by rule
-    world.market.tick()  # FIX-A (N3): the award's failed folder sync STOPS the marketplace (the sweep lists it)
+    world.market.tick()  # (N3): the award's failed folder sync STOPS the marketplace (the sweep lists it)
     saved = _desk(path)[M.OPEN_DRAWS_KEY]["job-o"]
     assert len(calls) == 2 and saved["direct"] is False and saved["awarded"] == saved["drawn"]  # the file holds the award
     assert any(M.DESK_SYNC_STOP in error for _job, _utc, error in world.market.overdue_errors())
     _assert_stopped(world.market)
     _disk_works_again(monkeypatch)
-    world.market = _restart_market(world, path)  # FIX-A: the new marketplace starts from the files
+    world.market = _restart_market(world, path)  # the new marketplace starts from the files
     assert world.market._desk_flush_owed is False
     kept = world.market._saved_draws["job-o"]  # the award by rule stands, held by the drawn bidder
     assert kept["awarded"] == kept["drawn"] == saved["drawn"] and kept["seed_hex"] == saved["seed_hex"]
@@ -3508,11 +3508,11 @@ def test_fix11_m1_the_bid_close_award_whose_flush_is_owed_is_held_by_the_drawn_b
     assert _desk(path)[M.OPEN_DRAWS_KEY]["job-o"]["awarded"] == saved["drawn"]  # and stays there
 
 
-def test_fix11_m1_a_frozen_draw_whose_flush_is_owed_is_the_jobs_draw_and_is_awarded_on_the_next_tick(tmp_path, monkeypatch):
+def test_a_frozen_draw_whose_flush_is_owed_is_the_jobs_draw_and_is_awarded_on_the_next_tick(tmp_path, monkeypatch):
     world, path = _fix11_market(tmp_path)
     job = _open_job_at_bid_close(world)
     _dir_flush_fails(monkeypatch, fail=lambda n: n == 1)  # the write that freezes the draw
-    out = world.market.tick()  # FIX-A (N3): the freeze's failed folder sync STOPS the marketplace (the sweep lists it)
+    out = world.market.tick()  # (N3): the freeze's failed folder sync STOPS the marketplace (the sweep lists it)
     saved = _desk(path)[M.OPEN_DRAWS_KEY]["job-o"]
     assert saved["awarded"] is None and out["bid_closed"] == []  # frozen in the file, not yet awarded
     assert job.status == M.STATUS_OPEN and job.supplier is None  # no award was taken on the stopped memory
@@ -3521,7 +3521,7 @@ def test_fix11_m1_a_frozen_draw_whose_flush_is_owed_is_the_jobs_draw_and_is_awar
     with pytest.raises(M.MarketError):
         world.market.bid(world.bid("ann", "job-o"))  # no bid is taken after the freeze
     _disk_works_again(monkeypatch)
-    world.market = _restart_market(world, path)  # FIX-A: the new marketplace starts from the files
+    world.market = _restart_market(world, path)  # the new marketplace starts from the files
     kept = world.market._saved_draws["job-o"]  # the frozen draw is the job's draw: never drawn again
     assert kept["drawn"] == saved["drawn"] and kept["seed_hex"] == saved["seed_hex"]
     assert kept["factor_bp"] == saved["factor_bp"] and kept["awarded"] is None
@@ -3530,8 +3530,8 @@ def test_fix11_m1_a_frozen_draw_whose_flush_is_owed_is_the_jobs_draw_and_is_awar
         {k: v for k, v in saved.items() if k != "awarded"}  # the same frozen draw stays in the file
 
 
-def test_fix11_m1_an_award_whose_flush_is_owed_stands_and_a_cancel_after_it_keeps_the_fee(tmp_path, monkeypatch):
-    """The V10 sub-case (review M1.2): the saved draw said "awarded" while the short-window job stayed
+def test_an_award_whose_flush_is_owed_stands_and_a_cancel_after_it_keeps_the_fee(tmp_path, monkeypatch):
+    """The sub-case (.2): the saved draw said "awarded" while the short-window job stayed
     open: the winner could not deliver and the poster could still cancel with no Treasury fee."""
     world, path = _fix11_market(tmp_path)
     world.fund("ann", 10)
@@ -3541,7 +3541,7 @@ def test_fix11_m1_an_award_whose_flush_is_owed_stands_and_a_cancel_after_it_keep
     world.market.bid(world.bid("bob", "job-s"))
     award = world.award("ann", "job-s", "bob")
     _dir_flush_fails(monkeypatch)
-    with pytest.raises(M.MarketError, match=_STOP):  # FIX-A (N3): the failed folder sync STOPS the marketplace
+    with pytest.raises(M.MarketError, match=_STOP):  # (N3): the failed folder sync STOPS the marketplace
         world.market.award(award)
     assert _desk(path)[M.OPEN_DRAWS_KEY]["job-s"]["awarded"] == world.addr("bob")  # the file holds the award
     _assert_stopped(world.market)
@@ -3550,22 +3550,22 @@ def test_fix11_m1_an_award_whose_flush_is_owed_stands_and_a_cancel_after_it_keep
         world.market.cancel(cancel)  # (v10: a cancel with no fee) the stopped marketplace takes no cancel at all
     assert world.ledger.job_locked("job-s") is not None  # nothing was refunded
     _disk_works_again(monkeypatch)
-    world.market = _restart_market(world, path)  # FIX-A: the new marketplace starts from the files
+    world.market = _restart_market(world, path)  # the new marketplace starts from the files
     assert world.market._saved_draws["job-s"]["awarded"] == world.addr("bob")  # the award stands
     assert world.ledger.job_locked("job-s") is not None  # the lock waits for the job's own rules, never refunded fee-free
 
 
-def test_fix11_m1_a_call_that_did_not_finish_is_not_marked_applied(tmp_path, monkeypatch):
+def test_a_call_that_did_not_finish_is_not_marked_applied(tmp_path, monkeypatch):
     world, path = _fix11_market(tmp_path)
     _plain_accepted(world)
     _dir_flush_fails(monkeypatch)
-    with pytest.raises(M.MarketError, match=_STOP) as stopped:  # FIX-A (N3): refused before the ledger moves: STOP
+    with pytest.raises(M.MarketError, match=_STOP) as stopped:  # (N3): refused before the ledger moves: STOP
         world.market.settle("job-p")
     assert getattr(stopped.value, "applied", False) is False  # not marked applied: the call did not finish
     assert world.ledger.job_locked("job-p") is not None and world.market.status("job-p") == M.STATUS_ACCEPTED
     _assert_stopped(world.market)
     _disk_works_again(monkeypatch)
-    world.market = _restart_market(world, path)  # FIX-A: the new marketplace starts from the files
+    world.market = _restart_market(world, path)  # the new marketplace starts from the files
     assert world.market.tick()["recovered"] == ["job-p"]  # the staged settle is finished once, from the file
     assert world.ledger.job_locked("job-p") is None and len(world.market.settled_jobs()) == 1
 
@@ -3581,8 +3581,8 @@ def _two_queued(world):
     return keys
 
 
-def test_fix11_m2_the_confirmed_key_is_the_one_taken_before_the_sink_saw_the_item(tmp_path):
-    """The V10 trace (review M2 / review M2): the sink takes A but leaves B's key in its copy, then fails on
+def test_the_confirmed_key_is_the_one_taken_before_the_sink_saw_the_item(tmp_path):
+    """The trace: the sink takes A but leaves B's key in its copy, then fails on
     B. v10 read the key after the call: it confirmed B (never delivered: dropped) and kept A."""
     world, path = _fix11_market(tmp_path)
     a, b = _two_queued(world)
@@ -3603,7 +3603,7 @@ def test_fix11_m2_the_confirmed_key_is_the_one_taken_before_the_sink_saw_the_ite
     assert world.market.outbox() == [] and M.OUTBOX_KEY not in _desk(path) and world.market.overdue_errors() == []
 
 
-def test_fix11_m2_a_sink_that_empties_or_renames_its_copy_changes_nothing(tmp_path):
+def test_a_sink_that_empties_or_renames_its_copy_changes_nothing(tmp_path):
     world, path = _fix11_market(tmp_path, "one.json")
     keys = _two_queued(world)
 
@@ -3625,8 +3625,8 @@ def test_fix11_m2_a_sink_that_empties_or_renames_its_copy_changes_nothing(tmp_pa
 
 # ------------------------------------------------------------------ L1: marks frozen once a settle is staged
 
-def test_fix11_l1_no_co_mark_once_a_split_is_staged_so_a_live_retry_and_a_restart_pay_the_same(tmp_path, monkeypatch):
-    """Both orders of the V10 probe (review L-A): the split is staged, the ledger commit fails, a second
+def test_no_co_mark_once_a_split_is_staged_so_a_live_retry_and_a_restart_pay_the_same(tmp_path, monkeypatch):
+    """Both orders of the probe: the split is staged, the ledger commit fails, a second
     co-result is marked. v10 took the mark: the live retry then paid three rows, a restart the staged two."""
     paid = {}
     for order in ("live retry", "restart"):
@@ -3659,8 +3659,8 @@ def test_fix11_l1_no_co_mark_once_a_split_is_staged_so_a_live_retry_and_a_restar
     assert paid["live retry"] == paid["restart"] and len(paid["restart"]) == 2
 
 
-def test_fix11_l1_no_co_mark_once_the_lock_is_closed_and_only_the_publication_is_owed(tmp_path, monkeypatch):
-    """The sibling window (review L1 / review L1): the split committed, the publication failed, the job is
+def test_no_co_mark_once_the_lock_is_closed_and_only_the_publication_is_owed(tmp_path, monkeypatch):
+    """The sibling window: the split committed, the publication failed, the job is
     not "settled" yet. v10 still signed and journaled a verdict for a result of a closed lock."""
     world, path = _fix11_market(tmp_path)
     job, others = _split_two_co_results(world)
@@ -3698,12 +3698,12 @@ def _staged_plain_settle(world, path, monkeypatch):
 
 
 def _outcome_and_movement(monkeypatch, market, change):
-    """FIX-P: FIX-N made _stage_plan stage the MOVEMENT settle() is about to make (an owner ruling: a pay
+    """made _stage_plan stage the MOVEMENT settle() is about to make (a pay
     decision is paid by the rules kept with it) and refuse a job with no kept pay rules whose _outcome() differs from
     that movement ('the settlement outcome is not the movement this settle makes'). A test that changes ONLY
     _outcome() is therefore refused by that new check first and never reaches the check it is about. This helper
     changes BOTH sides the same way, so the outcome checks below (_check_plan_outcome, the staged-retry check) are
-    what refuses. The new check itself is pinned by test_fix11_l2 (the first assertion after the cases)."""
+    what refuses. The new check itself is pinned by test_an_outcome_changed_without_its_plan_moves_nothing_after_a_restart (the first assertion after the cases)."""
     real_outcome, real_stage = market._outcome, market._stage_plan
     monkeypatch.setattr(market, "_outcome", lambda job, accept_bp, quality_bp: change(real_outcome(job, accept_bp, quality_bp)))
 
@@ -3714,8 +3714,8 @@ def _outcome_and_movement(monkeypatch, market, change):
     monkeypatch.setattr(market, "_stage_plan", stage)
 
 
-def test_fix11_l2_an_outcome_changed_without_its_plan_moves_nothing_after_a_restart(tmp_path, monkeypatch):
-    """The V10 gap (review M3): plan_sha256 covers the record templates only, so gross units or tax_bp
+def test_an_outcome_changed_without_its_plan_moves_nothing_after_a_restart(tmp_path, monkeypatch):
+    """The gap: plan_sha256 covers the record templates only, so gross units or tax_bp
     changed in the saved outcome passed every check and were applied to the open lock."""
     world, path = _fix11_market(tmp_path)
     good = _staged_plain_settle(world, path, monkeypatch)
@@ -3749,7 +3749,7 @@ def test_fix11_l2_an_outcome_changed_without_its_plan_moves_nothing_after_a_rest
     assert close.ref["gross_units"] == entry["outcome"]["gross_units"] and close.ref["tax_bp"] == entry["outcome"]["tax_bp"]
 
 
-def test_fix11_l2_a_split_amount_changed_without_its_plan_moves_nothing_after_a_restart(tmp_path):
+def test_a_split_amount_changed_without_its_plan_moves_nothing_after_a_restart(tmp_path):
     world, path = _fix11_market(tmp_path)
     _split_review_decided(world)
     good = _desk(path)
@@ -3777,19 +3777,19 @@ def test_fix11_l2_a_split_amount_changed_without_its_plan_moves_nothing_after_a_
     assert world.market._ledger_close("seed-1").ref["payouts"] == entry["outcome"]["payouts"]
 
 
-def test_fix11_l2_an_entry_without_a_decision_hash_or_without_its_plan_is_never_applied(tmp_path):
+def test_an_entry_without_a_decision_hash_or_without_its_plan_is_never_applied(tmp_path):
     import json
     world, path = _fix11_market(tmp_path)
     _delivered(world)
     world.market.accept(world.acceptance("ann", "job-1", 4000, criterion=2))
-    # FIX-F (an owner ruling): an undecided part acceptance is never applied (held, an owner ruling QA); the entry whose
+    # an undecided part acceptance is never applied (held, QA); the entry whose
     # binding is checked here is the decided review verdict's, which a restart applies at once
     world.market.verdict("job-1", 9000, M.METHOD_JUDGES, H)  # review: the plan is persisted
     world.clock.now = M.add_hours(world.clock.now, DEF.REVIEW_DUE_HOURS)
     good = _desk(path)
     balances = _balances(world)
     data = json.loads(json.dumps(good))
-    del data[M.REVIEW_DUE_KEY]["job-1"]["decision_sha256"]  # the form a build before fix11 wrote
+    del data[M.REVIEW_DUE_KEY]["job-1"]["decision_sha256"]  # legacy form without decision_sha256
     _write_desk(path, data)
     world.market = _restart_market(world, path)
     assert world.market.tick()["recovered"] == [] and "has no decision hash" in world.market.overdue_errors()[0][2]
@@ -3813,7 +3813,7 @@ def test_fix11_l2_an_entry_without_a_decision_hash_or_without_its_plan_is_never_
     assert world.market.tick()["recovered"] == ["job-1"] and len(world.market.settled_jobs()) == 1
 
 
-def test_fix11_l2_the_outcome_numbers_are_checked_before_the_plan_is_saved_and_the_ledger_moves(tmp_path, monkeypatch):
+def test_the_outcome_numbers_are_checked_before_the_plan_is_saved_and_the_ledger_moves(tmp_path, monkeypatch):
     world, path = _fix11_market(tmp_path)
     _plain_accepted(world)
     real = world.market._outcome
@@ -3822,13 +3822,13 @@ def test_fix11_l2_the_outcome_numbers_are_checked_before_the_plan_is_saved_and_t
              ({"gross_units": 2 * TAO + 1}, "but the lock holds"), ({"tax_bp": 10001}, "tax_bp outside 0 to 10000"),
              ({"tax_bp": -1}, "tax_bp outside 0 to 10000"))
     for bad, why in cases:
-        with monkeypatch.context() as patch:  # FIX-P: outcome AND movement carry the bad number (see the helper)
+        with monkeypatch.context() as patch:  # outcome AND movement carry the bad number (see the helper)
             _outcome_and_movement(patch, world.market, lambda o, bad=bad: {**o, **bad})
             with pytest.raises(M.MarketError, match=why):
                 world.market.settle("job-p")  # v10: staged as it was and settled
         assert "job-p" not in world.market._review_due and M.REVIEW_DUE_KEY not in _desk(path)  # nothing saved
         assert _balances(world) == balances and world.ledger.job_locked("job-p") is not None  # nothing moved
-        # FIX-P (FIX-N check pinned): the bad number in the outcome ONLY (not in the movement) is refused as well
+        # (check pinned): the bad number in the outcome ONLY (not in the movement) is refused as well
         with monkeypatch.context() as patch:
             patch.setattr(world.market, "_outcome", lambda job, accept_bp, quality_bp, bad=bad: {**real(job, accept_bp, quality_bp), **bad})
             with pytest.raises(M.MarketError, match="the settlement outcome is not the movement this settle makes"):
@@ -3839,11 +3839,11 @@ def test_fix11_l2_the_outcome_numbers_are_checked_before_the_plan_is_saved_and_t
     _seed_delivered(world)
     world.market.verdict("seed-1", 9000, M.METHOD_JUDGES, H)
     world.market.accept(world.acceptance("requester", "seed-1"))
-    # FIX-A: undo() above also took away the conftest seam: both jobs have a judges' verdict, so they are settled only
+    # undo() above also took away the conftest seam: both jobs have a judges' verdict, so they are settled only
     # after the 72 h appeal window (the tax check below comes after that hold in settle())
     world.clock.now = M.add_hours(world.clock.now, M.APPEAL_WINDOW_HOURS)
     balances = _balances(world)
-    with monkeypatch.context() as patch:  # FIX-P: outcome AND movement carry the job tax (see _outcome_and_movement)
+    with monkeypatch.context() as patch:  # outcome AND movement carry the job tax (see _outcome_and_movement)
         _outcome_and_movement(patch, world.market, lambda o: {**o, "tax_bp": 100} if o.get("kind") != "refund" else o)
         with pytest.raises(M.MarketError, match="a seeded task's settlement carries no job tax"):
             world.market.settle("seed-1")
@@ -3854,7 +3854,7 @@ def test_fix11_l2_the_outcome_numbers_are_checked_before_the_plan_is_saved_and_t
 
 # ------------------------------------------------------------------ info
 
-def test_fix11_info_async_generator_closed_unrun_ids_checked_whole_and_the_sink_path_documented(tmp_path):
+def test_info_async_generator_closed_unrun_ids_checked_whole_and_the_sink_path_documented(tmp_path):
     world, path = _fix11_market(tmp_path)
     _plain_accepted(world)
     world.market.settle("job-p")
@@ -3886,7 +3886,7 @@ def test_fix11_info_async_generator_closed_unrun_ids_checked_whole_and_the_sink_
     assert "NOT A PRODUCTION DELIVERY PATH" in M.Marketplace.confirm_delivered.__doc__
     assert "ONLY production delivery path" in M.Marketplace.outbox.__doc__
     assert world.market.drain_outbox(lambda item: True) == [key]
-# ---------------------------------------------------------------- DEFS fix12 (V11 audits: M1, L cancel, L applied, L credit_to, L decision meta)
+# ---------------------------------------------------------------- (audits: M1, L cancel, L applied, L credit_to, L decision meta)
 
 
 def _dsha(job_id, entry):
@@ -3923,8 +3923,8 @@ def _owed_entry(world, job_id, fee_units):
 
 # ------------------------------------------------------------------ M1: an id the Desk file or the ledger knows
 
-def test_fix12_m1_a_fee_only_post_cannot_take_an_id_whose_escrow_decision_is_still_pending_after_a_restart(tmp_path, monkeypatch):
-    """The V11 trace (review M1): after a restart the live jobs are empty, the pending
+def test_a_fee_only_post_cannot_take_an_id_whose_escrow_decision_is_still_pending_after_a_restart(tmp_path, monkeypatch):
+    """The trace: after a restart the live jobs are empty, the pending
     escrow decision is in the Desk file, and a Rail F post (no lock, no fee) took its id. A cancel then pruned it."""
     world, path = _fix11_market(tmp_path)
     _staged_plain_settle(world, path, monkeypatch)  # job-p: its decision is staged, its escrow lock is open
@@ -3938,7 +3938,7 @@ def test_fix12_m1_a_fee_only_post_cannot_take_an_id_whose_escrow_decision_is_sti
     assert "job-p" not in world.market._jobs
 
 
-def test_fix12_m1_a_fee_only_post_cannot_take_an_id_with_a_fee_owed_after_a_restart(tmp_path):
+def test_a_fee_only_post_cannot_take_an_id_with_a_fee_owed_after_a_restart(tmp_path):
     world, path = _fix11_market(tmp_path)
     _write_desk(path, {M.FEES_OWED_KEY: {"rf-old": _owed_entry(world, "rf-old", 5)}})
     world.market = _rail_market(world, path)
@@ -3949,7 +3949,7 @@ def test_fix12_m1_a_fee_only_post_cannot_take_an_id_with_a_fee_owed_after_a_rest
     assert list(world.market._fees_owed) == ["rf-old"]  # the debt is still there, and still the poster's
 
 
-def test_fix12_m1_the_escrow_ledger_knows_every_job_it_has_locked(tmp_path):
+def test_the_escrow_ledger_knows_every_job_it_has_locked(tmp_path):
     world, path = _fix11_market(tmp_path)
     world.fund("ann", 10)
     world.market.post_job(world.job("ann", "job-h", 1))
@@ -3958,8 +3958,8 @@ def test_fix12_m1_the_escrow_ledger_knows_every_job_it_has_locked(tmp_path):
 
 # ------------------------------------------------------------------ L: the cancel's fee debt
 
-def test_fix12_l_a_rail_f_cancel_whose_fee_debt_cannot_be_saved_is_refused_and_owes_nothing(tmp_path, monkeypatch):
-    """The V11 gap (review L1 / review L1 / review L1): the debt was recorded in memory and the save that
+def test_a_rail_f_cancel_whose_fee_debt_cannot_be_saved_is_refused_and_owes_nothing(tmp_path, monkeypatch):
+    """The gap: the debt was recorded in memory and the save that
     persists it was swallowed: a failed write returned success and the poster owed nothing after a restart."""
     world, path = _fix11_market(tmp_path)
     _rail_f_awarded(world, "rf-s")
@@ -3977,83 +3977,83 @@ def test_fix12_l_a_rail_f_cancel_whose_fee_debt_cannot_be_saved_is_refused_and_o
     assert [row["job_id"] for row in world.market.fees_owed()] == ["rf-s"]
 
 
-def test_fix12_l_a_rail_f_cancel_whose_fee_debt_flush_is_owed_stands_and_answers_applied(tmp_path, monkeypatch):
+def test_a_rail_f_cancel_whose_fee_debt_flush_is_owed_stands_and_answers_applied(tmp_path, monkeypatch):
     world, path = _fix11_market(tmp_path)
     _rail_f_awarded(world, "rf-s")
     _dir_flush_fails(monkeypatch)
-    with pytest.raises(M.MarketError, match=_STOP):  # FIX-A (N3): v11 returned normally; now the STOP
+    with pytest.raises(M.MarketError, match=_STOP):  # (N3): v11 returned normally; now the STOP
         world.market.cancel(_cancel_record(world, "ann", "rf-s"))
     fee = E.tax_units(2 * TAO, world.params.job_tax_bp)
     assert _desk(path)[M.FEES_OWED_KEY]["rf-s"]["fee_units"] == fee > 0  # the file holds the debt
     _assert_stopped(world.market)
     _disk_works_again(monkeypatch)
-    world.market = _rail_market(world, path)  # FIX-A: the new marketplace starts from the files
+    world.market = _rail_market(world, path)  # the new marketplace starts from the files
     assert [(row["job_id"], row["fee_units"]) for row in world.market.fees_owed()] == [("rf-s", fee)]  # the debt stands
     assert world.market._desk_flush_owed is False
 
 
 # ------------------------------------------------------------------ L: applied = False is not a repeat promise
 
-def test_fix12_l_a_debt_cleared_with_its_flush_owed_never_blocks_the_read_and_is_not_raised_to_the_post(tmp_path, monkeypatch):
+def test_a_debt_cleared_with_its_flush_owed_never_blocks_the_read_and_is_not_raised_to_the_post(tmp_path, monkeypatch):
     world, path = _fix11_market(tmp_path)
     _write_desk(path, {M.FEES_OWED_KEY: {"rf-z": _owed_entry(world, "rf-z", 0)}})  # a debt worth nothing
     world.market = _restart_market(world, path)
     _dir_flush_fails(monkeypatch)
-    # FIX-A (N3): clearing the worthless debt writes the Desk file; its failed folder sync STOPS the marketplace
+    # (N3): clearing the worthless debt writes the Desk file; its failed folder sync STOPS the marketplace
     with pytest.raises(M.MarketError, match=_STOP):
         world.market.fees_owed_overdue(world.addr("ann"))
     assert _desk(path).get(M.FEES_OWED_KEY, {}) == {}  # the file holds the cleared debt (renamed)
     _assert_stopped(world.market)
     _disk_works_again(monkeypatch)
-    world.market = _restart_market(world, path)  # FIX-A: the new marketplace starts from the files
+    world.market = _restart_market(world, path)  # the new marketplace starts from the files
     assert world.market.fees_owed() == [] and world.market._desk_flush_owed is False
     assert world.market.fees_owed_overdue(world.addr("ann")) == []  # the read is never blocked by the cleared debt
     world.fund("ann", 10)
     assert world.market.post_job(world.job("ann", "job-after", 1)) == "job-after"  # nor is a post
 
 
-def test_fix12_l_settle_fee_owed_with_the_flush_owed_is_applied_and_its_repeat_is_read_from_the_file(tmp_path, monkeypatch):
+def test_settle_fee_owed_with_the_flush_owed_is_applied_and_its_repeat_is_read_from_the_file(tmp_path, monkeypatch):
     world, path = _fix11_market(tmp_path)
     _write_desk(path, {M.FEES_OWED_KEY: {"rf-z": _owed_entry(world, "rf-z", 0)}})
     world.market = _restart_market(world, path)
     _dir_flush_fails(monkeypatch)
-    with pytest.raises(M.MarketError, match=_STOP):  # FIX-A (N3): the failed folder sync STOPS the marketplace
+    with pytest.raises(M.MarketError, match=_STOP):  # (N3): the failed folder sync STOPS the marketplace
         world.market.settle_fee_owed("rf-z", {"ok": True, "job_id": "rf-z"})
     assert "rf-z" not in _desk(path).get(M.FEES_OWED_KEY, {})  # the file holds the settled debt (renamed)
     _assert_stopped(world.market)
     _disk_works_again(monkeypatch)
-    world.market = _restart_market(world, path)  # FIX-A: the new marketplace starts from the files
+    world.market = _restart_market(world, path)  # the new marketplace starts from the files
     assert "rf-z" not in world.market._fees_owed
     with pytest.raises(M.MarketError, match="no fee is owed"):
         world.market.settle_fee_owed("rf-z", {"ok": True, "job_id": "rf-z"})  # the repeat finds no debt
 
 
-def test_fix12_l_an_auto_award_whose_flush_is_owed_is_applied_for_the_draw_read(tmp_path, monkeypatch):
+def test_an_auto_award_whose_flush_is_owed_is_applied_for_the_draw_read(tmp_path, monkeypatch):
     """v11 re-raised the auto-award's flush error as applied = False although the award stands; the repeat
     of the read finds the same draw. (The poster's own award call stays applied = False: see below.)"""
     world, path = _fix11_market(tmp_path)
     job = _open_job_at_bid_close(world)
     calls = _dir_flush_fails(monkeypatch, fail=lambda n: n == 2)  # 1 = the frozen draw, 2 = the award by rule
-    with pytest.raises(M.MarketError, match=_STOP):  # FIX-A (N3): the failed folder sync STOPS the marketplace
+    with pytest.raises(M.MarketError, match=_STOP):  # (N3): the failed folder sync STOPS the marketplace
         world.market.open_draw("job-o")
     saved = _desk(path)[M.OPEN_DRAWS_KEY]["job-o"]
     assert len(calls) == 2 and saved["awarded"] == saved["drawn"]  # the file holds the auto-award
     assert job.supplier is None or job.supplier == saved["drawn"]
     _assert_stopped(world.market)
     _disk_works_again(monkeypatch)
-    world.market = _restart_market(world, path)  # FIX-A: the new marketplace starts from the files
+    world.market = _restart_market(world, path)  # the new marketplace starts from the files
     kept = world.market._saved_draws["job-o"]
     assert kept["awarded"] == kept["drawn"] == saved["drawn"]  # the auto-award is applied: the same draw is read
 
 
-def test_fix12_l_a_poster_award_that_meets_an_owed_auto_award_is_not_taken_and_its_repeat_confirms(tmp_path, monkeypatch):
+def test_a_poster_award_that_meets_an_owed_auto_award_is_not_taken_and_its_repeat_confirms(tmp_path, monkeypatch):
     """award(data) first freezes the draw (save 1, fine) and then auto-awards it (save 2, flush owed): the draw's
     award stands, the poster's own award is not journaled, so it is applied = False and its repeat confirms."""
     world, path = _fix11_market(tmp_path)
     job = _open_job_at_bid_close(world)
     confirm = world.award("ann", "job-o", "bob")  # open_draw runs before the record is read: its supplier is not yet checked
     _dir_flush_fails(monkeypatch, fail=lambda n: n == 2)
-    with pytest.raises(M.MarketError, match=_STOP) as stopped:  # FIX-A (N3): the auto-award's sync fails: STOP
+    with pytest.raises(M.MarketError, match=_STOP) as stopped:  # (N3): the auto-award's sync fails: STOP
         world.market.award(confirm)
     assert getattr(stopped.value, "applied", False) is False  # this award is not taken
     assert S.parse(confirm).payload_sha256 not in _journal_hashes(world)  # the poster's award is not journaled
@@ -4061,28 +4061,28 @@ def test_fix12_l_a_poster_award_that_meets_an_owed_auto_award_is_not_taken_and_i
     assert saved["awarded"] == saved["drawn"]  # the auto-award stands in the file
     _assert_stopped(world.market)
     _disk_works_again(monkeypatch)
-    world.market = _restart_market(world, path)  # FIX-A: the new marketplace starts from the files
+    world.market = _restart_market(world, path)  # the new marketplace starts from the files
     assert world.market._saved_draws["job-o"]["awarded"] == saved["drawn"]  # the draw's award, not the poster's
     assert job.supplier is None or job.supplier == saved["drawn"]
 
 
-def test_fix12_l_a_seeded_post_whose_quota_flush_is_owed_is_not_applied_and_its_repeat_counts_again(tmp_path, monkeypatch):
-    """The documented contract (fix12): applied = False is NOT safe to retry. The day's quota count is in the file,
+def test_a_seeded_post_whose_quota_flush_is_owed_is_not_applied_and_its_repeat_counts_again(tmp_path, monkeypatch):
+    """The documented contract: applied = False is NOT safe to retry. The day's quota count is in the file,
     the post is not made (no job, no lock); a repeat posts and counts the quota a second time (the safe direction)."""
     world, path = _fix11_market(tmp_path)
     world.ledger.deposit(E.TREASURY_SEED, "TAO", 10 * TAO, world.ref(), source=E.SOURCE_OTHER)
     counted = len(world.params.seed_draw_shares_bp)
     _dir_flush_fails(monkeypatch)
-    with pytest.raises(M.MarketError, match=_STOP) as stopped:  # FIX-A (N3): the failed folder sync STOPS the marketplace
+    with pytest.raises(M.MarketError, match=_STOP) as stopped:  # (N3): the failed folder sync STOPS the marketplace
         world.market.post_job(world.seed_job("seed-q", 1))
     assert getattr(stopped.value, "applied", False) is False
     assert "seed-q" not in world.market._jobs and world.ledger.job_locked("seed-q") is None
     assert _desk(path)[world.clock.now[:10]]["seeded"] == counted
     _assert_stopped(world.market)
     _disk_works_again(monkeypatch)
-    world.market = _restart_market(world, path)  # FIX-A: the new marketplace starts from the files
+    world.market = _restart_market(world, path)  # the new marketplace starts from the files
     assert world.market.desk_posts_today()["seeded"] == counted  # the quota count stands with the file
-    # FIX-F (release merge 27 Nov; judges v15 S1b): the refused post's id is in the file's judging record and is never
+    # (release merge 27 Nov): the refused post's id is in the file's judging record and is never
     # used again; the repeat of the post goes under a fresh id
     with pytest.raises(M.MarketError, match="already used"):
         world.market.post_job(world.seed_job("seed-q", 1))
@@ -4092,8 +4092,8 @@ def test_fix12_l_a_seeded_post_whose_quota_flush_is_owed_is_not_applied_and_its_
 
 # ------------------------------------------------------------------ L: the live retry keeps the staged plan
 
-def test_fix12_l3_a_live_retry_of_a_staged_settle_pays_and_names_the_staged_credit_to(tmp_path, monkeypatch):
-    """The V11 gap (review L1 / review L3 / review L3): a live retry staged the plan again and re-read credit_to,
+def test_a_live_retry_of_a_staged_settle_pays_and_names_the_staged_credit_to(tmp_path, monkeypatch):
+    """The gap: a live retry staged the plan again and re-read credit_to,
     so the retry could name another member than a restart would (the staged decision is the one that stands)."""
     world, path = _fix11_market(tmp_path)
     _plain_accepted(world)
@@ -4118,7 +4118,7 @@ def test_fix12_l3_a_live_retry_of_a_staged_settle_pays_and_names_the_staged_cred
 
 # ------------------------------------------------------------------ L: the decision binds the schedule and the payer
 
-def test_fix12_l2_the_decision_hash_binds_the_due_time_of_a_staged_entry(tmp_path, monkeypatch):
+def test_the_decision_hash_binds_the_due_time_of_a_staged_entry(tmp_path, monkeypatch):
     world, path = _fix11_market(tmp_path)
     good = _staged_plain_settle(world, path, monkeypatch)
     entry = good[M.REVIEW_DUE_KEY]["job-p"]
@@ -4134,7 +4134,7 @@ def test_fix12_l2_the_decision_hash_binds_the_due_time_of_a_staged_entry(tmp_pat
     assert _balances(world) == balances
 
 
-def test_fix12_l2_a_payer_none_entry_is_refused_when_the_desk_file_is_loaded(tmp_path, monkeypatch):
+def test_a_payer_none_entry_is_refused_when_the_desk_file_is_loaded(tmp_path, monkeypatch):
     world, path = _fix11_market(tmp_path)
     good = _staged_plain_settle(world, path, monkeypatch)
     good[M.REVIEW_DUE_KEY]["job-p"]["payer"] = "none"  # Rail F never keeps a review or a settlement: refused at load
@@ -4143,9 +4143,9 @@ def test_fix12_l2_a_payer_none_entry_is_refused_when_the_desk_file_is_loaded(tmp
         _restart_market(world, path)
 
 
-# ---------------------------------------------------------------- DEFS r13 (V12 audits: M1 orphan escrow lock, M2 retired Rail F ids, safe Lows)
+# ---------------------------------------------------------------- (audits: M1 orphan escrow lock, M2 retired Rail F ids, safe Lows)
 
-import json  # noqa: E402  (DEFS r13: used by the snapshot checks below)
+import json  # noqa: E402 (used by the snapshot checks below)
 
 
 def _restart_rail(world, path):
@@ -4155,8 +4155,8 @@ def _restart_rail(world, path):
 
 # ------------------------------------------------------------------ M1: an escrow lock with no saved decision after a restart
 
-def test_fix13_m1_an_open_lock_with_no_saved_decision_is_refunded_once_after_a_restart(tmp_path):
-    """The V12 trace (review M1): a job posted, the process restarted before any decision
+def test_an_open_lock_with_no_saved_decision_is_refunded_once_after_a_restart(tmp_path):
+    """The trace: a job posted, the process restarted before any decision
     was saved. The lock was held for ever: no sweep visited the job and its id could not be reposted. v13 refunds the
     lock once its deadline plus the grace has passed, exactly once."""
     world, path = _fix11_market(tmp_path)
@@ -4176,7 +4176,7 @@ def test_fix13_m1_an_open_lock_with_no_saved_decision_is_refunded_once_after_a_r
     assert world.ledger.balance(E.party(world.addr("ann")), "TAO") == 10 * TAO
 
 
-def test_fix13_m1_an_orphan_lock_is_not_refunded_before_its_grace_has_ended(tmp_path):
+def test_an_orphan_lock_is_not_refunded_before_its_grace_has_ended(tmp_path):
     world, path = _fix11_market(tmp_path)
     world.fund("ann", 10)
     deadline = M.add_hours(world.clock.now, 30)
@@ -4187,7 +4187,7 @@ def test_fix13_m1_an_orphan_lock_is_not_refunded_before_its_grace_has_ended(tmp_
     assert world.ledger.job_locked("job-o") is not None
 
 
-def test_fix13_m1_a_settled_job_is_never_refunded_by_the_orphan_sweep(tmp_path):
+def test_a_settled_job_is_never_refunded_by_the_orphan_sweep(tmp_path):
     """No double pay: a job closed by its settlement keeps its money with the supplier after a restart and a sweep."""
     world, path = _fix11_market(tmp_path)
     _plain_accepted(world, "job-p")
@@ -4202,7 +4202,7 @@ def test_fix13_m1_a_settled_job_is_never_refunded_by_the_orphan_sweep(tmp_path):
     assert world.ledger.job_locked("job-p") is None
 
 
-def test_fix13_m1_a_staged_settle_after_a_restart_is_finished_by_its_saved_decision_not_refunded(tmp_path, monkeypatch):
+def test_a_staged_settle_after_a_restart_is_finished_by_its_saved_decision_not_refunded(tmp_path, monkeypatch):
     """A staged settle keeps its own decision: the restart finishes it (settle), never an orphan refund."""
     world, path = _fix11_market(tmp_path)
     _staged_plain_settle(world, path, monkeypatch)
@@ -4218,8 +4218,8 @@ def test_fix13_m1_a_staged_settle_after_a_restart_is_finished_by_its_saved_decis
 
 # ------------------------------------------------------------------ M2: Rail F ids retired for ever
 
-def test_fix13_m2_a_rail_f_id_is_retired_durably_and_refused_after_a_restart_on_every_rail(tmp_path):
-    """The V12 trace (review M2 / review M1 / review M2 / review M2): a finished Rail F job's id was forgotten after a
+def test_a_rail_f_id_is_retired_durably_and_refused_after_a_restart_on_every_rail(tmp_path):
+    """The trace: a finished Rail F job's id was forgotten after a
     restart, and a second Rail F job under that id could claim the same fee window. v13 retires the id at its post."""
     world, path = _fix11_market(tmp_path)
     world.market = _rail_market(world, path)
@@ -4235,7 +4235,7 @@ def test_fix13_m2_a_rail_f_id_is_retired_durably_and_refused_after_a_restart_on_
     assert world.market._retired_rail_f == {"rf-r"}
 
 
-def test_fix13_m2_a_rail_f_job_cancelled_before_award_keeps_its_id_retired_across_a_restart(tmp_path):
+def test_a_rail_f_job_cancelled_before_award_keeps_its_id_retired_across_a_restart(tmp_path):
     world, path = _fix11_market(tmp_path)
     world.market = _rail_market(world, path)
     world.market.post_job(world.job("ann", "rf-n", 2, rail=M.RAIL_FEE, deadline_utc=M.add_hours(world.clock.now, 30)))
@@ -4245,7 +4245,7 @@ def test_fix13_m2_a_rail_f_job_cancelled_before_award_keeps_its_id_retired_acros
         world.market.post_job(world.job("ann", "rf-n", 2, rail=M.RAIL_FEE, deadline_utc=M.add_hours(world.clock.now, 30)))
 
 
-def test_fix13_m2_one_fee_transfer_is_claimed_by_one_job_id_only_even_after_a_restart(tmp_path):
+def test_one_fee_transfer_is_claimed_by_one_job_id_only_even_after_a_restart(tmp_path):
     from roa.economy import fee_reader as FR
     path = str(tmp_path / "fee-tx.json")
     tx = "0x" + "ab" * 32
@@ -4257,7 +4257,7 @@ def test_fix13_m2_one_fee_transfer_is_claimed_by_one_job_id_only_even_after_a_re
     assert restarted.claim(tx, "rf-1") is None  # the owner's own repeat stands
 
 
-def test_fix13_m2_a_retired_id_is_refused_before_any_quota_lane_lock_or_write(tmp_path):
+def test_a_retired_id_is_refused_before_any_quota_lane_lock_or_write(tmp_path):
     world, path = _fix11_market(tmp_path)
     world.market = _rail_market(world, path)
     world.market.post_job(world.job("ann", "rf-q", 2, rail=M.RAIL_FEE, deadline_utc=M.add_hours(world.clock.now, 30)))
@@ -4273,14 +4273,14 @@ def test_fix13_m2_a_retired_id_is_refused_before_any_quota_lane_lock_or_write(tm
 
 # ------------------------------------------------------------------ L: safe Lows (gaps and guards)
 
-def test_fix13_l_a_live_retry_of_a_staged_settle_whose_outcome_changed_is_refused(tmp_path, monkeypatch):
-    """The gap pinned in V12 (review L3 a): the staged-retry refusal had no test."""
+def test_a_live_retry_of_a_staged_settle_whose_outcome_changed_is_refused(tmp_path, monkeypatch):
+    """The gap pinned in (a): the staged-retry refusal had no test."""
     world, path = _fix11_market(tmp_path)
     _staged_plain_settle(world, path, monkeypatch)
     changed = dict(_desk(path)[M.REVIEW_DUE_KEY]["job-p"]["outcome"])
     changed["gross_units"] = changed["gross_units"] + 1
-    # FIX-P: the movement this retry would make changes with the outcome (see _outcome_and_movement), so the refusal is
-    # the staged-retry check's (previous outcome != this one), not FIX-N's outcome-vs-movement check
+    # the movement this retry would make changes with the outcome (see _outcome_and_movement), so the refusal is
+    # the staged-retry check's (previous outcome != this one), not 's outcome-vs-movement check
     with monkeypatch.context() as patch:
         _outcome_and_movement(patch, world.market, lambda o: dict(changed))
         with pytest.raises(M.MarketError, match="no longer matches the job"):
@@ -4288,8 +4288,8 @@ def test_fix13_l_a_live_retry_of_a_staged_settle_whose_outcome_changed_is_refuse
     assert world.ledger.job_locked("job-p") is not None
 
 
-def test_fix13_l2_a_live_retry_refuses_a_separate_plan_hash_that_does_not_match_the_plan(tmp_path, monkeypatch):
-    """V12 L2 (review L2 / review): the live retry checked the decision but not the separately kept plan hash, which a
+def test_a_live_retry_refuses_a_separate_plan_hash_that_does_not_match_the_plan(tmp_path, monkeypatch):
+    """L2: the live retry checked the decision but not the separately kept plan hash, which a
     restart does check. v13 checks both on the live retry too."""
     world, path = _fix11_market(tmp_path)
     _staged_plain_settle(world, path, monkeypatch)
@@ -4299,7 +4299,7 @@ def test_fix13_l2_a_live_retry_refuses_a_separate_plan_hash_that_does_not_match_
     assert world.ledger.job_locked("job-p") is not None
 
 
-def test_fix13_l2_a_saved_plan_marked_committed_while_its_lock_is_open_is_refused_not_overwritten(tmp_path, monkeypatch):
+def test_a_saved_plan_marked_committed_while_its_lock_is_open_is_refused_not_overwritten(tmp_path, monkeypatch):
     world, path = _fix11_market(tmp_path)
     _staged_plain_settle(world, path, monkeypatch)
     world.market._review_due["job-p"]["phase"] = "committed"
@@ -4308,8 +4308,8 @@ def test_fix13_l2_a_saved_plan_marked_committed_while_its_lock_is_open_is_refuse
     assert world.ledger.job_locked("job-p") is not None and world.market._review_due["job-p"]["phase"] == "committed"
 
 
-def test_fix13_l_an_escrow_id_closed_by_a_settlement_is_refused_after_a_restart(tmp_path):
-    """Gap pinned in V12 (review L3 b): has_job for a CLOSED lock after a restart had no test."""
+def test_an_escrow_id_closed_by_a_settlement_is_refused_after_a_restart(tmp_path):
+    """Gap pinned in (b): has_job for a CLOSED lock after a restart had no test."""
     world, path = _fix11_market(tmp_path)
     _plain_accepted(world, "job-p")
     world.market.settle("job-p")
@@ -4320,8 +4320,8 @@ def test_fix13_l_an_escrow_id_closed_by_a_settlement_is_refused_after_a_restart(
     assert world.ledger.job_locked("job-p") is None
 
 
-def test_fix13_l_an_id_refused_by_the_id_check_leaves_no_lane_quota_lock_or_write(tmp_path):
-    """Gap pinned in V12 (review L3 c): the id check precedes every write; nothing pins it. Pinned here."""
+def test_an_id_refused_by_the_id_check_leaves_no_lane_quota_lock_or_write(tmp_path):
+    """Gap pinned in (c): the id check precedes every write; nothing pins it. Pinned here."""
     world, path = _fix11_market(tmp_path)
     world.fund("ann", 10)
     world.market.post_job(world.job("ann", "job-h", 1))
@@ -4335,7 +4335,7 @@ def test_fix13_l_an_id_refused_by_the_id_check_leaves_no_lane_quota_lock_or_writ
     assert before == after
 
 
-def test_fix13_l_a_lock_deadline_kept_by_a_post_that_could_not_lock_is_dropped_not_kept(tmp_path, monkeypatch):
+def test_a_lock_deadline_kept_by_a_post_that_could_not_lock_is_dropped_not_kept(tmp_path, monkeypatch):
     """A failed lock must not leave a deadline behind in memory: the next save and the sweep never see a lock that was
     never made."""
     world, path = _fix11_market(tmp_path)
@@ -4352,7 +4352,7 @@ def test_fix13_l_a_lock_deadline_kept_by_a_post_that_could_not_lock_is_dropped_n
     assert world.ledger.job_locked("job-x") is not None
 
 
-def test_fix13_l_a_live_lock_is_never_refunded_by_the_sweep_while_its_job_is_in_memory(tmp_path):
+def test_a_live_lock_is_never_refunded_by_the_sweep_while_its_job_is_in_memory(tmp_path):
     """A job live in memory is settled by its own paths; the orphan sweep skips it (no refund from the sweep)."""
     world, path = _fix11_market(tmp_path)
     world.fund("ann", 10)
@@ -4364,11 +4364,11 @@ def test_fix13_l_a_live_lock_is_never_refunded_by_the_sweep_while_its_job_is_in_
     assert world.ledger.job_locked("job-m") is not None
 
 
-# ---------------------------------------------------------------- DEFS r14 (V13 audits: H1 durable life, M ledger durability, M legacy state, M2 horizon, Lows)
+# ---------------------------------------------------------------- (audits: H1 durable life, M ledger durability, M legacy state, M2 horizon, Lows)
 #
-# The 13 regression groups of the review V13 audit (G1 .. G13) and a review's M2 overflow. A test marked MUST-FAIL fails
+# The 13 regression groups of the audit (G1.. G13) and a review's M2 overflow. A test marked MUST-FAIL fails
 # on the v13 code; a test marked GUARD pins a behaviour that v13 already had and v14 must keep (evidence:
-# evid-r14-mustfail-on-v13code.log: 32 of the 33 fail on v13, each group has at least one; the one that passes is G7).
+# evid--mustfail-on-v13code.log: 32 of the 33 fail on v13, each group has at least one; the one that passes is G7).
 
 import os  # noqa: E402
 import shutil  # noqa: E402
@@ -4376,7 +4376,7 @@ import shutil  # noqa: E402
 
 def _short_job(world, job_id="job-d", poster="ann", supplier="bob", hours=30, check=M.CHECK_JUDGES):
     """An open payer job with a short window (a direct award), awarded to the supplier. Returns its deadline.
-    FIX-L: judges-checked by default (the DEFS no-mark / verdict-window flow; see _delivered)."""
+    judges-checked by default (the DEFS no-mark / verdict-window flow; see _delivered)."""
     world.fund(poster, 10)
     deadline = M.add_hours(world.clock.now, hours)
     world.market.post_job(world.job(poster, job_id, 2, deadline_utc=deadline, check=check))
@@ -4441,12 +4441,12 @@ def _disk_full(monkeypatch):
 
 # ------------------------------------------------------------------ the lock record carries the job's life
 
-def test_fix14_h1_the_lock_record_carries_the_delivery_and_its_default_decision_before_any_money_step(tmp_path):
+def test_the_lock_record_carries_the_delivery_and_its_default_decision_before_any_money_step(tmp_path):
     """MUST-FAIL. deliver() writes the supplier, the delivery, its time, the end of the customer's window and the default
     decision into the lock record, bound by the record's hash (v13 wrote nothing at a delivery)."""
     world, path = _fix11_market(tmp_path)
     world.fund("ann", 10)
-    world.market.post_job(world.job("ann", "job-1", 2, check=M.CHECK_JUDGES))  # FIX-L: the judges' verdict window
+    world.market.post_job(world.job("ann", "job-1", 2, check=M.CHECK_JUDGES))  # the judges' verdict window
     posted = _lock_record(path, "job-1")
     assert set(posted) == {"job_id", "deadline_utc", "payer", "job_sha256", "life", "sha256"} and posted["life"] is None
     assert posted["job_sha256"] == world.market._jobs["job-1"].sha256 and posted["sha256"] == M.lock_life_sha256(posted)
@@ -4471,7 +4471,7 @@ def test_fix14_h1_the_lock_record_carries_the_delivery_and_its_default_decision_
     assert report["ledger_durable"] is False and report["desk_schema"] is None and report["desk_flush_owed"] is False
 
 
-def test_fix14_h1_each_step_of_the_life_is_written_before_it_stands(tmp_path):
+def test_each_step_of_the_life_is_written_before_it_stands(tmp_path):
     """MUST-FAIL. The signed full acceptance, the ordinary mark and both keys reach the Desk file with the step."""
     world, path = _fix11_market(tmp_path)
     _delivered(world, check=M.CHECK_JUDGES)
@@ -4487,7 +4487,7 @@ def test_fix14_h1_each_step_of_the_life_is_written_before_it_stands(tmp_path):
     assert M.REVIEW_DUE_KEY not in _desk(path)  # no review, and nothing staged yet: the lock record alone holds it
 
 
-def test_fix14_h1_a_step_whose_write_fails_is_refused_and_changes_nothing(tmp_path, monkeypatch):
+def test_a_step_whose_write_fails_is_refused_and_changes_nothing(tmp_path, monkeypatch):
     """MUST-FAIL. A delivery, a full acceptance and an ordinary mark whose Desk write fails are refused: the job, the
     journal and the file are as they were (v13 took them with nothing durable)."""
     world, path = _fix11_market(tmp_path)
@@ -4514,13 +4514,13 @@ def test_fix14_h1_a_step_whose_write_fails_is_refused_and_changes_nothing(tmp_pa
     assert _lock_record(path, "job-1")["life"]["decided"] is True
 
 
-def test_fix14_h1_a_delivery_whose_flush_is_owed_stands_and_is_in_the_file(tmp_path, monkeypatch):
+def test_a_delivery_whose_flush_is_owed_stands_and_is_in_the_file(tmp_path, monkeypatch):
     """MUST-FAIL (G8: Desk save before the directory flush). The file holds the delivery, so the delivery stands
     (applied = True) and a restart pays it by the silence rule."""
     world, path = _fix11_market(tmp_path)
     _short_job(world, "job-1")
     _dir_flush_fails(monkeypatch, fail=lambda n: n == 1)
-    with pytest.raises(M.MarketError, match=_STOP):  # FIX-A (N3): the failed folder sync STOPS the marketplace
+    with pytest.raises(M.MarketError, match=_STOP):  # (N3): the failed folder sync STOPS the marketplace
         world.market.deliver(world.delivery("bob", "job-1"))
     assert _lock_record(path, "job-1")["life"]["state"] == M.LIFE_DELIVERED  # the file holds the delivery
     _assert_stopped(world.market)
@@ -4534,8 +4534,8 @@ def test_fix14_h1_a_delivery_whose_flush_is_owed_stands_and_is_in_the_file(tmp_p
 
 # ------------------------------------------------------------------ G1 .. G5: a delivered payer job after a restart
 
-def test_fix14_g1_a_delivery_at_the_deadline_is_not_refunded_after_a_restart(tmp_path):
-    """MUST-FAIL (review H1 / review H1 / review M1 / review M1 / review M-1). v13 refunded the payer at deadline + 24 h,
+def test_a_delivery_at_the_deadline_is_not_refunded_after_a_restart(tmp_path):
+    """MUST-FAIL. v13 refunded the payer at deadline + 24 h,
     47 h before silence even turned. The customer's window stays open for its full 72 h after the delivery."""
     world, path = _fix11_market(tmp_path)
     deadline = _short_job(world, "job-1")
@@ -4556,7 +4556,7 @@ def test_fix14_g1_a_delivery_at_the_deadline_is_not_refunded_after_a_restart(tmp
     assert world.ledger.balance(E.party(world.addr("ann")), "TAO") == ann  # paid from the lock, nothing came back
 
 
-def test_fix14_g2_silence_after_a_restart_pays_the_supplier_at_the_live_due_time_with_no_credit(tmp_path):
+def test_silence_after_a_restart_pays_the_supplier_at_the_live_due_time_with_no_credit(tmp_path):
     """MUST-FAIL. Payer silence is acceptance (J1): after delivery + 72 h + the 24 h verdict window the supplier is paid
     the whole award with no credit (verdict_missing), exactly as the uninterrupted run; never an orphan refund."""
     def steps(world):
@@ -4579,7 +4579,7 @@ def test_fix14_g2_silence_after_a_restart_pays_the_supplier_at_the_live_due_time
     assert rest.market.tick()["recovered"] == [] and _money(rest) == _money(live)  # once only
 
 
-def test_fix14_g3_a_signed_full_acceptance_survives_a_restart_and_is_paid_once(tmp_path):
+def test_a_signed_full_acceptance_survives_a_restart_and_is_paid_once(tmp_path):
     """MUST-FAIL. The customer's signed key and its time are durable: the job closes at key + 24 h as live."""
     def steps(world):
         _delivered(world)
@@ -4598,7 +4598,7 @@ def test_fix14_g3_a_signed_full_acceptance_survives_a_restart_and_is_paid_once(t
     assert rest.market.tick()["recovered"] == [] and _money(rest) == _money(live)
 
 
-def test_fix14_g4_both_keys_turned_before_a_restart_settle_at_once_as_decided(tmp_path):
+def test_both_keys_turned_before_a_restart_settle_at_once_as_decided(tmp_path):
     """MUST-FAIL. Both keys in, settle() not yet called: v13 kept nothing and later refunded the payer. v14 finishes
     the decided settle from the lock record: the same signed record, money and credit as the live settle."""
     live, rest, path = _pair(tmp_path, _plain_accepted)
@@ -4612,7 +4612,7 @@ def test_fix14_g4_both_keys_turned_before_a_restart_settle_at_once_as_decided(tm
     assert rest.market.tick()["recovered"] == [] and _money(rest) == _money(live)
 
 
-def test_fix14_g5_an_ordinary_mark_before_the_customers_key_waits_for_silence_then_settles_as_live(tmp_path):
+def test_an_ordinary_mark_before_the_customers_key_waits_for_silence_then_settles_as_live(tmp_path):
     """MUST-FAIL. The mark is durable; silence turns the key at the end of the window; no premature refund."""
     def steps(world):
         _delivered(world, check=M.CHECK_JUDGES)
@@ -4632,7 +4632,7 @@ def test_fix14_g5_an_ordinary_mark_before_the_customers_key_waits_for_silence_th
 
 # ------------------------------------------------------------------ G6: seeded tasks, reviews, the ineligible requester
 
-def test_fix14_g6_a_seeded_delivery_with_no_mark_goes_back_to_the_treasury_only_after_the_requesters_window(tmp_path):
+def test_a_seeded_delivery_with_no_mark_goes_back_to_the_treasury_only_after_the_requesters_window(tmp_path):
     """MUST-FAIL. A seeded task pays only on a mark (live: refund at key + 24 h). After a restart the Treasury refund
     waits for 24 h after the LATER of the deadline and the end of the requester's window; v13 refunded at deadline + 24 h."""
     world, path = _fix11_market(tmp_path)
@@ -4657,7 +4657,7 @@ def test_fix14_g6_a_seeded_delivery_with_no_mark_goes_back_to_the_treasury_only_
     assert world.ledger.balance(E.party(world.addr("cy")), "TAO") == 0
 
 
-def test_fix14_g6_a_marked_seeded_split_is_paid_by_silence_after_a_restart_as_live(tmp_path):
+def test_a_marked_seeded_split_is_paid_by_silence_after_a_restart_as_live(tmp_path):
     """MUST-FAIL. Lead and co-result marked, the requester silent: at the end of the window the seeded split is paid
     as the live settle pays it (the same payouts, marks and credit)."""
     def steps(world):
@@ -4683,12 +4683,12 @@ def test_fix14_g6_a_marked_seeded_split_is_paid_by_silence_after_a_restart_as_li
     assert _incident_kinds(rest) == _incident_kinds(live)
 
 
-def test_fix14_g6_a_requester_who_became_a_member_is_refunded_at_the_end_of_the_window_after_a_restart(tmp_path):
-    """MUST-FAIL. J2 (fix4 review M5) as live: silence cannot turn an ineligible requester's key; the Treasury's lock goes
+def test_a_requester_who_became_a_member_is_refunded_at_the_end_of_the_window_after_a_restart(tmp_path):
+    """J2 as live: silence cannot turn an ineligible requester's key; the Treasury's lock goes
     back at the end of the window and the task is listed in the daily report.
-    DEFS r15 (an owner ruling): restated. The requester joins BEFORE the last event of the window (the mark), so the
-    record's last snapshot says "member"; the recovery decides from that snapshot. (r14 let it join after the
-    restart and asked the member list of the restart: an owner ruling forbids that read.)"""
+    : restated. The requester joins BEFORE the last event of the window (the mark), so the
+    record's last snapshot says "member"; the recovery decides from that snapshot. (let it join after the
+    restart and asked the member list of the restart: forbids that read.)"""
     world, path = _fix11_market(tmp_path)
     _seed_delivered(world)
     members = world.market._members
@@ -4717,9 +4717,9 @@ def test_fix14_g6_a_requester_who_became_a_member_is_refunded_at_the_end_of_the_
     assert world.market.daily_report()["requester_refunds"] == ["seed-1"]
 
 
-def test_fix14_g6_a_job_in_review_is_left_to_its_review_deadline_and_never_closed_by_the_delivery_default(tmp_path):
-    """MUST-FAIL. A refusal or part acceptance voids the silence default in the SAME write. FIX-F (owner rulings
-    an owner ruling QA; supersede B3 an owner ruling on Rail E): a part acceptance is a dispute: at its review deadline with no
+def test_a_job_in_review_is_left_to_its_review_deadline_and_never_closed_by_the_delivery_default(tmp_path):
+    """MUST-FAIL. A refusal or part acceptance voids the silence default in the SAME write. (
+    QA; supersede B3 on Rail E): a part acceptance is a dispute: at its review deadline with no
     verdict nothing moves, live and after a restart alike, and it is held for a person. With the review deadline gone
     from the file the lock is HELD and reported; v13 refunded it as an orphan."""
     def steps(world):
@@ -4751,10 +4751,10 @@ def test_fix14_g6_a_job_in_review_is_left_to_its_review_deadline_and_never_close
     assert any("in review but no review deadline is kept" in error for _job, _utc, error in other.market.overdue_errors())
 
 
-def test_fix14_g6_the_review_paths_close_after_a_restart_exactly_as_live_with_the_lock_record_in_place(tmp_path):
-    """GUARD for the money (review test 6: the matrix; v13 already closed these so; only the line that reads the r14
+def test_the_review_paths_close_after_a_restart_exactly_as_live_with_the_lock_record_in_place(tmp_path):
+    """GUARD for the money (review test 6: the matrix; v13 already closed these so; only the line that reads the
     lock record fails on v13). A refusal with no verdict (Q3), a dispute decided by the panel, a seeded refusal
-    with its ordinary review mark and no appeal (the appeal timeout), an upheld and a rejected appeal (an owner ruling: after
+    with its ordinary and no appeal (the appeal timeout), an upheld and a rejected appeal (after
     the ordinary mark): the review deadline owns each of these locks. Live and restarted worlds end with the same
     money, incidents and signed settlements; the sweep's delivery default never touches one of them."""
     def refusal(world):
@@ -4768,7 +4768,7 @@ def test_fix14_g6_the_review_paths_close_after_a_restart_exactly_as_live_with_th
 
     def appeal_timeout(world):
         _seed_refused(world)
-        world.market.verdict("seed-1", 9500, M.METHOD_JUDGES, H)  # the ordinary review mark (an owner ruling)
+        world.market.verdict("seed-1", 9500, M.METHOD_JUDGES, H)  # the ordinary
 
     def appeal(upheld):
         def steps(world):
@@ -4803,7 +4803,7 @@ def test_fix14_g6_the_review_paths_close_after_a_restart_exactly_as_live_with_th
 
 # ------------------------------------------------------------------ G7: the true orphans
 
-def test_fix14_g7_an_awarded_job_that_was_never_delivered_is_refunded_once_after_its_deadline(tmp_path):
+def test_an_awarded_job_that_was_never_delivered_is_refunded_once_after_its_deadline(tmp_path):
     """GUARD (v13 M1 kept): no delivery record, so the refund after deadline + 24 h is the sweep's own; once only; the
     id stays used. The record says so positively: life is None (never delivered)."""
     world, path = _fix11_market(tmp_path)
@@ -4822,8 +4822,8 @@ def test_fix14_g7_an_awarded_job_that_was_never_delivered_is_refunded_once_after
 
 # ------------------------------------------------------------------ G8 / G9: the ledger close is on disk first
 
-def test_fix14_m_a_bound_ledger_has_every_entry_on_disk_flushed_before_its_call_returns(tmp_path, monkeypatch):
-    """MUST-FAIL (review M2 / review M1 / review M3 / review M1 / review L-3). v13's ledger lived in memory and its save()
+def test_a_bound_ledger_has_every_entry_on_disk_flushed_before_its_call_returns(tmp_path, monkeypatch):
+    """MUST-FAIL. v13's ledger lived in memory and its save()
     did not flush. A bound ledger writes the entry, flushes the file and its directory, and only then returns."""
     world = make_world()
     path = str(tmp_path / "ledger.json")
@@ -4848,7 +4848,7 @@ def test_fix14_m_a_bound_ledger_has_every_entry_on_disk_flushed_before_its_call_
     assert E.EscrowLedger.load(path, world.oracle, world.clock).job_locked("job-1") is None  # no save() was called
 
 
-def test_fix14_m_save_flushes_the_file_and_its_directory(tmp_path, monkeypatch):
+def test_save_flushes_the_file_and_its_directory(tmp_path, monkeypatch):
     """MUST-FAIL. EscrowLedger.save() itself is durable now (v13: write + rename, no flush)."""
     world = make_world()
     world.fund("ann", 1)
@@ -4857,7 +4857,7 @@ def test_fix14_m_save_flushes_the_file_and_its_directory(tmp_path, monkeypatch):
     assert len(folders) == 1
 
 
-def test_fix14_g9_a_ledger_entry_that_cannot_be_written_is_taken_back_and_refused(tmp_path, monkeypatch):
+def test_a_ledger_entry_that_cannot_be_written_is_taken_back_and_refused(tmp_path, monkeypatch):
     """MUST-FAIL. No movement stands in memory that is not on disk."""
     world = make_world()
     world.fund("ann", 10)
@@ -4876,7 +4876,7 @@ def test_fix14_g9_a_ledger_entry_that_cannot_be_written_is_taken_back_and_refuse
     world.ledger.verify()
 
 
-def test_fix14_g8_the_ledger_close_is_on_disk_before_the_desk_file_drops_the_lock_record(tmp_path, monkeypatch):
+def test_the_ledger_close_is_on_disk_before_the_desk_file_drops_the_lock_record(tmp_path, monkeypatch):
     """MUST-FAIL (G8). Both files are watched at every Desk write of the sweep: whenever the Desk file is written
     WITHOUT the lock record, the ledger file on disk already holds the close."""
     import json as _json
@@ -4907,7 +4907,7 @@ def test_fix14_g8_the_ledger_close_is_on_disk_before_the_desk_file_drops_the_loc
     assert world.market.tick()["recovered"] == [] and _refunds(world) == 1
 
 
-def test_fix14_g8_a_crash_after_the_durable_close_and_before_the_desk_write_never_pays_twice_and_still_publishes(tmp_path):
+def test_a_crash_after_the_durable_close_and_before_the_desk_write_never_pays_twice_and_still_publishes(tmp_path):
     """MUST-FAIL (G8). The close is on disk, the Desk file is the one from before it (process death in between). After
     the restart the lock is closed: nothing moves again, and the settlement of that close is still written (from the
     close itself): the supplier's signed record and scoring row are not lost."""
@@ -4933,7 +4933,7 @@ def test_fix14_g8_a_crash_after_the_durable_close_and_before_the_desk_write_neve
     assert world.market.tick()["recovered"] == [] and len(world.market.outbox()) == 1
 
 
-def test_fix14_g9_a_ledger_write_failure_keeps_the_recovery_record_and_the_next_run_closes_once(tmp_path, monkeypatch):
+def test_a_ledger_write_failure_keeps_the_recovery_record_and_the_next_run_closes_once(tmp_path, monkeypatch):
     """MUST-FAIL (G9). The ledger file cannot be written at the due time: nothing moves, the lock record stays in the
     Desk file, no half-made entry is left behind, and the next run closes the lock once with one output."""
     world, desk, ledger = _disk_world(tmp_path)
@@ -4957,7 +4957,7 @@ def test_fix14_g9_a_ledger_write_failure_keeps_the_recovery_record_and_the_next_
     assert world.market.overdue_errors() == [] and world.market.tick()["recovered"] == []
 
 
-def test_fix14_m_an_open_lock_with_no_record_is_found_at_start_never_moved_and_named_by_the_migration(tmp_path):
+def test_an_open_lock_with_no_record_is_found_at_start_never_moved_and_named_by_the_migration(tmp_path):
     """MUST-FAIL (start-up reconciliation). The Desk file forgot a lock's record while the ledger still holds the
     lock (the v13 crash window). v13 never visited it again. v14 lists it at start, moves nothing on a guess, and the
     migration gives it its record: then the never-delivered rule closes it once."""
@@ -4980,7 +4980,7 @@ def test_fix14_m_an_open_lock_with_no_record_is_found_at_start_never_moved_and_n
     assert world.ledger.balance(E.party(world.addr("ann")), "TAO") == 10 * TAO and _refunds(world) == 1
 
 
-def test_fix14_m_an_open_lock_found_with_no_record_after_the_migration_is_reconciled_by_the_same_checks(tmp_path):
+def test_an_open_lock_found_with_no_record_after_the_migration_is_reconciled_by_the_same_checks(tmp_path):
     """MUST-FAIL. The migration is one shot; a lock that a later start finds with no record (the Desk file was put back
     from a copy) is held, and gets its record through reconcile_open_locks: the same attestation, fail closed."""
     world, desk, ledger = _disk_world(tmp_path)
@@ -5032,8 +5032,8 @@ def _v12_desk(tmp_path, monkeypatch):
     return world, path, deadline
 
 
-def test_fix14_g10_the_migration_of_a_v12_desk_file_is_fail_closed_one_shot_and_keeps_all_history(tmp_path, monkeypatch):
-    """MUST-FAIL (review M3 / review M2 / review M2 / review L-4 / review L1)."""
+def test_the_migration_of_a_v12_desk_file_is_fail_closed_one_shot_and_keeps_all_history(tmp_path, monkeypatch):
+    """MUST-FAIL."""
     world, path, deadline = _v12_desk(tmp_path, monkeypatch)
     assert [row["job_id"] for row in world.market.untracked_locks()] == ["job-1", "job-a"]  # job-p: its staged review
     assert world.market.daily_report()["desk_schema"] is None
@@ -5081,16 +5081,16 @@ def test_fix14_g10_the_migration_of_a_v12_desk_file_is_fail_closed_one_shot_and_
     assert world.market.tick()["recovered"] == [] and world.ledger.job_locked("job-1") is not None
 
 
-def test_fix14_g10_a_live_marketplace_takes_no_job_until_its_history_is_attested_and_its_ledger_is_durable(tmp_path):
+def test_a_live_marketplace_takes_no_job_until_its_history_is_attested_and_its_ledger_is_durable(tmp_path):
     """MUST-FAIL. A new or empty Desk file proves nothing: the live marketplace posts nothing until the operator has
     attested the history (also when it is empty) and the ledger is bound to a file.
-    FIX-Y5 (an owner ruling: ONE book of record with ONE writer = the escrow ledger's own file): the live start
-    needs ledger_path (v15 S1c) and binds the ledger to THAT file itself (EscrowLedger.persist_to: the ledger writes it,
+    (ONE book of record with ONE writer = the escrow ledger's own file): the live start
+    needs ledger_path and binds the ledger to THAT file itself (EscrowLedger.persist_to: the ledger writes it,
     the marketplace never does), so the ledger is durable before any job can be posted - by the start, not by a later
     operator call. Kept: no job before the history is attested; the ledger is durable (at the file the marketplace
     names, holding its book) before the first job; a second copy of the book (another ledger_path) does not start."""
     world = make_world()
-    # defs r18l (an owner ruling): a live start takes only the repo's own file, test-615.json unchanged: subnet
+    # a live start takes only the repo's own file, test-615.json unchanged: subnet
     # 615, its Council signer; the category decision and the jobs of the live part are written for subnet 615
     kw = dict(netuid=615, params=world.params, members=world.members, ledger=world.ledger,
               oracle=world.oracle, desk=world.desk, clock=world.clock, seed_of=lambda job_id: b"\x07" * 32,
@@ -5099,26 +5099,26 @@ def test_fix14_g10_a_live_marketplace_takes_no_job_until_its_history_is_attested
               category_decision=_decision(world, DEF.CATEGORIES, netuid=615),
               category_signer=world.addr("registry"), desk_counter_path=str(tmp_path / "desk.json"), live=True,
               outbox_sink=lambda item: True,
-              # defs r18e (an owner ruling): live mode and a named network do not start without the Council signer. It
+              # live mode and a named network do not start without the Council signer. It
               # is given (here and in named_market below), so that the start succeeds and what is refused is the
               # first job: the gate this test is about (history not attested, ledger not durable)
               held_lock_signer=_shipped_signer(),
-              # FIX-A (release merge 27 Nov): the merged live start also needs the judges' journal and escrow ledger
-              # files (v15 S1c). FIX-Y5 (an owner ruling): ledger_path IS the escrow ledger's own durable file (one writer):
+              # (release merge 27 Nov): the merged live start also needs the judges' journal and escrow ledger
+              # files.: ledger_path IS the escrow ledger's own durable file (one writer):
               # the start binds the ledger to it (persist_to), so there is no second, marketplace-written copy any more
               journal_path=str(tmp_path / "journal.jsonl"), ledger_path=str(tmp_path / "ledger-file.json"))
-    # defs r18h (an owner ruling): every live marketplace is built from its network file
-    # defs r18k (an owner ruling): the marketplace reads that file itself (network_file)
+    # every live marketplace is built from its network file
+    # the marketplace reads that file itself (network_file)
     kw.update(network="test", network_file=_shipped())
-    # defs r18l: the NAMED (not live) part below stays on the world's subnet with a temp file (an owner ruling: "tests keep temp
+    # the NAMED (not live) part below stays on the world's subnet with a temp file ("tests keep temp
     # files for non-live starts only")
     named_file = _network_path(netuid=world.market._netuid, held_lock_signer=kw["held_lock_signer"])
-    # defs r18j (an owner ruling, Q1): while this marketplace lists a structural problem NO entry is taken, a
+    # (Q1): while this marketplace lists a structural problem NO entry is taken, a
     # deposit neither; the payer is funded before it is built (the test world's own marketplace is outside the gate)
     world.fund("ann", 10)
     assert world.ledger.durable_path is None  # handed in as a ledger that lives in memory only
     market = M.Marketplace(**kw)
-    # FIX-Y5 (an owner ruling): the live start made the ledger durable at the file the marketplace names (the ledger wrote
+    # the live start made the ledger durable at the file the marketplace names (the ledger wrote
     # it, holding its whole book) before anything else could happen; only the history gate is left
     ledger_file = tmp_path / "ledger-file.json"
     assert world.ledger.durable_path == str(ledger_file) and world.ledger.durable
@@ -5133,8 +5133,8 @@ def test_fix14_g10_a_live_marketplace_takes_no_job_until_its_history_is_attested
     assert market.activation_problems() == []
     assert market.post_job(world.job("ann", "job-1", 1, netuid=615)) == "job-1"
     assert json.loads(ledger_file.read_text())["head"] == world.ledger.head_hash()  # the lock is on disk (the ledger's write)
-    market.close()  # FIX-A: one marketplace per set of files (judges v15 decision 15): the lock is given back first
-    # FIX-Y5 (an owner ruling): a live start naming ANOTHER file for this book (a second copy) does not start, writes nothing
+    market.close()  # one marketplace per set of files (decision 15): the lock is given back first
+    # a live start naming ANOTHER file for this book (a second copy) does not start, writes nothing
     copy = tmp_path / "ledger-copy.json"
     with pytest.raises(M.MarketStopped, match="one book of record"):
         M.Marketplace(**dict(kw, ledger_path=str(copy)))
@@ -5146,10 +5146,10 @@ def test_fix14_g10_a_live_marketplace_takes_no_job_until_its_history_is_attested
                              oracle=w.oracle, desk=w.desk, clock=w.clock, seed_of=lambda job_id: b"\x07" * 32,
                              category_decision=_decision(w, DEF.CATEGORIES), category_signer=w.addr("registry"),
                              desk_counter_path=path, network="test", held_lock_signer=kw["held_lock_signer"],
-                             # defs r18h (review V18G H1): the recovery itself asks for the network file on a named network
-                             network_file=named_file)  # defs r18k: read by the marketplace itself (r18l: temp)
+                             # the recovery itself asks for the network file on a named network
+                             network_file=named_file)  # read by the marketplace itself (temp)
     test = make_world()
-    test.fund("ann", 10)  # defs r18j (an owner ruling, Q1): funded before the named marketplace (structural problems) is built
+    test.fund("ann", 10)  # (Q1): funded before the named marketplace (structural problems) is built
     named = named_market(test, str(tmp_path / "desk-test.json"))
     with pytest.raises(M.MarketError, match="takes no job yet"):
         named.post_job(test.job("ann", "job-1", 1))
@@ -5170,9 +5170,9 @@ def test_fix14_g10_a_live_marketplace_takes_no_job_until_its_history_is_attested
     assert [job for job, _utc, _error in restarted.overdue_errors()] == ["_ledger"]
     assert "job-o" in _desk(path)[M.LOCK_DUE_KEY]
     old.ledger.persist_to(str(tmp_path / "ledger-old.json"))
-    # defs r18f: no funded recovery before activation is clean - the restarted Desk is not yet migrated, so the
-    # durable ledger alone does not release the sweep; it runs once the history is migrated (defs r18h, review V18G
-    # L1, L2, review V18G L1: the reason is asserted, and the lock is read through the RESTARTED marketplace)
+    # no funded recovery before activation is clean - the restarted Desk is not yet migrated, so the
+    # durable ledger alone does not release the sweep; it runs once the history is migrated (
+    # L1, L2,: the reason is asserted, and the lock is read through the RESTARTED marketplace)
     assert any("not migrated" in text for text in restarted.activation_problems())
     assert restarted.tick()["recovered"] == []
     assert any(job == "_activation" and "not migrated" in error for job, _utc, error in restarted.overdue_errors())
@@ -5182,10 +5182,10 @@ def test_fix14_g10_a_live_marketplace_takes_no_job_until_its_history_is_attested
     assert restarted.tick()["recovered"] == ["job-o"] and restarted.overdue_errors() == []
 
 
-# ------------------------------------------------------------------ G11 + review M2: hardened inputs, one record on its own
+# ------------------------------------------------------------------ G11 +: hardened inputs, one record on its own
 
-def test_fix14_m2_a_deadline_beyond_the_horizon_is_refused_at_post(tmp_path):
-    """MUST-FAIL (review M2). A deadline at the end of the calendar passed every check and overflowed in the sweep."""
+def test_a_deadline_beyond_the_horizon_is_refused_at_post(tmp_path):
+    """MUST-FAIL. A deadline at the end of the calendar passed every check and overflowed in the sweep."""
     world, path = _fix11_market(tmp_path)
     world.fund("ann", 10)
     with pytest.raises(M.MarketError, match="days after the post"):  # a review's own trace: job "0", the last second
@@ -5198,8 +5198,8 @@ def test_fix14_m2_a_deadline_beyond_the_horizon_is_refused_at_post(tmp_path):
         M.add_hours("9999-12-31T23:59:59Z", 24)  # a clean refusal, never a raw OverflowError
 
 
-def test_fix14_g11_one_bad_lock_record_never_stops_the_others_or_the_save(tmp_path):
-    """MUST-FAIL (review M2 / review L1 / review L1 / review L1). A record whose deadline cannot take the grace (the file
+def test_one_bad_lock_record_never_stops_the_others_or_the_save(tmp_path):
+    """MUST-FAIL. A record whose deadline cannot take the grace (the file
     was changed, or it is from before the horizon rule) is reported on its own; the next job is still recovered and
     the Desk file is still saved. In v13 it aborted the sweep for every job after it, on every tick."""
     world, path = _fix11_market(tmp_path)
@@ -5209,7 +5209,7 @@ def test_fix14_g11_one_bad_lock_record_never_stops_the_others_or_the_save(tmp_pa
     world.market.post_job(world.job("ann", "job-z", 1, deadline_utc=deadline))
     data = _desk(path)
     data[M.LOCK_DUE_KEY]["0"]["deadline_utc"] = "9999-12-31T23:59:59Z"
-    if "sha256" in data[M.LOCK_DUE_KEY]["0"]:  # r14 form: a consistent edit (the record's own hash is recomputed)
+    if "sha256" in data[M.LOCK_DUE_KEY]["0"]:  # form: a consistent edit (the record's own hash is recomputed)
         data[M.LOCK_DUE_KEY]["0"]["sha256"] = M.lock_life_sha256(data[M.LOCK_DUE_KEY]["0"])
     _write_desk(path, data)
     world.market = _restart_market(world, path)
@@ -5221,8 +5221,8 @@ def test_fix14_g11_one_bad_lock_record_never_stops_the_others_or_the_save(tmp_pa
     assert "_tick:recovered" not in {job for job, _utc, _error in world.market.overdue_errors()}
 
 
-def test_fix14_g11_a_lock_record_under_a_malformed_id_refuses_the_start(tmp_path):
-    """MUST-FAIL (review L1 / review L1). The key of a lock record is a valid job id in full (v13 only compared it with the
+def test_a_lock_record_under_a_malformed_id_refuses_the_start(tmp_path):
+    """MUST-FAIL. The key of a lock record is a valid job id in full (v13 only compared it with the
     job_id inside the record, so it reached the ledger's own check inside the sweep and inside every Desk save)."""
     world, path = _fix11_market(tmp_path)
     world.fund("ann", 10)
@@ -5236,21 +5236,21 @@ def test_fix14_g11_a_lock_record_under_a_malformed_id_refuses_the_start(tmp_path
             _restart_market(world, other)
 
 
-def test_fix14_l_a_lock_record_whose_flush_is_owed_is_kept_and_no_lock_is_made(tmp_path, monkeypatch):
-    """MUST-FAIL (review L2). The rename happened: the file holds the record, so memory keeps it and the error is the
+def test_a_lock_record_whose_flush_is_owed_is_kept_and_no_lock_is_made(tmp_path, monkeypatch):
+    """MUST-FAIL. The rename happened: the file holds the record, so memory keeps it and the error is the
     flush-owed one (v13 dropped it from memory and called it a failed lock). Nothing is locked; the record names no
     lock and the sweep drops it without any move; the id is free."""
     world, path = _fix11_market(tmp_path)
     world.fund("ann", 10)
     _dir_flush_fails(monkeypatch, fail=lambda n: n == 1)
-    with pytest.raises(M.MarketError, match=_STOP) as stopped:  # FIX-A (N3): the failed folder sync STOPS the marketplace
+    with pytest.raises(M.MarketError, match=_STOP) as stopped:  # (N3): the failed folder sync STOPS the marketplace
         world.market.post_job(world.job("ann", "job-x", 1))
     assert getattr(stopped.value, "applied", False) is False and "job-x" not in world.market._jobs
     assert "job-x" in _desk(path)[M.LOCK_DUE_KEY]  # the file holds the record (renamed)
     assert world.ledger.has_job("job-x") is False and len(world.ledger.entries) == 1  # no lock is made
     _assert_stopped(world.market)
     _disk_works_again(monkeypatch)
-    world.market = _restart_market(world, path)  # FIX-A: the new marketplace starts from the files
+    world.market = _restart_market(world, path)  # the new marketplace starts from the files
     assert "job-x" in world.market._lock_due  # the record is kept
     world.clock.now = "2026-12-25T00:00:00Z"
     assert world.market.tick()["recovered"] == [] and "job-x" not in world.market._lock_due
@@ -5262,8 +5262,8 @@ def test_fix14_l_a_lock_record_whose_flush_is_owed_is_kept_and_no_lock_is_made(t
 
 # ------------------------------------------------------------------ G12: changed records move nothing
 
-def test_fix14_g12_a_changed_lock_record_moves_no_money_and_is_reported(tmp_path):
-    """MUST-FAIL (review L2 / review L2 / review L2). The deadline, the payer and the life of a lock record are bound by
+def test_a_changed_lock_record_moves_no_money_and_is_reported(tmp_path):
+    """MUST-FAIL. The deadline, the payer and the life of a lock record are bound by
     its hash; the saved decision inside it by its own decision hash. A record changed in the file is HELD: no refund,
     no payment, an error on every tick, and no kept review is left behind."""
     def change_deadline(record):
@@ -5303,8 +5303,8 @@ def test_fix14_g12_a_changed_lock_record_moves_no_money_and_is_reported(tmp_path
         assert "job-1" in _desk(path)[M.LOCK_DUE_KEY]
 
 
-def test_fix14_g12_an_r13_form_lock_record_is_held_until_the_migration_names_it(tmp_path):
-    """MUST-FAIL. A record of the r13 form says nothing about a delivery: v14 never guesses "never delivered" from it."""
+def test_a_legacy_lock_record_is_held_until_the_migration_names_it(tmp_path):
+    """MUST-FAIL. A record of the form says nothing about a delivery: v14 never guesses "never delivered" from it."""
     world, path = _fix11_market(tmp_path)
     _delivered(world)
     data = _desk(path)
@@ -5315,7 +5315,7 @@ def test_fix14_g12_an_r13_form_lock_record_is_held_until_the_migration_names_it(
     world.clock.now = "2026-12-25T00:00:00Z"
     assert world.market.tick()["recovered"] == [] and world.ledger.job_locked("job-1") is not None
     assert world.market.daily_report()["legacy_lock_records"] == ["job-1"]
-    assert any("r13 form" in error for _job, _utc, error in world.market.overdue_errors())
+    assert any("legacy lock record" in error for _job, _utc, error in world.market.overdue_errors())
     with pytest.raises(M.MarketError, match="disagrees with the kept lock record"):
         world.market.migrate_legacy_desk(open_locks={"job-1": {"deadline_utc": "2026-11-21T00:00:00Z", "never_delivered": True}})
     world.market.migrate_legacy_desk(open_locks={"job-1": {"deadline_utc": old["deadline_utc"], "never_delivered": False}})
@@ -5323,10 +5323,10 @@ def test_fix14_g12_an_r13_form_lock_record_is_held_until_the_migration_names_it(
     assert world.market.tick()["recovered"] == [] and world.ledger.job_locked("job-1") is not None
 
 
-def test_fix14_g12_a_rail_f_post_states_what_stands_after_each_kind_of_failed_write(tmp_path, monkeypatch):
-    """GUARD for the write rules (review L4 / review L4, v13 M2 kept): a write that failed before the rename retires no id
+def test_a_rail_f_post_states_what_stands_after_each_kind_of_failed_write(tmp_path, monkeypatch):
+    """GUARD for the write rules (v13 M2 kept): a write that failed before the rename retires no id
     and changes nothing; a flush owed after the rename leaves the id retired (reserved) with no job, and it cannot be
-    posted again. New in r14 (review L-2): the daily report counts the permanent list (the one line that fails on v13)."""
+    posted again. New in: the daily report counts the permanent list (the one line that fails on v13)."""
     world, path = _fix11_market(tmp_path)
     world.market = _rail_market(world, path)
     deadline = M.add_hours(world.clock.now, 30)
@@ -5337,12 +5337,12 @@ def test_fix14_g12_a_rail_f_post_states_what_stands_after_each_kind_of_failed_wr
     assert world.market._retired_rail_f == set() and "rf-1" not in world.market._jobs and world.market._job_lanes == {}
     with monkeypatch.context() as patch:
         _dir_flush_fails(patch, fail=lambda n: n == 1)
-        with pytest.raises(M.MarketError, match=_STOP) as stopped:  # FIX-A (N3): a flush owed after the rename STOPS
+        with pytest.raises(M.MarketError, match=_STOP) as stopped:  # (N3): a flush owed after the rename STOPS
             world.market.post_job(world.job("ann", "rf-1", 2, rail=M.RAIL_FEE, deadline_utc=deadline))
     assert getattr(stopped.value, "applied", False) is False and "rf-1" not in world.market._jobs
     assert _desk(path)[M.RETIRED_RAIL_F_KEY] == ["rf-1"]  # the file retired the id (renamed)
     _assert_stopped(world.market)
-    world.market = _rail_market(world, path)  # FIX-A: the new marketplace starts from the files (disk works again)
+    world.market = _rail_market(world, path)  # the new marketplace starts from the files (disk works again)
     assert world.market._retired_rail_f == {"rf-1"} and "rf-1" not in world.market._jobs
     assert world.market.daily_report()["retired_rail_f_count"] == 1
     with pytest.raises(M.MarketError, match="already used"):
@@ -5351,9 +5351,9 @@ def test_fix14_g12_a_rail_f_post_states_what_stands_after_each_kind_of_failed_wr
 
 # ------------------------------------------------------------------ G13: the owner rules are as they were
 
-def test_fix14_g13_the_owner_rules_read_the_same_after_r14(tmp_path):
-    """GUARD for the owner rules (only the line that reads the r14 lock record fails on v13). Only True = delivered;
-    an owner ruling (an appeal only after the ordinary mark); FIX-F: B3 on Rail E is superseded by an owner ruling QA (a part
+def test_the_owner_rules_read_the_same_after_r14(tmp_path):
+    """GUARD for the owner rules (only the line that reads the lock record fails on v13). Only True = delivered;
+    (an appeal only after the ordinary mark);: B3 on Rail E is superseded by QA (a part
     acceptance with no verdict by the deadline moves nothing and is held for a person). The same refusals and the
     same money, with the lock record written at every step."""
     world, path = _fix11_market(tmp_path)
@@ -5368,7 +5368,7 @@ def test_fix14_g13_the_owner_rules_read_the_same_after_r14(tmp_path):
     seeded = make_world()
     seeded.market = _restart_market(seeded, str(tmp_path / "seeded.json"))
     _seed_refused(seeded)
-    with pytest.raises(M.MarketError, match="owner ruling #10162"):
+    with pytest.raises(M.MarketError, match="only after the review panel's ordinary mark"):
         seeded.market.verdict("seed-1", 9500, M.METHOD_JUDGES, H, **_ap(seeded, "seed-1", _appeal(3)))
     part = make_world()
     part.market = _restart_market(part, str(tmp_path / "part.json"))
@@ -5381,10 +5381,10 @@ def test_fix14_g13_the_owner_rules_read_the_same_after_r14(tmp_path):
     assert part.ledger.job_locked("job-1") is not None and "job-1" in _held_for_a_person(part.market)
 
 
-# ---------------------------------------------------------------- DEFS r15 (V14 audits: M1 commit certainty, M2 realized silence, L1-L4, 615 gate)
+# ---------------------------------------------------------------- (audits: M1 commit certainty, M2 realized silence, L1-L4, 615 gate)
 #
-# Must-fail tests (MUST-FAIL) fail on the r14 code; GUARD tests pin what r14 already did and r15 must keep.
-# (DEFS r16 wording: two tests of this block were labelled GUARD and are MUST-FAIL on the r14 code; relabelled.)
+# Must-fail tests (MUST-FAIL) fail on the code; GUARD tests pin what already did and must keep.
+# (wording: two tests of this block were labelled GUARD and are MUST-FAIL on the code; relabelled.)
 
 
 def _ledger_write_faults(monkeypatch, plans):
@@ -5426,10 +5426,10 @@ def _file_fails(kind, k):
 
 # ------------------------------------------------------------------ M1: a commit that cannot be proven
 
-def test_fix15_m1_dir_flush_fails_after_rename_and_restore_fails_is_uncertain_and_the_marker_survives(tmp_path, monkeypatch):
+def test_dir_flush_fails_after_rename_and_restore_fails_is_uncertain_and_the_marker_survives(tmp_path, monkeypatch):
     """MUST-FAIL (M1). The lock's entry is renamed onto the ledger file, the directory flush fails, and the restore of
-    the old book fails before its own rename. r14 reported 'nothing locked', popped the Desk record and let the sweep
-    run on memory one entry behind the disk. r15: CommitUncertain (not a refusal), the record and the counts stay, the
+    the old book fails before its own rename. reported 'nothing locked', popped the Desk record and let the sweep
+    run on memory one entry behind the disk.: CommitUncertain (not a refusal), the record and the counts stay, the
     ledger is fenced, and the sweep does nothing until a reload. A reload reads the file (the lock IS on disk)."""
     world, desk, ledger = _disk_world(tmp_path)
     world.market.migrate_legacy_desk()  # attested: an empty history (the activation gate is then about the commit only)
@@ -5466,7 +5466,7 @@ def test_fix15_m1_dir_flush_fails_after_rename_and_restore_fails_is_uncertain_an
     world.ledger.verify()
 
 
-def test_fix15_m1_dir_flush_fails_after_rename_and_restore_succeeds_leaves_the_old_book_and_no_money_moves(tmp_path, monkeypatch):
+def test_dir_flush_fails_after_rename_and_restore_succeeds_leaves_the_old_book_and_no_money_moves(tmp_path, monkeypatch):
     """MUST-FAIL (M1). Same first fault; the restore of the old book succeeds (so the file is the old book). The commit
     is still reported as UNCERTAIN (a failed directory flush is not undone by a later good write), the marker stays,
     and after a reload the file has no lock: the record names no lock and is dropped by the sweep with no move."""
@@ -5485,8 +5485,8 @@ def test_fix15_m1_dir_flush_fails_after_rename_and_restore_succeeds_leaves_the_o
     assert world.ledger.balance(E.party(world.addr("ann")), "TAO") == 10 * TAO
 
 
-def test_fix15_m1_a_write_that_fails_before_the_rename_is_still_a_definite_refusal(tmp_path, monkeypatch):
-    """MUST-FAIL on the r14 code (M1; DEFS r16 wording: r15 called it GUARD, but the r15 must-fail run on the r14 code
+def test_a_write_that_fails_before_the_rename_is_still_a_definite_refusal(tmp_path, monkeypatch):
+    """MUST-FAIL on the code (M1; wording: called it GUARD, but the must-fail run on the code
     lists it as failed). The file beside cannot be flushed: the ledger file is untouched, so the refusal is definite:
     the record is taken back (no lock, no marker) and the ledger is NOT fenced."""
     world, desk, ledger = _disk_world(tmp_path)
@@ -5501,7 +5501,7 @@ def test_fix15_m1_a_write_that_fails_before_the_rename_is_still_a_definite_refus
 
 @pytest.mark.parametrize("plans, closed_on_disk", [([_dir_fails, _file_fails], True), ([_dir_fails], False)],
                          ids=["close-on-disk-restore-failed", "old-book-restored"])
-def test_fix15_m1_a_settle_whose_commit_is_uncertain_keeps_its_plan_and_a_restart_finishes_or_publishes_once(
+def test_a_settle_whose_commit_is_uncertain_keeps_its_plan_and_a_restart_finishes_or_publishes_once(
         tmp_path, monkeypatch, plans, closed_on_disk):
     """MUST-FAIL (M1, the settle side). A delivered job is accepted and its settle's ledger commit is uncertain. The
     staged plan stays in the Desk file, the in-memory retry is refused by the fence, and after a reload: if the close
@@ -5531,14 +5531,14 @@ def test_fix15_m1_a_settle_whose_commit_is_uncertain_keeps_its_plan_and_a_restar
     assert _money(world) == money and len(world.ledger.entries) == entries_before + (0 if closed_on_disk else 1)
 
 
-def test_fix15_m1_the_two_files_must_be_two_files(tmp_path):
-    """MUST-FAIL on the r14 code (M1; DEFS r16 wording: r15 called it GUARD, but r14 had no such check and the r15
+def test_the_two_files_must_be_two_files(tmp_path):
+    """MUST-FAIL on the code (M1; wording: called it GUARD, but had no such check and the
     must-fail run lists it as failed). A marketplace whose ledger and Desk file are one path is not activated."""
     world = make_world()
     path = str(tmp_path / "same.json")
     market = _restart_market(world, path)  # the Desk file does not exist yet: an empty desk
-    # defs r18: the Desk path is reserved while its file is absent (review V17 M2): the bind at the SAME path is refused
-    # now, so the one file under both names is made with a hard link (an owner decision); the assertion is kept
+    # the Desk path is reserved while its file is absent: the bind at the SAME path is refused
+    # now, so the one file under both names is made with a hard link; the assertion is kept
     with pytest.raises(E.EscrowError, match="other book"):
         world.ledger.persist_to(path)
     assert world.ledger.durable is False and not os.path.exists(path)
@@ -5573,10 +5573,10 @@ def _requester_joins(world):
     world.market._members = Joined()
 
 
-def test_fix15_m2_key_turned_by_silence_then_requester_joins_then_restart_pays_as_live(tmp_path):
-    """MUST-FAIL (M2, the direction r14 got wrong). Live: the window ends, the requester is NOT a member, silence turns
+def test_key_turned_by_silence_then_requester_joins_then_restart_pays_as_live(tmp_path):
+    """MUST-FAIL (M2, the direction got wrong). Live: the window ends, the requester is NOT a member, silence turns
     the key (recorded). Then the requester joins, and the process restarts before the settle. The restart must pay
-    the marked split as the uninterrupted run does; r14 asked the member list again and refunded the Treasury."""
+    the marked split as the uninterrupted run does; asked the member list again and refunded the Treasury."""
     def run(world, restart):
         window_end = _seed_mark_then_window(world)
         world.clock.now = window_end
@@ -5601,11 +5601,11 @@ def test_fix15_m2_key_turned_by_silence_then_requester_joins_then_restart_pays_a
     assert _refunds(rest) == 0
 
 
-def test_fix15_m2_requester_member_before_the_key_turned_is_refunded_at_the_window_end_live_and_after_a_restart(tmp_path):
-    """MUST-FAIL since an owner ruling (M2, the other direction). The requester is a member BEFORE the window ends, and the last
+def test_requester_member_before_the_key_turned_is_refunded_at_the_window_end_live_and_after_a_restart(tmp_path):
+    """MUST-FAIL since (M2, the other direction). The requester is a member BEFORE the window ends, and the last
     event of the window (the mark) recorded it: the key cannot turn; the Treasury's lock goes back at the window
     end, live (the member list at the window end) and after a restart (the snapshot: the member list of the
-    restart, which does not name the requester here, is not read; r14 read it and paid)."""
+    restart, which does not name the requester here, is not read; read it and paid)."""
     def run(world, restart):
         _seed_delivered(world)
         _requester_joins(world)
@@ -5633,7 +5633,7 @@ def test_fix15_m2_requester_member_before_the_key_turned_is_refunded_at_the_wind
     assert got_rest == got_live and got_rest[1] == ["seed-1"]
 
 
-def test_fix15_m2_the_realized_key_is_written_before_it_stands(tmp_path, monkeypatch):
+def test_the_realized_key_is_written_before_it_stands(tmp_path, monkeypatch):
     """MUST-FAIL (M2). If the realized key cannot be written, the key does NOT turn in memory either: the next sweep
     turns it from the same record and the same time."""
     world = make_world()
@@ -5653,15 +5653,15 @@ def test_fix15_m2_the_realized_key_is_written_before_it_stands(tmp_path, monkeyp
     assert record["life"]["silence_realized"] == {"key_utc": window_end, "requester_eligible": True}
 
 
-def test_fix15_m2_a_record_of_the_r14_form_is_still_read_and_a_payer_job_of_that_form_is_paid_by_silence(tmp_path):
-    """GUARD (M2). A record written by r14 (no silence_realized, no requester_seen) still passes the form check, and a
+def test_a_record_of_the_r14_form_is_still_read_and_a_payer_job_of_that_form_is_paid_by_silence(tmp_path):
+    """GUARD (M2). A record written by (no silence_realized, no requester_seen) still passes the form check, and a
     PAYER job of that form is paid by silence as before. (A SEEDED record of that form has no requester snapshot:
-    after a window end that no process observed it is HELD, an owner ruling: test_fix15_10687_no_snapshot_is_held_...)"""
+    after a window end that no process observed it is HELD; see test_no_snapshot_is_held_for_a_person_and_no_money_moves.)"""
     world, path = _fix11_market(tmp_path)
     _delivered(world)
     due = M.add_hours(world.clock.now, world.params.accept_hours + DEF.VERDICT_DUE_HOURS)
     data = _desk(path)
-    data[M.LOCK_DUE_KEY]["job-1"]["life"].pop("silence_realized", None)  # the form r14 wrote
+    data[M.LOCK_DUE_KEY]["job-1"]["life"].pop("silence_realized", None)  # the form wrote
     data[M.LOCK_DUE_KEY]["job-1"]["life"].pop("requester_seen", None)
     data[M.LOCK_DUE_KEY]["job-1"]["sha256"] = M.lock_life_sha256(data[M.LOCK_DUE_KEY]["job-1"])
     _write_desk(path, data)
@@ -5673,7 +5673,7 @@ def test_fix15_m2_a_record_of_the_r14_form_is_still_read_and_a_payer_job_of_that
 
 # ------------------------------------------------------------------ L1 + L4: strict booleans
 
-def test_fix15_l1_the_migration_refuses_integers_for_the_refund_attestation(tmp_path, monkeypatch):
+def test_the_migration_refuses_integers_for_the_refund_attestation(tmp_path, monkeypatch):
     """MUST-FAIL (L1). JSON 1 (and 0, 1.0) is not a boolean: the attestation is refused and nothing is written."""
     world, path = _fix11_market(tmp_path)
     world.fund("ann", 10)
@@ -5696,7 +5696,7 @@ def _cold_restart_plain(world, path):
     return world
 
 
-def test_fix15_l1_the_migration_refuses_an_impossible_deadline_and_a_retired_id_the_ledger_holds(tmp_path):
+def test_the_migration_refuses_an_impossible_deadline_and_a_retired_id_the_ledger_holds(tmp_path):
     """MUST-FAIL (L1). A deadline that is not a real calendar time is refused at attestation; a kept retired Rail F id
     that the escrow side holds refuses the migration too (not only a newly named one)."""
     world, path = _fix11_market(tmp_path)
@@ -5714,7 +5714,7 @@ def test_fix15_l1_the_migration_refuses_an_impossible_deadline_and_a_retired_id_
     assert world.market._desk_schema is None
 
 
-def test_fix15_l4_desk_load_refuses_integer_flags_in_a_lock_life(tmp_path):
+def test_desk_load_refuses_integer_flags_in_a_lock_life(tmp_path):
     """MUST-FAIL (L4). A lock record whose life says silence 1 (not true) is refused when the Desk file is loaded."""
     world, path = _fix11_market(tmp_path)
     _seed_mark_then_window(world)
@@ -5726,7 +5726,7 @@ def test_fix15_l4_desk_load_refuses_integer_flags_in_a_lock_life(tmp_path):
         _restart_market(world, path)
 
 
-def test_fix15_l4_desk_load_refuses_integer_decided_flag_of_a_review(tmp_path):
+def test_desk_load_refuses_integer_decided_flag_of_a_review(tmp_path):
     """MUST-FAIL (L4). A review entry whose decided flag is 1 is refused when the Desk file is loaded."""
     world, path = _fix11_market(tmp_path)
     _seed_refused(world)
@@ -5739,9 +5739,9 @@ def test_fix15_l4_desk_load_refuses_integer_decided_flag_of_a_review(tmp_path):
 
 # ------------------------------------------------------------------ L2: a co-result while awarded is evidence
 
-def test_fix15_l2_a_co_result_while_awarded_is_kept_as_evidence_through_a_restart(tmp_path):
-    """MUST-FAIL (L2). A drawn supplier's own result arrives while the lead has not delivered. r14 wrote nothing (the
-    record read as zero receipts). r15 keeps the co-result as evidence (state awarded) across a restart; the money rule
+def test_a_co_result_while_awarded_is_kept_as_evidence_through_a_restart(tmp_path):
+    """MUST-FAIL (L2). A drawn supplier's own result arrives while the lead has not delivered. wrote nothing (the
+    record read as zero receipts). keeps the co-result as evidence (state awarded) across a restart; the money rule
     is unchanged: the lock goes back after deadline + 24 h, and the report names the co-result."""
     world, path = _fix11_market(tmp_path)
     world.ledger.deposit(E.TREASURY_SEED, "TAO", 10 * TAO, world.ref(), source=E.SOURCE_OTHER)
@@ -5771,12 +5771,12 @@ def test_fix15_l2_a_co_result_while_awarded_is_kept_as_evidence_through_a_restar
 
 # ------------------------------------------------------------------ L3: the J2 recovery row names the supplier
 
-def test_fix15_l3_the_j2_recovery_row_names_the_delivering_supplier_and_flags_it(tmp_path):
+def test_the_j2_recovery_row_names_the_delivering_supplier_and_flags_it(tmp_path):
     """MUST-FAIL (L3). A delivered seeded task whose requester became a member before its key turned: the recovered row
-    names the supplier (r14 left it None, which hid the case in the daily report) and is flagged for reconciliation."""
+    names the supplier (left it None, which hid the case in the daily report) and is flagged for reconciliation."""
     world, path = _fix11_market(tmp_path)
     _seed_delivered(world)
-    _requester_joins(world)  # DEFS r15 (an owner ruling): before the mark, so the last snapshot of the window says "member"
+    _requester_joins(world)  # before the mark, so the last snapshot of the window says "member"
     world.market.verdict("seed-1", 9500, M.METHOD_JUDGES, H)
     delivered = world.market._jobs["seed-1"].delivered_utc
     world.market = _restart_market(world, path)
@@ -5788,9 +5788,9 @@ def test_fix15_l3_the_j2_recovery_row_names_the_delivering_supplier_and_flags_it
     assert world.market.daily_report()["requester_refunds"] == ["seed-1"]
 
 
-# ------------------------------------------------------------------ the 615 precondition (an owner ruling)
+# ------------------------------------------------------------------ the 615 precondition
 
-def test_fix15_615_harness_helper_refuses_until_the_activation_problems_are_empty(tmp_path):
+def test_615_harness_helper_refuses_until_the_activation_problems_are_empty(tmp_path):
     """MUST-FAIL (615 harness precondition). On a NAMED network the helper refuses while the Desk file is not
     migrated or the ledger is not bound; it passes only at activation_problems() == []. A marketplace with no network
     name and not live is refused by the helper (the gate does not apply to it: the harness must not use one)."""
@@ -5801,10 +5801,10 @@ def test_fix15_615_harness_helper_refuses_until_the_activation_problems_are_empt
                           oracle=test.oracle, desk=test.desk, clock=test.clock, seed_of=lambda job_id: b"\x07" * 32,
                           category_decision=_decision(test, DEF.CATEGORIES), category_signer=test.addr("registry"),
                           desk_counter_path=path, network="test",
-                          # defs r18d (an owner ruling): a named network does not start without its Council signer
+                          # a named network does not start without its Council signer
                           held_lock_signer=signer,
-                          # defs r18i (an owner ruling): and is built from its network file
-                          # defs r18k (an owner ruling): the path, read by the marketplace itself through the trusted loader
+                          # and is built from its network file
+                          # the path, read by the marketplace itself through the trusted loader
                           network_file=_network_path(netuid=test.market._netuid, held_lock_signer=signer))
     with pytest.raises(M.MarketError, match="not activated"):
         named.require_activation()
@@ -5819,14 +5819,14 @@ def test_fix15_615_harness_helper_refuses_until_the_activation_problems_are_empt
         plain.require_activation()
 
 
-# ---------------------------------------------------------------- DEFS r15 (an owner ruling): a restart across the requester's window end
+# ----------------------------------------------------------------: a restart across the requester's window end
 #
 # Ruling, word for word: "if no running process observed the payer's window end (restart across it), recovery uses
 # the LAST PERSISTED requester eligibility recorded before the window end; if none exists, the job is HELD for a
 # person to decide - no refund and no payment until then."
 
 def _strip_snapshot(path, job_id="seed-1", r14_form=False):
-    """The lock record without a requester snapshot: None (the r15 form), or the form r14 wrote (neither r15 key)."""
+    """The lock record without a requester snapshot: None (the form), or the form wrote (neither key)."""
     data = _desk(path)
     life = data[M.LOCK_DUE_KEY][job_id]["life"]
     if r14_form:
@@ -5843,8 +5843,8 @@ def _books(world):
             world.ledger.balance(E.party(world.addr("cy")), "TAO"), len(world.market.settled_jobs()), _refunds(world))
 
 
-def test_fix15_10687_the_snapshot_is_written_at_each_event_while_the_window_is_open_and_never_after(tmp_path):
-    """MUST-FAIL (an owner ruling). The delivery writes the requester's eligibility into the lock record; a later event in the
+def test_the_snapshot_is_written_at_each_event_while_the_window_is_open_and_never_after(tmp_path):
+    """MUST-FAIL. The delivery writes the requester's eligibility into the lock record; a later event in the
     window (the mark) replaces it with the value of that time; a write at the window end (silence) carries it."""
     world, path = _fix11_market(tmp_path)
     _seed_delivered(world)
@@ -5862,8 +5862,8 @@ def test_fix15_10687_the_snapshot_is_written_at_each_event_while_the_window_is_o
     assert record["sha256"] == M.lock_life_sha256(record)
 
 
-def test_fix15_10687_a_payer_job_keeps_no_requester_snapshot(tmp_path):
-    """GUARD (an owner ruling). Only a seeded task names a requester: a payer job's record carries no snapshot and is paid by
+def test_a_payer_job_keeps_no_requester_snapshot(tmp_path):
+    """GUARD. Only a seeded task names a requester: a payer job's record carries no snapshot and is paid by
     silence after a restart as before."""
     def steps(world):
         _delivered(world)
@@ -5872,10 +5872,10 @@ def test_fix15_10687_a_payer_job_keeps_no_requester_snapshot(tmp_path):
     assert rest.market.held_locks() == []
 
 
-def test_fix15_10687_restart_across_the_window_end_uses_the_last_snapshot_and_not_the_member_list(tmp_path):
-    """MUST-FAIL (an owner ruling). Marked while the requester was eligible (the last record before the window end). The process
+def test_restart_across_the_window_end_uses_the_last_snapshot_and_not_the_member_list(tmp_path):
+    """MUST-FAIL. Marked while the requester was eligible (the last record before the window end). The process
     restarts; the requester joins BEFORE the window end, with no event of the job after it. No process observed the
-    window end: the recovery uses the snapshot (eligible) and pays the supplier; r14 and the first r15 draft read the
+    window end: the recovery uses the snapshot (eligible) and pays the supplier; and the first draft read the
     member list of the restart and refunded the Treasury."""
     world, path = _fix11_market(tmp_path)
     window_end = _seed_mark_then_window(world)
@@ -5894,10 +5894,10 @@ def test_fix15_10687_restart_across_the_window_end_uses_the_last_snapshot_and_no
     assert world.market.tick()["recovered"] == [] and _refunds(world) == 0  # once only
 
 
-def test_fix15_10687_a_snapshot_that_says_member_is_refunded_whatever_the_member_list_says_at_the_restart(tmp_path):
-    """MUST-FAIL (an owner ruling, the other value). The requester was a member at the last event before the window end (the
+def test_a_snapshot_that_says_member_is_refunded_whatever_the_member_list_says_at_the_restart(tmp_path):
+    """MUST-FAIL (the other value). The requester was a member at the last event before the window end (the
     mark). After the restart the member list no longer names it: the recovery still refunds the Treasury (J2), from
-    the snapshot; r14 read the member list of the restart and paid."""
+    the snapshot; read the member list of the restart and paid."""
     world, path = _fix11_market(tmp_path)
     _seed_delivered(world)
     delivered = world.clock.now
@@ -5914,8 +5914,8 @@ def test_fix15_10687_a_snapshot_that_says_member_is_refunded_whatever_the_member
 
 @pytest.mark.parametrize("marked", [True, False], ids=["marked", "no-mark"])
 @pytest.mark.parametrize("r14_form", [False, True], ids=["snapshot-none", "r14-form-record"])
-def test_fix15_10687_no_snapshot_is_held_for_a_person_and_no_money_moves(tmp_path, marked, r14_form):
-    """MUST-FAIL (an owner ruling). No process observed the window end and the record holds no requester eligibility from
+def test_no_snapshot_is_held_for_a_person_and_no_money_moves(tmp_path, marked, r14_form):
+    """MUST-FAIL. No process observed the window end and the record holds no requester eligibility from
     before it: the lock is HELD. No refund and no payment, at the window end, at the due time, after deadline + 24 h,
     or ever; the lock is listed with the other held locks, with its reason; it is not an error of the sweep."""
     world, path = _fix11_market(tmp_path)
@@ -5935,20 +5935,20 @@ def test_fix15_10687_no_snapshot_is_held_for_a_person_and_no_money_moves(tmp_pat
         assert world.ledger.job_locked("seed-1") is not None and _books(world) == before
         assert world.market.held_locks() == ["seed-1"]
     report = world.market.daily_report()
-    assert report["held_locks"] == ["seed-1"] and "#10687" in report["held_reasons"]["seed-1"]
+    assert report["held_locks"] == ["seed-1"] and "no requester eligibility from before it" in report["held_reasons"]["seed-1"]
     assert report["recovered"] == [] and report["requester_refunds"] == []
     assert "seed-1" in _desk(path)[M.LOCK_DUE_KEY]  # the record stays
     assert not [row for row in world.market.overdue_errors() if row[0] == "seed-1"]
-    # defs r18c: a replaced marketplace refuses every public method (review V18 L-B), so the world's books are read from
+    # a replaced marketplace refuses every public method, so the world's books are read from
     # the LIVE one: world.market is the restarted marketplace. The assertions are unchanged
     world.market = again = _restart_market(world, path)  # another restart: still held
     assert again.tick()["recovered"] == [] and again.held_locks() == ["seed-1"] and _books(world) == before
 
 
-def test_fix15_10687_a_requester_who_joins_after_the_window_end_changes_nothing(tmp_path):
-    """MUST-FAIL (an owner ruling). The member list of the recovery's own time is never read. With a snapshot (eligible) the
+def test_a_requester_who_joins_after_the_window_end_changes_nothing(tmp_path):
+    """MUST-FAIL. The member list of the recovery's own time is never read. With a snapshot (eligible) the
     supplier is paid whether or not the requester has joined since the window end; with no snapshot the lock is
-    HELD whether or not it has joined (r14: a refund in both cases once it had joined)."""
+    HELD whether or not it has joined (a refund in both cases once it had joined)."""
     def run(name, joins, snapshot):
         world, path = _fix11_market(tmp_path, name)
         window_end = _seed_mark_then_window(world)
@@ -5966,8 +5966,8 @@ def test_fix15_10687_a_requester_who_joins_after_the_window_end_changes_nothing(
     assert held == held_joined and held[0] == [] and held[2] == ["seed-1"] and held[1][3] == 0 and held[1][4] == 0
 
 
-def test_fix15_10687_a_window_end_that_a_running_process_observed_is_not_touched_by_the_snapshot_rule(tmp_path):
-    """GUARD (an owner ruling applies only when NO process observed the window end). The live process turned the key at the
+def test_a_window_end_that_a_running_process_observed_is_not_touched_by_the_snapshot_rule(tmp_path):
+    """GUARD (applies only when NO process observed the window end). The live process turned the key at the
     window end (realized, on record). The record then has its snapshot removed and the process restarts: the
     realized key is paid; the lock is not held."""
     world, path = _fix11_market(tmp_path)
@@ -5983,8 +5983,8 @@ def test_fix15_10687_a_window_end_that_a_running_process_observed_is_not_touched
 
 
 @pytest.mark.parametrize("bad", ["eligible-1", "at-window-end", "before-delivery", "extra-key", "payer-job"])
-def test_fix15_10687_desk_load_refuses_a_malformed_snapshot(tmp_path, bad):
-    """MUST-FAIL (an owner ruling). The snapshot is a real boolean with a real time INSIDE the open window (from the delivery,
+def test_desk_load_refuses_a_malformed_snapshot(tmp_path, bad):
+    """MUST-FAIL. The snapshot is a real boolean with a real time INSIDE the open window (from the delivery,
     before the window end), on a seeded record only; anything else refuses the Desk file at load."""
     world, path = _fix11_market(tmp_path)
     if bad == "payer-job":
@@ -6011,9 +6011,9 @@ def test_fix15_10687_desk_load_refuses_a_malformed_snapshot(tmp_path, bad):
         _restart_market(world, path)
 
 
-# ---------------------------------------------------------------- DEFS r16 (V15 audits: the observed window end, the 615 file gate, resolve_held_lock)
+# ---------------------------------------------------------------- (audits: the observed window end, the 615 file gate, resolve_held_lock)
 #
-# MUST-FAIL tests fail on the v15b code; GUARD tests pin a form or a rule that r16 must keep.
+# MUST-FAIL tests fail on the v15b code; GUARD tests pin a form or a rule that must keep.
 
 
 def _refund_refused(self, job_id, note=""):
@@ -6038,12 +6038,12 @@ def _observed_not_eligible(world, monkeypatch):
 
 # ------------------------------------------------------------------ 1: a window end that a live process observed
 
-def test_fix16_1_live_sees_ineligible_refund_fails_cold_restart_retries_the_refund_and_never_pays(tmp_path, monkeypatch):
-    """MUST-FAIL (the V15 review repro, two real files). The record holds an ELIGIBLE snapshot from inside the window and a
+def test_live_sees_ineligible_refund_fails_cold_restart_retries_the_refund_and_never_pays(tmp_path, monkeypatch):
+    """MUST-FAIL (the review repro, two real files). The record holds an ELIGIBLE snapshot from inside the window and a
     mark. The requester joins; the live process observes the window end, finds it not eligible, and its refund is
     refused. Cold restart of both files, with a member list that no longer names the requester. v15b: the record
     read as "no process observed the window end", the old eligible snapshot was used and the supplier was PAID with
-    a credit-bearing settlement. r16: the decision "not eligible" is on record before the refund was tried, the
+    a credit-bearing settlement.: the decision "not eligible" is on record before the refund was tried, the
     record keeps no payout decision, and the restart makes the J2 refund and nothing else."""
     world, desk, ledger = _disk_world(tmp_path)
     window_end = _seed_mark_then_window(world)
@@ -6083,7 +6083,7 @@ def test_fix16_1_live_sees_ineligible_refund_fails_cold_restart_retries_the_refu
     world.ledger.verify()
 
 
-def test_fix16_1_a_refund_that_keeps_failing_after_the_restart_is_listed_and_never_becomes_a_payout(tmp_path, monkeypatch):
+def test_a_refund_that_keeps_failing_after_the_restart_is_listed_and_never_becomes_a_payout(tmp_path, monkeypatch):
     """MUST-FAIL. After the restart the J2 refund is refused again and again: the lock stays locked, the error is
     listed, no settlement is ever made (at the window end, at the due time, a year later), and the first sweep on
     which the ledger takes the refund makes it."""
@@ -6103,10 +6103,10 @@ def test_fix16_1_a_refund_that_keeps_failing_after_the_restart_is_listed_and_nev
     assert _refunds(world) == 1 and world.market.settled_jobs() == []
 
 
-def test_fix16_1_live_retry_after_a_recorded_not_eligible_only_refunds_even_if_the_requester_has_left(tmp_path, monkeypatch):
+def test_live_retry_after_a_recorded_not_eligible_only_refunds_even_if_the_requester_has_left(tmp_path, monkeypatch):
     """MUST-FAIL (the same hole without a restart). The refund is refused once; before the next sweep the requester
     leaves the member list. v15b decided again from the member list of the second sweep and turned the key by
-    silence (the supplier paid). r16: the recorded decision is final; the second sweep only makes the J2 refund."""
+    silence (the supplier paid).: the recorded decision is final; the second sweep only makes the J2 refund."""
     world, path = _fix11_market(tmp_path)
     members = world.market._members
     window_end = _observed_not_eligible(world, monkeypatch)
@@ -6120,8 +6120,8 @@ def test_fix16_1_live_retry_after_a_recorded_not_eligible_only_refunds_even_if_t
 
 @pytest.mark.parametrize("plans, refund_on_disk", [([_dir_fails, _file_fails], True), ([_dir_fails], False)],
                          ids=["refund-on-disk-restore-failed", "old-book-restored"])
-def test_fix16_1_an_uncertain_refund_then_a_cold_restart_never_pays(tmp_path, monkeypatch, plans, refund_on_disk):
-    """MUST-FAIL for the old book restored (the V15 gpt "uncertain refund restores the old book" case, two real
+def test_an_uncertain_refund_then_a_cold_restart_never_pays(tmp_path, monkeypatch, plans, refund_on_disk):
+    """Regression test for the old book restored (uncertain refund restores the old book case, two real
     files); GUARD for the refund on disk. The live process finds the requester not eligible; the commit of its
     refund is uncertain. After a cold restart: if the refund is on disk the record is dropped with no second move;
     if the file is the old book the lock is open and the recorded decision makes the J2 refund. Never a payout."""
@@ -6146,7 +6146,7 @@ def test_fix16_1_an_uncertain_refund_then_a_cold_restart_never_pays(tmp_path, mo
     world.ledger.verify()
 
 
-def test_fix16_1_a_decision_that_cannot_be_written_moves_no_money(tmp_path, monkeypatch):
+def test_a_decision_that_cannot_be_written_moves_no_money(tmp_path, monkeypatch):
     """MUST-FAIL (fail closed). The process finds the requester not eligible but the decision cannot be written to
     the Desk file: NO refund is made in that pass (v15b refunded with nothing on record), nothing is on record, and
     the next pass decides again, records the decision and then refunds."""
@@ -6165,7 +6165,7 @@ def test_fix16_1_a_decision_that_cannot_be_written_moves_no_money(tmp_path, monk
     assert world.market.status("seed-1") == M.STATUS_REFUNDED and _refunds(world) == 1
 
 
-def test_fix16_1_the_eligible_decision_is_on_record_too_and_a_restart_pays_from_it(tmp_path):
+def test_the_eligible_decision_is_on_record_too_and_a_restart_pays_from_it(tmp_path):
     """MUST-FAIL (both outcomes are recorded). The window end is observed two hours late; the requester is eligible:
     the record carries the decision (eligible, observed then, for that window end, by the process) with the realized
     key, and a restart after the requester joined pays the supplier as the uninterrupted run does."""
@@ -6184,9 +6184,9 @@ def test_fix16_1_the_eligible_decision_is_on_record_too_and_a_restart_pays_from_
     assert _refunds(world) == 0 and len(world.market.settled_jobs()) == 1 and world.market.held_locks() == []
 
 
-def test_fix16_1_a_payer_job_and_an_undecided_record_keep_the_r15_form(tmp_path):
+def test_a_payer_job_and_an_undecided_record_keep_the_r15_form(tmp_path):
     """GUARD. A payer job never carries a window-end decision (payer silence is acceptance, unchanged), and a seeded
-    record whose window end is not decided has no such key: both keep the exact r15 form."""
+    record whose window end is not decided has no such key: both keep the exact form."""
     world, path = _fix11_market(tmp_path)
     _delivered(world)
     world.clock.now = M.add_hours(world.clock.now, world.params.accept_hours)
@@ -6197,7 +6197,7 @@ def test_fix16_1_a_payer_job_and_an_undecided_record_keep_the_r15_form(tmp_path)
     assert "boundary_decision" not in _lock_record(other_path, "seed-1")["life"]
 
 
-def test_fix16_1_the_realized_key_is_bound_to_the_life_it_stands_in(tmp_path):
+def test_the_realized_key_is_bound_to_the_life_it_stands_in(tmp_path):
     """MUST-FAIL (form). A realized silence whose key time is not the life's own customer key is refused at load
     (v15b checked only that the time parses)."""
     world, path = _fix11_market(tmp_path)
@@ -6214,8 +6214,8 @@ def test_fix16_1_the_realized_key_is_bound_to_the_life_it_stands_in(tmp_path):
 
 @pytest.mark.parametrize("bad", ["eligible-0", "flipped-to-eligible", "payout-put-back", "observed-before-the-window-end",
                                  "extra-key", "person-without-a-signed-hash", "null-decision"])
-def test_fix16_1_desk_load_refuses_a_malformed_window_end_decision(tmp_path, monkeypatch, bad):
-    """GUARD (form; it needs the r16 record, so it also fails on v15b). A recorded "not eligible" cannot be read as
+def test_desk_load_refuses_a_malformed_window_end_decision(tmp_path, monkeypatch, bad):
+    """GUARD (form; it needs the record, so it also fails on v15b). A recorded "not eligible" cannot be read as
     anything else: a real boolean, observed at or after its window end, by "process" with no hash or by "person"
     with one, NO payout decision beside it, and "eligible" by a process only with the realized key."""
     world, path = _fix11_market(tmp_path)
@@ -6250,12 +6250,12 @@ def test_fix16_1_desk_load_refuses_a_malformed_window_end_decision(tmp_path, mon
 # ------------------------------------------------------------------ 2: the 615 gate: the two books never share a path
 
 def _named_market(test, path, **over):
-    # defs r18d (an owner ruling): a named network does not start without its Council signer. The helper
+    # a named network does not start without its Council signer. The helper
     # names one (a throwaway address) unless the test gives its own; no other setting of the helper is changed
     over.setdefault("held_lock_signer", throwaway_keypair().ss58_address)
-    # defs r18i (an owner ruling): a named marketplace that may hold funds is built from its network
+    # a named marketplace that may hold funds is built from its network
     # file; the helper binds the 615 file with this test's subnet and signer unless the test gives its own
-    # defs r18k (an owner ruling): as a path the marketplace reads itself (network_file); a test that hands in its own
+    # as a path the marketplace reads itself (network_file); a test that hands in its own
     # network_config (None or an object) gets no file from the helper
     if "network_config" not in over:
         over.setdefault("network_file", _network_path(netuid=test.market._netuid,
@@ -6271,9 +6271,9 @@ def _file_bytes(path):
         return handle.read()
 
 
-def test_fix16_2_a_ledger_at_the_desk_write_path_refuses_the_migration_and_the_activation(tmp_path):
-    """MUST-FAIL (the V15 review repro). The ledger is bound at <Desk file>.tmp. v15b: the empty migration wrote the Desk
-    file through that path and moved the ledger file away, and require_activation() then PASSED. r16: the migration
+def test_a_ledger_at_the_desk_write_path_refuses_the_migration_and_the_activation(tmp_path):
+    """MUST-FAIL (the review repro). The ledger is bound at <Desk file>.tmp. v15b: the empty migration wrote the Desk
+    file through that path and moved the ledger file away, and require_activation() then PASSED.: the migration
     is refused before anything is written, the ledger file is untouched, no Desk file appears, and
     require_activation() refuses for the collision."""
     test = make_world()
@@ -6295,7 +6295,7 @@ def test_fix16_2_a_ledger_at_the_desk_write_path_refuses_the_migration_and_the_a
 
 @pytest.mark.parametrize("layout", ["ledger-at-desk-tmp", "desk-at-ledger-tmp", "desk-hard-link-of-ledger",
                                     "desk-symlink-to-ledger-tmp"])
-def test_fix16_2_every_shared_path_is_refused_before_any_write(tmp_path, layout):
+def test_every_shared_path_is_refused_before_any_write(tmp_path, layout):
     """MUST-FAIL. Any path the two books share (a final file that is the other book's write path, in either
     direction; one file under two names; a link) refuses the migration, every Desk write, a new job and every
     sweep, before a byte is written: the ledger file is unchanged and still verifies."""
@@ -6306,7 +6306,7 @@ def test_fix16_2_every_shared_path_is_refused_before_any_write(tmp_path, layout)
         ledger = desk + ".tmp"
     elif layout == "desk-at-ledger-tmp":
         desk = ledger + ".tmp"
-    # defs r18: the Desk paths are reserved while the Desk file is absent (review V17 M2): with the marketplace started,
+    # the Desk paths are reserved while the Desk file is absent: with the marketplace started,
     # a bind at <Desk file>.tmp, or at a file whose write path is the Desk file, is refused. For these two layouts
     # the ledger is therefore bound BEFORE the marketplace is started; every other assertion is kept
     early = layout in ("ledger-at-desk-tmp", "desk-at-ledger-tmp")
@@ -6335,8 +6335,8 @@ def test_fix16_2_every_shared_path_is_refused_before_any_write(tmp_path, layout)
     E.EscrowLedger.load(ledger, world.oracle, world.clock).verify()
 
 
-def test_fix16_2_two_separate_files_activate_and_a_missing_ledger_file_does_not(tmp_path):
-    """MUST-FAIL for the missing file; GUARD for the rest. Two separate files: migrated, bound, activated (as r15).
+def test_two_separate_files_activate_and_a_missing_ledger_file_does_not(tmp_path):
+    """MUST-FAIL for the missing file; GUARD for the rest. Two separate files: migrated, bound, activated.
     If the bound ledger file is then gone, the activation gate says so and require_activation() refuses."""
     test = make_world()
     desk, ledger = str(tmp_path / "desk-615.json"), str(tmp_path / "ledger-615.json")
@@ -6362,15 +6362,15 @@ def _council_market(world, path, council):
 
 
 def _cold_restart_council(world, desk_path, ledger_path, council, past=None, network=None, config=None):
-    """defs r18b (review V18 M3): process death, both files read again, by a marketplace that KNOWS the held-lock signer
+    """: process death, both files read again, by a marketplace that KNOWS the held-lock signer
     (the address; the key stays with the test; None = no signer configured). past = the pinned earlier signers
     (addresses), network = a network name, each only when given."""
     world.ledger = E.EscrowLedger.load(ledger_path, world.oracle, world.clock, durable=True)
-    more = {} if past is None else {"held_lock_past_signers": past}  # named only when used (the r18 code has no such setting)
+    more = {} if past is None else {"held_lock_past_signers": past}  # named only when used (the code has no such setting)
     if network is not None:
         more["network"] = network
     if config is not None:
-        # defs r18h: the network file, only when given. defs r18k (an owner ruling): written to a file and read by the
+        # the network file, only when given.: written to a file and read by the
         # marketplace itself through the trusted loader (network_file), as a funded start does
         more["network_file"] = _as_network_file(config)
     world.market = M.Marketplace(
@@ -6383,7 +6383,7 @@ def _cold_restart_council(world, desk_path, ledger_path, council, past=None, net
 
 
 def _held_lock(tmp_path, marked=True, r14_form=False):
-    """A seeded lock HELD for a person (an owner ruling): delivered, no requester snapshot, a restart across the
+    """A seeded lock HELD for a person: delivered, no requester snapshot, a restart across the
     window end. Two real files; the marketplace knows the Council key's address (the key itself stays with the test)."""
     world, desk, ledger = _disk_world(tmp_path)
     council = throwaway_keypair()
@@ -6408,7 +6408,7 @@ def _held_decision(world, key, decision, lock_sha256, job_id="seed-1", domain=No
     return S.seal(record, domain or S.DOMAIN_HELD_LOCK, key).to_dict()
 
 
-def test_fix16_3_a_signed_not_eligible_decision_is_recorded_first_and_the_sweep_makes_the_j2_refund(tmp_path):
+def test_a_signed_not_eligible_decision_is_recorded_first_and_the_sweep_makes_the_j2_refund(tmp_path):
     """MUST-FAIL (v15b had no way to release a held lock). The Council key signs "requester-ineligible" for the held
     record. The call writes the decision into the lock record and moves NO money; the decision survives a cold
     restart; the sweep then makes the J2 refund. A second decision is refused (the lock is no longer held)."""
@@ -6429,7 +6429,7 @@ def test_fix16_3_a_signed_not_eligible_decision_is_recorded_first_and_the_sweep_
     for again in (M.HELD_INELIGIBLE, M.HELD_ELIGIBLE):
         with pytest.raises(M.MarketError, match="not a lock held"):
             world.market.resolve_held_lock("seed-1", _held_decision(world, council, again, record["sha256"]))
-    # defs r18b (review V18 M3): the recovery needs the configured signer (r16-r18: any marketplace made the refund from
+    # the recovery needs the configured signer (-: any marketplace made the refund from
     # the record alone). The restart is made WITH the Council address; the assertions are unchanged
     world = _cold_restart_council(world, desk, ledger, council)
     assert _books(world) == before
@@ -6443,7 +6443,7 @@ def test_fix16_3_a_signed_not_eligible_decision_is_recorded_first_and_the_sweep_
 
 
 @pytest.mark.parametrize("r14_form", [False, True], ids=["snapshot-none", "r14-form-record"])
-def test_fix16_3_a_signed_eligible_decision_lets_the_saved_decision_pay_at_its_due_time(tmp_path, r14_form):
+def test_a_signed_eligible_decision_lets_the_saved_decision_pay_at_its_due_time(tmp_path, r14_form):
     """MUST-FAIL. "requester-eligible" supplies the missing fact only: silence was acceptance at the window end, so
     the record's own saved decision (the marked delivery's settle) is applied by the sweep, once. The call itself
     moves no money."""
@@ -6464,12 +6464,12 @@ def test_fix16_3_a_signed_eligible_decision_lets_the_saved_decision_pay_at_its_d
     world.ledger.verify()
 
 
-def test_fix16_3_eligible_with_no_mark_is_reopen_only_no_refund_and_nobody_is_paid(tmp_path):
-    """MUST-FAIL on r18c (changed in defs r18d; it was test_fix16_3_eligible_with_no_mark_pays_nobody_and_goes_back_to_
-    the_treasury_by_the_ordinary_rule). The decision is not an order to pay, and it is not a fresh verdict either."""
-    # defs r18d - an owner ruling (2026-11-24 18:14Z; with an owner ruling): "seeded task with NO
+def test_eligible_with_no_mark_is_reopen_only_no_refund_and_nobody_is_paid(tmp_path):
+    """A held seeded task with no passing result is reopen-only: no refund and nobody is paid.
+    The decision is not an order to pay, and it is not a fresh verdict either."""
+    # - (2026-11-24 18:14Z; with): "seeded task with NO
     # passing result (drawn-and-failed OR no draws) held -> REOPEN ONLY, no refund, no Treasury money moves without a
-    # fresh verdict". Up to r18c this test signed "requester-eligible" for a held seeded delivery with NO mark and
+    # fresh verdict". Up to this test signed "requester-eligible" for a held seeded delivery with NO mark and
     # expected the Treasury refund 24 h after the later of the deadline and the window end (the ordinary no-verdict
     # rule). That expectation is what the ruling forbids, so it is turned round: the decision is REFUSED, the lock
     # stays held, and no refund is ever made. Nobody is paid (as before)
@@ -6488,10 +6488,10 @@ def test_fix16_3_eligible_with_no_mark_is_reopen_only_no_refund_and_nobody_is_pa
     assert _refunds(world) == 0 and world.market.settled_jobs() == []
     assert world.ledger.balance(E.party(world.addr("cy")), "TAO") == 0
     report = world.market.daily_report()
-    assert set(report["reopen_only_locks"]) == {"seed-1"} and "#10894" in report["reopen_only_locks"]["seed-1"]
+    assert set(report["reopen_only_locks"]) == {"seed-1"} and "no Treasury money moves without a fresh verdict" in report["reopen_only_locks"]["seed-1"]
 
 
-def test_fix16_3_nothing_but_the_configured_signers_decision_for_this_lock_resolves_it(tmp_path):
+def test_nothing_but_the_configured_signers_decision_for_this_lock_resolves_it(tmp_path):
     """MUST-FAIL. No operator word moves money: a bare word, an unsigned record, another signer, another domain,
     another job, network, subnet or state of the record, an unknown decision, a time before the window end or after
     now, an extra field, and a marketplace with no signer configured are all refused; the lock stays held, the
@@ -6527,17 +6527,17 @@ def test_fix16_3_nothing_but_the_configured_signers_decision_for_this_lock_resol
         assert _lock_record(desk, "seed-1")["sha256"] == lock and world.market.held_decisions() == [], name
     with pytest.raises(M.MarketError, match="not a lock held"):
         world.market.resolve_held_lock("seed-2", _held_decision(world, council, M.HELD_ELIGIBLE, lock, job_id="seed-2"))
-    # defs r18c: a replaced marketplace refuses every public method (review V18 L-B), so the world's books are read from
+    # a replaced marketplace refuses every public method, so the world's books are read from
     # the LIVE one: world.market is the restarted marketplace. The assertions are unchanged
     world.market = plain = _restart_market(world, desk)  # no signer configured: fail closed, even for the Council's own record
     with pytest.raises(M.MarketError, match="no held lock can be resolved"):
         plain.resolve_held_lock("seed-1", good)
     assert _books(world) == before and _lock_record(desk, "seed-1")["sha256"] == lock
-    # defs r18: replaced instance refused (review V17 M1): the restart above replaced world.market, so 'plain' is the live one
+    # replaced instance refused: the restart above replaced world.market, so 'plain' is the live one
     assert plain.tick()["recovered"] == [] and plain.held_locks() == ["seed-1"]
 
 
-def test_fix16_3_a_lock_that_is_not_held_for_the_requesters_eligibility_is_not_resolved(tmp_path):
+def test_a_lock_that_is_not_held_for_the_requesters_eligibility_is_not_resolved(tmp_path):
     """MUST-FAIL. Only a lock held under the ruling is resolved: a seeded lock that has its snapshot (the sweep
     decides it by rule) is refused, and nothing changes."""
     world, desk, ledger = _disk_world(tmp_path)
@@ -6553,7 +6553,7 @@ def test_fix16_3_a_lock_that_is_not_held_for_the_requesters_eligibility_is_not_r
     assert _lock_record(desk, "seed-1")["sha256"] == lock and world.market.held_decisions() == []
 
 
-def test_fix16_3_the_decision_is_durable_before_any_money_follows_it(tmp_path, monkeypatch):
+def test_the_decision_is_durable_before_any_money_follows_it(tmp_path, monkeypatch):
     """MUST-FAIL. A decision whose Desk write fails changes nothing (still held). A decision whose Desk write is
     renamed but not flushed stands, and the sweep moves NOTHING until the flush has succeeded."""
     world, desk, ledger, council, window_end = _held_lock(tmp_path)
@@ -6581,9 +6581,9 @@ def test_fix16_3_the_decision_is_durable_before_any_money_follows_it(tmp_path, m
     assert _refunds(world) == 1 and world.market.settled_jobs() == []
 
 
-# ---------------------------------------------------------------- DEFS r17 (V16 audits: the owed Desk flush before any money, the held-lock decision's time, the kept "eligible", a collision on a running market, the ledger's save / bind / load, a migrated held lock)
+# ---------------------------------------------------------------- (audits: the owed Desk flush before any money, the held-lock decision's time, the kept "eligible", a collision on a running market, the ledger's save / bind / load, a migrated held lock)
 #
-# MUST-FAIL tests fail on the v16 code; GUARD tests pin what r16 already did and r17 must keep.
+# MUST-FAIL tests fail on the v16 code; GUARD tests pin what already did and must keep.
 
 
 def _two_dir_world(tmp_path):
@@ -6621,12 +6621,12 @@ def _plus_seconds(utc, seconds):
 
 # ------------------------------------------------------------------ 1: the owed Desk flush comes before any money
 
-def test_fix17_1_a_positive_window_end_decision_whose_flush_is_owed_moves_no_refund_in_the_same_tick(tmp_path, monkeypatch):
-    """MUST-FAIL (the V16 review repro, two real files, a fault in the Desk directory's flush only). A delivered seeded
+def test_a_positive_window_end_decision_whose_flush_is_owed_moves_no_refund_in_the_same_tick(tmp_path, monkeypatch):
+    """MUST-FAIL (the review repro, two real files, a fault in the Desk directory's flush only). A delivered seeded
     task with no mark; the first tick comes at its verdict due time. The tick records the decision "eligible" at the
     window end (renamed into the Desk file; the directory flush fails: the flush is owed) and, in the same tick,
     reaches the no-mark refund. v16 committed that refund: the ledger gained an entry and the Treasury 1 TAO on the
-    strength of a Desk record that was not durable. r17: no money moves while the flush is owed; the first tick
+    strength of a Desk record that was not durable.: no money moves while the flush is owed; the first tick
     whose flush succeeds makes the refund, once."""
     world, desk, ledger = _two_dir_world(tmp_path)
     _seed_delivered(world)
@@ -6642,7 +6642,7 @@ def test_fix17_1_a_positive_window_end_decision_whose_flush_is_owed_moves_no_ref
     assert out["overdue"] == [] and world.market.status("seed-1") == M.STATUS_DELIVERED
     assert E.EscrowLedger.load(ledger, world.oracle, world.clock).job_locked("seed-1") is not None  # nor on disk
     assert [row for row in world.market.overdue_errors() if row[0] == "seed-1"]  # listed, tried again
-    # FIX-F (an owner ruling; FIX-C C3): the failed folder sync STOPPED the marketplace: it is not ticked again
+    # (C3): the failed folder sync STOPPED the marketplace: it is not ticked again
     # (a stopped marketplace runs no sweep and makes no ledger entry) and nothing moves while it is stopped
     _assert_stopped(world.market)
     with pytest.raises(M.MarketStopped):
@@ -6653,7 +6653,7 @@ def test_fix17_1_a_positive_window_end_decision_whose_flush_is_owed_moves_no_ref
     assert _lock_record(desk, "seed-1")["life"]["boundary_decision"]["eligible"] is True  # the decision stands
     world.market.tick()  # the flush is durable first
     assert world.market._desk_flush_owed is False
-    # FIX-U: the new marketplace keeps no journal, so the job is not in its memory: the RECOVERY sweep closes it from
+    # the new marketplace keeps no journal, so the job is not in its memory: the RECOVERY sweep closes it from
     # its lock record (_recover_lock, the decision "eligible" kept, no mark, no plan). Its rule: a seeded task with no
     # mark goes back to the Treasury only once 24 h have passed after the LATER of its deadline and its window end
     # (ORPHAN_LOCK_GRACE_HOURS), never at the instant. Before that nothing moves and the lock stays
@@ -6674,8 +6674,8 @@ def test_fix17_1_a_positive_window_end_decision_whose_flush_is_owed_moves_no_ref
 
 
 @pytest.mark.parametrize("outcome", ["negative", "positive-marked"])
-def test_fix17_1_the_sibling_decisions_move_no_money_while_the_desk_flush_is_owed(tmp_path, monkeypatch, outcome):
-    """GUARD (the two controls of the repro above; r16 already held them). A marked seeded task at its window end,
+def test_the_sibling_decisions_move_no_money_while_the_desk_flush_is_owed(tmp_path, monkeypatch, outcome):
+    """GUARD (the two controls of the repro above; already held them). A marked seeded task at its window end,
     with the Desk directory's flush failing. Negative (the requester joined): the decision is in the file, the J2
     refund waits for the flush. Positive: the key turns, and the settle (a public call) is refused before the
     ledger moves. When the flush works again each one closes once, by its own rule."""
@@ -6692,13 +6692,13 @@ def test_fix17_1_the_sibling_decisions_move_no_money_while_the_desk_flush_is_owe
     if outcome != "negative":
         with pytest.raises(M.MarketError):
             world.market.settle("seed-1")
-    # FIX-A (N3): the window-end write's failed folder sync STOPPED the marketplace; the stopped one is not ticked
+    # (N3): the window-end write's failed folder sync STOPPED the marketplace; the stopped one is not ticked
     # again (its memory may differ from the file) and moves no money
     _assert_stopped(world.market)
     assert _books(world) == before and world.ledger.job_locked("seed-1") is not None
     assert E.EscrowLedger.load(ledger, world.oracle, world.clock).job_locked("seed-1") is not None
     _disk_works_again(monkeypatch)
-    world = _cold_restart(world, desk, ledger)  # FIX-A: the new marketplace starts from the files
+    world = _cold_restart(world, desk, ledger)  # the new marketplace starts from the files
     assert _lock_record(desk, "seed-1")["life"]["boundary_decision"]["eligible"] is (outcome != "negative")  # stands
     world.market.tick()  # each one closes once, by its own rule (the decision kept in the lock record)
     if outcome == "negative":
@@ -6709,18 +6709,18 @@ def test_fix17_1_the_sibling_decisions_move_no_money_while_the_desk_flush_is_owe
     world.ledger.verify()
 
 
-def test_fix17_1_a_cold_restart_does_not_take_a_visible_desk_file_for_a_durable_one(tmp_path, monkeypatch):
-    """MUST-FAIL (the cold half of the V16 review finding). The decision "eligible" is renamed into the Desk file, its
+def test_a_cold_restart_does_not_take_a_visible_desk_file_for_a_durable_one(tmp_path, monkeypatch):
+    """MUST-FAIL (the cold half of the review finding). The decision "eligible" is renamed into the Desk file, its
     directory flush fails, and the process dies; the fault is still there at the restart. v16 forgot the owed flush
     with the process (the flag lived in memory) and the recovery made the no-mark refund from a file that only
-    READ well. r17: the start flushes the file it read and its directory; while that fails the flush is owed from
+    READ well.: the start flushes the file it read and its directory; while that fails the flush is owed from
     the start, the daily report says so, and the recovery moves nothing. The first good flush lets it close once."""
     world, desk, ledger = _two_dir_world(tmp_path)
     _seed_delivered(world)
     window_end = M.add_hours(world.clock.now, world.params.accept_hours)
     world.clock.now = window_end
     _desk_dir_flush_fails(monkeypatch, desk)
-    # FIX-A (N3): the key's decision is renamed, not flushed: the marketplace STOPS (the sweep lists it, no key turns
+    # (N3): the key's decision is renamed, not flushed: the marketplace STOPS (the sweep lists it, no key turns
     # on the stopped memory)
     assert world.market.auto_accept() == []
     assert _lock_record(desk, "seed-1")["life"]["boundary_decision"]["eligible"] is True  # visible in the file
@@ -6733,8 +6733,8 @@ def test_fix17_1_a_cold_restart_does_not_take_a_visible_desk_file_for_a_durable_
     assert world.market.tick()["recovered"] == [] and _books(world) == before
     assert world.ledger.job_locked("seed-1") is not None
     assert [row for row in world.market.overdue_errors() if row[0] == "seed-1"]
-    _disk_works_again(monkeypatch)  # FIX-A: only the fault goes (undo() would also take away the conftest seams)
-    # FIX-F (an owner ruling; FIX-C C3): the tick's owed-flush retry under the fault STOPPED this marketplace
+    _disk_works_again(monkeypatch)  # only the fault goes (undo() would also take away the conftest seams)
+    # (C3): the tick's owed-flush retry under the fault STOPPED this marketplace
     # too, so it is started again from the files (a stopped marketplace runs no sweep); the files still hold it
     assert _books(world) == before and world.ledger.job_locked("seed-1") is not None
     world = _cold_restart(world, desk, ledger)
@@ -6746,16 +6746,16 @@ def test_fix17_1_a_cold_restart_does_not_take_a_visible_desk_file_for_a_durable_
 
 # ------------------------------------------------------------------ 2: the time of a signed held-lock decision
 
-def test_fix17_2_a_held_lock_decision_dated_after_the_market_time_or_too_old_is_refused(tmp_path):
-    """MUST-FAIL (V16 review L1, reproduced; review L3). "Not after now" means not one second after the market time (v16
+def test_a_held_lock_decision_dated_after_the_market_time_or_too_old_is_refused(tmp_path):
+    """MUST-FAIL (reproduced). "Not after now" means not one second after the market time (v16
     took up to 600 s ahead), and a decision older than HELD_DECISION_MAX_AGE_HOURS is refused (v16: any age). Each
     refusal changes nothing; a decision exactly at the age limit is taken."""
     world, desk, ledger, council, window_end = _held_lock(tmp_path)
     before = _books(world)
     lock = _lock_record(desk, "seed-1")["sha256"]
     world.clock.now = now = M.add_hours(window_end, M.HELD_DECISION_MAX_AGE_HOURS + 2)
-    # defs r18d (an owner ruling as answered by an owner ruling): "72 hours old or more" is refused: exactly 72 h is out
-    # of time and 71:59:59 is taken. Up to r18c this test took a decision exactly AT the limit; that line is turned round
+    # (as answered by): "72 hours old or more" is refused: exactly 72 h is out
+    # of time and 71:59:59 is taken. Up to this test took a decision exactly AT the limit; that line is turned round
     bad = {"one-second-ahead": _plus_seconds(now, 1), "inside-the-old-skew": _plus_seconds(now, 600),
            "too-old": M.add_hours(window_end, 1), "exactly-72-hours": M.add_hours(now, -M.HELD_DECISION_MAX_AGE_HOURS)}
     for name, when in bad.items():
@@ -6769,18 +6769,18 @@ def test_fix17_2_a_held_lock_decision_dated_after_the_market_time_or_too_old_is_
     assert world.market.held_locks() == [] and _books(world) == before  # taken; the call moves no money
 
 
-# ------------------------------------------------------------------ 3: a kept "eligible" is final (an owner ruling)
+# ------------------------------------------------------------------ 3: a kept "eligible" is final
 
-def test_fix17_3_an_eligible_decision_on_record_is_final_when_the_requester_joins_later(tmp_path, monkeypatch):
-    """MUST-FAIL (V16 review L1). The record says the requester was eligible at the window end; the job in memory shows
+def test_an_eligible_decision_on_record_is_final_when_the_requester_joins_later(tmp_path, monkeypatch):
+    """MUST-FAIL. The record says the requester was eligible at the window end; the job in memory shows
     no key (a later step failed and its fields were put back); the requester then joins. v16 read the member list
     again and tried to record "not eligible" over the kept decision: refused on every pass, an endless error, the
-    job never closed. r17 decides from the record: the key turns by silence, no J2 refund, no error."""
+    job never closed. decides from the record: the key turns by silence, no J2 refund, no error."""
     world, path = _fix11_market(tmp_path)
     _seed_delivered(world)
     window_end = M.add_hours(world.clock.now, world.params.accept_hours)
     world.clock.now = window_end
-    # defs r18 (review V17 L5): the state is made by the real code, not by resetting four job fields by hand: the step
+    # the state is made by the real code, not by resetting four job fields by hand: the step
     # stops right AFTER its Desk write (the decision "eligible" is in the file), before the key stands in memory
     real = M.Marketplace._note_silence
 
@@ -6809,10 +6809,10 @@ def test_fix17_3_an_eligible_decision_on_record_is_final_when_the_requester_join
 
 # ------------------------------------------------------------------ 4: a path change on a running market
 
-def test_fix17_4_a_collision_that_appears_on_a_running_market_refuses_every_ledger_write(tmp_path):
-    """MUST-FAIL (V16 review L2). A job is posted; THEN the Desk file's write path becomes the ledger file (a hard
+def test_a_collision_that_appears_on_a_running_market_refuses_every_ledger_write(tmp_path):
+    """MUST-FAIL. A job is posted; THEN the Desk file's write path becomes the ledger file (a hard
     link). v16 refused its Desk writes and its tick, but a public call outside tick (expire) and a direct call on
-    the ledger still wrote the ledger. r17: the ledger asks the marketplace before every entry: nothing is
+    the ledger still wrote the ledger.: the ledger asks the marketplace before every entry: nothing is
     written, the book on disk is unchanged; once the collision is gone the same call works."""
     world, desk, ledger = _disk_world(tmp_path)
     world.fund("ann", 10)
@@ -6824,7 +6824,7 @@ def test_fix17_4_a_collision_that_appears_on_a_running_market_refuses_every_ledg
     world.clock.now = M.add_hours(deadline, 1)
     with pytest.raises(M.MarketError):
         world.market.expire()
-    # defs r18 (review V17, review V17 LOW): the bare raises above takes any first error of expire(); the route is pinned by
+    # the bare raises above takes any first error of expire(); the route is pinned by
     # the per-job row: THIS job's refund was tried and refused by the ledger gate for the collision
     rows = [error for job, _utc, error in world.market.overdue_errors() if job == "job-o"]
     assert len(rows) == 1 and "could not be refunded" in rows[0] and "share a path" in rows[0]
@@ -6836,11 +6836,11 @@ def test_fix17_4_a_collision_that_appears_on_a_running_market_refuses_every_ledg
     assert world.market.status("job-o") == M.STATUS_OPEN and _file_bytes(ledger) == book
     os.remove(desk + ".tmp")
     assert world.market.expire() == ["job-o"] and _refunds(world) == 1
-    assert [job for job, _utc, _error in world.market.overdue_errors() if job == "job-o"] == []  # defs r18: the row is gone
+    assert [job for job, _utc, _error in world.market.overdue_errors() if job == "job-o"] == []  # the row is gone
     world.ledger.verify()
 
 
-def test_fix17_4_a_ledger_is_not_bound_or_saved_over_the_desk_file_and_not_bound_twice(tmp_path):
+def test_a_ledger_is_not_bound_or_saved_over_the_desk_file_and_not_bound_twice(tmp_path):
     """MUST-FAIL. With a marketplace on it, a ledger is not bound or saved at the Desk file or at the Desk file's
     write path once the Desk file exists (v16: persist_to wrote the ledger over the Desk file), and a bound ledger
     is not bound again to another path. Nothing is written by a refusal."""
@@ -6865,9 +6865,9 @@ def test_fix17_4_a_ledger_is_not_bound_or_saved_over_the_desk_file_and_not_bound
 
 # ------------------------------------------------------------------ 5: the ledger's save, bind and durable load
 
-def test_fix17_5_a_fenced_ledger_is_not_saved_or_bound_anywhere(tmp_path, monkeypatch):
-    """MUST-FAIL (V15 review finding 3, V16 R1). A ledger whose last commit is uncertain is fenced: v16 refused its
-    entries but save() and persist_to() still wrote its memory (maybe one entry behind) over the file. r17: both go
+def test_a_fenced_ledger_is_not_saved_or_bound_anywhere(tmp_path, monkeypatch):
+    """MUST-FAIL. A ledger whose last commit is uncertain is fenced: v16 refused its
+    entries but save() and persist_to() still wrote its memory (maybe one entry behind) over the file.: both go
     through the fence: CommitUncertain, and no file is written."""
     world = make_world()
     path, other = str(tmp_path / "ledger.json"), str(tmp_path / "other.json")
@@ -6887,8 +6887,8 @@ def test_fix17_5_a_fenced_ledger_is_not_saved_or_bound_anywhere(tmp_path, monkey
     E.EscrowLedger.load(path, world.oracle, world.clock, durable=True).verify()  # only a fresh load clears the fence
 
 
-def test_fix17_5_a_durable_load_flushes_the_file_and_its_directory_or_binds_nothing(tmp_path, monkeypatch):
-    """MUST-FAIL (V15 review finding 3, V16 R1). load(durable=True) makes the book it read a durable head: the file and
+def test_a_durable_load_flushes_the_file_and_its_directory_or_binds_nothing(tmp_path, monkeypatch):
+    """MUST-FAIL. load(durable=True) makes the book it read a durable head: the file and
     its directory are flushed (v16: neither). If the flush fails no ledger is bound. A plain load flushes nothing."""
     world = make_world()
     path = str(tmp_path / "ledger.json")
@@ -6926,8 +6926,8 @@ def _migrated_held_lock(tmp_path):
     return world, desk, ledger, council, deadline
 
 
-def test_fix17_6_a_migrated_held_lock_is_resolved_by_the_same_signed_path_as_never_delivered(tmp_path):
-    """MUST-FAIL (V16 R2). v16 had no way to resolve a migrated held lock. r17: the configured signer's decision
+def test_a_migrated_held_lock_is_resolved_by_the_same_signed_path_as_never_delivered(tmp_path):
+    """MUST-FAIL. v16 had no way to resolve a migrated held lock.: the configured signer's decision
     "never-delivered" for the exact held record is written into the record and moves NO money; it survives a cold
     restart; the never-delivered rule then sends the lock back to its payer after deadline + 24 h, once. Another
     signer, an eligibility decision and a second decision are refused."""
@@ -6959,7 +6959,7 @@ def test_fix17_6_a_migrated_held_lock_is_resolved_by_the_same_signed_path_as_nev
         world.market.resolve_held_lock("job-o", _held_decision(world, council, M.HELD_NEVER_DELIVERED, record["sha256"],
                                                                job_id="job-o"))
     assert world.market.tick()["recovered"] == [] and world.ledger.job_locked("job-o") is not None  # before deadline + 24 h
-    # defs r18b (review V18 M3): the recovery needs the configured signer; the restart is made WITH the Council address
+    # the recovery needs the configured signer; the restart is made WITH the Council address
     world = _cold_restart_council(world, desk, ledger, council)
     assert world.market.held_locks() == [] and world.ledger.job_locked("job-o") is not None
     world.clock.now = M.add_hours(deadline, 25)
@@ -6971,8 +6971,8 @@ def test_fix17_6_a_migrated_held_lock_is_resolved_by_the_same_signed_path_as_nev
     world.ledger.verify()
 
 
-def test_fix17_6_never_delivered_is_not_a_decision_for_a_lock_held_for_the_requesters_eligibility(tmp_path):
-    """MUST-FAIL (the new decision word exists only in r17). A lock held under the ruling (a delivered seeded task) is
+def test_never_delivered_is_not_a_decision_for_a_lock_held_for_the_requesters_eligibility(tmp_path):
+    """MUST-FAIL (the new decision word exists only in). A lock held under the ruling (a delivered seeded task) is
     never turned into "never delivered": that decision is refused for it and nothing changes."""
     world, desk, ledger, council, window_end = _held_lock(tmp_path)
     before = _books(world)
@@ -6984,8 +6984,8 @@ def test_fix17_6_never_delivered_is_not_a_decision_for_a_lock_held_for_the_reque
 
 
 @pytest.mark.parametrize("bad", ["another-decision", "by-process", "no-hash", "recorded-before-decided", "extra-key"])
-def test_fix17_6_desk_load_refuses_a_malformed_decision_on_a_migrated_held_lock(tmp_path, bad):
-    """MUST-FAIL (form; it needs the r17 record). The decision kept on a migrated held lock is "never-delivered", by a
+def test_desk_load_refuses_a_malformed_decision_on_a_migrated_held_lock(tmp_path, bad):
+    """MUST-FAIL (form; it needs the record). The decision kept on a migrated held lock is "never-delivered", by a
     person, with the hash of the signed record, recorded not before it was decided, and nothing else."""
     world, desk, ledger, council, deadline = _migrated_held_lock(tmp_path)
     lock = _lock_record(desk, "job-o")["sha256"]
@@ -7009,16 +7009,16 @@ def test_fix17_6_desk_load_refuses_a_malformed_decision_on_a_migrated_held_lock(
         _restart_market(world, desk)
 
 
-# ---------------------------------------------------------------- DEFS r18 (V17 audits: one ledger binding with an explicit handover, reserved and real Desk paths, the kept signed held-lock decision, the flush-first kinds)
+# ---------------------------------------------------------------- (audits: one ledger binding with an explicit handover, reserved and real Desk paths, the kept signed held-lock decision, the flush-first kinds)
 #
-# MUST-FAIL tests fail on the v17 code; GUARD tests pin what r17 already did and r18 must keep.
+# MUST-FAIL tests fail on the v17 code; GUARD tests pin what already did and must keep.
 
 
 # ------------------------------------------------------------------ 3: the signed held-lock decision is kept for ever
 
-def test_fix18_3_the_signed_decision_is_kept_for_ever_and_the_refund_names_it(tmp_path):
-    """MUST-FAIL (review V17 finding 3). v17 kept the signed envelope in the memory of the process that took it; the lock
-    record kept its hash and was pruned with the refund, and the refund note named nothing. r18: the whole signed
+def test_the_signed_decision_is_kept_for_ever_and_the_refund_names_it(tmp_path):
+    """MUST-FAIL. v17 kept the signed envelope in the memory of the process that took it; the lock
+    record kept its hash and was pruned with the refund, and the refund note named nothing.: the whole signed
     record is in the Desk file from the write of the decision on and is never pruned; the ledger refund names it by
     its hash; a start checks every such refund against the kept records and lists one that nothing proves."""
     world, desk, ledger, council, deadline = _migrated_held_lock(tmp_path)
@@ -7029,7 +7029,7 @@ def test_fix18_3_the_signed_decision_is_kept_for_ever_and_the_refund_names_it(tm
     assert set(kept) == {"job-o"} and set(kept["job-o"]) == set(M.HELD_PROOF_FIELDS)
     assert kept["job-o"]["envelope"] == signed and kept["job-o"]["decision_sha256"] == row["decision_sha256"]
     assert world.market.held_lock_proofs() == [kept["job-o"]]
-    # another process: it took no decision itself, the file holds it (defs r18b, review V18 M3: it knows the signer)
+    # another process: it took no decision itself, the file holds it (it knows the signer)
     world = _cold_restart_council(world, desk, ledger, council)
     assert world.market.held_lock_proofs() == [kept["job-o"]] and world.market.held_decisions() == []
     world.clock.now = M.add_hours(deadline, 25)
@@ -7053,8 +7053,8 @@ def test_fix18_3_the_signed_decision_is_kept_for_ever_and_the_refund_names_it(tm
 
 @pytest.mark.parametrize("damage", ["proof-removed", "another-decision-word", "another-job", "a-changed-time",
                                     "a-broken-signature"])
-def test_fix18_3_a_persons_decision_moves_money_only_while_its_signed_record_is_kept(tmp_path, damage):
-    """MUST-FAIL (review V17 finding 3, V16 review L2). A lock record that names a person's decision carries only a hash. r18:
+def test_a_persons_decision_moves_money_only_while_its_signed_record_is_kept(tmp_path, damage):
+    """MUST-FAIL. A lock record that names a person's decision carries only a hash.:
     without the kept signed record of that hash the recovery moves nothing (listed, tried again); and a kept record
     that does not open again in full (the word, the job, the time, the signature) refuses the start."""
     world, desk, ledger, council, window_end = _held_lock(tmp_path)
@@ -7088,9 +7088,9 @@ def test_fix18_3_a_persons_decision_moves_money_only_while_its_signed_record_is_
 
 # ------------------------------------------------------------------ 1: one binding, an explicit handover, no stale instance
 
-def test_fix18_1_the_ledger_has_one_gate_and_a_replaced_marketplace_is_stale(tmp_path):
-    """MUST-FAIL (review V17 M1). v17: the newest live gate was asked, any marketplace or callback could register beside
-    it, and the gate went away with its marketplace. r18: one gate, held strongly; another gate only by a handover
+def test_the_ledger_has_one_gate_and_a_replaced_marketplace_is_stale(tmp_path):
+    """MUST-FAIL. v17: the newest live gate was asked, any marketplace or callback could register beside
+    it, and the gate went away with its marketplace.: one gate, held strongly; another gate only by a handover
     that names the old one; a second marketplace with another or no Desk path is refused and changes nothing; a
     restart on the same Desk path takes the binding, and the replaced marketplace then refuses every use."""
     world, desk, ledger = _disk_world(tmp_path)
@@ -7112,9 +7112,9 @@ def test_fix18_1_the_ledger_has_one_gate_and_a_replaced_marketplace_is_stale(tmp
 
 # ------------------------------------------------------------------ 2: reserved Desk paths, real paths only
 
-def test_fix18_2_the_desk_paths_are_reserved_while_the_desk_file_is_absent(tmp_path):
-    """MUST-FAIL (review V17 M2). v17 refused a ledger at the Desk file or its write path only once the Desk file existed.
-    r18: both paths belong to the Desk from the start of the marketplace; a bind or a save there writes nothing."""
+def test_the_desk_paths_are_reserved_while_the_desk_file_is_absent(tmp_path):
+    """MUST-FAIL. v17 refused a ledger at the Desk file or its write path only once the Desk file existed.
+    both paths belong to the Desk from the start of the marketplace; a bind or a save there writes nothing."""
     world, path = _fix11_market(tmp_path)
     assert not os.path.exists(path)  # the Desk file does not exist yet
     for call in (world.ledger.persist_to, world.ledger.save):
@@ -7124,8 +7124,8 @@ def test_fix18_2_the_desk_paths_are_reserved_while_the_desk_file_is_absent(tmp_p
     assert world.ledger.durable is False and not os.path.exists(path) and not os.path.exists(path + ".tmp")
 
 
-def test_fix18_2_a_desk_path_that_is_a_link_is_refused_at_the_start_and_at_every_write(tmp_path):
-    """MUST-FAIL (review V17 M2). The Desk file is bound at its real path only: a path through a linked folder and a link
+def test_a_desk_path_that_is_a_link_is_refused_at_the_start_and_at_every_write(tmp_path):
+    """MUST-FAIL. The Desk file is bound at its real path only: a path through a linked folder and a link
     at the file are refused before anything is read; a link put at the write path later refuses the next write,
     and nothing is written through it."""
     world = make_world()
@@ -7152,8 +7152,8 @@ def test_fix18_2_a_desk_path_that_is_a_link_is_refused_at_the_start_and_at_every
 
 # ------------------------------------------------------------------ 5: the flush-first kinds; the flush inside a ledger call
 
-def test_fix18_5_an_owed_desk_flush_is_made_inside_the_ledger_call_and_bonds_wait_for_it_too(tmp_path, monkeypatch):
-    """MUST-FAIL for the bond entries (review V17 L3: v17 held only lock, settle and refund); GUARD for the rest (review V17
+def test_an_owed_desk_flush_is_made_inside_the_ledger_call_and_bonds_wait_for_it_too(tmp_path, monkeypatch):
+    """MUST-FAIL for the bond entries (v17 held only lock, settle and refund); GUARD for the rest (
     L4: the gate's Desk write inside a ledger call had no test). While the Desk directory's flush fails, a refund
     and both bond entries are refused with nothing written; a deposit is not held. Once the flush works, ONE Desk
     write is made inside the ledger call, before the entry: the flag is cleared, the entry is taken once."""
@@ -7163,22 +7163,22 @@ def test_fix18_5_an_owed_desk_flush_is_made_inside_the_ledger_call_and_bonds_wai
     ann = world.addr("ann")
     with monkeypatch.context() as patch:
         calls = _desk_dir_flush_fails(patch, desk)
-        with pytest.raises(M.MarketError, match=_STOP):  # FIX-A (N3): the failed folder sync STOPS the marketplace
+        with pytest.raises(M.MarketError, match=_STOP):  # (N3): the failed folder sync STOPS the marketplace
             world.market._save_desk_counts()
         assert calls and world.market._desk_flush_owed is True
         _assert_stopped(world.market)
         entries, book = len(world.ledger.entries), _file_bytes(ledger)
-        # FIX-F (an owner ruling; FIX-C C3): the marketplace is STOPPED, so its ledger gate takes no entry of
+        # (C3): the marketplace is STOPPED, so its ledger gate takes no entry of
         # any kind: the refund and both bond entries are refused with nothing written (the MUST-FAIL half: bonds wait
-        # too), and a deposit as well (r18 let a deposit through an owed flush; a STOPPED marketplace moves nothing)
+        # too), and a deposit as well (let a deposit through an owed flush; a STOPPED marketplace moves nothing)
         for refused in (lambda: world.ledger.refund("job-o"), lambda: world.ledger.post_bond(ann, "TAO", TAO),
                         lambda: world.ledger.return_bond(ann, "TAO", TAO), lambda: world.fund("bob", 1)):
             with pytest.raises((E.EscrowError, M.MarketError), match="STOPPED|not flushed"):
                 refused()
         assert len(world.ledger.entries) == entries and _file_bytes(ledger) == book
         assert world.market._desk_flush_owed is True and world.ledger.job_locked("job-o") is not None
-        # FIX-A (N3): the stopped marketplace is replaced by a new one started from the files while the fault is still
-        # there: the start cannot flush the Desk file it read, so the flush is owed from the start (DEFS r17)
+        # (N3): the stopped marketplace is replaced by a new one started from the files while the fault is still
+        # there: the start cannot flush the Desk file it read, so the flush is owed from the start
         world = _cold_restart(world, desk, ledger)
         assert world.market._desk_flush_owed is True and world.market._write_stop is None
     seen = []
@@ -7199,19 +7199,19 @@ def test_fix18_5_an_owed_desk_flush_is_made_inside_the_ledger_call_and_bonds_wai
     _restart_market(world, desk)  # the Desk file that was written inside the ledger call loads
 
 
-# ---------------------------------------------------------------- DEFS r18b (V18 audits: review M-A, L-B, L-D; review M1, M2, M3, L1, L2)
+# ---------------------------------------------------------------- (audits:, L-D;, M2, M3, L1, L2)
 #
-# MUST-FAIL tests fail on the r18 code, and on its BEHAVIOUR: each one reaches the line that r18 gets wrong before it
-# names anything that only r18b has (review V18 L2). GUARD tests pin what r18 already did.
+# MUST-FAIL tests fail on the code, and on its BEHAVIOUR: each one reaches the line that gets wrong before it
+# names anything that only has. GUARD tests pin what already did.
 
 R17_HELD_REFUND_NOTE = "migrated held lock: never delivered by a signed decision, deadline passed (DEFS r17)"
 
 
-# ------------------------------------------------------------------ review M-A: no handover from a Desk-less marketplace that holds jobs
+# ------------------------------------------------------------------: no handover from a Desk-less marketplace that holds jobs
 
-def test_fix18b_ma_a_deskless_marketplace_with_an_open_job_is_not_replaced_on_its_ledger(tmp_path):
-    """MUST-FAIL (review V18 M-A). r18: a marketplace with no Desk path could always be replaced; its open job was gone
-    with it and the lock was left with no record. r18b: refused while it has an open job or the ledger an open
+def test_a_deskless_marketplace_with_an_open_job_is_not_replaced_on_its_ledger(tmp_path):
+    """MUST-FAIL.: a marketplace with no Desk path could always be replaced; its open job was gone
+    with it and the lock was left with no record.: refused while it has an open job or the ledger an open
     lock; nothing is changed. GUARD: a Desk-less marketplace that holds nothing is replaced, as before."""
     world = make_world()
     world.fund("ann", 10)
@@ -7229,11 +7229,11 @@ def test_fix18b_ma_a_deskless_marketplace_with_an_open_job_is_not_replaced_on_it
     assert empty.ledger.gate.__self__ is new
 
 
-# ------------------------------------------------------------------ review L-B: a replaced marketplace refuses every public method
+# ------------------------------------------------------------------: a replaced marketplace refuses every public method
 
-def test_fix18b_lb_a_replaced_marketplace_refuses_every_public_method(tmp_path):
-    """MUST-FAIL (review V18 L-B). r18 refused the ledger, tick() and the Desk write of a replaced marketplace; its other
-    public methods still answered from memory. r18b: every public method refuses."""
+def test_lb_a_replaced_marketplace_refuses_every_public_method(tmp_path):
+    """MUST-FAIL. refused the ledger, tick() and the Desk write of a replaced marketplace; its other
+    public methods still answered from memory.: every public method refuses."""
     world, desk, ledger = _disk_world(tmp_path)
     world.fund("ann", 10)
     old = world.market
@@ -7250,12 +7250,12 @@ def test_fix18b_lb_a_replaced_marketplace_refuses_every_public_method(tmp_path):
     assert len(public) > 40 and all(hasattr(getattr(M.Marketplace, name), "__wrapped__") for name in public)
 
 
-# ------------------------------------------------------------------ review M1: the handover
+# ------------------------------------------------------------------: the handover
 
-def test_fix18b_m1_a_construction_that_loses_the_handover_never_makes_the_old_marketplace_a_writer_again(tmp_path):
-    """MUST-FAIL (review V18 M1). Two constructions see the same old marketplace. One takes the ledger. r18: the other,
+def test_a_construction_that_loses_the_handover_never_makes_the_old_marketplace_a_writer_again(tmp_path):
+    """MUST-FAIL. Two constructions see the same old marketplace. One takes the ledger.: the other,
     refused by the ledger, cleared the stale mark the winner had set, and the old marketplace wrote the Desk file
-    and moved money again under the winner's gate. r18b: staleness follows the ledger's gate; a loser undoes
+    and moved money again under the winner's gate.: staleness follows the ledger's gate; a loser undoes
     nothing. Made deterministic: the winner is built inside the loser's own bind call."""
     world, desk, ledger = _disk_world(tmp_path)
     old = world.market
@@ -7279,9 +7279,9 @@ def test_fix18b_m1_a_construction_that_loses_the_handover_never_makes_the_old_ma
     assert isinstance(winner[0].tick(), dict)
 
 
-def test_fix18b_m1_a_desk_write_between_the_read_and_the_handover_refuses_the_start(tmp_path, monkeypatch):
-    """MUST-FAIL (review V18 M1). The new marketplace has read the Desk file; the old one finishes one more Desk write; then
-    the binding is swapped. r18: the new marketplace started on the snapshot that missed that write. r18b: the
+def test_a_desk_write_between_the_read_and_the_handover_refuses_the_start(tmp_path, monkeypatch):
+    """MUST-FAIL. The new marketplace has read the Desk file; the old one finishes one more Desk write; then
+    the binding is swapped.: the new marketplace started on the snapshot that missed that write.: the
     start fails (nothing is written by it), the old marketplace is stale, and the next start reads the file again."""
     world, desk, ledger = _disk_world(tmp_path)
     old = world.market
@@ -7305,12 +7305,12 @@ def test_fix18b_m1_a_desk_write_between_the_read_and_the_handover_refuses_the_st
     assert "2026-01-01" in new._desk_posts and world.ledger.gate.__self__ is new and isinstance(new.tick(), dict)
 
 
-# ------------------------------------------------------------------ review M2: one file, read and bound; a fresh write path
+# ------------------------------------------------------------------: one file, read and bound; a fresh write path
 
-def test_fix18b_m2_a_durable_load_binds_exactly_the_file_it_read(tmp_path, monkeypatch):
-    """MUST-FAIL (review V18 M2). (1) A path spelled with ".." after a linked folder: r18 checked and bound the lexical
-    reading and read the walked one (two files). r18b refuses the spelling, for the ledger's load and bind and for
-    the Desk path. (2) The file at the path is replaced while the book is read: r18 bound the name; r18b binds only
+def test_a_durable_load_binds_exactly_the_file_it_read(tmp_path, monkeypatch):
+    """MUST-FAIL. (1) A path spelled with ".." after a linked folder: checked and bound the lexical
+    reading and read the walked one (two files). refuses the spelling, for the ledger's load and bind and for
+    the Desk path. (2) The file at the path is replaced while the book is read: bound the name; binds only
     the file it read (device and inode) and refuses."""
     world = make_world()
     a, b = tmp_path / "a", tmp_path / "b"
@@ -7346,10 +7346,10 @@ def test_fix18b_m2_a_durable_load_binds_exactly_the_file_it_read(tmp_path, monke
     assert E.EscrowLedger.load(path, world.oracle, world.clock, durable=True).durable is True  # read again: bound
 
 
-def test_fix18b_m2_a_second_name_of_a_book_at_its_write_path_does_not_empty_the_book(tmp_path, monkeypatch):
-    """MUST-FAIL (review V18 M2). <file>.tmp is a second NAME of the book itself (a hard link), for the ledger and for the
-    Desk file. r18 opened it for writing: the book was overwritten before the rename, so a write that failed at the
-    rename had already changed the book. r18b removes the name and writes a new file: a failed write leaves the
+def test_a_second_name_of_a_book_at_its_write_path_does_not_empty_the_book(tmp_path, monkeypatch):
+    """MUST-FAIL. <file>.tmp is a second NAME of the book itself (a hard link), for the ledger and for the
+    Desk file. opened it for writing: the book was overwritten before the rename, so a write that failed at the
+    rename had already changed the book. removes the name and writes a new file: a failed write leaves the
     book byte for byte as it was, and the next write works."""
     world, desk, ledger = _two_dir_world(tmp_path)
     world.market._save_desk_counts()
@@ -7367,7 +7367,7 @@ def test_fix18b_m2_a_second_name_of_a_book_at_its_write_path_does_not_empty_the_
         world.market._desk_posts["2026-01-01"] = world.market._blank_day()
         with pytest.raises(M.MarketError, match="cannot be written"):
             world.market._save_desk_counts()
-    assert _file_bytes(ledger) == ledger_bytes and _file_bytes(desk) == desk_bytes  # r18: both were written through the name
+    assert _file_bytes(ledger) == ledger_bytes and _file_bytes(desk) == desk_bytes  # both were written through the name
     assert len(world.ledger.entries) == entries
     world.fund("ann", 1)
     world.market._save_desk_counts()
@@ -7375,11 +7375,11 @@ def test_fix18b_m2_a_second_name_of_a_book_at_its_write_path_does_not_empty_the_
     assert "2026-01-01" in _desk(desk)
 
 
-# ------------------------------------------------------------------ review M3: a valid signature is not yet an authority
+# ------------------------------------------------------------------: a valid signature is not yet an authority
 
-def test_fix18b_m3_a_kept_decision_moves_money_only_for_a_configured_signer_and_network(tmp_path):
-    """MUST-FAIL (review V18 M3). After a restart r18 took the signer written in the Desk row as its anchor: a marketplace
-    with NO signer, or with another Council key, made the refund. r18b: the kept decision moves money only when
+def test_a_kept_decision_moves_money_only_for_a_configured_signer_and_network(tmp_path):
+    """MUST-FAIL. After a restart took the signer written in the Desk row as its anchor: a marketplace
+    with NO signer, or with another Council key, made the refund.: the kept decision moves money only when
     its signer is the configured one or a pinned earlier one, and it was signed for this network; otherwise the
     lock is held and listed from the start. A key change with the old key pinned still closes the lock."""
     world, desk, ledger, council, window_end = _held_lock(tmp_path)
@@ -7396,8 +7396,8 @@ def test_fix18b_m3_a_kept_decision_moves_money_only_for_a_configured_signer_and_
     assert any("seed-1" in text and "another network" in text for text in world.market.held_proof_problems())
     assert _books(world) == before
     successor = throwaway_keypair()
-    # defs r18d (review V18C M3): an earlier signer is pinned WITH the end of its tenure ({signer, until_utc}); the plain
-    # list of addresses of r18b is no longer a form. The decision above was decided at this clock time: inside it
+    # an earlier signer is pinned WITH the end of its tenure ({signer, until_utc}); the plain
+    # list of addresses of is no longer a form. The decision above was decided at this clock time: inside it
     world = _cold_restart_council(world, desk, ledger, successor,
                                   past=[{"signer": council.ss58_address, "until_utc": world.clock.now}])
     assert world.market.held_proof_problems() == []
@@ -7405,10 +7405,10 @@ def test_fix18b_m3_a_kept_decision_moves_money_only_for_a_configured_signer_and_
     world.ledger.verify()
 
 
-def test_fix18b_m3_a_kept_decision_moves_money_only_from_the_lock_record_it_was_signed_for(tmp_path):
-    """MUST-FAIL (review V18 M3). The Desk file is rewritten around a real signature: the lock record of a decided migrated
-    lock gets an EARLIER deadline and a new (unkeyed) hash. r18 matched job, word and hash only and refunded at the
-    rewritten deadline. r18b works the decided record out again from the hold that was signed: this record is not
+def test_a_kept_decision_moves_money_only_from_the_lock_record_it_was_signed_for(tmp_path):
+    """MUST-FAIL. The Desk file is rewritten around a real signature: the lock record of a decided migrated
+    lock gets an EARLIER deadline and a new (unkeyed) hash. matched job, word and hash only and refunded at the
+    rewritten deadline. works the decided record out again from the hold that was signed: this record is not
     it, so nothing moves and it is listed."""
     world, desk, ledger, council, deadline = _migrated_held_lock(tmp_path)
     entries = len(world.ledger.entries)
@@ -7427,11 +7427,11 @@ def test_fix18b_m3_a_kept_decision_moves_money_only_from_the_lock_record_it_was_
     assert any("job-o" in text and "hold that was signed" in text for text in world.market.activation_problems())
 
 
-# ------------------------------------------------------------------ review L1, review L-D: the replay, the inventory, the reconciliation
+# ------------------------------------------------------------------,: the replay, the inventory, the reconciliation
 
-def test_fix18b_l1_the_j2_refund_after_a_persons_decision_names_the_signed_record_and_is_replayed(tmp_path):
-    """MUST-FAIL (review V18 L1). r18: the J2 refund that followed a person's "requester-ineligible" carried the note of a
-    process's refund; the replay at start did not know it. r18b: the note names the signed record by its hash and
+def test_the_j2_refund_after_a_persons_decision_names_the_signed_record_and_is_replayed(tmp_path):
+    """MUST-FAIL.: the J2 refund that followed a person's "requester-ineligible" carried the note of a
+    process's refund; the replay at start did not know it.: the note names the signed record by its hash and
     a start that finds no kept record for it lists it (activation refused)."""
     world, desk, ledger, council, window_end = _held_lock(tmp_path)
     lock = _lock_record(desk, "seed-1")["sha256"]
@@ -7451,10 +7451,10 @@ def test_fix18b_l1_the_j2_refund_after_a_persons_decision_names_the_signed_recor
     assert len(missing) == 1 and "seed-1" in missing[0] and missing[0] in world.market.activation_problems()
 
 
-def test_fix18b_l1_an_open_lock_whose_signed_record_is_missing_is_listed_at_the_start_and_reconciled(tmp_path):
-    """MUST-FAIL (review V18 L1). An open lock decided by a person whose signed record is not in the Desk file (a v17 file:
-    v17 kept the hash only). r18 said so only when a sweep reached the lock; activation_problems() was silent.
-    r18b lists it from the start, and reconcile_held_proof brings the record back from the ORIGINAL signed
+def test_an_open_lock_whose_signed_record_is_missing_is_listed_at_the_start_and_reconciled(tmp_path):
+    """MUST-FAIL. An open lock decided by a person whose signed record is not in the Desk file (a v17 file:
+    v17 kept the hash only). said so only when a sweep reached the lock; activation_problems() was silent.
+    lists it from the start, and reconcile_held_proof brings the record back from the ORIGINAL signed
     envelope and the lock record as it was held: no new decision, no money; the sweep then closes the lock."""
     world, desk, ledger, council, deadline = _migrated_held_lock(tmp_path)
     held = _lock_record(desk, "job-o")
@@ -7483,15 +7483,15 @@ def test_fix18b_l1_an_open_lock_whose_signed_record_is_missing_is_listed_at_the_
     assert world.market.tick()["recovered"] == ["job-o"] and _refunds(world) == 1
 
 
-def test_fix18b_ld_an_r17_refund_is_replayed_and_its_signed_record_is_brought_back(tmp_path):
-    """MUST-FAIL (review V18 L-D). r17 refunded a decided migrated lock with a note that names no signed record and kept
-    none. r18's replay matched only its own note: such a refund was not seen at all. r18b lists it (activation
+def test_ld_an_r17_refund_is_replayed_and_its_signed_record_is_brought_back(tmp_path):
+    """MUST-FAIL. refunded a decided migrated lock with a note that names no signed record and kept
+    none. 's replay matched only its own note: such a refund was not seen at all. lists it (activation
     refused) until reconcile_held_proof has brought the signed record back; that call moves no money."""
     world, desk, ledger, council, deadline = _migrated_held_lock(tmp_path)
     held = _lock_record(desk, "job-o")
     signed = _held_decision(world, council, M.HELD_NEVER_DELIVERED, held["sha256"], job_id="job-o")
     world.clock.now = M.add_hours(deadline, 25)
-    world.ledger.refund("job-o", note=R17_HELD_REFUND_NOTE)  # what the r17 sweep entered
+    world.ledger.refund("job-o", note=R17_HELD_REFUND_NOTE)  # what the sweep entered
     world.market._save_desk_counts()
     world = _cold_restart_council(world, desk, ledger, council)
     missing = world.market.held_refund_problems()
@@ -7507,10 +7507,10 @@ def test_fix18b_ld_an_r17_refund_is_replayed_and_its_signed_record_is_brought_ba
     assert [row["job_id"] for row in world.market.held_lock_proofs()] == ["job-o"]
 
 
-# ------------------------------------------------------------------ review L2: the strong reference, as a test of its own
+# ------------------------------------------------------------------: the strong reference, as a test of its own
 
-def test_fix18b_l2_the_gate_outlives_every_outside_reference_to_its_marketplace(tmp_path):
-    """GUARD for r18 (review V18 L2 asked for it as a test of its own; it fails on v17, where the gate was a weak
+def test_the_gate_outlives_every_outside_reference_to_its_marketplace(tmp_path):
+    """GUARD for (asked for it as a test of its own; it fails on v17, where the gate was a weak
     reference). Nobody holds the marketplace any more and the garbage collector has run: the ledger still has its
     gate, the same object; no other gate is bound unasked and the Desk path is still reserved."""
     import gc
@@ -7526,29 +7526,29 @@ def test_fix18b_l2_the_gate_outlives_every_outside_reference_to_its_marketplace(
         world.ledger.save(desk)
 
 
-# ---------------------------------------------------------------- DEFS r18d (V18C audits: review H1 = review M3 reopen only; review M1 the handover; review M2 the Council signer at the start; review M3, M4 the kept decisions; review M1; the Lows)
+# ---------------------------------------------------------------- (audits: = reopen only; the handover; the Council signer at the start;, M4 the kept decisions; the Lows)
 #
-# MUST-FAIL tests fail on the r18c code, and on its BEHAVIOUR: each one reaches the line that r18c gets wrong before it
-# names anything that only r18d has (the one exception is said in its docstring). GUARD tests pin what r18c already did.
-# Owner rulings: an owner ruling (reopen only), an owner ruling (an owner ruling wins over the never-delivered refund of
-# an owner ruling), an owner ruling (the Council signer is required at the start, except local testing).
+# MUST-FAIL tests fail on the code, and on its BEHAVIOUR: each one reaches the line that gets wrong before it
+# names anything that only has (the one exception is said in its docstring). GUARD tests pin what already did.
+# (reopen only), (wins over the never-delivered refund of
+# ), (the Council signer is required at the start, except local testing).
 
 
 def _as_r18c_took_it(patch):
-    """A decision as an OLDER version took it: r18c had no reopen-only rule at the intake. Only the intake's question is
+    """A decision as an OLDER version took it: had no reopen-only rule at the intake. Only the intake's question is
     switched off, for the one call inside the block; the sweep that follows runs the real code. (raising=False: on
-    r18c the name does not exist and nothing is switched off, so the test then fails on what r18c DOES.)"""
+    the name does not exist and nothing is switched off, so the test then fails on what DOES.)"""
     patch.setattr(M.Marketplace, "_reopen_only", lambda self, job_id, entry: None, raising=False)
 
 
-# ------------------------------------------------------------------ review H1 = review M3: a held seeded task with no passing result is reopen only
+# ------------------------------------------------------------------ =: a held seeded task with no passing result is reopen only
 
 @pytest.mark.parametrize("word", [M.HELD_INELIGIBLE, M.HELD_ELIGIBLE], ids=["not-eligible-j2-refund", "eligible-no-verdict-refund"])
-def test_fix18d_h_a_decided_seeded_hold_with_no_passing_result_is_never_refunded(tmp_path, monkeypatch, word):
-    """MUST-FAIL (review V18C H1 = review V18C M3; an owner ruling). The Desk file already carries a person's decision for
-    a held seeded task with NO mark (an older version took it). r18c: "not eligible" made the J2 refund at once, and
+def test_a_decided_seeded_hold_with_no_passing_result_is_never_refunded(tmp_path, monkeypatch, word):
+    """MUST-FAIL (=). The Desk file already carries a person's decision for
+    a held seeded task with NO mark (an older version took it).: "not eligible" made the J2 refund at once, and
     "eligible" made the no-verdict refund 24 h after the later of deadline and window end: Treasury money moved on
-    an eligibility decision, which is not a fresh verdict. r18d: no refund, ever; the lock is held again and listed
+    an eligibility decision, which is not a fresh verdict.: no refund, ever; the lock is held again and listed
     with the ruling; it is not an error of the sweep."""
     world, desk, ledger, council, window_end = _held_lock(tmp_path, marked=False)
     before = _books(world)
@@ -7562,7 +7562,7 @@ def test_fix18d_h_a_decided_seeded_hold_with_no_passing_result_is_never_refunded
         assert world.market.tick()["recovered"] == [] and _books(world) == before
         assert world.ledger.job_locked("seed-1") is not None
     assert _refunds(world) == 0 and world.market.settled_jobs() == []
-    assert world.market.held_locks() == ["seed-1"] and "#10894" in world.market.held_reasons()["seed-1"]
+    assert world.market.held_locks() == ["seed-1"] and "no Treasury money moves without a fresh verdict" in world.market.held_reasons()["seed-1"]
     report = world.market.daily_report()
     assert set(report["reopen_only_locks"]) == {"seed-1"} and report["requester_refunds"] == []
     assert not [row for row in world.market.overdue_errors() if row[0] == "seed-1"]
@@ -7588,12 +7588,12 @@ def _migrated_seeded_held_lock(tmp_path):
     return world, desk, ledger, council, deadline
 
 
-def test_fix18d_h_a_migrated_seeded_held_lock_takes_no_never_delivered_refund(tmp_path, monkeypatch):
-    """MUST-FAIL (review V18C H1 = review V18C M3; an owner ruling: "the never-delivered refund route does
+def test_a_migrated_seeded_held_lock_takes_no_never_delivered_refund(tmp_path, monkeypatch):
+    """MUST-FAIL (=;: "the never-delivered refund route does
     NOT apply where reopen is the only permitted decision"). A migrated held lock paid from the Treasury's seed budget:
-    r18c took the signed decision "never-delivered" and sent the lock back to the Treasury after deadline + 24 h
-    (an owner ruling). r18d: the decision is refused at the intake; and a decision an older version already took moves
-    nothing. (A PAYER's migrated lock keeps an owner ruling: test_fix17_6_a_migrated_held_lock_is_resolved_... is unchanged.)"""
+    took the signed decision "never-delivered" and sent the lock back to the Treasury after deadline + 24 h
+    .: the decision is refused at the intake; and a decision an older version already took moves
+    nothing. (A PAYER's migrated lock keeps its signed path: test_a_migrated_held_lock_is_resolved_by_the_same_signed_path_as_never_delivered is unchanged.)"""
     world, desk, ledger, council, deadline = _migrated_seeded_held_lock(tmp_path)
     seed, entries = world.ledger.balance(E.TREASURY_SEED, "TAO"), len(world.ledger.entries)
     lock = _lock_record(desk, "seed-m")["sha256"]
@@ -7610,14 +7610,14 @@ def test_fix18d_h_a_migrated_seeded_held_lock_takes_no_never_delivered_refund(tm
         assert world.market.tick()["recovered"] == [] and len(world.ledger.entries) == entries
         assert world.ledger.job_locked("seed-m") is not None
     assert world.ledger.balance(E.TREASURY_SEED, "TAO") == seed and _refunds(world) == 0
-    assert world.market.held_locks() == ["seed-m"] and "#10894" in world.market.held_reasons()["seed-m"]
+    assert world.market.held_locks() == ["seed-m"] and "no Treasury money moves without a fresh verdict" in world.market.held_reasons()["seed-m"]
     assert set(world.market.reopen_only_locks()) == {"seed-m"}
 
 
-def test_fix18d_h_a_held_seeded_task_with_a_passing_result_keeps_the_rules_of_10687(tmp_path):
-    """GUARD (the scope of an owner ruling is "NO passing result"). A held seeded task whose lead is marked above the gate is not
+def test_a_held_seeded_task_with_a_passing_result_keeps_the_requester_snapshot_rules(tmp_path):
+    """GUARD (the scope of is "NO passing result"). A held seeded task whose lead is marked above the gate is not
     reopen only: both eligibility decisions are taken as before (the J2 refund and the saved payout are pinned by
-    test_fix16_3_a_signed_not_eligible_decision_... and test_fix16_3_a_signed_eligible_decision_...)."""
+    test_a_signed_not_eligible_decision_is_recorded_first_and_the_sweep_makes_the_j2_refund and test_a_signed_eligible_decision_lets_the_saved_decision_pay_at_its_due_time)."""
     world, desk, ledger, council, window_end = _held_lock(tmp_path)
     assert world.market.reopen_only_locks() == {} and world.market.daily_report()["reopen_only_locks"] == {}
     lock = _lock_record(desk, "seed-1")["sha256"]
@@ -7626,11 +7626,11 @@ def test_fix18d_h_a_held_seeded_task_with_a_passing_result_keeps_the_rules_of_10
     assert world.market.tick()["recovered"] == ["seed-1"] and _refunds(world) == 1
 
 
-# ------------------------------------------------------------------ review M2: no start without the Council signer (except local testing)
+# ------------------------------------------------------------------: no start without the Council signer (except local testing)
 
-def test_fix18d_m2_a_named_network_does_not_start_without_its_council_signer(tmp_path):
-    """MUST-FAIL (review V18C M2; an owner ruling). r18c took held_lock_signer=None on every network: a
-    funded start on testnet 615 could run with no address that can resolve a held lock. r18d: the marketplace does
+def test_a_named_network_does_not_start_without_its_council_signer(tmp_path):
+    """MUST-FAIL. took held_lock_signer=None on every network: a
+    funded start on testnet 615 could run with no address that can resolve a held lock.: the marketplace does
     not start at all on a named network without it; with it, it starts; local testing (no network name, or the
     local test network) starts without one, as before."""
     test = make_world()
@@ -7650,10 +7650,10 @@ def test_fix18d_m2_a_named_network_does_not_start_without_its_council_signer(tmp
         assert build(network=local)._held_lock_signer is None
 
 
-def test_fix18d_m2_a_past_only_signer_list_is_no_authority(tmp_path):
-    """MUST-FAIL (review V18C M2: "recovery can also treat a past-only list as authority when no current signer is
-    configured"). r18c started with no current signer and a list of earlier ones, and then moved money on a former
-    key's decision. r18d refuses that start: earlier signers are named only beside a current one."""
+def test_a_past_only_signer_list_is_no_authority(tmp_path):
+    """MUST-FAIL ("recovery can also treat a past-only list as authority when no current signer is
+    configured"). started with no current signer and a list of earlier ones, and then moved money on a former
+    key's decision. refuses that start: earlier signers are named only beside a current one."""
     world, desk, ledger, council, window_end = _held_lock(tmp_path)
     lock = _lock_record(desk, "seed-1")["sha256"]
     world.market.resolve_held_lock("seed-1", _held_decision(world, council, M.HELD_INELIGIBLE, lock))
@@ -7662,12 +7662,12 @@ def test_fix18d_m2_a_past_only_signer_list_is_no_authority(tmp_path):
     assert world.ledger.job_locked("seed-1") is not None and _refunds(world) == 0
 
 
-# ------------------------------------------------------------------ review M3: the replay of a kept decision on an OPEN lock
+# ------------------------------------------------------------------: the replay of a kept decision on an OPEN lock
 
-def test_fix18d_m3_a_kept_decision_dated_after_the_market_time_moves_nothing(tmp_path):
-    """MUST-FAIL (review V18C M3). The replay compared the decision's time with the row's own recorded_utc (not signed), never
-    with the market time: a kept row whose times lie in the future passed every check of r18c and was not listed.
-    r18d: while the market time is before the row's times nothing moves and the lock is listed; at that time it closes."""
+def test_a_kept_decision_dated_after_the_market_time_moves_nothing(tmp_path):
+    """MUST-FAIL. The replay compared the decision's time with the row's own recorded_utc (not signed), never
+    with the market time: a kept row whose times lie in the future passed every check of and was not listed.
+    while the market time is before the row's times nothing moves and the lock is listed; at that time it closes."""
     world, desk, ledger, council, window_end = _held_lock(tmp_path)
     lock = _lock_record(desk, "seed-1")["sha256"]
     world.market.resolve_held_lock("seed-1", _held_decision(world, council, M.HELD_INELIGIBLE, lock))
@@ -7683,12 +7683,12 @@ def test_fix18d_m3_a_kept_decision_dated_after_the_market_time_moves_nothing(tmp
     assert world.market.tick()["recovered"] == ["seed-1"] and _refunds(world) == 1
 
 
-def test_fix18d_m3_an_earlier_signer_is_an_authority_only_inside_its_pinned_tenure(tmp_path):
-    """MUST-FAIL (review V18C M3: "a flat list of former keys grants replay authority without bounding them"). r18c took a
-    flat list of addresses: a former key was an authority for every hold, for ever (the first refusal below: r18c
-    starts on it). r18d pins each earlier signer with the end of its tenure; a kept decision decided after that end
+def test_an_earlier_signer_is_an_authority_only_inside_its_pinned_tenure(tmp_path):
+    """MUST-FAIL ("a flat list of former keys grants replay authority without bounding them"). took a
+    flat list of addresses: a former key was an authority for every hold, for ever (the first refusal below:
+    starts on it). pins each earlier signer with the end of its tenure; a kept decision decided after that end
     moves nothing and the lock is listed as held; decided inside it, the lock closes. (The rows with until_utc are
-    a form only r18d reads.)"""
+    a form only reads.)"""
     world, desk, ledger, council, window_end = _held_lock(tmp_path)
     before = _books(world)
     lock = _lock_record(desk, "seed-1")["sha256"]
@@ -7707,12 +7707,12 @@ def test_fix18d_m3_an_earlier_signer_is_an_authority_only_inside_its_pinned_tenu
     assert world.market.tick()["recovered"] == ["seed-1"] and _refunds(world) == 1
 
 
-def test_fix18d_m3_a_signed_record_that_was_never_a_hold_moves_nothing(tmp_path):
-    """MUST-FAIL (review V18C M3: "do not treat a well-formed matched snapshot as proof it passed live intake"). A lock record
+def test_a_signed_record_that_was_never_a_hold_moves_nothing(tmp_path):
+    """MUST-FAIL ("do not treat a well-formed matched snapshot as proof it passed live intake"). A lock record
     that has its requester snapshot (eligible) is NOT held: resolve_held_lock refuses it and the sweep pays the
     supplier by rule. Here a "not eligible" decision for exactly that record is written into the Desk file directly
-    (a real signature, the decided record worked out from it, every hash right). r18c rebuilt the decided record,
-    found it equal and made the J2 refund to the Treasury. r18d applies the intake's own predicate to the signed
+    (a real signature, the decided record worked out from it, every hash right). rebuilt the decided record,
+    found it equal and made the J2 refund to the Treasury. applies the intake's own predicate to the signed
     hold: it was not a hold, so nothing moves and it is listed."""
     world, desk, ledger = _disk_world(tmp_path)
     council = throwaway_keypair()
@@ -7741,16 +7741,16 @@ def test_fix18d_m3_a_signed_record_that_was_never_a_hold_moves_nothing(tmp_path)
     assert any("seed-1" in text and "not held" in text for text in world.market.held_proof_problems())
 
 
-# ------------------------------------------------------------------ review M2: the 72 hours are checked again when the decision is USED (an owner ruling)
+# ------------------------------------------------------------------: the 72 hours are checked again when the decision is USED
 
 @pytest.mark.parametrize("seconds, moves", [(72 * 3600 - 1, True), (72 * 3600, False), (72 * 3600 + 1, False)],
                          ids=["71h59m59s-used", "exactly-72h-refused", "over-72h-refused"])
-def test_fix18d_opus_m2_a_decision_72_hours_old_or_more_is_not_used_to_move_money(tmp_path, seconds, moves):
-    """MUST-FAIL for the two refused ids, GUARD for the first (review V18C M2; an owner ruling as answered by owner ruling
-    an owner ruling: the 72-hour limit is checked when the decision is recorded AND when it is used to move money; 71:59:59
+def test_a_decision_72_hours_old_or_more_is_not_used_to_move_money(tmp_path, seconds, moves):
+    """MUST-FAIL for the two refused ids, GUARD for the first (as answered by
+    the 72-hour limit is checked when the decision is recorded AND when it is used to move money; 71:59:59
     accepted, exactly 72 h refused). A payer's migrated held lock, decided never-delivered in time; its refund comes
-    due at deadline + 24 h. r18c checked the age at the recording only and made the refund however old the decision
-    was by then. r18d: at 72 h or more nothing moves, the lock is held again and listed with the reason."""
+    due at deadline + 24 h. checked the age at the recording only and made the refund however old the decision
+    was by then.: at 72 h or more nothing moves, the lock is held again and listed with the reason."""
     world, desk, ledger, council, deadline = _migrated_held_lock(tmp_path)
     lock = _lock_record(desk, "job-o")["sha256"]
     world.market.resolve_held_lock("job-o", _held_decision(world, council, M.HELD_NEVER_DELIVERED, lock, job_id="job-o"))
@@ -7766,24 +7766,24 @@ def test_fix18d_opus_m2_a_decision_72_hours_old_or_more_is_not_used_to_move_mone
     assert recovered == [] and len(world.ledger.entries) == entries and _refunds(world) == 0
     assert world.ledger.job_locked("job-o") is not None
     assert any(job == "job-o" and "72 hours old or more" in error for job, _utc, error in world.market.overdue_errors())
-    assert world.market.held_locks() == ["job-o"] and "#10803" in world.market.held_reasons()["job-o"]
+    assert world.market.held_locks() == ["job-o"] and "it is no longer valid" in world.market.held_reasons()["job-o"]
     world.clock.now = M.add_hours(world.clock.now, 24 * 30)
     assert world.market.tick()["recovered"] == [] and _refunds(world) == 0  # never, however long it waits
 
 
-# ------------------------------------------------------------------ review M4: a kept decision brought back for a CLOSED lock
+# ------------------------------------------------------------------: a kept decision brought back for a CLOSED lock
 
-def test_fix18d_m4_a_closed_lock_is_reconciled_against_the_books_of_its_time_and_marked(tmp_path):
-    """MUST-FAIL (review V18C M4). An r17 refund (its note names no signed record). r18c took ANY envelope a configured signer
+def test_a_closed_lock_is_reconciled_against_the_books_of_its_time_and_marked(tmp_path):
+    """MUST-FAIL. An refund (its note names no signed record). took ANY envelope a configured signer
     has signed for the job, also one dated after the refund, and wrote the time of the reconciliation into the row
-    as if the decision had been recorded then; at a later start it did not compare the row's signer at all. r18d: a
+    as if the decision had been recorded then; at a later start it did not compare the row's signer at all.: a
     decision dated after the ledger close is refused; the row's recorded_utc is the time of that close; the row is
     marked reconciled (archival) and listed in the daily report; and a start with another Council signer lists the
     close again (activation refused)."""
     world, desk, ledger, council, deadline = _migrated_held_lock(tmp_path)
     held = _lock_record(desk, "job-o")
     world.clock.now = M.add_hours(deadline, 25)
-    world.ledger.refund("job-o", note=R17_HELD_REFUND_NOTE)  # what the r17 sweep entered
+    world.ledger.refund("job-o", note=R17_HELD_REFUND_NOTE)  # what the sweep entered
     world.market._save_desk_counts()
     world = _cold_restart_council(world, desk, ledger, council)
     close = [entry for entry in world.ledger.entries if entry.kind == E.KIND_REFUND][0]
@@ -7798,7 +7798,7 @@ def test_fix18d_m4_a_closed_lock_is_reconciled_against_the_books_of_its_time_and
     assert row["recorded_utc"] == close.time  # never the time of the reconciliation
     assert row["reconciled"] == {"utc": world.clock.now, "basis": M.RECONCILED_CLOSED, "close_sha256": close.hash}
     assert world.market.held_refund_problems() == []
-    # defs r18h (review V18G L1): one report key for these rows (held_proofs_reconciled was a duplicate)
+    # one report key for these rows (held_proofs_reconciled was a duplicate)
     listed = world.market.daily_report()["held_proof_reconciled_after_the_fact"]
     assert [item["job_id"] for item in listed] == ["job-o"] and listed[0]["basis"] == M.RECONCILED_CLOSED
     world = _cold_restart_council(world, desk, ledger, council)  # the marked row loads and still stands
@@ -7809,11 +7809,11 @@ def test_fix18d_m4_a_closed_lock_is_reconciled_against_the_books_of_its_time_and
     assert problems[0] in world.market.activation_problems()
 
 
-# ------------------------------------------------------------------ review L1: the close after "requester-eligible"; decided locks that cannot move
+# ------------------------------------------------------------------: the close after "requester-eligible"; decided locks that cannot move
 
-def test_fix18d_l1_the_close_after_a_persons_eligible_decision_names_the_signed_record_and_is_replayed(tmp_path):
-    """MUST-FAIL (review V18C L1). r18c: the settle that follows a person's "requester-eligible" carried the ordinary note of
-    that close: the ledger entry named nothing and the replay at start did not know it. r18d: the note starts with
+def test_the_close_after_a_persons_eligible_decision_names_the_signed_record_and_is_replayed(tmp_path):
+    """MUST-FAIL.: the settle that follows a person's "requester-eligible" carried the ordinary note of
+    that close: the ledger entry named nothing and the replay at start did not know it.: the note starts with
     the hash of the signed record (the plan hash stays at its end) and a start that finds no kept record for it
     lists it (activation refused)."""
     world, desk, ledger, council, window_end = _held_lock(tmp_path)
@@ -7835,10 +7835,10 @@ def test_fix18d_l1_the_close_after_a_persons_eligible_decision_names_the_signed_
     assert len(missing) == 1 and "seed-1" in missing[0] and missing[0] in world.market.activation_problems()
 
 
-def test_fix18d_l1_a_decided_lock_whose_decision_may_not_move_money_is_listed_as_held_with_its_reason(tmp_path):
-    """MUST-FAIL (review V18C L1: "held_reasons() still omits already-decided locks blocked by missing/invalid proof"). A
-    decided lock whose kept decision is not signed by this marketplace's signer: r18c listed it under
-    activation_problems() only; held_locks() and the daily report's held list were empty. r18d lists it there too."""
+def test_a_decided_lock_whose_decision_may_not_move_money_is_listed_as_held_with_its_reason(tmp_path):
+    """MUST-FAIL ("held_reasons() still omits already-decided locks blocked by missing/invalid proof"). A
+    decided lock whose kept decision is not signed by this marketplace's signer: listed it under
+    activation_problems() only; held_locks() and the daily report's held list were empty. lists it there too."""
     world, desk, ledger, council, window_end = _held_lock(tmp_path)
     lock = _lock_record(desk, "seed-1")["sha256"]
     world.market.resolve_held_lock("seed-1", _held_decision(world, council, M.HELD_INELIGIBLE, lock))
@@ -7848,13 +7848,13 @@ def test_fix18d_l1_a_decided_lock_whose_decision_may_not_move_money_is_listed_as
     assert report["held_locks"] == ["seed-1"] and "seed-1" in report["held_reasons"]
 
 
-# ------------------------------------------------------------------ review M1: the whole handover, the whole operation
+# ------------------------------------------------------------------: the whole handover, the whole operation
 
-def test_fix18d_m1_a_whole_operation_and_a_whole_construction_hold_the_lock_of_the_two_books(tmp_path, monkeypatch):
-    """MUST-FAIL (review V18C M1: "the shared lock protects individual writes, not the whole handover boundary"). r18c took
+def test_a_whole_operation_and_a_whole_construction_hold_the_lock_of_the_two_books(tmp_path, monkeypatch):
+    """MUST-FAIL ("the shared lock protects individual writes, not the whole handover boundary"). took
     the ledger's lock for each Desk write and each ledger entry on its own; between them (a post is a Desk write,
     a ledger lock and the job in memory) and during the start-up reconciliation of a new marketplace the lock was
-    free, so a handover could cut an operation in two. r18d: a public operation and a construction hold the lock
+    free, so a handover could cut an operation in two.: a public operation and a construction hold the lock
     from their first step to their last. Probed from another thread, in the middle of each (no timing involved)."""
     import threading
     world, desk, ledger = _disk_world(tmp_path)
@@ -7882,15 +7882,15 @@ def test_fix18d_m1_a_whole_operation_and_a_whole_construction_hold_the_lock_of_t
     monkeypatch.setattr(M.Marketplace, "_job_id_known", known)
     monkeypatch.setattr(M.Marketplace, "_find_untracked_locks", untracked)
     world.market.post_job(world.job("ann", "job-o", 1))
-    assert free == [False]  # r18c: [True], the lock was free in the middle of the post
+    assert free == [False]  # [True], the lock was free in the middle of the post
     world.market = _restart_market(world, desk)
     assert free == [False, False]
 
 
-def test_fix18d_m1_a_ledger_entry_between_the_read_and_the_handover_refuses_the_start(tmp_path, monkeypatch):
-    """MUST-FAIL (review V18C M1: "the final check covers only Desk bytes, not the escrow head"). The new marketplace has read
+def test_a_ledger_entry_between_the_read_and_the_handover_refuses_the_start(tmp_path, monkeypatch):
+    """MUST-FAIL ("the final check covers only Desk bytes, not the escrow head"). The new marketplace has read
     its books; an entry is then made in the escrow ledger (the old marketplace is still the writer: its gate lets it
-    through); then the binding is swapped. r18c compared the Desk file only and started. r18d: the start fails,
+    through); then the binding is swapped. compared the Desk file only and started.: the start fails,
     and the next start reads both books again."""
     world, desk, ledger = _disk_world(tmp_path)
     world.market._save_desk_counts()
@@ -7911,13 +7911,13 @@ def test_fix18d_m1_a_ledger_entry_between_the_read_and_the_handover_refuses_the_
     assert world.ledger.gate.__self__ is new and isinstance(new.tick(), dict) and len(world.ledger.entries) == entries
 
 
-# ------------------------------------------------------------------ review L1 (= review M1, the failed start), review L3
+# ------------------------------------------------------------------ (=, the failed start),
 
-def test_fix18d_opus_l1_a_marketplace_whose_start_failed_after_the_swap_is_inert(tmp_path, monkeypatch):
-    """MUST-FAIL (review V18C L1; review V18C M1: "the failed object's gate has no failed-start fence and is not inert"). The
-    start fails AFTER the swap (the Desk file changed: the r18b case). r18c left the failed object bound and not
+def test_a_marketplace_whose_start_failed_after_the_swap_is_inert(tmp_path, monkeypatch):
+    """MUST-FAIL ("the failed object's gate has no failed-start fence and is not inert"). The
+    start fails AFTER the swap (the Desk file changed: the case). left the failed object bound and not
     stale: a direct ledger call passed its gate and its Desk write would have put the rejected snapshot on disk.
-    r18d: its gate refuses every entry, every other use refuses as stale, both files stay byte for byte; the next
+    its gate refuses every entry, every other use refuses as stale, both files stay byte for byte; the next
     start takes the books over and the same ledger call works."""
     world, desk, ledger = _disk_world(tmp_path)
     old = world.market
@@ -7938,7 +7938,7 @@ def test_fix18d_opus_l1_a_marketplace_whose_start_failed_after_the_swap_is_inert
     assert failed is not old
     entries, book, desk_bytes = len(world.ledger.entries), _file_bytes(ledger), _file_bytes(desk)
     with pytest.raises(E.EscrowError, match="did not finish its start"):
-        world.fund("bob", 1)  # r18c: the deposit was entered under the failed object's gate
+        world.fund("bob", 1)  # the deposit was entered under the failed object's gate
     for use in (failed.tick, failed._save_desk_counts, failed.daily_report):
         with pytest.raises(M.MarketError, match="stale"):
             use()
@@ -7948,10 +7948,10 @@ def test_fix18d_opus_l1_a_marketplace_whose_start_failed_after_the_swap_is_inert
     assert world.ledger.gate.__self__ is new and len(world.ledger.entries) == entries + 1
 
 
-def test_fix18d_opus_l3_no_desk_write_is_made_before_the_ledger_binding_is_taken(tmp_path, monkeypatch):
-    """MUST-FAIL (review V18C L3: "no ledger entry or Desk write may precede the binding"). The constructor of r18c made none,
+def test_no_desk_write_is_made_before_the_ledger_binding_is_taken(tmp_path, monkeypatch):
+    """MUST-FAIL ("no ledger entry or Desk write may precede the binding"). The constructor of made none,
     but nothing refused one: a write placed in a start-up step went out while the OLD marketplace was still the
-    writer, and the start then succeeded. r18d refuses a Desk write of a marketplace that is still starting (and a
+    writer, and the start then succeeded. refuses a Desk write of a marketplace that is still starting (and a
     ledger entry made meanwhile is found by the head check: the test above). Nothing is written; the old one stays."""
     world, desk, ledger = _disk_world(tmp_path)
     world.market._save_desk_counts()
@@ -7970,13 +7970,13 @@ def test_fix18d_opus_l3_no_desk_write_is_made_before_the_ledger_binding_is_taken
     assert isinstance(world.market.tick(), dict)
 
 
-# ------------------------------------------------------------------ review M1: the Desk-less handover guard fails closed
+# ------------------------------------------------------------------: the Desk-less handover guard fails closed
 
-def test_fix18d_opus_m1_the_deskless_handover_guard_sees_a_ledger_only_lock_and_fails_closed(tmp_path, monkeypatch):
-    """GUARD for the first refusal (the ledger-lock branch of the r18b guard had no test: its only test held the job in
-    memory); MUST-FAIL for the second (review V18C M1). A Desk-less marketplace whose only open state is a lock in the
-    LEDGER (no job in its memory) is not replaced. And when the ledger cannot list its open locks at all, r18c read
-    that as "no open lock" and handed the ledger over; r18d refuses (fail closed). Nothing is changed either time."""
+def test_the_deskless_handover_guard_sees_a_ledger_only_lock_and_fails_closed(tmp_path, monkeypatch):
+    """GUARD for the first refusal (the ledger-lock branch of the guard had no test: its only test held the job in
+    memory); MUST-FAIL for the second. A Desk-less marketplace whose only open state is a lock in the
+    LEDGER (no job in its memory) is not replaced. And when the ledger cannot list its open locks at all, read
+    that as "no open lock" and handed the ledger over; refuses (fail closed). Nothing is changed either time."""
     world = make_world()
     world.fund("ann", 10)
     old = world.market
@@ -7993,14 +7993,14 @@ def test_fix18d_opus_m1_the_deskless_handover_guard_sees_a_ledger_only_lock_and_
     assert world.ledger.job_locked("job-x") is not None and isinstance(old.tick(), dict)
 
 
-# ------------------------------------------------------------------ review L2: the fence covers public properties; review L4: the write path
+# ------------------------------------------------------------------: the fence covers public properties;: the write path
 
-def test_fix18d_opus_l2_public_properties_are_fenced_and_no_public_member_escapes_the_fence():
-    """MUST-FAIL for the property (review V18C L2: the fence wrapped plain functions only; a public property answered from a
+def test_public_properties_are_fenced_and_no_public_member_escapes_the_fence():
+    """MUST-FAIL for the property (the fence wrapped plain functions only; a public property answered from a
     stale snapshot); GUARD for the class as it is (no public classmethod; no public staticmethod but the ones listed by
     name in _UNFENCED_STATICS, which cannot be fenced and read no marketplace; every public property but the named
     constant is fenced).
-    defs r18e: r18d asserted "no public staticmethod at all" and failed on rail_problems, which is older than the fence.
+    asserted "no public staticmethod at all" and failed on rail_problems, which is older than the fence.
     It is a static method: it is handed no marketplace (its parameters are pinned below), so it cannot answer from a
     stale snapshot; the call that reads a market's own settings is rail_open, a plain method, fenced like the rest."""
     import inspect
@@ -8024,7 +8024,7 @@ def test_fix18d_opus_l2_public_properties_are_fenced_and_no_public_member_escape
     with pytest.raises(M.MarketError, match="stale"):
         replaced.act()
     with pytest.raises(M.MarketError, match="stale"):
-        replaced.peek  # r18c: answered 2
+        replaced.peek  # answered 2
     assert replaced.desk_address == "the-desk"  # the documented constant
     for name, member in vars(M.Marketplace).items():
         if name.startswith("_"):
@@ -8037,10 +8037,10 @@ def test_fix18d_opus_l2_public_properties_are_fenced_and_no_public_member_escape
             assert name == "desk_address" or hasattr(member.fget, "__wrapped__"), name
         elif inspect.isfunction(member):
             assert hasattr(member, "__wrapped__"), name
-    # defs r18e: the one exempt static method, pinned: its name, that it takes no marketplace (no self, nothing but
+    # the one exempt static method, pinned: its name, that it takes no marketplace (no self, nothing but
     # the rail and the settings handed in), that it answers on the class alone, and that the instance call beside it
     # (rail_open, which reads this market's settings) IS fenced
-    # FIX-L: FIX-G added part_hold_id_of (an owner ruling), a pure hash of the job's held-dispute fields, listed with its reason
+    # added part_hold_id_of, a pure hash of the job's held-dispute fields, listed with its reason
     assert M._UNFENCED_STATICS == frozenset({"rail_problems", "hold_id_of", "judge_round_for", "part_hold_id_of"})  # RELEASE MERGE 27 Nov: the two judges statics were reviewed and listed with written reasons at _UNFENCED_STATICS
     assert isinstance(vars(M.Marketplace)["rail_problems"], staticmethod)
     assert list(inspect.signature(M.Marketplace.rail_problems).parameters) == [
@@ -8049,10 +8049,10 @@ def test_fix18d_opus_l2_public_properties_are_fenced_and_no_public_member_escape
     assert hasattr(vars(M.Marketplace)["rail_open"], "__wrapped__")
 
 
-def test_fix18d_opus_l4_a_write_path_that_cannot_be_examined_refuses_the_book(tmp_path, monkeypatch):
-    """MUST-FAIL (review V18C L4; review V18 M2 asked that an unexpected lookup failure refuse before a write). r18c asked
+def test_a_write_path_that_cannot_be_examined_refuses_the_book(tmp_path, monkeypatch):
+    """MUST-FAIL (asked that an unexpected lookup failure refuse before a write). asked
     os.path.islink, which says "not a link" for every failed lookup: a write path that could not be examined passed.
-    r18d refuses the book there (nothing is written); once the path can be examined the bind works."""
+    refuses the book there (nothing is written); once the path can be examined the bind works."""
     world = make_world()
     path = str(tmp_path / "ledger.json")
     assert E.path_alias_problem(path) is None
@@ -8072,26 +8072,26 @@ def test_fix18d_opus_l4_a_write_path_that_cannot_be_examined_refuses_the_book(tm
     assert world.ledger.durable is True
 
 
-# ------------------------------------------------------------------ r18d follow-up, an owner ruling: linked after the fact = cleared AND listed
+# ------------------------------------------------------------------ follow-up,: linked after the fact = cleared AND listed
 
-def test_fix18d_10939_a_an_r17_refund_linked_after_the_fact_clears_activation_and_is_listed_every_day(tmp_path):
-    """MUST-FAIL (an owner ruling: an r17-era refund linked to a signed record AFTER the fact may clear the
-    activation block, "but each is listed in the daily report"). An r17 refund (its note names no signed record)
-    blocks the activation. r18c: once reconcile_held_proof had brought the record back the problem was gone and the
+def test_a_legacy_refund_linked_after_the_fact_clears_activation_and_is_listed_every_day(tmp_path):
+    """MUST-FAIL (an -era refund linked to a signed record AFTER the fact may clear the
+    activation block, "but each is listed in the daily report"). An refund (its note names no signed record)
+    blocks the activation.: once reconcile_held_proof had brought the record back the problem was gone and the
     daily report said nothing about it (only the count of kept proofs): the row was hidden. Now the problem is
     cleared AND the row is listed under held_proof_reconciled_after_the_fact with the ledger entry it stands behind:
     on that day, after a restart, when its signer is no longer this marketplace's ("not cleared"), and also when
-    the row has lost its mark (a row of the r18c form: r17 kept no record, so it is listed all the same)."""
+    the row has lost its mark (a row of the form: kept no record, so it is listed all the same)."""
     world, desk, ledger, council, deadline = _migrated_held_lock(tmp_path)
     held = _lock_record(desk, "job-o")
     world.clock.now = M.add_hours(deadline, 25)
-    world.ledger.refund("job-o", note=R17_HELD_REFUND_NOTE)  # what the r17 sweep entered
+    world.ledger.refund("job-o", note=R17_HELD_REFUND_NOTE)  # what the sweep entered
     world.market._save_desk_counts()
     world = _cold_restart_council(world, desk, ledger, council)
     close = [entry for entry in world.ledger.entries if entry.kind == E.KIND_REFUND][0]
     blocked = world.market.held_refund_problems()
     assert len(blocked) == 1 and blocked[0] in world.market.activation_problems()
-    assert world.market.daily_report()["held_proof_reconciled_after_the_fact"] == []  # nothing linked yet (r18c: no such list)
+    assert world.market.daily_report()["held_proof_reconciled_after_the_fact"] == []  # nothing linked yet (no such list)
     world.clock.now = M.add_hours(deadline, 30)
     signed = _held_decision(world, council, M.HELD_NEVER_DELIVERED, held["sha256"], job_id="job-o",
                             decided_utc=M.add_hours(deadline, 24))
@@ -8119,7 +8119,7 @@ def test_fix18d_10939_a_an_r17_refund_linked_after_the_fact_clears_activation_an
     world = _cold_restart_council(world, desk, ledger, council)
     world.clock.now = M.add_hours(linked_at, 24 * 40)
     assert listed(world.market)["activation"] == "cleared" and world.market.held_refund_problems() == []
-    # a row that lost its mark (the r18c form of the row) is listed all the same: it stands behind an r17 note
+    # a row that lost its mark (the form of the row) is listed all the same: it stands behind an note
     data = _desk(desk)
     del data[M.HELD_PROOFS_KEY]["job-o"]["reconciled"]
     _write_desk(desk, data)
@@ -8133,12 +8133,12 @@ def test_fix18d_10939_a_an_r17_refund_linked_after_the_fact_clears_activation_an
     assert listed(world.market)["activation"] == "not cleared: " + problems[0]
 
 
-# ------------------------------------------------------------------ r18d follow-up, an owner ruling: an expired unused decision is replaced ONCE
+# ------------------------------------------------------------------ follow-up,: an expired unused decision is replaced ONCE
 
 def _expired_then_replaced(tmp_path):
     """A payer's migrated held lock, decided never-delivered in time; the decision turns exactly 72 hours old before
-    any sweep used it (its refund was due: deadline + 24 h has passed); the sweep moves nothing (an owner ruling); then ONE
-    fresh signed decision on the same hold replaces it (an owner ruling). Returns the world after the replacement."""
+    any sweep used it (its refund was due: deadline + 24 h has passed); the sweep moves nothing; then ONE
+    fresh signed decision on the same hold replaces it. Returns the world after the replacement."""
     world, desk, ledger, council, deadline = _migrated_held_lock(tmp_path)
     held = _lock_record(desk, "job-o")
     first = world.market.resolve_held_lock(
@@ -8147,24 +8147,24 @@ def _expired_then_replaced(tmp_path):
     world = _cold_restart_council(world, desk, ledger, council)
     world.clock.now = _plus_seconds(decided, 72 * 3600)
     assert world.clock.now > M.add_hours(deadline, 24)  # the refund is due: only the age of the decision stops it
-    assert world.market.tick()["recovered"] == [] and _refunds(world) == 0  # expired, unused (r18c: refunds here)
+    assert world.market.tick()["recovered"] == [] and _refunds(world) == 0  # expired, unused (refunds here)
     lapsed = world.market.held_decisions_lapsed()
     assert lapsed == {"job-o": {"decision": M.HELD_NEVER_DELIVERED, "decision_sha256": first["decision_sha256"],
                                 "decided_utc": decided, "lock_sha256": held["sha256"], "replaceable": True}}
     assert world.market.daily_report()["held_decisions_lapsed"] == lapsed
-    assert "#10939" in world.market.held_reasons()["job-o"] and "may replace it" in world.market.held_reasons()["job-o"]
+    assert "lapsed decision replaced once" in world.market.held_reasons()["job-o"] and "may replace it" in world.market.held_reasons()["job-o"]
     # the fresh decision signs the hash of the hold AS IT WAS HELD (not of the decided record of now)
     assert _lock_record(desk, "job-o")["sha256"] != held["sha256"]
     fresh = _held_decision(world, council, M.HELD_NEVER_DELIVERED, held["sha256"], job_id="job-o")
-    second = world.market.resolve_held_lock("job-o", fresh)  # r18c: "is not a lock held for a person's decision"
+    second = world.market.resolve_held_lock("job-o", fresh)  # "is not a lock held for a person's decision"
     return world, desk, ledger, council, held, first, second
 
 
-def test_fix18d_10939_b_an_expired_unused_decision_is_replaced_once_and_both_records_are_kept_and_listed(tmp_path):
-    """MUST-FAIL (an owner ruling: an EXPIRED unused signed held-lock decision may be replaced ONCE by one fresh
+def test_an_expired_unused_decision_is_replaced_once_and_both_records_are_kept_and_listed(tmp_path):
+    """MUST-FAIL (an EXPIRED unused signed held-lock decision may be replaced ONCE by one fresh
     signed decision under the same signer rules, recorded as replacing the old one and shown in the daily report).
-    r18c had no 72 h check at the use (it refunds on the expired decision: the first assertion of the helper), and
-    r18d before this follow-up had no way out: the lock was held for ever. Now: the fresh decision is recorded as
+    had no 72 h check at the use (it refunds on the expired decision: the first assertion of the helper), and
+    before this follow-up had no way out: the lock was held for ever. Now: the fresh decision is recorded as
     replacing the expired one (linked by hash), BOTH signed records are kept in the Desk file, the replacement is
     listed in the daily report for ever, the money moves on the FRESH decision only (the ledger refund names its
     hash), and all of it is read back and replayed at the next starts."""
@@ -8198,10 +8198,10 @@ def test_fix18d_10939_b_an_expired_unused_decision_is_replaced_once_and_both_rec
     shown(world.market)  # for ever, also after the lock is closed
 
 
-def test_fix18d_10939_b_a_second_replacement_is_refused(tmp_path):
-    """MUST-FAIL (an owner ruling: replaced ONCE; "a second replacement refused"). The fresh decision expires
+def test_a_second_replacement_is_refused(tmp_path):
+    """MUST-FAIL (replaced ONCE; "a second replacement refused"). The fresh decision expires
     unused too. A third signed decision is refused with nothing changed, no money moves, the lock stays held and is
-    listed with the reason; the daily report says that no replacement is open to it. (r18c fails in the helper: it
+    listed with the reason; the daily report says that no replacement is open to it. (fails in the helper: it
     refunds on the expired first decision, and it takes no second decision at all.)"""
     world, desk, ledger, council, held, first, second = _expired_then_replaced(tmp_path)
     world.clock.now = _plus_seconds(world.clock.now, 72 * 3600)  # the replacement is now 72 hours old, unused
@@ -8226,10 +8226,10 @@ def test_fix18d_10939_b_a_second_replacement_is_refused(tmp_path):
 
 
 @pytest.mark.parametrize("seconds", [1, 72 * 3600 - 1], ids=["one-second-old", "71h59m59s-old"])
-def test_fix18d_10939_b_a_decision_that_is_still_valid_is_never_replaced(tmp_path, seconds):
-    """GUARD by behaviour, MUST-FAIL on the text only (an owner ruling: "never while the old one is still
+def test_a_decision_that_is_still_valid_is_never_replaced(tmp_path, seconds):
+    """GUARD by behaviour, MUST-FAIL on the text only ("never while the old one is still
     valid"). A kept decision less than 72 hours old takes no second signed decision: refused, nothing changed, the
-    first one stays the kept one and nothing is recorded as replaced. (r18c refuses a second decision as well, with
+    first one stays the kept one and nothing is recorded as replaced. (refuses a second decision as well, with
     its own words "is not a lock held"; it has no "still valid" and no HELD_REPLACED_KEY, so this test fails there.)"""
     world, desk, ledger, council, deadline = _migrated_held_lock(tmp_path)
     held = _lock_record(desk, "job-o")
@@ -8246,8 +8246,8 @@ def test_fix18d_10939_b_a_decision_that_is_still_valid_is_never_replaced(tmp_pat
     assert world.market.held_decisions_lapsed() == {} and world.market.daily_report()["held_decisions_replaced"] == []
 
 
-def test_fix18d_10939_b_a_replacement_whose_expired_record_is_not_kept_does_not_start(tmp_path):
-    """MUST-FAIL (an owner ruling: "keep both, link by hash"). A Desk file in which the fresh row says it
+def test_a_replacement_whose_expired_record_is_not_kept_does_not_start(tmp_path):
+    """MUST-FAIL ("keep both, link by hash"). A Desk file in which the fresh row says it
     replaces a decision, but the expired signed record is gone, is refused at the start; so is one in which the
     expired record is there and the fresh row no longer names it. Neither record can be dropped quietly."""
     world, desk, ledger, council, held, first, second = _expired_then_replaced(tmp_path)

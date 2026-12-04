@@ -1,6 +1,6 @@
-"""FIX-V (release merge 27 Nov; an owner ruling).
+"""(release merge 27 Nov).
 
-RF-1  a Rail F payer refusal ends the job WITH a Desk refund record (rail fee, no escrow entry) and a finished-job
+a Rail F payer refusal ends the job WITH a Desk refund record (rail fee, no escrow entry) and a finished-job
       marker in the Desk file; a restart accepts it (from the journal, or from the marker's copy when the journal
       lost the refund's unit) and never takes a second refund of the job."""
 from __future__ import annotations
@@ -14,7 +14,7 @@ from roa.economy import market as M
 from roa.economy import signed as S
 
 CLOSE = s1c.CLOSE
-ROA_JUDGES_OPEN_CATEGORIES = True  # FIX-W: this module drives the judges' Host (s1c); conftest opens the six categories only when it is set (as in FIX-M)
+ROA_JUDGES_OPEN_CATEGORIES = True  # this module drives the judges' Host (s1c); conftest opens the six categories only when it is set (as in)
 end_every_process = s1c.end_every_process  # no lock is left held after a test of this file
 
 
@@ -29,7 +29,7 @@ def _fee_refused(tmp_path):
     return host, w
 
 
-def test_fixV_rf1_a_rail_f_refusal_ends_the_job_with_a_refund_record_and_a_marker(tmp_path):
+def test_a_rail_f_refusal_ends_the_job_with_a_refund_record_and_a_marker(tmp_path):
     host, w = _fee_refused(tmp_path)
     m = w.market
     assert m.status("f") == M.STATUS_REFUNDED and m.settled_jobs() == []
@@ -48,7 +48,7 @@ def test_fixV_rf1_a_rail_f_refusal_ends_the_job_with_a_refund_record_and_a_marke
         new.market.settle("f")
 
 
-def test_fixV_rf1_a_refund_unit_lost_from_the_journal_is_taken_from_the_marker_once(tmp_path):
+def test_a_refund_unit_lost_from_the_journal_is_taken_from_the_marker_once(tmp_path):
     host, w = _fee_refused(tmp_path)
     m = w.market
     ledger, desk, journal = host.files()

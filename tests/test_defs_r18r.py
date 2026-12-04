@@ -1,5 +1,5 @@
-"""DEFS r18r tests (r18q audits review M + review M; review L coverage). On r18q test A FAILS; B-D are regression coverage
-of the r18o/r18q fixes asked for by the auditors (they may pass on r18q)."""
+"""Network-folder identity and load-time checks. A verifies refusal; B-D are regression coverage
+of the / fixes asked for by the auditors (they may pass on)."""
 import importlib.util
 import os
 import shutil
@@ -14,7 +14,7 @@ L = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(L)
 
 
-def test_r18r_a_missing_load_time_identity_refuses_and_the_loader_is_not_called(tmp_path, monkeypatch):
+def test_a_missing_load_time_identity_refuses_and_the_loader_is_not_called(tmp_path, monkeypatch):
     called = []
     orig = N.read_network_file
     monkeypatch.setattr(N, "read_network_file", lambda *a, **k: called.append(1) or orig(*a, **k))
@@ -25,7 +25,7 @@ def test_r18r_a_missing_load_time_identity_refuses_and_the_loader_is_not_called(
     assert called == [] and str(tmp_path) not in str(e.value)
 
 
-def test_r18r_b_a_real_directory_swapped_in_at_the_walk_is_refused(tmp_path, monkeypatch):
+def test_a_real_directory_swapped_in_at_the_walk_is_refused(tmp_path, monkeypatch):
     nets = tmp_path / "repo" / "config" / "networks"; nets.mkdir(parents=True)
     target = nets / "test-615.json"
     shutil.copyfile(L.SHIPPED_615, target)
@@ -53,7 +53,7 @@ class _OsErrPath(os.PathLike):
         raise OSError(self.secret)
 
 
-def test_r18r_c_a_failing_pathlike_gives_a_pathfree_refusal(tmp_path):
+def test_a_failing_pathlike_gives_a_pathfree_refusal(tmp_path):
     secret = str(tmp_path / "secret" / "host" / "path")
     _world, kw = L._live615(tmp_path / "c")
     with pytest.raises(M.MarketError) as e:
@@ -66,7 +66,7 @@ def _fds():
     return len(os.listdir("/proc/self/fd")) if os.path.isdir("/proc/self/fd") else None
 
 
-def test_r18r_d_no_descriptor_leak_on_refusal_or_success(tmp_path):
+def test_no_descriptor_leak_on_refusal_or_success(tmp_path):
     if _fds() is None:
         pytest.skip("no /proc/self/fd")
     real = tmp_path / "nets"; real.mkdir()

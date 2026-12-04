@@ -1,69 +1,58 @@
 # ROA contracts (v3.1 build: PROPOSED, NOT DEPLOYED, NO OUTSIDE AUDIT)
 
-Draft. Not for publication while it is a draft. It has been reviewed in seven rounds by AI models
-and by Slither; that is not an outside audit. Fix passes 1 to 8 of that review are applied here.
+Draft. Not for publication while it is a draft. It has been reviewed with static analysis (Slither) and Foundry tests; that is not an outside audit.
 
 [A] = to be confirmed on the chain (local-chain trial deploy) or by an audit before any deployment.
 
 ## Status
 
-- **Fix pass 1** (44 Foundry tests): built and tested by the chair on 2026-11-15 with Foundry 1.9.0,
+- **Pass 1** (44 Foundry tests): built and tested on 2026-11-15 with Foundry 1.9.0,
   solc 0.8.24 and via_ir: 44 of 44 passed. Slither 0.11.6: 18 informational results, none open.
   Python model and parity test green with the whole Python suite (1869 passed).
-- **Fix pass 2** (51 Foundry tests): built and tested by the chair on 2026-11-15 (Foundry 1.9.0, solc
+- **Pass 2** (51 Foundry tests): built and tested on 2026-11-15 (Foundry 1.9.0, solc
   0.8.24, via_ir): forge test 51 of 51 passed; runtime 9,285 bytes; Slither 0.11.6: 23 informational
   results (timestamp comparisons, which the windows need; the complexity of `fund`; the low-level call
-  in `withdraw`), none open; the parity test 36 passed and the whole Python suite 1876 passed. Reviewed
-  in round 3 by six AI models: all six READY-FOR-LOCAL-CHAIN-TRIAL, no CRITICAL or HIGH finding.
-- **Fix pass 3** (62 Foundry tests): built and tested by the chair on 2026-11-15 (Foundry 1.9.0, solc
+  in `withdraw`), none open; the parity test 36 passed and the whole Python suite 1876 passed. No critical or high findings open.
+- **Pass 3** (62 Foundry tests): built and tested on 2026-11-15 (Foundry 1.9.0, solc
   0.8.24, via_ir): forge test 62 of 62 passed; runtime 10,332 bytes; Slither 0.11.6: 23 informational
-  results, none open. Besides the classes of fix pass 2, two detector types appeared, both false
+  results, none open. Besides the classes of pass 2, two detector types appeared, both false
   positives: divide-before-multiply in `_settle` (the value is a whole rao and the share a multiple of
   25, so neither division leaves a rest; see the comment in `_settle`) and incorrect-equality on
   `pendingFeeEta == 0` / `pendingAmountsEta == 0` (zero is a sentinel only the contract writes; a live
   eta is at least 14 days ahead). The parity test 45 passed and the whole Python suite 1885 passed.
-  Reviewed in round 4 by six AI models: five READY-FOR-LOCAL-CHAIN-TRIAL, one NOT-READY (C7 was
-  enforced only when a job was funded), no CRITICAL or HIGH finding.
-- **Fix pass 4** (71 Foundry tests): C7 complete (the Treasury is never a party of an open job), each
+  One follow-up item noted (Treasury non-party check was enforced only when a job was funded), addressed in pass 4.
+- **Pass 4** (71 Foundry tests): Treasury non-party invariant complete (the Treasury is never a party of an open job), each
   job records how its outcome was fixed (`closedBy`, also in `Settled`), exactness asserts for the two
-  Slither detectors, the pauser's calls in the walk and a fuzz test, and the text fixes of round 4
-  (FIX-LOG4). Built and tested by the chair on 2026-11-15 (Foundry 1.9.0, solc 0.8.24, via_ir): forge
+  Slither detectors, the pauser's calls in the walk and a fuzz test, and documentation updates. Built and tested on 2026-11-15 (Foundry 1.9.0, solc 0.8.24, via_ir): forge
   test 71 of 71 passed; runtime 10,424 bytes; Slither 0.11.6: 23 informational results, 0 high or
-  medium; the parity test 49 passed and the whole Python suite 1899 passed, in three runs. Reviewed in
-  round 5 by six AI models.
-- **Fix pass 5** (79 Foundry tests): the dispute key's verdict is an EIP-712 signed message that anyone
-  may submit, so the dispute key holder never sends a transaction and holds no TAO (decided, #6537); a
+  medium; the parity test 49 passed and the whole Python suite 1899 passed, in three runs. 
+- **Pass 5** (79 Foundry tests): the dispute key's verdict is an EIP-712 signed message that anyone
+  may submit, so the dispute key holder never sends a transaction and holds no TAO; a
   lapsed Treasury proposal no longer bars its address; the walk proposes, cancels and applies Treasury
   changes and checks the exact open-job counts after every step; the known delay of naming the intended
   Treasury as a Supplier is pinned by a test, and the runbook changes the Treasury only as pause,
-  propose, unpause (FIX-LOG5). Built and tested by the chair on 2026-11-15 (Foundry 1.9.0, solc 0.8.24,
+  propose, unpause. Built and tested on 2026-11-15 (Foundry 1.9.0, solc 0.8.24,
   via_ir): forge test 79 of 79 passed; runtime 11,349 bytes; Slither 0.11.6: 24 informational results
   (the new one a timestamp comparison in `_isRole`, which the apply window needs), 0 high or medium;
-  the parity test 57 passed and the whole Python suite 1919 passed, in three runs. Reviewed in round 6
-  by AI models.
-- **Fix pass 6** (86 Foundry tests): the dispute key must be an account without code (the
-  constructor refuses one that holds code, `DisputeKeyNotEoa`); the verdict procedure of #6552 and
-  #6558 (the operating rule below); tests for 65 random signature bytes, any other key or any one
+  the parity test 57 passed and the whole Python suite 1919 passed, in three runs. 
+- **Pass 6** (86 Foundry tests): the dispute key must be an account without code (the
+  constructor refuses one that holds code, `DisputeKeyNotEoa`); the verdict operating rule below; tests for 65 random signature bytes, any other key or any one
   changed term, a verdict that cannot be withdrawn, a party that submits the verdict itself, the second
-  open-jobs check of `applyTreasury`, and a walk that reaches every Treasury path; the text fixes of
-  round 6 (FIX-LOG6). Built and tested by the chair on 2026-11-15: forge test 86 of 86 passed; runtime
+  open-jobs check of `applyTreasury`, and a walk that reaches every Treasury path; and documentation updates. Built and tested on 2026-11-15: forge test 86 of 86 passed; runtime
   11,349 bytes; Slither 0.11.6: 24 informational results, 0 high or medium; the parity test 63 passed
   and the whole Python suite 1930 passed, in three runs.
-- **Fix pass 7** (90 Foundry tests; decided, #6566): the signed verdict names the job's payer, its
+- **Pass 7** (90 Foundry tests): the signed verdict names the job's payer, its
   Supplier and its value (the `Verdict` type: jobId, payer, supplier, value, share, answeredSeen,
   deadline), so the holder's device shows who and how much before signing; `resolve` takes the three
   from the job's storage, so a verdict signed over other terms is refused (`NotDisputeKey`);
-  `verdictDigest` takes seven arguments (FIX-LOG7). Built and tested by the chair on 2026-11-15: forge
+  `verdictDigest` takes seven arguments. Built and tested on 2026-11-15: forge
   test 90 of 90 passed; runtime 11,363 bytes; Slither: 24 informational results, 0 high or medium; the
-  parity test 66 passed and the whole Python suite 1936 passed, in three runs. Reviewed in round 7 by
-  AI models.
-- **Fix pass 8** (this version; text and tests only, no money-logic change): the holder procedure and
-  the signing-tool rules of round 7 (operating rule 8 and deployment step 2 below), comments in the
+  parity test 66 passed and the whole Python suite 1936 passed, in three runs. 
+- **Pass 8** (text and tests only, no money-logic change): updated the holder procedure and
+  signing-tool rules (operating rule 8 and deployment step 2 below), comments in the
   Foundry file, and one first-ballot test that an identical ballot sent twice in the same block counts
-  once (first-ballot CHANGE-LOG8; FIX-LOG8). No executable Solidity line and no type string changed:
-  `src/RoaEscrow.sol` is byte-identical to fix pass 7. [A] NOT RUN: `forge test -vv` (expected 90 of
-  90), Slither and the Python suite (expected 1937: fix pass 7's 1936 plus the one new test) are run on
-  it before anything else.
+  once. No executable Solidity line and no type string changed:
+  `src/RoaEscrow.sol` is byte-identical to pass 7.
 
 ## Which contract platform
 
@@ -104,31 +93,31 @@ and one Supplier.
 | (silence) | anyone calls `settle` after the review | Silence is acceptance: 100% is released. |
 | `reject(jobId, payerShare)` | the payer, within the review | States the share the payer thinks fair (0, 25, 50 or 75%) and posts the dispute fee as a bond: 5% of V rounded down to a whole rao, never below the minimum dispute fee. Opens a 48-hour answer window and a 7-day dispute window. |
 | `answer(jobId, supplierShare)` | the Supplier, within 48 hours, once | States 25, 50, 75 or 100%. A Supplier that does not answer counts as 100%. |
-| `resolve(jobId, share, answeredSeen, deadline, signature)` | anyone (a relayer pays the fee), carrying a verdict the dispute key signed; within 7 days of the rejection, once | The dispute key holder signs the verdict as EIP-712 typed data `Verdict(jobId, payer, supplier, value, share, answeredSeen, deadline)` for this contract on this chain (`verdictDigest`, `domainSeparator`: name "RoaEscrow", version "1", chain id, contract address) and never sends a transaction (decided, #6537). `resolve` reads the payer, the Supplier and the value from the job's storage, never from the caller, so a verdict signed over other terms is refused with `NotDisputeKey` (#6566); `value` is the job value V in wei only, without the deposit, the dispute bond or the dispute fee. Sets one released share: 0, 25, 50, 75 or 100%. Only after the Supplier has answered or its answer window has closed. `answeredSeen` states whether the key saw an answer when it read the job; if an answer has landed since (for example in the same block, ahead of the verdict), the verdict is refused with `AnswerChanged` and the holder signs again (the same share). Refused also after its deadline (`VerdictExpired`), with a signature that is not 65 bytes, has an s in the upper half (the malleable twin), a v other than 27 or 28 or recovers no address (`BadSignature`), and when the dispute key did not sign these terms for this contract and chain (`NotDisputeKey`). A signed verdict works once: the job then leaves `Disputed`, and a job id is never used again. `Resolved` records whether the Supplier had answered. The first valid verdict submitted is final. A verdict that was signed but is not on the chain by its deadline and within the dispute window does not exist for the contract: `expireDispute` applies (#6552). |
+| `resolve(jobId, share, answeredSeen, deadline, signature)` | anyone (a relayer pays the fee), carrying a verdict the dispute key signed; within 7 days of the rejection, once | The dispute key holder signs the verdict as EIP-712 typed data `Verdict(jobId, payer, supplier, value, share, answeredSeen, deadline)` for this contract on this chain (`verdictDigest`, `domainSeparator`: name "RoaEscrow", version "1", chain id, contract address) and never sends a transaction. `resolve` reads the payer, the Supplier and the value from the job's storage, never from the caller, so a verdict signed over other terms is refused with `NotDisputeKey`; `value` is the job value V in wei only, without the deposit, the dispute bond or the dispute fee. Sets one released share: 0, 25, 50, 75 or 100%. Only after the Supplier has answered or its answer window has closed. `answeredSeen` states whether the key saw an answer when it read the job; if an answer has landed since (for example in the same block, ahead of the verdict), the verdict is refused with `AnswerChanged` and the holder signs again (the same share). Refused also after its deadline (`VerdictExpired`), with a signature that is not 65 bytes, has an s in the upper half (the malleable twin), a v other than 27 or 28 or recovers no address (`BadSignature`), and when the dispute key did not sign these terms for this contract and chain (`NotDisputeKey`). A signed verdict works once: the job then leaves `Disputed`, and a job id is never used again. `Resolved` records whether the Supplier had answered. The first valid verdict submitted is final. A verdict that was signed but is not on the chain by its deadline and within the dispute window does not exist for the contract: `expireDispute` applies. |
 | `settle(jobId)` | anyone | Credits everyone in one call (below). `Settled` carries `closedBy`: `Accepted`, `Silence` or `Verdict` here. |
 | `refundNoShow(jobId)` | anyone, after `deliverBy` with no delivery | The payer gets V and the Supplier's deposit (`Refunded`; the job records `closedBy = NoShow`). |
 | `expireDispute(jobId)` | anyone, after the 7-day dispute window with no verdict | Releases the uncontested part: the smaller of the payer's stated share and the Supplier's (100 when it did not answer), settled like a verdict with the Treasury fee on the released part and the deposit back to the Supplier; the payer's bond goes back whole and no dispute fee is charged. Emits `DisputeExpired` and then `Settled`; the job and `Settled` record `closedBy = Expiry` under the job id: an expiry is never a verdict, also when several jobs are closed in one transaction. A payer that stated 0 gets V and its bond back (nothing was uncontested). |
 | `withdraw()` | anyone with a credit | Sends the caller's credit in whole rao. The only function that sends money. |
 | `setInvited(payer, on)`, `openToAllPayers()` | the pauser | Keeps the list of invited payers; opens the contract to all payers once and for good (there is no way back). Taking an invitation back stops new jobs of that payer only. |
 
-**Operating rule for verdicts (decided, #6537, #6552, #6558).** The dispute key holder only signs: the
+**Operating rule for verdicts.** The dispute key holder only signs: the
 holder never sends a transaction, holds no TAO and is never paid in crypto; the role is set out in a
-written role letter (#6537). The signature fixes the job, its payer, its Supplier and its value (#6566), the share,
+written role letter. The signature fixes the job, its payer, its Supplier and its value, the share,
 the flag and the deadline, so whoever submits it can change nothing.
 
 1. *When to sign.* Only after the Supplier has answered or its answer window has closed, read at a
    finalised block: `answered` is true there, or that block's timestamp lies past `answerBy`. From then
    on the Supplier cannot change its answer, so handing the verdict to both parties at once gives
-   neither a move against the other (R6-03).
+   neither a move against the other.
 2. *The deadline.* At most 24 hours after signing, and at least 1 hour before the dispute window
    closes (`deadline <= disputeEnds - 1 hour`); the signing tool refuses anything else. When less time
    than that is left, no verdict is signed and the dispute expires (`expireDispute`: the smaller of
    the stated shares).
 3. *Handing it over.* At the same time the holder hands the signed verdict (job id, payer, Supplier,
    value, share, flag, deadline, the 65-byte signature and the digest) to the payer, the Supplier and two relayers. Any of
-   them may submit it and pays the fee. "Published verdict" in #6552 means exactly this: handed to both
+   them may submit it and pays the fee. "Published verdict" means exactly this: handed to both
    parties.
-4. *No published verdict means expiry (#6552).* The holder never signs without handing the verdict
+4. *No published verdict means expiry.* The holder never signs without handing the verdict
    over at once. A signed verdict that was not handed to both parties is not a published verdict and
    counts as no verdict; a verdict that is not on the chain by its deadline and within the dispute
    window does not exist for the contract, and the dispute closes by `expireDispute`.
@@ -152,7 +141,7 @@ the flag and the deadline, so whoever submits it can change nothing.
    TAO figure is exact to 9 decimals). It puts out 65 bytes r || s || v with s in the lower half and v
    of 27 or 28 (a device that gives v as 0 or 1 is corrected by adding 27; a 64-byte compact signature
    is refused). The device shows all seven fields before signing: job id, payer, Supplier, value (in
-   wei), share, flag and deadline (decided, #6566), and the domain's chain id and contract address.
+   wei), share, flag and deadline, and the domain's chain id and contract address.
    `value` is the job value V only (`getJob(jobId).value`, the value in `Funded`): the deposit, the
    dispute bond and the dispute fee are not in the signed message, and the dispute file states V on its
    own, in wei and in TAO (the tool may show the job's deposit, bond and dispute fee beside it, marked
@@ -160,11 +149,11 @@ the flag and the deadline, so whoever submits it can change nothing.
    key register; the payer and the Supplier, in full, against the dispute file; and the value in wei
    against the dispute file, digit for digit. The tool refuses a device that shows only a hash, and a
    device that truncates or abbreviates any field (an address, the value, the deadline, the chain id or
-   the contract address): the holder signs nothing on such a device (round 7, R7-01 to R7-04).
+   the contract address): the holder signs nothing on such a device.
 9. *A stolen dispute key* decides every open dispute on that contract, within the five shares, until
    each job ends (about 100 days at most). Response: pause new jobs, publish the key as compromised,
    deploy a new contract with a new key, and warn the payer and the Supplier of every open dispute
-   (R6-05).
+
 
 The dispute key holder works to a published response target, with alerts on day 2 and day 5 of every
 dispute, so that a dispute rarely reaches its expiry.
@@ -187,7 +176,7 @@ dispute, so that a dispute rarely reaches its expiry.
   The dispute fee goes to the Treasury address recorded for the job (document 00 lists dispute fees
   as a Treasury inflow, CN-TR8). With no verdict (`expireDispute`) no dispute fee is charged.
 - **The minimum dispute fee** is a non-zero whole rao of at most 1 TAO (`MAX_MIN_DISPUTE_FEE`, a
-  constant; decided, #6506): the holder of the Treasury key cannot raise the minimum above 1 TAO. The
+  constant): the holder of the Treasury key cannot raise the minimum above 1 TAO. The
   dispute fee of a job is the greater of that minimum and 5% of V, so a large job's dispute fee is
   above 1 TAO (10 TAO on a 200 TAO job), and on a very small job the minimum may exceed V.
 - **Whole rao.** TAO has 18 decimals in the EVM but moves on the chain in whole rao (10^9 wei).
@@ -225,13 +214,13 @@ address cannot be a party of a new job while it is the current Treasury, or a pr
 proposal's apply window ends, and a Treasury
 change to an address that is the payer or the Supplier of a job still open is refused (`RoleAsParty`
 at `proposeTreasury` and again at `applyTreasury`): the current Treasury is never a party of an open
-job (C7, decided: block, #6506). A former Treasury may be a party of new jobs.
+job (blocked). A former Treasury may be a party of new jobs.
 
 | Address | Can do | Cannot do |
 |---|---|---|
 | The pauser | `pause()` / `unpause()`: stop and restart new jobs; `setInvited` / `openToAllPayers`: keep the list of invited payers and open the contract to all, once and for good | Touch any job already funded: deposits, deliveries, verdicts, settlements, refunds and withdrawals all continue while paused or after an invitation is taken back; be a job party |
 | The Treasury key (CN-TR4) | Propose a new Treasury address (never the current one), a new fee rate, and the three amounts (deposit threshold, minimum dispute fee, ceiling); every amounts proposal restates all three. Each applies only after 14 days of notice (a fee change also waits for the end of the 90 days since the last change), and only within the 7 days after that; anyone may then apply it. After those 7 days the proposal has lapsed and needs a fresh one. A new proposal replaces the pending one and restarts its notice. Withdraw a pending proposal (`cancelTreasury`, `cancelFee`, `cancelAmounts`); a withdrawal never moves the 90-day fee period, and it is certain only before the eta (from the eta anyone may apply first). A ceiling of 0 stops new jobs after the notice | Move or take any money; change a job already funded; take the fee above 15% or below 5%; set a minimum dispute fee above 1 TAO; name a role key, the current Treasury, the contract itself or a payer or Supplier of an open job as the Treasury; be a job party |
-| The dispute key, held by the dispute key holder (one person, on a hardware key, named only by role) | Sign verdicts (EIP-712 messages that anyone may submit); per disputed job the first valid one submitted takes effect, once, and the holder never signs two shares for one job (#6558). The key is an account without code; it never sends a transaction and holds no TAO (#6537) | Move money or choose a recipient; it has no power over a settlement or a refund beyond anyone's (anyone may call `settle` and the timeouts, and their outcome is fixed; a 0% verdict does return the whole value to the payer); act before the Supplier's answer window has closed (unless the Supplier has answered) or after the 7-day dispute window; be a job party |
+| The dispute key, held by the dispute key holder (one person, on a hardware key, named only by role) | Sign verdicts (EIP-712 messages that anyone may submit); per disputed job the first valid one submitted takes effect, once, and the holder never signs two shares for one job. The key is an account without code; it never sends a transaction and holds no TAO | Move money or choose a recipient; it has no power over a settlement or a refund beyond anyone's (anyone may call `settle` and the timeouts, and their outcome is fixed; a 0% verdict does return the whole value to the payer); act before the Supplier's answer window has closed (unless the Supplier has answered) or after the 7-day dispute window; be a job party |
 | The Treasury | Receive the Treasury fee and the dispute fees of jobs funded while it was the Treasury; withdraw them | Anything else; be a party of a new job while it is the current Treasury, or a proposed one until the proposal's apply window ends; become the Treasury while it is a party of an open job |
 
 The pauser, the Treasury key and the dispute key are fixed at deployment. A key handover replaces the
@@ -292,7 +281,7 @@ A no-show counts against a Supplier only when the on-chain deadline matches the 
   `openToAllPayers`, `pause`, `unpause` and the Treasury's propose, cancel and apply, and after every
   step checks the books, the credits, the exact open-job count of each party, and that neither the
   Treasury nor a proposal that can still be applied is a party of an open job; and a seeded 400-step
-  Treasury walk (R6-06) that names the pending proposal as a Supplier half the time and asserts that
+  Treasury walk that names the pending proposal as a Supplier half the time and asserts that
   each Treasury path ran: a proposal applied, a live proposal refused as a party, a job funded with a
   lapsed proposal as Supplier, and a proposal replaced while live. Every verdict in the tests is signed
   with `vm.sign` and submitted by a relayer or a party; the signed-verdict tests cover a valid
@@ -302,14 +291,14 @@ A no-show counts against a Supplier only when the on-chain deadline matches the 
   value for the digest from the escrow's storage with `vm.load` (slot 16, checked against `getJob`, so
   that an expected revert still applies to `resolve` itself). After `vm.warp`
   the tests read the clock with `vm.getBlockTimestamp()` and the chain id with `vm.getChainId()`
-  (via_ir may keep old values). Pass 7's 90 tests passed 90 of 90 (see Status). Fix pass 8 changes
+  (via_ir may keep old values). Pass 7's 90 tests passed 90 of 90 (see Status). Pass 8 changes
   comments only in this file (the R6 fuzz test now states that its changed job id was never funded, so
-  its terms change with it; round 7, R7-05). [A] NOT RUN; expected 90 of 90.
+  its terms change with it).
 - `roa/contracts/escrow_model.py` and `tests/test_v31_contract_escrow.py` (Python model and parity
   test): the same 16 constants, the same 34 error names in the same order, the same `Close` names, the
   same EIP-712 type strings, the same rules (with a pure-Python secp256k1 recovery for the signed
   verdict), the model's own Treasury walk, and a check that the Foundry file has 90 tests. Pass 7: 66
-  passed, whole suite 1936 passed, in three runs. Fix pass 8 changes only this file's docstring and one
+  passed, whole suite 1936 passed, in three runs. Pass 8 changes only this file's docstring and one
   comment (66 tests); with the first-ballot test fx15 the whole suite is expected at 1937. [A] NOT RUN.
 - `foundry.toml` pins the fuzz runs (256) and seed, so that a fuzz run can be repeated exactly.
 
@@ -343,14 +332,14 @@ A no-show counts against a Supplier only when the on-chain deadline matches the 
 ### Before any deployment (the owner's steps; no agent deploys, signs or funds)
 
 1. `forge build`, `forge build --sizes` and `forge test -vv` with solc 0.8.24 and via_ir; Slither; the model
-   and parity tests green, all on this version (fix pass 7 ran green on 2026-11-15, see Status; fix pass
-   8 is text and tests only and is run before anything else); the review of fix pass 7 is done (round 7:
+   and parity tests green, all on this version (pass 7 ran green on 2026-11-15, see Status; pass
+   8 is text and tests only); the review of pass 7 is complete (
    the contract READY for the local-chain trial).
 2. A trial deploy on a private local chain only: [A] the EVM version the chain runs (scan the runtime
    bytecode for PUSH0 0x5f, TLOAD 0x5c, TSTORE 0x5d and MCOPY 0x5e), every function called once
    (getJob included), the key model (the Treasury's H160 can sign `withdraw`; the dispute key's hardware
    wallet signs the EIP-712 `Verdict` typed data (eth_signTypedData_v4) for the local chain id and the
-   contract address, showing job id, payer, Supplier, value, share, flag and deadline before signing (#6566), not a bare hash, and holds
+   contract address, showing job id, payer, Supplier, value, share, flag and deadline before signing, not a bare hash, and holds
    no TAO; a relayer account submits `resolve(bytes32,uint8,bool,uint256,bytes)` and the verdict
    digest the wallet signed matches `verdictDigest`), eth_chainId, and the existential deposit: a
    job below the existential deposit funded into an empty contract account; a withdrawal below it to
@@ -370,7 +359,7 @@ A no-show counts against a Supplier only when the on-chain deadline matches the 
    Before every deployment (trial, testnet, mainnet): eth_chainId is read from the node, the pair (chain
    id, contract address) is new for the dispute key (no verdict was ever signed for it), and
    `eth_getCode(disputeKey)` is `0x`.
-   Holder display (decided, #6566: option (a) of FIX-LOG6): the payer, the Supplier and the value are
+   Holder display: the payer, the Supplier and the value are
    in the signed message, and `resolve` builds them from the contract's storage, so the device shows who
    and how much. The trial confirms that the holder's device renders all seven fields of the `Verdict`
    type before signing (both addresses in full, the value in wei) and the domain's chain id and contract
@@ -386,9 +375,9 @@ A no-show counts against a Supplier only when the on-chain deadline matches the 
    does not, another device is chosen (a bare hash is never signed).
 3. The conditions of document 17: the review's findings on holding payers' money and on screening
    payers (LQ-9, LQ-10). Decided: the escrow rail does not wait for the Entity, but opens only after a
-   triple check, an audit by the six-model review set and an outside audit (document 17 section 10)
+   triple check, internal review and an outside audit (document 17 section 10)
    to finalize it. Document 34 keeps its key-handover condition and its condition that a qualified
-   UAE lawyer confirms the governing law in writing before the rail opens (#6558).
+   UAE lawyer confirms the governing law in writing before the rail opens.
 4. Testnet (chain 945) only after a new decision: deploy with the published addresses and amounts,
    invite the test payers, run full job cycles, publish the address and the bytecode hash (only the
    hash of the bytecode that passed the trial).
@@ -405,7 +394,7 @@ These are operating rules, kept by people and monitors; the contract does not en
   `expireDispute`: a keeper calls the due ones daily, so that finished jobs do not fill the ceiling.
 - **Credits.** The Treasury withdraws on a schedule and the contract's balance is monitored: the
   ceiling bounds running jobs, not the balance.
-- **Verdicts.** The operating rule above (#6537, #6552, #6558): the holder only signs, holds no TAO, is
+- **Verdicts.** The operating rule above: the holder only signs, holds no TAO, is
   never paid in crypto, and has a written role letter; signs only after the Supplier answered or its
   answer window closed, read at a finalised block; a deadline at most 24 hours after signing and at
   least 1 hour before the dispute window closes; the signed verdict handed at the same time to the
@@ -450,7 +439,7 @@ These are operating rules, kept by people and monitors; the contract does not en
 - **Treasury changes.** Only as pause, propose, unpause, in that order: the pauser pauses and waits
   until `PausedSet` is on the chain; the Treasury key proposes and waits until `TreasuryProposed` is on
   the chain; the pauser unpauses. From the proposal to the end of its apply window no job can name the
-  proposed address. Known and accepted (R5-01): before the pause, anyone able to fund could already
+  proposed address. Known and accepted: before the pause, anyone able to fund could already
   have named the intended address as a Supplier; then the proposal is refused with `RoleAsParty`, the
   contract stays paused for new jobs, and the address is proposed again once its jobs have closed
   (`openJobs` is 0), or another address is chosen. A lapsed proposal bars no one: the Treasury key

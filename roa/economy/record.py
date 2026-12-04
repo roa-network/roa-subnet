@@ -329,7 +329,7 @@ def anchor_instruction(record: Mapping[str, Any]) -> dict[str, Any]:
 
 
 # ---------------------------------------------------------------------------
-# v3.1 (BUILD-NOTES item 8): the target-mode signing flow and the multisig anchor
+# v3.1: the target-mode signing flow and the multisig anchor
 # ---------------------------------------------------------------------------
 
 SIGNING_REQUEST_SCHEMA = "roa.monthly-signing-request/1"

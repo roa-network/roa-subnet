@@ -13,7 +13,7 @@
 > max(5%, 1.5/n)), probation USD 50 a day, q = min(1, (m - 50)/40), te = 10% of the PAID credit,
 > everything else burned; a job is credited once, when its 72-hour hold ends. Admission is the
 > **Entrant** (economy/admission.py); judge panels follow the job's size (judges/panel.py); the
-> escrow contract follows doc 17 s4.3 (contracts/escrow). See memory/r99/code/BUILD-NOTES.md s31.
+> escrow contract follows doc 17 s4.3 (contracts/escrow).
 
 This paper describes what the code in this repository does. It is not a promise of any
 return. Numbers marked "launch proposal" are proposals for the owner to confirm; they

@@ -1,8 +1,8 @@
 # ROA private local chain: subtensor v490, single-authority 'dev' chain. Instances: fast | real | exact.
 # Loopback only (RPC 127.0.0.1:19944, p2p 127.0.0.1:30433); no mDNS, no peers, no telemetry, no metrics.
-# The process sees only /root/roa-localchain: /home (incl. the other tenant) and the rest of /root are hidden.
+# The process sees only /root/roa-localchain: /home and the rest of /root are hidden.
 # Start on demand only: no [Install] section, never enabled at boot.
-# Owner decision #6039 c (2026-11-13). Installed by the owner as /etc/systemd/system/roa-localchain@.service.
+# Owner decision (2026-11-13). Installed as /etc/systemd/system/roa-localchain@.service.
 [Unit]
 Description=ROA private local chain (subtensor v490, %i)
 After=network.target

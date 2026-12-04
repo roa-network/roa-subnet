@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""roa-btcli-local: btcli for the ROA private local chain only (owner decision #6039 c, 2026-11-13).
+"""roa-btcli-local: btcli for the ROA private local chain only (2026-11-13).
 
 Twin of scripts/roa_btcli_test.py (the testnet-only wrapper). It runs the btcli of /root/roa-btcli-venv
 against the local chain of the unit roa-localchain@ (roa/cli/localchain.py) and nothing else:

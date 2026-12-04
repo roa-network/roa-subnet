@@ -1,4 +1,4 @@
-"""Copied deliveries across hotkeys (security row B11; owner decision #6387 item 3).
+"""Copied deliveries across hotkeys (security row B11).
 
 The intake already refuses the same record twice. This module catches the next step:
 one piece of work delivered again, by another hotkey, for another job. The same work is
@@ -20,16 +20,16 @@ How two deliveries are found to be the same work (any one is enough):
    stops padding: a copy with many new words appended still contains the original.
 
 Every earlier delivery is compared, including ones already zeroed as copies, so a chain of
-small edits (A -> A' -> A'') still leads back to the first original (fix pass 2, #6400).
+small edits (A -> A' -> A'') still leads back to the first original.
 
-Which one is the original (fix pass 2): the earliest chain commit block (commit_block, the
+Which one is the original: the earliest chain commit block (commit_block, the
 block of the delivery's on-chain record); deliveries without a chain block come after every
 delivery with one (an on-chain record proves when the work existed, a stated time does not),
 and among themselves by delivered_utc read as a UTC time (Z or +00:00 only; any other offset
 or a time without a zone is refused); then the lower record id. Nothing else (stake, rank,
 cluster) can make a later copy the original.
 
-Every non-deterministic delivery must carry its text (fix pass 2): a delivery the validator
+Every non-deterministic delivery must carry its text: a delivery the validator
 cannot read cannot be checked, and a one-byte change would hide it.
 
 Deterministic jobs (a program-checked job whose answer is fixed: deterministic=True) expect
@@ -38,7 +38,7 @@ one cluster is paid once per answer (later ones are zeroed, no offence), and acr
 at most deterministic_cap deliveries of one answer are paid (default DETERMINISTIC_CAP).
 Short texts (under MIN_FINGERPRINT_CHARS after normalising, like "42") are never evidence.
 
-Known limit, accepted and documented (fix pass 5, CG5-6): a text that normalises to fewer
+Known limit, accepted and documented: a text that normalises to fewer
 than MIN_FINGERPRINT_CHARS (40) characters gets no fingerprint, and one of fewer than
 MIN_NEAR_WORDS words gets no shingles. Such a short delivery is compared by its byte hash
 only: a short answer copied with any change of spacing, case or punctuation is NOT flagged.
@@ -49,11 +49,11 @@ intake cap bounds it.
 
 Same hotkey, same work, two jobs: counted once, no offence (re-use of one's own work is
 not theft, but it is not paid twice). Same cluster, other hotkey: counted once AND an
-offence, because one Operator must not multiply credit by hotkeys (CN-MI2).
+offence, because one Operator must not multiply credit by hotkeys.
 
-Fix pass 3 (CG3-2/3/4, owner decisions #6403/#6407):
+(3/4):
 
-- Copy evidence is hashes and fingerprints only (#6407). The published evidence carries the
+- Copy evidence is hashes and fingerprints only. The published evidence carries the
   PUBLIC form of each delivery (record_id, job_id, hotkey, cluster, delivered_utc,
   commit_block, delivery_sha256, fingerprint, deterministic), never its text. The Clerk
   keeps the texts privately. rebuild() re-checks the report from the public form
@@ -67,39 +67,39 @@ Fix pass 3 (CG3-2/3/4, owner decisions #6403/#6407):
   of comparable length (the smaller has at least CONTAINMENT_MIN_RATIO_BP of the larger's
   shingles); Jaccard still applies at any length.
 
-Fix pass 4 (CG4-3/4/5, owner decisions #6403 option A, #6407):
+(4/5, option A):
 
-- Sliding-window containment (CG4-5). When the LATER delivery is much longer than the earlier
+- Sliding-window containment. When the LATER delivery is much longer than the earlier
   one (the comparable-length guard fails), the later text is cut into windows of the
   earlier text's shingle count and the best window is scored. A copy padded to 3x its length
   is caught; the absolute floor (at least NEAR_MIN_SHARED_SHINGLES shared shingles) and the
   direction (only an earlier text contained in a later, longer one) keep a short quoted
   block inside a long original from being called a copy of it.
-- Near-copy audit root (CG4-3). A near copy cannot be re-derived from fingerprints. Each
+- Near-copy audit root. A near copy cannot be re-derived from fingerprints. Each
   near finding therefore publishes the hashes of the shingles it shares with the delivery it
-  matched (shared_shingle_hashes: hashes only, never the words, #6407), and the report
+  matched (shared_shingle_hashes: hashes only, never the words), and the report
   publishes near_audit_root = SHA-256 (canonical JSON) over the sorted
   (record_id, original_record_id, similarity_bp, shared_shingle_hashes) of every near finding.
   report_from_public recomputes the root from the published hashes and refuses a mismatch;
   the epoch pipeline requires the Clerk's signature over that root (pipeline.py). Without
   the Clerk's texts a public rebuild accepts a near finding ONLY under that signed root;
   with the texts it re-derives every finding in full.
-- Deterministic findings name the exact original the rules give (CG4-4): the first paid
+- Deterministic findings name the exact original the rules give: the first paid
   answer of the same cluster, or the first delivery of that answer for the cap.
 
-Fix pass 6 (#6416/#6442/#6447):
+:
 
-- Keyed shingle hashes (F6-B-1). An unkeyed hash of a five-word shingle can be tested
-  against guessed phrases, and overlapping shingles rebuild the text, which #6407 keeps
+- Keyed shingle hashes. An unkeyed hash of a five-word shingle can be tested
+  against guessed phrases, and overlapping shingles rebuild the text, which keeps
   private. The published shared_shingle_hashes are therefore keyed with shingle_key():
   a key derived from every text delivery of the day (record id and text). Only someone
   who holds all of the day's texts - the Clerk, or an auditor she gives them to - can
   make the key, and the same texts always give the same key, so a rebuild with the
   Clerk's texts re-derives every hash.
-- A near finding must name a first original, i.e. a credited delivery (F6-B-5, GLM6-2):
+- A near finding must name a first original, i.e. a credited delivery:
   report_from_public refuses a near finding whose named original is itself a copy.
 
-Known limit (stated, open; F6-B-3): find_copies compares the deliveries it is given - one
+Known limit (stated, open): find_copies compares the deliveries it is given - one
 day's deliveries in the epoch pipeline. A delivery copied on a later day is not compared
 with earlier days. How many earlier days to compare is a question for the owner
 (open questions in the fix log).
@@ -130,10 +130,10 @@ MIN_NEAR_WORDS = 20
 MIN_FINGERPRINT_CHARS = 40
 DEFAULT_NEAR_BP = 9000
 DETERMINISTIC_CAP = 5
-CONTAINMENT_MIN_RATIO_BP = 5000  # containment only between texts of comparable length (fix pass 3, CG3-4)
-NEAR_MIN_SHARED_SHINGLES = 30  # fix pass 4 (CG4-5): sliding-window containment needs at least this many shared shingles
+CONTAINMENT_MIN_RATIO_BP = 5000  # containment only between texts of comparable length
+NEAR_MIN_SHARED_SHINGLES = 30  # sliding-window containment needs at least this many shared shingles
 NEAR_AUDIT_TAG = "roa-near-audit"  # the message the Clerk signs is NEAR_AUDIT_TAG + ":" + near_audit_root
-SHINGLE_KEY_TAG = "delivery-shingle-key"  # fix pass 6 (F6-B-1): the day's key for the published shingle hashes
+SHINGLE_KEY_TAG = "delivery-shingle-key"  # the day's key for the published shingle hashes
 SHINGLE_KEY_BYTES = 32
 
 _NON_WORD = re.compile(r"[^\w]+", re.UNICODE)
@@ -175,7 +175,7 @@ def shingles(text: str, exclude: frozenset = frozenset()) -> frozenset:
 
 def shingle_list(text: str, exclude: frozenset = frozenset()) -> list:
     """The shingles of a text in reading order (task shingles left out), for the sliding
-    window (CG4-5). Empty when shingles() would give no near evidence."""
+    window. Empty when shingles() would give no near evidence."""
     if not shingles(text, exclude):
         return []
     words = normalise(text).split()
@@ -183,7 +183,7 @@ def shingle_list(text: str, exclude: frozenset = frozenset()) -> list:
 
 
 def window_containment(earlier: frozenset, later: Sequence[str]) -> tuple[int, int]:
-    """Fix pass 4 (CG4-5): the best share of the EARLIER text's shingles found inside one
+    """: the best share of the EARLIER text's shingles found inside one
     window of the later text, windows being len(earlier) shingles long. Returns
     (basis points, shared shingles of that window). Linear time (one sliding count)."""
     size = len(earlier)
@@ -207,7 +207,7 @@ def window_containment(earlier: frozenset, later: Sequence[str]) -> tuple[int, i
 
 
 def shingle_key(items: Iterable[Any]) -> bytes:
-    """Fix pass 6 (F6-B-1): the key for one day's published shingle hashes.
+    """: the key for one day's published shingle hashes.
 
     Derived from every delivery of the day that carries a text (record id and text, in
     record-id order). Nobody without all of those texts can make it, so a published hash
@@ -217,8 +217,8 @@ def shingle_key(items: Iterable[Any]) -> bytes:
 
 
 def shingle_hash(shingle: str, key: bytes) -> str:
-    """The published hash of one shared shingle (never the words, #6407), keyed with the
-    day's shingle_key() (fix pass 6, F6-B-1)."""
+    """The published hash of one shared shingle (never the words), keyed with the
+    day's shingle_key()."""
     if not isinstance(key, (bytes, bytearray)) or len(key) < SHINGLE_KEY_BYTES:
         raise CopyError("a shingle hash needs the day's 32-byte shingle key")
     return tagged_hash("delivery-shingle", bytes(key), shingle.encode("utf-8")).hex()
@@ -233,7 +233,7 @@ def similarity_bp(a: frozenset, b: frozenset) -> int:
 
 def containment_bp(a: frozenset, b: frozenset) -> int:
     """Shared shingles over the shingles of the smaller text, in basis points (padding-proof).
-    Fix pass 3 (CG3-4): only between texts of comparable length - when the smaller holds
+    : only between texts of comparable length - when the smaller holds
     fewer than CONTAINMENT_MIN_RATIO_BP of the larger's shingles this is 0 (a short shared
     block is not a copy of a long text); Jaccard still scores them."""
     if not a or not b:
@@ -249,7 +249,7 @@ def near_score_bp(a: frozenset, b: frozenset) -> int:
 
 
 def near_score_ordered(later_set: frozenset, later_list: Sequence[str], earlier_set: frozenset) -> int:
-    """The near score of a LATER delivery against an EARLIER one (CG4-5): Jaccard, plain
+    """The near score of a LATER delivery against an EARLIER one: Jaccard, plain
     containment between comparable lengths, and - when the later text is the longer one and
     the lengths are not comparable - sliding-window containment of the earlier text in the
     later one, counted only with at least NEAR_MIN_SHARED_SHINGLES shared shingles."""
@@ -263,7 +263,7 @@ def near_score_ordered(later_set: frozenset, later_list: Sequence[str], earlier_
 
 
 def near_audit_root(findings: Iterable["CopyFinding"]) -> Optional[str]:
-    """Fix pass 4 (CG4-3): SHA-256 over the sorted (record_id, original_record_id,
+    """: SHA-256 over the sorted (record_id, original_record_id,
     similarity_bp, shared_shingle_hashes) of every near finding; None when there is none."""
     rows = sorted([f.record_id, f.original_record_id, f.similarity_bp, sorted(f.shared_shingle_hashes)]
                   for f in findings if f.reason == REASON_NEAR_TEXT)
@@ -324,7 +324,7 @@ class DeliveryItem:
         return (0 if on_chain else 1, self.commit_block if on_chain else 0, utc_key(self.delivered_utc), self.record_id)
 
     def to_dict(self) -> dict:
-        """The Clerk's PRIVATE form (with the text). Never published (#6407): use public_dict()."""
+        """The Clerk's PRIVATE form (with the text). Never published: use public_dict()."""
         return {"record_id": self.record_id, "job_id": self.job_id, "hotkey": self.hotkey, "cluster": self.cluster,
                 "delivered_utc": self.delivered_utc, "delivery_sha256": self.delivery_sha256, "text": self.text,
                 "deterministic": self.deterministic, "commit_block": self.commit_block}
@@ -335,7 +335,7 @@ class DeliveryItem:
                                   self.deterministic, self.commit_block)
 
     def public_dict(self) -> dict:
-        """The published form (#6407): hashes and the fingerprint, never the text."""
+        """The published form: hashes and the fingerprint, never the text."""
         return self.public().to_dict()
 
     @classmethod
@@ -348,7 +348,7 @@ class DeliveryItem:
 
 @dataclass(frozen=True)
 class PublicDeliveryItem:
-    """One delivery as the evidence file publishes it (fix pass 3, CG3-2, #6407): no text."""
+    """One delivery as the evidence file publishes it: no text."""
 
     record_id: str
     job_id: str
@@ -392,7 +392,7 @@ class PublicDeliveryItem:
 
 def verify_fingerprints(public_items: Sequence[PublicDeliveryItem], private_items: Sequence[DeliveryItem]) -> None:
     """The Clerk's texts against the published evidence: the same deliveries, and every
-    published fingerprint is the fingerprint of the private text (fix pass 3, CG3-2)."""
+    published fingerprint is the fingerprint of the private text."""
     by_id = {item.record_id: item for item in private_items}
     if len(by_id) != len(private_items) or set(by_id) != {item.record_id for item in public_items}:
         raise CopyError("the private texts are not those of the published deliveries")
@@ -408,7 +408,7 @@ class CopyFinding:
     reason: str
     offence: bool  # another hotkey: an offence report; same hotkey: counted once only
     similarity_bp: int = 10_000
-    shared_shingle_hashes: tuple = ()  # CG4-3: near copies only, sorted shingle hashes
+    shared_shingle_hashes: tuple = ()  # near copies only, sorted shingle hashes
 
     def to_dict(self) -> dict:
         out = {"record_id": self.record_id, "original_record_id": self.original_record_id,
@@ -453,12 +453,12 @@ class CopyReport:
         }
         root = self.near_audit_root()
         if root is not None:
-            out["near_audit_root"] = root  # CG4-3: only when there is a near finding
+            out["near_audit_root"] = root  # only when there is a near finding
         return out
 
 
 def check_deterministic(items: Iterable[Any], job_deterministic: Mapping[str, bool]) -> None:
-    """Fix pass 3 (CG3-3): the deterministic flag is the JOB's (its program-checked spec),
+    """: the deterministic flag is the JOB's (its program-checked spec),
     never the delivery's own claim. An item for an unknown job, or with another flag, is refused."""
     for item in items:
         if item.job_id not in job_deterministic:
@@ -477,9 +477,9 @@ def find_copies(
 ) -> CopyReport:
     """Count every piece of work once, across hotkeys and clusters.
 
-    job_deterministic: job id -> the job spec's deterministic flag (CG3-3; the pipeline
+    job_deterministic: job id -> the job spec's deterministic flag (the pipeline
     always passes it). task_texts: job id -> the task/rubric text, whose shingles are not
-    evidence (CG3-4)."""
+    evidence."""
     if job_deterministic is not None:
         check_deterministic(items, job_deterministic)
     task_sh = {job: _all_shingles(text) for job, text in (task_texts or {}).items() if isinstance(text, str)}
@@ -492,7 +492,7 @@ def find_copies(
         raise CopyError("a record id appears twice")
     ordered = sorted(items, key=lambda item: item.order_key())
     report = CopyReport()
-    key = shingle_key(items)  # fix pass 6 (F6-B-1): published shingle hashes are keyed
+    key = shingle_key(items)  # published shingle hashes are keyed
     root: dict[str, DeliveryItem] = {}  # record id -> the first original it leads back to
     seen: list[tuple[DeliveryItem, frozenset]] = []  # every earlier text delivery, zeroed ones too
     seen_sh: dict[str, frozenset] = {}  # record id -> its shingles (for the shared-shingle hashes)
@@ -563,17 +563,17 @@ def find_copies(
 
 def report_from_public(public_items: Sequence[PublicDeliveryItem], published: Mapping[str, Any],
                        near_bp: int = DEFAULT_NEAR_BP, deterministic_cap: int = DETERMINISTIC_CAP) -> CopyReport:
-    """Rebuild check of a published copy report from the PUBLIC deliveries only (fix pass 3,
-    CG3-2). Re-derived, not trusted: every later delivery with the same hash or the same
+    """Rebuild check of a published copy report from the PUBLIC deliveries only (
+    ). Re-derived, not trusted: every later delivery with the same hash or the same
     fingerprint as an earlier non-deterministic one must be zeroed; the deterministic rules
     are replayed in full; every finding names an EARLIER delivery, a reason the public form
     can show (or a near copy at or above near_bp, which needs the Clerk's texts:
     verify_fingerprints + find_copies), and offence exactly when the hotkeys differ. The
     incidents follow from the findings.
 
-    Fix pass 4: a deterministic finding must name the exact original the rules give
-    (CG4-4); a near finding must carry its sorted shared-shingle hashes, and the report's
-    near_audit_root must be the root recomputed from them (CG4-3). The root is what the
+    a deterministic finding must name the exact original the rules give
+    a near finding must carry its sorted shared-shingle hashes, and the report's
+    near_audit_root must be the root recomputed from them. The root is what the
     Clerk signs (pipeline.py checks the signature); this function proves the published
     near findings are exactly the ones under that root."""
     base = {"credited", "zeroed", "incidents"}
@@ -610,7 +610,7 @@ def report_from_public(public_items: Sequence[PublicDeliveryItem], published: Ma
     det_first: dict[str, str] = {}  # answer -> its first deterministic delivery
     by_hash: dict[str, str] = {}
     by_print: dict[str, str] = {}
-    root: dict[str, str] = {}  # CG5-1: record id -> the first original it leads back to
+    root: dict[str, str] = {}  # record id -> the first original it leads back to
     for item in ordered:
         finding = findings.get(item.record_id)
         if item.deterministic:
@@ -627,7 +627,7 @@ def report_from_public(public_items: Sequence[PublicDeliveryItem], published: Ma
                 det_paid[item.delivery_sha256] = det_paid.get(item.delivery_sha256, 0) + 1
             if (finding.reason if finding else None) != expect or (finding is not None and finding.offence):
                 raise CopyError(f"the published report is wrong about the fixed answer {item.record_id}")
-            # CG4-4: the original of a deterministic finding is the one the rules give, exactly
+            # the original of a deterministic finding is the one the rules give, exactly
             if finding is not None and (finding.original_record_id != expect_original or finding.similarity_bp != 10_000):
                 raise CopyError(f"the finding on the fixed answer {item.record_id} must name {expect_original} as its original")
             continue
@@ -648,7 +648,7 @@ def report_from_public(public_items: Sequence[PublicDeliveryItem], published: Ma
         if finding.reason == REASON_SAME_BYTES or finding.reason == REASON_SAME_TEXT:
             if earlier is None or finding.similarity_bp != 10_000:
                 raise CopyError(f"the finding on {item.record_id} is not shown by any hash or fingerprint")
-            # Fix pass 5 (CG5-1): the reason and the original are the ones find_copies gives -
+            # the reason and the original are the ones find_copies gives -
             # the hash match first, then the fingerprint match - and the original is the first
             # original that match leads back to. SAME_TEXT needs a fingerprint hit.
             if hash_hit is not None:
@@ -662,7 +662,7 @@ def report_from_public(public_items: Sequence[PublicDeliveryItem], published: Ma
         elif finding.reason == REASON_NEAR_TEXT:
             if earlier is not None:
                 raise CopyError(f"the finding on {item.record_id} has a hash or fingerprint match and must be reported as such, not as a near copy")
-            # Fix pass 6 (F6-B-5, GLM6-2): find_copies names the first original the match
+            # find_copies names the first original the match
             # leads back to, which is always a credited delivery - never a copy.
             if root.get(finding.original_record_id) != finding.original_record_id:
                 raise CopyError(f"the near-copy finding on {item.record_id} must name a first original (a credited delivery), "
@@ -681,7 +681,7 @@ def report_from_public(public_items: Sequence[PublicDeliveryItem], published: Ma
             original = by_id[finding.original_record_id]
             report.incidents.append(Incident(INCIDENT_COPIED, item.hotkey, item.cluster, item.record_id, original.record_id,
                                              original.cluster == item.cluster))
-    # CG4-3: the near findings are exactly those under the published audit root
+    # the near findings are exactly those under the published audit root
     if report.near_audit_root() != published.get("near_audit_root"):
         raise CopyError("the near-copy audit root does not match the published near-copy findings")
     if report.to_dict() != dict(published):

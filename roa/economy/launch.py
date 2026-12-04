@@ -1,6 +1,6 @@
 """Launch-order gates: the start call and the opening of the proof-of-work door.
 
-v3.1 fix pass (audits C4, C6, X1, X2, K4). Two owner calls change what the chain pays and
+Two owner calls change what the chain pays and
 who can enter; each may be printed for the owner only after its gate passes. The gates
 are pure functions of chain readings and of the gate file; nothing here signs or sends.
 
@@ -13,11 +13,11 @@ are pure functions of chain readings and of the gate file; nothing here signs or
        ownership check passed (G1.22);
     4. RecycleOrBurn reads "Burn";
     5. the testnet chain tests G1.19 and G1.22 have PASS lines with evidence hashes;
-    6. N21 (#6817; 03 gate G-S2, 23 s3 LQ-2): the gate file holds the sha256 of the written
+    6. Tax-finding and risk-acceptance gate (doc 03 gate G-S2): the gate file holds the sha256 of the written
        finding on the tax treatment of RECEIVING the owner share ("tax-finding") and the
        sha256 of the holder's signed acceptance of the remaining risk with the yearly amount
        stated ("acceptance", with yearly_amount_alpha > 0 AND its USD value on the day:
-       yearly_amount_usd_micro > 0 and usd_value_on YYYY-MM-DD; owner answer #6826 item 5).
+       yearly_amount_usd_micro > 0 and usd_value_on YYYY-MM-DD; owner answer).
        Only the hashes and the amount
        are in the gate file; the documents themselves stay private.
   pow-open gate (PLAN-V31 12.6 V4, or S if the owner chooses; testnet T8)
@@ -30,7 +30,7 @@ are pure functions of chain readings and of the gate file; nothing here signs or
 [A] The chain reads behind the CLI (roa.economy launch-gate) use storage names of the
 installed SDK 11.3.2 ("Weights", "SubnetOwnerHotkey", "RecycleOrBurn"); they are read on
 the local chain and on testnet (Stage T) before any mainnet use. [A] Whether the chain
-keeps a row stored before the start call is part of test G1.19 (audit C4); if it does not,
+keeps a row stored before the start call is part of test G1.19; if it does not,
 this gate stays shut and the plan's fallback (start call right after an epoch boundary,
 row at once) needs a reviewed change, not an override.
 """
@@ -50,7 +50,7 @@ STAGES = (STAGE_START, STAGE_POW_OPEN)
 HARD_TESTS = ("G1.19", "G1.22")
 START_RECORD_TAX_FINDING = "tax-finding"
 START_RECORD_ACCEPTANCE = "acceptance"
-# G2 S9 (Law 13.7a, PLAN 6.4 S9, owner GO an owner ruling): the stop switch of the puzzle door. Two more
+# G2 S9 (Law 13.7a, PLAN 6.4 S9): the stop switch of the puzzle door. Two more
 # owner calls, kept apart from STAGES (the launch-gate CLI choices stay the two open gates).
 STAGE_POW_FLOOR = "pow-floor-raise"
 STAGE_POW_OFF = "pow-off"
@@ -59,10 +59,10 @@ POW_ALARM_DIFFICULTY_X = 1000  # difficulty above 1,000 x the floor ...
 POW_ALARM_HOURS = 24  # ... for 24 hours
 POW_ALARM_FREE_SLOTS = 300  # or fewer than 300 UID slots free
 #: [proposed] "Entrant claims spike": today's Entrant claims above 3 x the 7-day average
-#: (owner answer an owner ruling item 7; the Law gives no number; published with the alarm).
+#: (owner answer; the Law gives no number; published with the alarm).
 POW_ALARM_CLAIM_SPIKE_X = 3
-#: G9 (review G-11, X08b): the fewest Entrant claims in a day that can be a spike.
-#: APPROVED by the owner (an owner ruling): minimum 5 claims/day.
+#: G9 (X08b): the fewest Entrant claims in a day that can be a spike.
+#: APPROVED by the owner: minimum 5 claims/day.
 POW_ALARM_CLAIM_MIN_COUNT = 5
 POW_REASON_HOURS = 24  # the reason is published within 24 hours
 _SHA256 = re.compile(r"^[0-9a-f]{64}$")
@@ -85,7 +85,7 @@ OWNER_COMMANDS = {
 
 
 def gate_test_problems(gates: Mapping[str, Any]) -> list[str]:
-    """The hard chain tests (audit X1): each needs {"result": "PASS", "evidence_sha256": hex}."""
+    """The hard chain tests: each needs {"result": "PASS", "evidence_sha256": hex}."""
     problems = []
     for test in HARD_TESTS:
         line = gates.get(test) if isinstance(gates, Mapping) else None
@@ -128,7 +128,7 @@ def start_record_problems(gates: Mapping[str, Any], today: str | None = None) ->
         amount = accept.get("yearly_amount_alpha")
         if not (isinstance(amount, int) and not isinstance(amount, bool) and amount > 0):
             problems.append("N21: the signed acceptance does not state the yearly amount (yearly_amount_alpha)")
-        # an owner ruling item 5: the yearly amount is recorded in alpha AND as its USD value on the day
+        # the yearly amount is recorded in alpha AND as its USD value on the day
         usd = accept.get("yearly_amount_usd_micro")
         if not (isinstance(usd, int) and not isinstance(usd, bool) and usd > 0):
             problems.append("N21: the signed acceptance does not state the yearly amount's USD value (yearly_amount_usd_micro)")
@@ -261,8 +261,8 @@ def pow_alarm(
     # (an empty list = no claim history read: the spike test is not run).
     if prev and len(prev) != 7:
         raise ValueError(f"the claims spike needs the full 7 prior days, not {len(prev)}")
-    # G9 (review G-11, X08b): a spike also needs at least POW_ALARM_CLAIM_MIN_COUNT claims today, so one
-    # claim after a zero-claim week is not an alarm (minimum 5: owner APPROVED an owner ruling)
+    # G9 (X08b): a spike also needs at least POW_ALARM_CLAIM_MIN_COUNT claims today, so one
+    # claim after a zero-claim week is not an alarm (minimum 5: owner APPROVED)
     if prev and int(entrant_claims_today) * len(prev) > POW_ALARM_CLAIM_SPIKE_X * sum(prev) \
             and int(entrant_claims_today) >= POW_ALARM_CLAIM_MIN_COUNT:
         reasons.append(f"Entrant claims spiked: {int(entrant_claims_today)} today, above {POW_ALARM_CLAIM_SPIKE_X} x the 7-day average [proposed]")
@@ -300,7 +300,7 @@ def pow_stop_gate(
     POW_ALARM_HOURS at now_utc, and the alarm still holding. floor_raised_and_failed=True
     without that state is refused.
 
-    GFIX2 (review GF-04, review GF-06): step one needs now_utc and records netuid + alarm_utc; the
+    : step one needs now_utc and records netuid + alarm_utc; the
     off step takes the floor-raise record only when its netuid and alarm_utc are THIS gate's
     (an older incident's record is refused) and its hash equals floor_raise_published_sha256,
     the sha256 read from the PUBLISHED gate log (not a dict the caller made up)."""
@@ -329,7 +329,7 @@ def pow_stop_gate(
             problems.append(f"the first step raises the difficulty floor above {int(current_floor)}")
         if not isinstance(now_utc, str) or not now_utc:
             problems.append("the first step records its time: give now_utc (the 24-hour wait counts from it)")
-        elif _strict_utc(now_utc) is None:  # G9 (review G-08): a bad time is never stored in an ok record
+        elif _strict_utc(now_utc) is None:  # G9: a bad time is never stored in an ok record
             problems.append("now_utc is written YYYY-MM-DDTHH:MM:SSZ")
     else:
         problems += _floor_raise_problems(floor_raise_record, chain_min_difficulty, now_utc, alarm_inputs is not None)
@@ -342,7 +342,7 @@ def pow_stop_gate(
                 problems.append("the floor-raise record is not the published one (give its sha256 from the published gate log)")
         if not burn_door_open:
             problems.append("the puzzle door is switched off only while the paid (burn) door is open")
-    at = _strict_utc(alarm_utc)  # G9 (review G-08): one time form
+    at = _strict_utc(alarm_utc)  # G9: one time form
     if at is None:
         problems.append("alarm_utc is written YYYY-MM-DDTHH:MM:SSZ")
         by = None
@@ -369,7 +369,7 @@ def pow_stop_gate(
 
 
 def _strict_utc(value: Any) -> _dt.datetime | None:
-    """G9 (review G-08): a UTC time in the one form YYYY-MM-DDTHH:MM:SSZ, else None (never raises)."""
+    """G9: a UTC time in the one form YYYY-MM-DDTHH:MM:SSZ, else None (never raises)."""
     if not isinstance(value, str):
         return None
     try:
@@ -393,7 +393,7 @@ def _floor_raise_problems(record: Mapping[str, Any] | None, chain_min_difficulty
         problems.append("the floor-raise record names no new floor")
     elif chain_min_difficulty is None or int(chain_min_difficulty) < floor:
         problems.append(f"the chain's MinDifficulty ({chain_min_difficulty}) is below the raised floor ({floor}): the floor was not raised")
-    # G9 (review G-08): both times in the ONE form YYYY-MM-DDTHH:MM:SSZ; mixed forms (one without Z)
+    # G9: both times in the ONE form YYYY-MM-DDTHH:MM:SSZ; mixed forms (one without Z)
     # are a problem listed, never a TypeError
     made, now = _strict_utc(record.get("made_utc")), _strict_utc(now_utc)
     if made is None or now is None:

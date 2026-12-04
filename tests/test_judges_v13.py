@@ -1,4 +1,4 @@
-"""judges v13 (audit V12, six seats + an owner ruling): HARD aggregate ceiling on the MAXIMUM bill,
+"""(six seats): HARD aggregate ceiling on the MAXIMUM bill,
 one run id = one guard file, Entrant = exactly two outside tier-A, no start after the latch, durable appeal,
 pins across resume, P12 exclusions, gateway provenance, structured 1211 fallback, drand preflight, P9 resume."""
 
@@ -54,7 +54,7 @@ def _max_bills_ok(g):
 
 # ---------------------------------------------------------------- (1) HARD aggregate ceiling on maximum bills
 
-def test_v13_the_reservation_is_the_providers_maximum_bill_price_times_max_tokens():
+def test_the_reservation_is_the_providers_maximum_bill_price_times_max_tokens():
     schedule = make_schedule()
     spec = schedule.get("kimi").tier_for("S")
     worst = worst_case_microusd(spec, 4000, schedule.limits.max_out_tokens)
@@ -65,7 +65,7 @@ def test_v13_the_reservation_is_the_providers_maximum_bill_price_times_max_token
     assert worst > 0
 
 
-def test_v13_unbounded_call_is_refused_before_dispatch():
+def test_unbounded_call_is_refused_before_dispatch():
     g = g615()
     with pytest.raises(RunAborted, match="unbounded-call"):
         g.reserve("free", 0)
@@ -73,7 +73,7 @@ def test_v13_unbounded_call_is_refused_before_dispatch():
 
 
 @pytest.mark.parametrize("seed", range(80))
-def test_v13_honest_bills_keep_billed_at_or_below_10_for_every_interleaving(seed):
+def test_honest_bills_keep_billed_at_or_below_10_for_every_interleaving(seed):
     """Every provider bills <= its maximum (the reservation): billed <= USD 10 holds UNCONDITIONALLY, and at
     every admission billed + all open maximum bills <= USD 10."""
     rnd = random.Random(seed)
@@ -98,7 +98,7 @@ def test_v13_honest_bills_keep_billed_at_or_below_10_for_every_interleaving(seed
         assert g.billed() <= HARD
 
 
-def test_v13_case_7_00_plus_0_15_billed_3_10_latches_and_nothing_starts_after():
+def test_case_7_00_plus_0_15_billed_3_10_latches_and_nothing_starts_after():
     g = g615()
     v11._fill_settled(g, 7_000_000)
     g.reserve("big", 150_000)
@@ -119,7 +119,7 @@ def test_v13_case_7_00_plus_0_15_billed_3_10_latches_and_nothing_starts_after():
     (9_940_000, 150_000, False),  # USD 10.09: refused
     (9_850_000, 150_000, True),   # USD 10.00 exactly: admitted
 ])
-def test_v13_the_10_09_and_10_10_cases_on_maximum_bills(settled, worst, admitted):
+def test_the_10_09_and_10_10_cases_on_maximum_bills(settled, worst, admitted):
     g = gmax()
     _fill(g, settled)
     try:
@@ -132,7 +132,7 @@ def test_v13_the_10_09_and_10_10_cases_on_maximum_bills(settled, worst, admitted
     assert g.billed() <= HARD
 
 
-def test_v13_the_16_20_aggregate_case_admits_at_most_10_of_maximum_bills():
+def test_the_16_20_aggregate_case_admits_at_most_10_of_maximum_bills():
     g = gmax()
     admitted = []
     for n in range(108):  # USD 16.20 of 0.15 maximum bills asked for at once
@@ -150,8 +150,8 @@ def test_v13_the_16_20_aggregate_case_admits_at_most_10_of_maximum_bills():
 
 @pytest.mark.parametrize("honest", [True, False])
 @pytest.mark.parametrize("seed", range(60))
-def test_v13_random_over_bills_latch_at_once_and_no_request_starts_after(seed, honest):
-    """v14 (audit V13 review H1 / review H1): two variants of the SAME random interleaving per seed.
+def test_random_over_bills_latch_at_once_and_no_request_starts_after(seed, honest):
+    """v14: two variants of the SAME random interleaving per seed.
     honest=True: every bill stays within its published per-call maximum -> billed <= USD 10 at EVERY step.
     honest=False: about 5% of bills go above the provider's own maximum -> the run latches at that settle,
     nothing starts after it, and billed - 10 is bounded by the providers' own excess over their maxima (the
@@ -202,7 +202,7 @@ def test_v13_random_over_bills_latch_at_once_and_no_request_starts_after(seed, h
             assert over and g.aborted
 
 
-def test_v13_output_above_max_tokens_breaks_the_bound_and_latches(tmp_path):
+def test_output_above_max_tokens_breaks_the_bound_and_latches(tmp_path):
     g = g615(str(tmp_path / "g.db"), run_id="r")
     led = SpendLedger(str(tmp_path / "l.db"), caps=Caps(month_microusd=9 * MICRO, day_microusd=9 * MICRO))
     g.attach(led, "MAIN")
@@ -215,7 +215,7 @@ def test_v13_output_above_max_tokens_breaks_the_bound_and_latches(tmp_path):
 
 # ---------------------------------------------------------------- (4) no admitted request starts after the latch
 
-def test_v13_service_dispatch_gate_never_sends_after_the_latch(tmp_path):
+def test_service_dispatch_gate_never_sends_after_the_latch(tmp_path):
     g = g615(str(tmp_path / "g.db"), run_id="r")
     led = SpendLedger(str(tmp_path / "l.db"), caps=Caps(month_microusd=9 * MICRO, day_microusd=9 * MICRO))
     g.attach(led, "MAIN")
@@ -236,7 +236,7 @@ def test_v13_service_dispatch_gate_never_sends_after_the_latch(tmp_path):
 
 # ---------------------------------------------------------------- (2) one run id = one guard file
 
-def test_v13_a_fresh_guard_file_can_never_reuse_a_run_id(tmp_path):
+def test_a_fresh_guard_file_can_never_reuse_a_run_id(tmp_path):
     gp = tmp_path / "g.db"
     caps = Caps(month_microusd=9 * MICRO, day_microusd=9 * MICRO)
     g = g615(str(gp), run_id="run-a")
@@ -264,7 +264,7 @@ def test_v13_a_fresh_guard_file_can_never_reuse_a_run_id(tmp_path):
     g2.close()
 
 
-def test_v13_ledgers_are_bound_to_the_guard_file_not_only_the_run_name(tmp_path):
+def test_ledgers_are_bound_to_the_guard_file_not_only_the_run_name(tmp_path):
     caps = Caps(month_microusd=9 * MICRO, day_microusd=9 * MICRO)
     lp = str(tmp_path / "l.db")
     (tmp_path / "a").mkdir()
@@ -284,7 +284,7 @@ def test_v13_ledgers_are_bound_to_the_guard_file_not_only_the_run_name(tmp_path)
     g3.close()
 
 
-def test_v13_results_lines_of_another_guard_file_refuse_the_restart(tmp_path):
+def test_results_lines_of_another_guard_file_refuse_the_restart(tmp_path):
     r, _ = v12._runner12(tmp_path)
     path = v12._plan(tmp_path)
     out = tmp_path / "o.jsonl"
@@ -297,7 +297,7 @@ def test_v13_results_lines_of_another_guard_file_refuse_the_restart(tmp_path):
 
 # ---------------------------------------------------------------- (6) pins bound across resume
 
-def test_v13_caps_and_phases_are_pinned_across_resume(tmp_path):
+def test_caps_and_phases_are_pinned_across_resume(tmp_path):
     r, _ = v12._runner12(tmp_path)
     path = v12._plan(tmp_path)
     out = str(tmp_path / "o.jsonl")
@@ -317,7 +317,7 @@ def test_v13_caps_and_phases_are_pinned_across_resume(tmp_path):
 
 # ---------------------------------------------------------------- (3) Entrant: exactly two outside tier-A
 
-def test_v13_entrant_panel_plan_is_exactly_two_tier_a():
+def test_entrant_panel_plan_is_exactly_two_tier_a():
     plan = panel.panel_plan(2 * MICRO, lane="entrant")
     assert plan.tiers == ("A", "A") and plan.size == panel.SIZE_ENTRANT and plan.judged
     assert panel.panel_plan(2 * MICRO, lane="entrant", cap_used_bp=8_000).tiers == ("A", "A")
@@ -328,7 +328,7 @@ def test_v13_entrant_panel_plan_is_exactly_two_tier_a():
     assert panel.median_bp([7000, 8001]) == 7500 and panel.needs_review_two([5000, 7600])
 
 
-def test_v13_entrant_item_is_judged_by_two_outside_tier_a_and_the_median_of_two():
+def test_entrant_item_is_judged_by_two_outside_tier_a_and_the_median_of_two():
     svc, stub, _ = v10.build()
     stub.default = {"mark": 0.7}
     result = svc.judge(v10.item("ent-1", value_usd_micro=2 * MICRO, lane="entrant"), v10.PULSE)
@@ -338,7 +338,7 @@ def test_v13_entrant_item_is_judged_by_two_outside_tier_a_and_the_median_of_two(
     assert result.q_bp == 7000
 
 
-def test_v13_entrant_marks_far_apart_or_one_flag_are_held():
+def test_entrant_marks_far_apart_or_one_flag_are_held():
     svc, stub, _ = v10.build()
     first = panel.draw_panel("ent-2", v10.SEED, [f.family_id for f in svc.schedule.draw_pool()], tiers=("A", "A")).seats
     stub.behaviour[first[0].family_id] = {"mark": 0.9}
@@ -352,7 +352,7 @@ def test_v13_entrant_marks_far_apart_or_one_flag_are_held():
     assert flagged.status == STATUS_QUEUED and len(flagged.seats) == 2  # never grown, never a lone mark
 
 
-def test_v13_entrant_task_above_usd_5_is_refused():
+def test_entrant_task_above_usd_5_is_refused():
     svc, stub, _ = v10.build()
     result = svc.judge(v10.item("ent-4", value_usd_micro=6 * MICRO, lane="entrant"), v10.PULSE)
     assert result.status == STATUS_REFUSED and stub.calls == []
@@ -360,7 +360,7 @@ def test_v13_entrant_task_above_usd_5_is_refused():
 
 # ---------------------------------------------------------------- (7) P12 keeps the P0 exclusions
 
-def test_v13_router_keeps_the_callers_exclusions():
+def test_router_keeps_the_callers_exclusions():
     from roa.judges.router import FamilyCaps, JudgeRouter
 
     svc, stub, _ = v10.build()
@@ -370,7 +370,7 @@ def test_v13_router_keeps_the_callers_exclusions():
     assert out not in [s.family_id for s in routed.panel_result.seats] and out not in stub.calls
 
 
-def test_v13_p12_never_calls_a_family_dropped_in_p0(tmp_path):
+def test_never_calls_a_family_dropped_in_p0(tmp_path):
     r, stub = v12._runner12(tmp_path, behaviour={"kimi": {"mark": 0.8}})
     path = v12._plan(tmp_path)
     out = tmp_path / "o.jsonl"
@@ -391,7 +391,7 @@ def _keys(tmp_path, schedule):
     return v10._key_dir(tmp_path, schedule)
 
 
-def test_v13_roa_keys_only_is_provenance_not_a_flag(tmp_path):
+def test_roa_keys_only_is_provenance_not_a_flag(tmp_path):
     schedule = make_schedule(mutate=v10._with_key_files)
     with pytest.raises(ValueError, match="provenance"):
         JudgeService(schedule, SpendLedger(caps=Caps()), {}, environ={}, roa_keys_only=True)
@@ -416,7 +416,7 @@ def test_v13_roa_keys_only_is_provenance_not_a_flag(tmp_path):
     g.close()
 
 
-def test_v13_market_bound_is_not_an_init_field():
+def test_market_bound_is_not_an_init_field():
     with pytest.raises(TypeError):
         JudgeItem(item_id="i", task_text="t", rubric_text="r", delivery_text="d", public=True, market_bound=True)
     item = JudgeItem.for_market_job(v10._Market(), "j1", v10.TASK, v10.RUBRIC, v10.DELIVERY, public=True)
@@ -434,7 +434,7 @@ def test_v13_market_bound_is_not_an_init_field():
     (lambda p: p["market_jobs"]["job-x"].update(extra=1), "fields are exactly"),
     (lambda p: p["market_jobs"]["job-x"].update(lane="vip"), "lane"),
 ])
-def test_v13_bad_drand_round_or_signature_fails_preflight(tmp_path, mutate, text):
+def test_bad_drand_round_or_signature_fails_preflight(tmp_path, mutate, text):
     path = v12._plan(tmp_path, mutate)
     with pytest.raises(RunnerRefused, match=text):
         Runner615.load_phases(path, v12._sha(path))
@@ -442,7 +442,7 @@ def test_v13_bad_drand_round_or_signature_fails_preflight(tmp_path, mutate, text
 
 # ---------------------------------------------------------------- (11) P9 keeps observations on resume; sticky STOP
 
-def test_v13_p9_observations_survive_a_resume(tmp_path):
+def test_observations_survive_a_resume(tmp_path):
     r, _ = v12._runner12(tmp_path)
     path = v12._plan(tmp_path)
     out = str(tmp_path / "o.jsonl")
@@ -456,7 +456,7 @@ def test_v13_p9_observations_survive_a_resume(tmp_path):
     r2.close()
 
 
-def test_v13_a_stopped_run_stays_stopped(tmp_path):
+def test_a_stopped_run_stays_stopped(tmp_path):
     r, _ = v12._runner12(tmp_path)
     path = v12._plan(tmp_path)
     out = str(tmp_path / "o.jsonl")
@@ -478,10 +478,10 @@ def test_v13_a_stopped_run_stays_stopped(tmp_path):
 
 # ---------------------------------------------------------------- (5) appeal: window, settled, restart, never twice
 
-def test_v13_appeal_window_settled_refusal_and_restart_durability(tmp_path):
+def test_appeal_window_settled_refusal_and_restart_durability(tmp_path):
     w, M = v12._market(tmp_path, "CHECK_JUDGES")
     m = w.market
-    # FIX-I (NC-F7; an owner ruling b two keys): the payer's key first, so the judges' verdict decides the
+    # (b two keys): the payer's key first, so the judges' verdict decides the
     # job and can be appealed (a mark alone leaves it delivered: 'only a job decided by the judges can be appealed')
     m.accept(w.acceptance("ann", "job-1"))
     m.fix_judge_round("job-1", 1000)
@@ -502,10 +502,10 @@ def test_v13_appeal_window_settled_refusal_and_restart_durability(tmp_path):
     assert m._job_lanes["job-1"]["appeal_open"] is False
 
 
-def test_v13_a_paid_job_is_never_appealed_or_paid_twice(tmp_path):
+def test_a_paid_job_is_never_appealed_or_paid_twice(tmp_path):
     w, M = v12._market(tmp_path, "CHECK_JUDGES")
     m = w.market
-    m.accept(w.acceptance("ann", "job-1"))  # FIX-I (NC-F7; an owner ruling two keys): decided, so ready to settle
+    m.accept(w.acceptance("ann", "job-1"))  # (two keys): decided, so ready to settle
     m.fix_judge_round("job-1", 1000)
     m.verdict("job-1", 9000, M.METHOD_JUDGES, "ab" * 32)
     m._job_lanes["job-1"]["appeal_open"] = True  # an open appeal (e.g. restored from disk)

@@ -1,4 +1,4 @@
-"""v3.1 fix pass (PK-2, PK-3, S2, S5): btcli on the build host runs only through the
+"""Testnet btcli wrapper: btcli on the build host runs only through the
 testnet-only wrapper scripts/roa_btcli_test.py."""
 
 from __future__ import annotations

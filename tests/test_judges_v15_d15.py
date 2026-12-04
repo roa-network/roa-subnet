@@ -1,4 +1,4 @@
-"""Judges v15, an owner decision (the two open points S1c left for the market's files).
+"""(the two open points S1c left for the market's files).
 
 (a) The Desk file says how much of the journal file it has SEEN (units + the hash of that unit). A lower bound,
     checked at every start: a journal file that was cut at a line end, lost or replaced no longer starts. The
@@ -70,7 +70,7 @@ def _two_jobs(tmp_path, last="pay j"):
 
 # ================================================================ (a) the journal head the Desk file has seen
 
-def test_v15_d15_every_desk_save_names_the_journal_head_it_has_seen(tmp_path):
+def test_every_desk_save_names_the_journal_head_it_has_seen(tmp_path):
     host, w = s1c._first(tmp_path)
     m = w.market
     assert M.JOURNAL_HEAD_KEY == "_journal_head" and not host.desk.exists()
@@ -82,14 +82,14 @@ def test_v15_d15_every_desk_save_names_the_journal_head_it_has_seen(tmp_path):
     assert units[1]["hash"] == hash_canonical({name: units[1][name] for name in ("schema", "seq", "prev", "records")})
     s1c._deliver(w, "j")
     m.accept(w.acceptance("ann", "j"))
-    # FIX-I (NC-F7; DEFS r14 H1, kept by the merge): the acceptance SAVES the Desk file (the lock-life record) before its
+    # (H1, kept by the merge): the acceptance SAVES the Desk file (the lock-life record) before its
     # own unit is written, so the Desk names the 4 units it had seen then (still a lower bound: 4 of 5)
     units = host.units()
     assert len(units) == 5 and _seen(host) == {"units": 4, "hash": units[3]["hash"]}
     assert m.settle("j") is not None
     units = host.units()
-    # FIX-N M-2 (an owner ruling, judges S1b decision 10): the finished-job marker is saved BEFORE the closing unit
-    # again (FIX-M had 6: the merge saved it after); every Desk save of the settle comes before its unit: seen 5
+    # the finished-job marker is saved BEFORE the closing unit
+    # again (had 6: the merge saved it after); every Desk save of the settle comes before its unit: seen 5
     assert len(units) == 6 and _seen(host) == {"units": 5, "hash": units[4]["hash"]}
     m._save_desk_counts()
     assert _seen(host) == {"units": 6, "hash": units[5]["hash"]} == {"units": m.journal_file()["units"], "hash": m.journal_file()["head"]}
@@ -102,7 +102,7 @@ def test_v15_d15_every_desk_save_names_the_journal_head_it_has_seen(tmp_path):
     host.restart(w, CLOSE)
 
 
-def test_v15_d15_a_journal_cut_at_a_line_end_does_not_start(tmp_path):
+def test_a_journal_cut_at_a_line_end_does_not_start(tmp_path):
     """The hole S1c named (open point O1): job j's acceptance and job k are cut off at a line end. The chain of
     what is left is whole and every record replays; S1c started and said nothing about the lost acceptance
     (no finished job, so no marker to miss it; job k's escrow lock was a note)."""
@@ -126,7 +126,7 @@ def test_v15_d15_a_journal_cut_at_a_line_end_does_not_start(tmp_path):
     host.restart(w, now)  # the whole file starts
 
 
-def test_v15_d15_a_lost_journal_beside_open_jobs_does_not_start(tmp_path):
+def test_a_lost_journal_beside_open_jobs_does_not_start(tmp_path):
     """No finished job, so no marker: an empty or missing journal file gave S1c a start with two notes about
     escrow locks and no job in memory."""
     host, w = s1c._first(tmp_path)
@@ -135,8 +135,8 @@ def test_v15_d15_a_lost_journal_beside_open_jobs_does_not_start(tmp_path):
     w.market.award(w.award("ann", "j", "bob"))
     s1c._deliver(w, "j")
     ledger, desk, journal = host.files()
-    # FIX-I (NC-F7): the merged Desk file may carry the marker lane EMPTY; what counts is that no job has a marker
-    # FIX-R: merged DEFS r14 (lock-life record, as FIX-I NC-F7 for the acceptance): the delivery SAVES the Desk file
+    # the merged Desk file may carry the marker lane EMPTY; what counts is that no job has a marker
+    # merged (lock-life record, as for the acceptance): the delivery SAVES the Desk file
     # before its own unit is written, so the Desk names the 3 units it had seen then (still a lower bound: 3 of 4)
     assert not json.loads(desk).get(M.TERMINAL_KEY) and _seen(host)["units"] == 3
     for lost in (b"", None):
@@ -146,7 +146,7 @@ def test_v15_d15_a_lost_journal_beside_open_jobs_does_not_start(tmp_path):
     host.restart(w, CLOSE)
 
 
-def test_v15_d15_a_journal_file_that_was_written_again_does_not_start(tmp_path):
+def test_a_journal_file_that_was_written_again_does_not_start(tmp_path):
     host, w, units = _two_jobs(tmp_path)
     ledger, desk, journal = host.files()
     sets = [unit["records"] for unit in units]
@@ -162,7 +162,7 @@ def test_v15_d15_a_journal_file_that_was_written_again_does_not_start(tmp_path):
     host.restart(w, CLOSE)
 
 
-def test_v15_d15_the_head_is_a_lower_bound_every_crash_between_the_two_files_still_starts(tmp_path, monkeypatch):
+def test_the_head_is_a_lower_bound_every_crash_between_the_two_files_still_starts(tmp_path, monkeypatch):
     host, w, units = _two_jobs(tmp_path)
     # the payment's own crash: the Desk file was saved (it has seen 7), the journal never took unit 8
     ledger, desk, journal = host.files()
@@ -189,7 +189,7 @@ def test_v15_d15_the_head_is_a_lower_bound_every_crash_between_the_two_files_sti
     assert any("had no line end" in note for note in whole.market.replay_notes()) and host.journal.read_bytes() == journal
 
 
-def test_v15_d15_a_start_makes_the_journal_it_read_durable_before_a_desk_save_can_name_it(tmp_path, monkeypatch):
+def test_a_start_makes_the_journal_it_read_durable_before_a_desk_save_can_name_it(tmp_path, monkeypatch):
     """The bound is only sound when the Desk file names units that are ON DISK. A unit whose writer died between
     its write and its fsync is in the file a new process reads; that process syncs the journal file at its start,
     before it counts the unit (S1c synced at a start only when it removed a cut tail or added a line end)."""
@@ -210,7 +210,7 @@ def test_v15_d15_a_start_makes_the_journal_it_read_durable_before_a_desk_save_ca
     monkeypatch.setattr(os, "fsync", fsync)
     monkeypatch.setattr(os, "replace", replace)
     new = host.boot(CLOSE)  # a plain start: nothing to remove, nothing to add
-    # FIX-R: the merged start also makes the Desk file it read durable (fsync of the file and its folder, no
+    # the merged start also makes the Desk file it read durable (fsync of the file and its folder, no
     # rename = no write). Kept: the journal file is synced at the start, and not one byte of any file changed
     assert ("fsync", "journal.jsonl") in events and not [event for event in events if event[0] == "rename"]
     assert host.files() == before  # synced; not one byte changed
@@ -231,7 +231,7 @@ def test_v15_d15_a_start_makes_the_journal_it_read_durable_before_a_desk_save_ca
     assert _lock_is_free(tmp_path / "journal.jsonl.lock")  # and a start that fails there holds nothing
 
 
-def test_v15_d15_the_head_in_the_desk_file_never_moves_down_and_has_one_form(tmp_path):
+def test_the_head_in_the_desk_file_never_moves_down_and_has_one_form(tmp_path):
     host, w, units = _two_jobs(tmp_path)
     ledger, desk, journal = host.files()
     raw = json.loads(desk)
@@ -258,13 +258,13 @@ def test_v15_d15_the_head_in_the_desk_file_never_moves_down_and_has_one_form(tmp
     assert host.boot(CLOSE).market.status("j") == M.STATUS_SETTLED  # null = it has seen nothing
 
 
-def test_v15_d15_a_marketplace_without_a_journal_file_writes_no_head_and_hands_back_one_it_read(tmp_path):
+def test_a_marketplace_without_a_journal_file_writes_no_head_and_hands_back_one_it_read(tmp_path):
     host, w, units = _two_jobs(tmp_path)
     seen = _seen(host)
     host.gone()
 
     def plain(path, ledger=None):
-        # FIX-R: merged DEFS fix9 M1 - a Desk file whose outbox names a ledger close loads only beside that ledger
+        # merged M1 - a Desk file whose outbox names a ledger close loads only beside that ledger
         # (an empty book is refused: "the outbox holds an output of a ledger close that the ledger does not have")
         return M.Marketplace(netuid=NETUID, params=launch_params(), members=w.members,
                              ledger=E.EscrowLedger(w.oracle, w.clock) if ledger is None else ledger,
@@ -279,7 +279,7 @@ def test_v15_d15_a_marketplace_without_a_journal_file_writes_no_head_and_hands_b
     assert _seen(host) == seen
 
 
-def test_v15_keep_d15_a_desk_file_that_has_seen_nothing_leaves_the_start_to_the_replay(tmp_path):
+def test_a_desk_file_that_has_seen_nothing_leaves_the_start_to_the_replay(tmp_path):
     """A Desk file from before v15, or none: no head, no check. What S1c did with a cut journal stays."""
     host, w, units = _two_jobs(tmp_path)
     ledger, desk, journal = host.files()
@@ -301,7 +301,7 @@ def test_v15_keep_d15_a_desk_file_that_has_seen_nothing_leaves_the_start_to_the_
     assert cut.market.replay_notes() == [f"job k: {s1c.ORPHAN} (a person must review)"]
 
 
-def test_v15_keep_d15_the_replays_own_text_comes_first(tmp_path):
+def test_the_replays_own_text_comes_first(tmp_path):
     host, w, units = _two_jobs(tmp_path)
     ledger, desk, journal = host.files()
     host.files(ledger, desk, b"")  # also fewer units than the Desk file saw; the replay names the finished job
@@ -336,7 +336,7 @@ def _lock_is_free(path):
     return subprocess.run([sys.executable, "-c", code, str(path)], capture_output=True, text=True, timeout=60).stdout.strip() == "free"
 
 
-def test_v15_d15_a_second_marketplace_on_the_same_files_does_not_start(tmp_path):
+def test_a_second_marketplace_on_the_same_files_does_not_start(tmp_path):
     host, w = s1c._accepted(tmp_path)
     lock = tmp_path / ("journal.jsonl" + M.WRITER_LOCK_SUFFIX)
     assert M.WRITER_LOCK_SUFFIX == ".lock" and lock.exists() and lock.read_bytes() == b""
@@ -355,7 +355,7 @@ def test_v15_d15_a_second_marketplace_on_the_same_files_does_not_start(tmp_path)
     Host(tmp_path).refused("another marketplace holds these files")
 
 
-def test_v15_d15_the_lock_is_taken_before_any_file_is_read(tmp_path):
+def test_the_lock_is_taken_before_any_file_is_read(tmp_path):
     host, w = s1c._accepted(tmp_path)
     ledger, desk, journal = host.files()
     # with the first process alive, the three files are made unreadable for a start: the second start must not
@@ -367,7 +367,7 @@ def test_v15_d15_the_lock_is_taken_before_any_file_is_read(tmp_path):
     Host(tmp_path).boot(CLOSE)
 
 
-def test_v15_d15_a_start_that_fails_gives_the_lock_back(tmp_path):
+def test_a_start_that_fails_gives_the_lock_back(tmp_path):
     host, w = s1c._accepted(tmp_path)
     ledger, desk, journal = host.files()
     lock = tmp_path / "journal.jsonl.lock"
@@ -379,7 +379,7 @@ def test_v15_d15_a_start_that_fails_gives_the_lock_back(tmp_path):
             ((b"{not json", desk, journal), "the escrow ledger file cannot be read", M.MarketError, {"ledger": fresh}),
             ((ledger, desk, b"not a journal\n"), "the marketplace does not start: line 1 of the journal file", M.MarketStopped, {}),
             ((ledger, desk, _join(_lines(journal)[:3])), "replay STOPPED at", M.MarketStopped, {"desk": s1c._key("another desk")}),
-            # FIX-R: the Desk file's pending copy of the acceptance (FIX-H NC-F3) is replayed and refused first
+            # the Desk file's pending copy of the acceptance is replayed and refused first
             ((ledger, desk, _join(_lines(journal)[:1])), "the journal file holds 1 unit\\(s\\), fewer than|replay STOPPED at the "
              "pending record of job j in the Desk file", M.MarketStopped, {})):
         host.files(*files)
@@ -389,7 +389,7 @@ def test_v15_d15_a_start_that_fails_gives_the_lock_back(tmp_path):
     assert Host(tmp_path).boot(CLOSE).market.status("j") == M.STATUS_ACCEPTED
 
 
-def test_v15_d15_one_lock_for_every_name_of_the_same_journal_file(tmp_path):
+def test_one_lock_for_every_name_of_the_same_journal_file(tmp_path):
     (tmp_path / "real").mkdir()
     host, w = s1c._accepted(tmp_path / "real")
     os.symlink(tmp_path / "real", tmp_path / "link")
@@ -404,14 +404,14 @@ def test_v15_d15_one_lock_for_every_name_of_the_same_journal_file(tmp_path):
     (tmp_path / "other").mkdir()
     Host(tmp_path / "other").boot()
     w.market.close()
-    # FIX-R: merged DEFS r18 - a book is bound and written at its REAL path only: the start through the link is
+    # merged - a book is bound and written at its REAL path only: the start through the link is
     # refused (no file changed, the lock given back); the same files start under their real name
     through_link.refused("the Desk counter file is not bound to this path", M.MarketError)
     assert _lock_is_free(tmp_path / "real" / "journal.jsonl.lock")
     assert Host(tmp_path / "real").boot(CLOSE).market.status("j") == M.STATUS_ACCEPTED
 
 
-def test_v15_d15_a_closed_marketplace_takes_nothing_more_and_still_answers_reads(tmp_path):
+def test_a_closed_marketplace_takes_nothing_more_and_still_answers_reads(tmp_path):
     host, w = s1c._accepted(tmp_path)
     m = w.market
     files, journal, state = host.files(), m.journal(), s1c._state(m)
@@ -441,7 +441,7 @@ def test_v15_d15_a_closed_marketplace_takes_nothing_more_and_still_answers_reads
         plain.close_bidding()
 
 
-def test_v15_d15_the_lock_is_given_back_by_close_and_by_nothing_else_while_the_process_lives(tmp_path):
+def test_the_lock_is_given_back_by_close_and_by_nothing_else_while_the_process_lives(tmp_path):
     """A marketplace that is merely dropped keeps its lock (no hidden release at some later moment): the one
     who wires it calls close(). close() closes the descriptor, not only the lock."""
     import gc
@@ -466,7 +466,7 @@ def test_v15_d15_the_lock_is_given_back_by_close_and_by_nothing_else_while_the_p
     assert again.market._writer_lock is None and _descriptors_on(lock) == 0 and _lock_is_free(lock)
 
 
-def test_v15_d15_no_lock_no_start(tmp_path, monkeypatch):
+def test_no_lock_no_start(tmp_path, monkeypatch):
     host, w = s1c._accepted(tmp_path)
     w.market.close()
     files = host.files()

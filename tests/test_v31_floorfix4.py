@@ -1,4 +1,4 @@
-"""FIX ROUND 4 (owner GO an owner ruling, items R1-R6): the hard switch of the vetted-buyer rule (an owner ruling), the
+"""(items R1-R6): the hard switch of the vetted-buyer rule, the
 rule of a day read from the parameters, Clerk-signed posting records (no bare day list), the whole
 funded month for a Welfare vote, one evidence file per day on every path, and a vetted job with no
 credit_to. Runs with the test-only shim where the real SDK is absent (no key code; signatures replaced where needed)."""
@@ -57,7 +57,7 @@ def _job(job_id: str, buyer: str, supplier: str, usd: int, *, offset: int = 0, d
         demand_class=demand_class, origin="internal", kind="code.review/1", check="buyer", asset="TAO",
         gross_units=gross * 10**9 // TAO_USD, gross_usd_micro=gross, tax_usd_micro=gross * 1000 // 10_000,
         quality_bp=10_000, settled_utc=_day(offset) + "T12:00:00Z", settlement_sha256=H, rail=RAIL_ESCROW, posted_utc=None,
-        job_sha256="cd" * 32,  # FIX ROUND 5 (F2): the posting hash of the Desk's settlement (the posting records below name it)
+        job_sha256="cd" * 32,  # the posting hash of the Desk's settlement (the posting records below name it)
     )  # fmt: skip
 
 
@@ -65,7 +65,7 @@ def _earned(day: str, params=P) -> dict:
     outputs = {"mode": "earned"}
     if params.invariant_rule == RULE_FLOORFIX:
         outputs["invariant"] = I.day_statement(params)
-    # FIX ROUND 6 (G3): welfare.month_linked_max refuses a file with no inputs; the short form states its mode there
+    # welfare.month_linked_max refuses a file with no inputs; the short form states its mode there
     return {"day": day, "params": params.to_dict(), "inputs": {"burn_all": False}, "outputs": outputs}
 
 
@@ -75,7 +75,7 @@ def _month(start: str, params=P) -> list[dict]:
 
 
 def _real_month(start: str, params=P) -> list[dict]:
-    """FIX ROUND 5 (F1): a vote rebuilds every day file, so a month that a vote ACCEPTS is made of files
+    """a vote rebuilds every day file, so a month that a vote ACCEPTS is made of files
     the pipeline computed (tests/_month_util.py). The short forms above stay for the refusals that are
     decided before the rebuild, and for welfare.month_linked_max alone."""
     from _month_util import earned_month
@@ -99,10 +99,10 @@ def _posting_entry(job: SettledJob, posted_day: str, *, decided: str = _day(0), 
     return {"record": record, "clerk_ss58": clerk, "key_type": "sr25519", "signature": "ab" * 64}
 
 
-# ---------------------------------------------------------------- R1: the hard switch (an owner ruling)
+# ---------------------------------------------------------------- R1: the hard switch
 
 
-def test_r1_vetted_records_are_refused_while_the_rule_is_not_approved() -> None:
+def test_vetted_records_are_refused_while_the_rule_is_not_approved() -> None:
     """Default False: any non-empty vetted_independent stops the day, on every network."""
     with pytest.raises(PL.EvidenceError, match="REFUSED: the rule is not approved"):
         PL._refuse_unapproved_vetted({"vet-1": {"record": {}}}, False, RULE_FLOORFIX)
@@ -110,12 +110,12 @@ def test_r1_vetted_records_are_refused_while_the_rule_is_not_approved() -> None:
         PL._refuse_unapproved_vetted({"vet-1": {"record": {}}}, None, RULE_FLOORFIX)  # not True is refused too
 
 
-def test_r1_vetted_records_are_used_once_the_rule_is_approved() -> None:
+def test_vetted_records_are_used_once_the_rule_is_approved() -> None:
     PL._refuse_unapproved_vetted({"vet-1": {"record": {}}}, True, RULE_FLOORFIX)  # no raise
     PL._refuse_unapproved_vetted({}, False, RULE_FLOORFIX)  # no records: nothing to refuse
 
 
-def test_r1_the_approval_defaults_to_false_and_is_written_only_when_true() -> None:
+def test_the_approval_defaults_to_false_and_is_written_only_when_true() -> None:
     from roa.economy import networks as NW
 
     assert NW._OPTIONAL_FIELDS["vetted_record_rule_approved"] is False
@@ -132,13 +132,13 @@ def _strip_rule_fields(params: EconomyParams) -> dict:
     return raw
 
 
-def test_r2_a_parameter_file_with_rule_fields_stripped_reads_as_the_old_rule() -> None:
+def test_a_parameter_file_with_rule_fields_stripped_reads_as_the_old_rule() -> None:
     raw = _strip_rule_fields(DATED)
     assert EconomyParams.from_dict(raw).invariant_rule == RULE_LEGACY
     assert EconomyParams.from_dict(DATED.to_dict()).invariant_rule == RULE_FLOORFIX
 
 
-def test_r2_a_new_rule_day_with_the_rule_fields_stripped_is_refused() -> None:
+def test_a_new_rule_day_with_the_rule_fields_stripped_is_refused() -> None:
     legacy = EconomyParams.from_dict(_strip_rule_fields(DATED))
     day_after = _day(12)
     with pytest.raises(ConfigError, match="on or after the cut-over day"):
@@ -152,13 +152,13 @@ def test_r2_a_new_rule_day_with_the_rule_fields_stripped_is_refused() -> None:
 # ---------------------------------------------------------------- R3: posting records, not a day list
 
 
-def test_r3_a_bare_day_string_is_refused_before_anything_is_computed() -> None:
+def test_a_bare_day_string_is_refused_before_anything_is_computed() -> None:
     job = _job("late", "buyer", "sp", 800, offset=12)
     with pytest.raises(PL.EvidenceError, match="does not hold"):
         PL._check_posted_before_cutover(_inputs(DATED, job, {"late": _day(2)}), [job], RULE_FLOORFIX)
 
 
-def test_r3_a_signed_posting_record_gives_the_posting_day(signature_holds) -> None:
+def test_a_signed_posting_record_gives_the_posting_day(signature_holds) -> None:
     job = _job("late", "buyer", "sp", 800, offset=12)
     days = PL._check_posted_before_cutover(_inputs(DATED, job, {"late": _posting_entry(job, _day(2))}), [job], RULE_FLOORFIX)
     assert days == {"late": _day(2)}
@@ -176,7 +176,7 @@ def test_r3_a_signed_posting_record_gives_the_posting_day(signature_holds) -> No
         ({"posting_sha256": "not-a-hash"}, "no hash of the Desk"),
     ],
 )
-def test_r3_a_posting_record_that_does_not_name_this_job_and_posting_is_refused(signature_holds, over, message) -> None:
+def test_a_posting_record_that_does_not_name_this_job_and_posting_is_refused(signature_holds, over, message) -> None:
     job = _job("late", "buyer", "sp", 800, offset=12)
     entry = _posting_entry(job, _day(2))
     entry["record"].update(over)
@@ -184,13 +184,13 @@ def test_r3_a_posting_record_that_does_not_name_this_job_and_posting_is_refused(
         PL._check_posted_before_cutover(_inputs(DATED, job, {"late": entry}), [job], RULE_FLOORFIX)
 
 
-def test_r3_a_job_settled_before_the_cut_over_needs_no_record(signature_holds) -> None:
+def test_a_job_settled_before_the_cut_over_needs_no_record(signature_holds) -> None:
     early = _job("early", "buyer", "sp", 800, offset=3)  # settled 11-04, before CUTOVER
     with pytest.raises(PL.EvidenceError, match="needs no posting record"):
         PL._check_posted_before_cutover(_inputs(DATED, early, {"early": _posting_entry(early, _day(1))}), [early], RULE_FLOORFIX)
 
 
-def test_r3_a_record_signed_by_another_clerk_or_badly_signed_is_refused(monkeypatch) -> None:
+def test_a_record_signed_by_another_clerk_or_badly_signed_is_refused(monkeypatch) -> None:
     from roa.common import keys as K
 
     job = _job("late", "buyer", "sp", 800, offset=12)
@@ -202,7 +202,7 @@ def test_r3_a_record_signed_by_another_clerk_or_badly_signed_is_refused(monkeypa
         PL._check_posted_before_cutover(_inputs(DATED, job, {"late": _posting_entry(job, _day(2), clerk="stranger")}), [job], RULE_FLOORFIX)
 
 
-def test_r3_a_listed_job_that_is_not_a_job_of_the_day_is_refused(signature_holds) -> None:
+def test_a_listed_job_that_is_not_a_job_of_the_day_is_refused(signature_holds) -> None:
     job = _job("late", "buyer", "sp", 800, offset=12)
     with pytest.raises(PL.EvidenceError, match="not a job of the day"):
         PL._check_posted_before_cutover(_inputs(DATED, job, {"ghost": _posting_entry(job, _day(2))}), [job], RULE_FLOORFIX)
@@ -215,7 +215,7 @@ def _inputs(params, job, listed):
 # ---------------------------------------------------------------- R4: the Welfare vote needs every day of the month
 
 
-def test_r4_the_evidence_must_cover_every_day_of_the_funded_month() -> None:
+def test_the_evidence_must_cover_every_day_of_the_funded_month() -> None:
     days = _month("2026-11-11")
     assert WF.month_linked_max(days, month_start="2026-11-11") == WF.WF8_AGGREGATE_MAX  # the whole month: fine
     with pytest.raises(WF.WelfareError, match="does not cover the funded month"):
@@ -224,7 +224,7 @@ def test_r4_the_evidence_must_cover_every_day_of_the_funded_month() -> None:
         WF.month_linked_max(days + [_earned("2026-12-11")], month_start="2026-11-11")  # one day too many
 
 
-def test_r4_a_vote_is_built_and_counted_only_on_the_whole_month() -> None:
+def test_a_vote_is_built_and_counted_only_on_the_whole_month() -> None:
     lines = [WF.SpendLine(66, WF.CAT_SHARED), WF.SpendLine(24, WF.CAT_ACTIVITY), WF.SpendLine(10, WF.CAT_GRANT)]
     with pytest.raises(WF.WelfareError, match="does not cover"):
         WV.build_proposal("wf-x", lines, 100, OPENS, CLOSES, "opener", month_evidence=_month("2026-11-11")[:10],
@@ -234,7 +234,7 @@ def test_r4_a_vote_is_built_and_counted_only_on_the_whole_month() -> None:
     proposal = WV.build_proposal("wf-z", lines, 100, OPENS, CLOSES, "opener", month_evidence=_real_month("2026-11-11"),
                                  funded_month_start="2026-11-11")
     assert proposal["funded_month_start"] == "2026-11-11"
-    # FIX ROUND 5 (F1): the same month in the short form (its inputs do not rebuild the day) is refused by the vote
+    # the same month in the short form (its inputs do not rebuild the day) is refused by the vote
     with pytest.raises(WF.WelfareError, match="does not rebuild from its own inputs"):
         WV.build_proposal("wf-z", lines, 100, OPENS, CLOSES, "opener", month_evidence=_month("2026-11-11"),
                           funded_month_start="2026-11-11")
@@ -252,7 +252,7 @@ def test_r4_a_vote_is_built_and_counted_only_on_the_whole_month() -> None:
 # ---------------------------------------------------------------- R5: no same-day evidence replacement, one folder
 
 
-def test_r5_a_days_evidence_is_kept_for_the_same_evidence_and_refused_for_another(tmp_path) -> None:
+def test_a_days_evidence_is_kept_for_the_same_evidence_and_refused_for_another(tmp_path) -> None:
     from roa.economy import dayfiles as MAIN
 
     new = {"day": "2026-11-12", "outputs": {"x": 1}, "snapshot_block": 5}
@@ -264,7 +264,7 @@ def test_r5_a_days_evidence_is_kept_for_the_same_evidence_and_refused_for_anothe
     assert kept is None and "never replaced" in refusal  # another evidence: refused, on the same path
 
 
-def test_r5_a_sent_day_goes_through_the_sent_record_rules(tmp_path) -> None:
+def test_a_sent_day_goes_through_the_sent_record_rules(tmp_path) -> None:
     from roa.economy import dayfiles as MAIN
 
     new = {"day": "2026-11-12", "outputs": {"x": 1}}
@@ -277,7 +277,7 @@ def test_r5_a_sent_day_goes_through_the_sent_record_rules(tmp_path) -> None:
     assert kept is None and refusal is not None
 
 
-def test_r5_one_run_at_a_time_per_day(tmp_path) -> None:
+def test_one_run_at_a_time_per_day(tmp_path) -> None:
     from roa.economy import dayfiles as MAIN
 
     with MAIN._day_lock(tmp_path, "2026-11-12"):
@@ -289,7 +289,7 @@ def test_r5_one_run_at_a_time_per_day(tmp_path) -> None:
     assert not (tmp_path / "day-2026-11-12.lock").exists()
 
 
-def test_r5_a_second_evidence_root_is_refused(tmp_path, capsys) -> None:
+def test_a_second_evidence_root_is_refused(tmp_path, capsys) -> None:
     import io
 
     from roa.economy import dayfiles as MAIN
@@ -310,7 +310,7 @@ def _fb_cap(monkeypatch) -> None:
     monkeypatch.setattr(I, "FLOOR_WELFARE_CAP", WF3)  # a multiple above 0 so a cap is a number
 
 
-def test_r6_a_trusted_vetted_job_with_no_credit_to_caps_the_poster(monkeypatch) -> None:
+def test_a_trusted_vetted_job_with_no_credit_to_caps_the_poster(monkeypatch) -> None:
     _fb_cap(monkeypatch)
     job = _job("vet-1", "vetted-buyer", "vet-sp", 800, demand_class=CLASS_VETTED, credit_to=None)
     half = F(49, 2000) * F(job.tax_usd_micro, 2)
@@ -319,14 +319,14 @@ def test_r6_a_trusted_vetted_job_with_no_credit_to_caps_the_poster(monkeypatch) 
     assert caps["vetted-buyer"] > 0
 
 
-def test_r6_the_old_terms_vetted_job_with_no_credit_to_also_caps_the_poster(monkeypatch) -> None:
+def test_the_old_terms_vetted_job_with_no_credit_to_also_caps_the_poster(monkeypatch) -> None:
     _fb_cap(monkeypatch)
     job = _job("vet-old", "vetted-buyer", "vet-sp", 800, offset=1, demand_class=CLASS_VETTED, credit_to=None)
     caps = AD.floor_fee_caps([job], _day(4), DATED, ROW_USD, posted_before_cutover={"vet-old": _day(0)})
     assert "vetted-buyer" in caps and "vet-sp" not in caps
 
 
-# ---------------------------------------------------------------- R2 (reviewer MED-1): the old rule is read from the parameters
+# ---------------------------------------------------------------- Old-rule detection: the old rule is read from the parameters
 
 
 def _old_day(day: str) -> dict:
@@ -342,7 +342,7 @@ def _stripped(day: str, params=DATED) -> dict:
     return item
 
 
-def test_r2_a_new_rule_day_with_its_rule_and_figure_stripped_is_refused_on_or_after_the_cut_over() -> None:
+def test_a_new_rule_day_with_its_rule_and_figure_stripped_is_refused_on_or_after_the_cut_over() -> None:
     month = [_stripped("2026-11-12")] + [_earned((DAY0 + _dt.timedelta(days=i)).isoformat(), DATED) for i in range(30) if i != 11]
     with pytest.raises(WF.WelfareError, match="on or after the cut-over day"):
         WF.month_linked_max(month, month_start="2026-11-01", cutover=CUTOVER)
@@ -350,10 +350,10 @@ def test_r2_a_new_rule_day_with_its_rule_and_figure_stripped_is_refused_on_or_af
         WV.linked_cap(DATED, month, funded_month_start="2026-11-01")
 
 
-def test_r2_an_old_rule_day_before_the_cut_over_counts_at_40_percent_and_is_checked_against_it() -> None:
+def test_an_old_rule_day_before_the_cut_over_counts_at_40_percent_and_is_checked_against_it() -> None:
     month = [_old_day("2026-11-03")] + [_earned((DAY0 + _dt.timedelta(days=i)).isoformat(), DATED) for i in range(30) if i != 2]
     assert WF.month_linked_max(month, month_start="2026-11-01", cutover=CUTOVER) == WF8
-    # FIX ROUND 5 (F1): the vote rebuilds every file, so its month is a real cut-over month: the days
+    # the vote rebuilds every file, so its month is a real cut-over month: the days
     # before the cut-over ran under the old rule, the days from it under the new one (a new-rule day
     # dated before the cut-over does not rebuild, and never could be computed).
     from _month_util import earned_day, month_days
@@ -365,13 +365,13 @@ def test_r2_an_old_rule_day_before_the_cut_over_counts_at_40_percent_and_is_chec
         WV.linked_cap(DATED, month, funded_month_start="2026-11-01")  # the short forms are not evidence
 
 
-def test_r2_an_old_rule_day_in_a_vote_needs_a_cut_over_day_to_check_it_against() -> None:
+def test_an_old_rule_day_in_a_vote_needs_a_cut_over_day_to_check_it_against() -> None:
     month = [_old_day("2026-11-03")] + [_earned((DAY0 + _dt.timedelta(days=i)).isoformat(), P) for i in range(30) if i != 2]
     with pytest.raises(WF.WelfareError, match="no cut-over day is named"):
         WV.linked_cap(P, month, funded_month_start="2026-11-01")
 
 
-def test_r2_a_day_that_reads_as_old_but_carries_the_new_figure_is_refused() -> None:
+def test_a_day_that_reads_as_old_but_carries_the_new_figure_is_refused() -> None:
     item = _earned("2026-11-03", DATED)
     item["params"] = {k: v for k, v in item["params"].items() if k not in ("invariant_rule", "invariant_rule_from_day", "low_te_rule")}
     with pytest.raises(WF.WelfareError, match="carries the figure of the new rule"):

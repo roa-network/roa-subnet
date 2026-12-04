@@ -1,6 +1,6 @@
 """v3.1 code alignment to the v3.1 documents (seat "v3.1 code align to docs", 2026-11-13).
 
-One test (or a few) per difference listed in memory/r99/v31/ALIGN-REPORT.md (C1-C17) and the
+One test (or a few) per difference listed in the design specification (C1-C17) and the
 extra ones this seat found. Document 00 (canonical numbers) governs; the code follows it.
 """
 
@@ -179,7 +179,7 @@ def test_c10_service_spread_above_25_points_repanels_with_five_tier_s() -> None:
         (s.family_id, s.mark_bp, s.source) for s in result.seats
     ]
     assert all(s.source == "drawn" for s in result.seats)
-    # owner decision an owner ruling: the first three marks are kept; two further tier-S families are added
+    # the first three marks are kept; two further tier-S families are added
     assert [s.family_id for s in result.seats[:3]] == [s.family_id for s in first.seats]
     assert len({s.family_id for s in result.seats}) == 5 and all(s.tier == "S" for s in result.seats[3:])
     record = result.to_dict()
@@ -210,7 +210,7 @@ def test_c10_service_at_the_cap_small_and_large_jobs_wait() -> None:
 
 
 # ---------------------------------------------------------------------------
-# C8 netting (CN-MI19): rings of up to 4 Operator clusters are netted out
+# C8 netting: rings of up to 4 Operator clusters are netted out
 # ---------------------------------------------------------------------------
 
 
@@ -241,14 +241,14 @@ def test_c8_rings_are_found_between_operator_clusters_not_single_keys() -> None:
 
 
 # ---------------------------------------------------------------------------
-# owner decision an owner ruling items 2-3: the Operator's repayment nets judge fees, is capped at its fee,
+# items 2-3: the Operator's repayment nets judge fees, is capped at its fee,
 # carries a shortfall at most six months, then lapses into contributions; nothing else repays one
 # ---------------------------------------------------------------------------
 
 U = MICRO
 
 
-def test_5968_repayment_nets_judge_fees_for_the_same_calls_and_is_capped_at_the_fee() -> None:
+def test_repayment_nets_judge_fees_for_the_same_calls_and_is_capped_at_the_fee() -> None:
     first = P.repayment_statement("2026-12", infrastructure_usd_micro=130 * U, judge_calls_usd_micro=300 * U,
                                   judge_fees_same_calls_usd_micro=120 * U, operator_fee_usd_micro=165 * U)  # fmt: skip
     assert (first.judge_fees_netted_usd_micro, first.list_usd_micro) == (120 * U, 310 * U)
@@ -265,7 +265,7 @@ def test_5968_repayment_nets_judge_fees_for_the_same_calls_and_is_capped_at_the_
     assert rich.to_dict()["schema"] == "roa.operator-repayment/1"
 
 
-def test_5968_a_shortfall_lapses_into_contributions_after_six_months() -> None:
+def test_a_shortfall_lapses_into_contributions_after_six_months() -> None:
     statement = P.repayment_statement("2027-07", infrastructure_usd_micro=0, judge_calls_usd_micro=0,
                                       judge_fees_same_calls_usd_micro=0, operator_fee_usd_micro=10 * U,
                                       carried_in=[("2026-12", 50 * U), ("2027-01", 40 * U), ("2027-03", 5 * U)])  # fmt: skip
@@ -278,7 +278,7 @@ def test_5968_a_shortfall_lapses_into_contributions_after_six_months() -> None:
                               operator_fee_usd_micro=0, carried_in=[("2027-07", 1)])  # fmt: skip
 
 
-def test_5968_no_roa_account_repays_a_contribution() -> None:
+def test_no_roa_account_repays_a_contribution() -> None:
     from roa.economy import escrow as E
     from roa.economy import mission as MB
 

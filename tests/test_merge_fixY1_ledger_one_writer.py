@@ -1,4 +1,4 @@
-"""FIX-Y part 1, finding 1 (an owner ruling; rel1 audits 1/3/4/5/6): ONE book of record with ONE writer = the
+"""ONE book of record with ONE writer = the
 escrow ledger's own file (EscrowLedger.persist_to / load(durable=True), written on every entry, before the entry stands).
 
 Each test below is written to FAIL on the frozen tree (merged/roa/economy/market.py), where the marketplace rewrote
@@ -16,10 +16,10 @@ from roa.economy import escrow as E
 from roa.economy import market as M
 from test_judges_v15_s1c import CLOSE, Host, _accepted, end_every_process  # noqa: F401 (the autouse fixture of that module)
 
-ROA_JUDGES_OPEN_CATEGORIES = True  # FIX-Y4 / conftest (FIX-M): this module drives the judges' Host (s1c) with category code/1 open (DEFS J4)
+ROA_JUDGES_OPEN_CATEGORIES = True  # / conftest: this module drives the judges' Host (s1c) with category code/1 open (DEFS J4)
 
 
-def test_merge_fixY1_a_ledger_path_that_is_not_the_ledgers_own_file_is_refused_and_no_second_copy_is_written(tmp_path):
+def test_a_ledger_path_that_is_not_the_ledgers_own_file_is_refused_and_no_second_copy_is_written(tmp_path):
     host, w = _accepted(tmp_path)
     own = E.EscrowLedger.load(host.ledger, w.oracle, w.clock, durable=True)  # bound to host.ledger
     second = tmp_path / "second-ledger.json"
@@ -29,7 +29,7 @@ def test_merge_fixY1_a_ledger_path_that_is_not_the_ledgers_own_file_is_refused_a
     assert not second.exists()  # the marketplace never made a second copy of the book
 
 
-def test_merge_fixY1_the_marketplace_never_writes_the_ledger_file_the_ledger_binds_and_writes_its_own(tmp_path, monkeypatch):
+def test_the_marketplace_never_writes_the_ledger_file_the_ledger_binds_and_writes_its_own(tmp_path, monkeypatch):
     host, w = _accepted(tmp_path)
 
     def never(path, data):
@@ -47,7 +47,7 @@ def test_merge_fixY1_the_marketplace_never_writes_the_ledger_file_the_ledger_bin
         assert again.ledger.head_hash() == before
 
 
-def test_merge_fixY1_a_ledger_entry_that_does_not_reach_its_file_stops_the_step_before_the_desk_file_and_the_journal(
+def test_a_ledger_entry_that_does_not_reach_its_file_stops_the_step_before_the_desk_file_and_the_journal(
         tmp_path, monkeypatch):
     host, _w = _accepted(tmp_path)
     new = host.boot(CLOSE)

@@ -1,4 +1,4 @@
-"""DEFS r18q tests (r18p audit review V18P H). On r18p every test here FAILS; none errors at collection."""
+"""tests (audit H). On every test here FAILS; none errors at collection."""
 import importlib.util
 import os
 from pathlib import Path
@@ -19,7 +19,7 @@ def _copy_local(folder):
     return str(f)
 
 
-def test_r18q_loader_refuses_a_folder_that_is_not_the_approved_one(tmp_path):
+def test_loader_refuses_a_folder_that_is_not_the_approved_one(tmp_path):
     real = tmp_path / "nets"; real.mkdir()
     f = _copy_local(real)
     folder = os.path.realpath(str(real))
@@ -28,7 +28,7 @@ def test_r18q_loader_refuses_a_folder_that_is_not_the_approved_one(tmp_path):
         N.read_network_file(f, folder=folder, folder_identity=(st.st_dev, st.st_ino + 1))
 
 
-def test_r18q_loader_takes_the_approved_folder(tmp_path):
+def test_loader_takes_the_approved_folder(tmp_path):
     real = tmp_path / "nets"; real.mkdir()
     f = _copy_local(real)
     folder = os.path.realpath(str(real))
@@ -37,7 +37,7 @@ def test_r18q_loader_takes_the_approved_folder(tmp_path):
     assert got == os.path.realpath(f) and len(sha) == 64
 
 
-def test_r18q_a_live_start_hands_the_loader_the_folder_identity(tmp_path, monkeypatch):
+def test_a_live_start_hands_the_loader_the_folder_identity(tmp_path, monkeypatch):
     assert getattr(M, "NETWORKS_DIR_ID", None) is not None, "NETWORKS_DIR_ID missing (r18p)"
     seen = {}
     orig = N.read_network_file
@@ -50,7 +50,7 @@ def test_r18q_a_live_start_hands_the_loader_the_folder_identity(tmp_path, monkey
     assert seen.get("folder_identity") == M.NETWORKS_DIR_ID
 
 
-def test_r18q_a_live_start_refuses_a_folder_replaced_since_the_program_started(tmp_path, monkeypatch):
+def test_a_live_start_refuses_a_folder_replaced_since_the_program_started(tmp_path, monkeypatch):
     monkeypatch.setattr(M, "NETWORKS_DIR_ID", (0, 0), raising=False)
     _world, kw = L._live615(tmp_path / "r")
     with pytest.raises(M.MarketError, match="replaced since this program started"):

@@ -1,5 +1,5 @@
 """Evidence files of one network day: the sent record, the one-evidence-per-day rule and the day lock
-(FIX ROUND 4, R5; FIX ROUND 3 #9351 d for the sent record). Used by the validator command
+(R5; for the sent record). Used by the validator command
 (__main__.cmd_validator). Standard library and pipeline only, so the rules run on any economy copy.
 
 - A day's evidence file is kept when the inputs give the same evidence and refused otherwise. It is
@@ -7,11 +7,11 @@
 - A day with a sent record (sent-<day>.json, written before the row is sent) goes through the frozen rules.
 - One run at a time per day: folder/day-<day>.lock, created exclusively and removed by the run itself.
 - One evidence folder per network: data_dir/evidence. A second --out root is refused.
-- FIX ROUND 5 (F3, option A): a dry run never writes into that folder. Its evidence goes to
+- a dry run never writes into that folder. Its evidence goes to
   data_dir/dry-run (a scratch copy that the next dry run may replace; never the day's record), and its
   lock is taken there. Only a live run writes the day's evidence, after its checks and its send plan
   pass, so a refused run leaves nothing in the evidence folder.
-- FIX ROUND 6 (G1): a live run also passes every check of the send itself (the row is due, the write
+-: a live run also passes every check of the send itself (the row is due, the write
   guard, the key, the chain's plan of the row) before it writes. A run that is refused or not due
   writes nothing there, so the day stays open for a corrected run. A day that was written stays
   locked as before (R5).
@@ -55,15 +55,15 @@ def _sent_file(folder: Path, day: str) -> Path:
 
 
 class DayLockHeld(Exception):
-    """Another run holds the lock of this day (FIX ROUND 4, R5)."""
+    """Another run holds the lock of this day (R5)."""
 
 
 @contextmanager
 def _day_lock(folder: Path, day: str):
-    """FIX ROUND 4 (R5): one run at a time per day. The check, the write, the sent record and the send
+    """: one run at a time per day. The check, the write, the sent record and the send
     all happen under an exclusive lock file (folder/day-<day>.lock, created with O_EXCL and removed by
     this run on exit). A lock left behind by a crash blocks the day: the operator checks the day's
-    evidence and sent record first, then removes that lock file (RUNBOOK-NOTES, FIX4-RESULT.md)."""
+    evidence and sent record first, then removes that lock file."""
     folder.mkdir(parents=True, exist_ok=True)
     path = folder / f"day-{day}.lock"
     try:
@@ -79,7 +79,7 @@ def _day_lock(folder: Path, day: str):
 
 
 def _evidence_folder(config: Any, args: argparse.Namespace, out: TextIO) -> Path | None:
-    """FIX ROUND 4 (R5): the ONE evidence folder of the network (data_dir/evidence). A --out root that
+    """: the ONE evidence folder of the network (data_dir/evidence). A --out root that
     names another folder is refused: a second root would hold a second copy of a day that the sent
     record never sees."""
     canonical = Path(config.data_dir) / "evidence"
@@ -90,7 +90,7 @@ def _evidence_folder(config: Any, args: argparse.Namespace, out: TextIO) -> Path
 
 
 def _dry_run_folder(config: Any) -> Path:
-    """FIX ROUND 5 (F3, option A): where a dry run writes (data_dir/dry-run). Never the evidence folder;
+    """where a dry run writes (data_dir/dry-run). Never the evidence folder;
     nothing in it is the record of a day, and nothing reads it back as one."""
     canonical = Path(config.data_dir) / "evidence"
     scratch = Path(config.data_dir) / "dry-run"
@@ -100,13 +100,13 @@ def _dry_run_folder(config: Any) -> Path:
 
 
 def _lock_folder(config: Any, folder: Path, live: bool) -> Path:
-    """Where a run takes the lock of its day. A live run: the evidence folder, exactly as FIX ROUND 4 (R5).
-    FIX ROUND 5 (F3): a dry run: the dry-run folder, so it leaves no file at all in the evidence folder."""
+    """Where a run takes the lock of its day. A live run: the evidence folder, exactly as.
+    a dry run: the dry-run folder, so it leaves no file at all in the evidence folder."""
     return folder if live else _dry_run_folder(config)
 
 
 def _existing_day(folder: Path, day: str, new: dict[str, Any]) -> tuple[dict[str, Any] | None, str | None]:
-    """FIX ROUND 4 (R5): on EVERY path (earned or burn-all, first run or replay) an evidence file that
+    """: on EVERY path (earned or burn-all, first run or replay) an evidence file that
     already exists for the day is kept when the inputs give the same evidence, and refused otherwise.
     Never replaced. A day with a sent record goes through _frozen_evidence (the sent record's rules).
     Returns (the stored evidence or None when there is none, the reason to refuse or None)."""
@@ -127,7 +127,7 @@ def _without_block(evidence: Any) -> Any:
 
 
 def _frozen_evidence(folder: Path, day: str, new: dict[str, Any]) -> tuple[dict[str, Any] | None, str | None]:
-    """FIX ROUND 3 (#9351 d): the evidence of an EARNED day whose row was sent is never replaced.
+    """: the evidence of an EARNED day whose row was sent is never replaced.
 
     Before the row of an earned day is sent, sent-<day>.json records the hash of that day's
     evidence file. From then on a run for the same day must compute the same evidence (the
@@ -161,19 +161,19 @@ def _finish_day(out: TextIO, *, day: str, live: bool, burn_all: bool, folder: Pa
                 burn_failures: Sequence[str], make_sender: Callable[[], Any]) -> str:
     """The files and the send of one computed day (called only under _day_lock, by the validator command).
 
-    FIX ROUND 4 (R5): a stored evidence file of the day is kept for the same evidence and refused for
+    : a stored evidence file of the day is kept for the same evidence and refused for
     another, on every path; nothing replaces it.
 
-    FIX ROUND 5 (F3, option A): the evidence folder (folder) holds only the record of LIVE days.
+    the evidence folder (folder) holds only the record of LIVE days.
     - A dry run (live False; scratch = the dry-run folder) reads the evidence folder for the check above
       and writes its own evidence, and the carried activities, to scratch. It writes nothing to folder.
     - A live run writes the day's evidence only after the burn-row check and the send plan pass,
       immediately before the sent record and the send. A run that is refused, or whose plan fails,
       writes nothing to folder.
-    - FIX ROUND 6 (G1): and only after the send's own checks pass (sender.prepare: due, mode, write guard,
+    -: and only after the send's own checks pass (sender.prepare: due, mode, write guard,
       key and proxy, the chain's plan of the row). A live run that is refused there, or whose row is not
       due, writes nothing to folder: no evidence, no carried activities, no sent record.
-    The steps and their order are otherwise those of FIX ROUND 4: evidence on disk before the sent
+    The steps and their order are otherwise those of: evidence on disk before the sent
     record, the sent record (earned days) before the send."""
     if live is not (scratch is None):
         raise RoaError("a live run has no dry-run folder, and a dry run always has one")
@@ -229,7 +229,7 @@ def _finish_day(out: TextIO, *, day: str, live: bool, burn_all: bool, folder: Pa
     if not live:
         out.write(f"dry run: the row would be sent now ({plan['timing']}). Add --live and --key-path to send it.\n")
         return DAY_OK
-    # FIX ROUND 6 (G1): every check the send itself makes runs BEFORE anything is written: the row is
+    # every check the send itself makes runs BEFORE anything is written: the row is
     # due, the mode is live, the write guard, the operator key and its proxy rule, the chain's own plan
     # of the raw row (sender.prepare). A refusal there raises (the command prints REFUSED) and a row that
     # is not due returns here: in both cases nothing was submitted and nothing is written to folder, so
@@ -242,7 +242,7 @@ def _finish_day(out: TextIO, *, day: str, live: bool, burn_all: bool, folder: Pa
         return DAY_ERROR
     write_the_day()  # only now: under the day's lock, with the checks, the plan and the send's own checks passed
     if not burn_all:
-        # FIX ROUND 3 (an owner ruling): from here on the day's evidence is frozen (_frozen_evidence). Written
+        # from here on the day's evidence is frozen (_frozen_evidence). Written
         # BEFORE the submission, so a submission that fails half-way still freezes the day. The record
         # states that the row was handed to the chain, not that the chain took it.
         _write_json(_sent_file(folder, day), {"schema": SENT_SCHEMA, "day": day, "evidence_sha256": evidence_sha256})

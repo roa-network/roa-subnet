@@ -1,4 +1,4 @@
-"""Rail F go-live F2: every chain connection a CLI run opens is closed before main() returns.
+"""Rail F connection cleanup: every chain connection a CLI run opens is closed before main() returns.
 
 The live testnet check printed the result and then the process did not exit: an open
 substrate websocket keeps a non-daemon thread alive. Here each stand-in substrate holds
@@ -122,7 +122,7 @@ def test_a_run_that_fails_still_closes_its_chain(tmp_path, monkeypatch):
         net.chain.null_view = broken
         code, out, err = run(net.validator_args(), chain_factory=net.factory)
         assert code == EXIT_ERROR and "the chain read failed" in err
-        # TEST-EXPECTATION CHANGE (rebase FIX 3, operator 2026-11-22): live FIX5 reads null_view
+        # live close reads null_view
         # (__main__.py:759) before any fee read, so the archive is never opened in this run.
         # Strict: exactly the recent connection was opened, and every opened connection is closed.
         url = next(u for u in subs if "archive" not in u)

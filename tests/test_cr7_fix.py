@@ -1,12 +1,12 @@
-"""CR7 fix tests (2026-11-16): the CR6 audits (two CR6 audits) and the open review CR5
-items. One group per item of CHANGE-LOG-CR7.md; the 11 tests review CR6 listed are marked F1..F11.
+"""tests (2026-11-16): the audits (two audits) and the open review
+items.
 
-Binding owner decisions (unchanged by CR7): commit-reveal stays ON; the first marked ballot counts (an owner ruling);
-in one block the earlier extrinsic index wins (an owner ruling option A); an identical copy counts once (an owner ruling);
-old-format ballots are refused on their own (an owner ruling); the Oath rules (an owner ruling); the Council
-ballot line (an owner ruling); public output is aggregate-only.
+Binding (unchanged by): commit-reveal stays ON; the first marked ballot counts;
+in one block the earlier extrinsic index wins (option A); an identical copy counts once;
+old-format ballots are refused on their own; the Oath rules; the Council
+ballot line; public output is aggregate-only.
 
-NOT RUN by the writer (no host commands there): the test server runs the full suite.
+NOT RUN by the writer (no host commands there): the test suite runs the full suite.
 """
 
 from __future__ import annotations
@@ -62,10 +62,10 @@ def _week(*votes, deadline=None, registered=BM.ROLL):
     return record, chain, reveals, tally, reading
 
 
-# ------------------------------------------------------------------ (1) registered set (review CR6-01, review CR6-05)
+# ------------------------------------------------------------------ (1) registered set
 
 
-def test_F5_a_late_ballot_relabelled_not_registered_is_refused():
+def test_a_late_ballot_relabelled_not_registered_is_refused():
     record, chain, reveals, tally, _r = _week((BM.HK1, "Y", 1600), deadline=1500)
     assert {b.hotkey: b.void_reason for b in tally.ballots} == {BM.HK1: SV.VOID_REVEAL_LATE}
     assert tally.registered_voters == (BM.HK1,) and tally.to_dict()["registered_at_round"] == [BM.HK1]
@@ -73,7 +73,7 @@ def test_F5_a_late_ballot_relabelled_not_registered_is_refused():
     relabel = replace(tally, ballots=tuple(replace(b, void_reason=T.VOID_NOT_REGISTERED) for b in tally.ballots))
     with pytest.raises(SV.SealedVoteError, match="registered set of the count"):
         T.audit_commit_reveal_from_chain(chain, record, relabel, reveals=reveals, reveal_deadline_block=1500, registered_at_round=BM.ROLL)
-    # CR8 (review CR7-01; contract changed): a "not registered" record needs the auditor's own set, also
+    # (contract changed): a "not registered" record needs the auditor's own set, also
     # without reveals - the stored set alone is the Clerk's word
     with pytest.raises(SV.SealedVoteError, match="give registered_at_round"):
         T.audit_commit_reveal_from_chain(chain, record, relabel)
@@ -83,8 +83,8 @@ def test_F5_a_late_ballot_relabelled_not_registered_is_refused():
 
 def test_a_tally_without_a_registered_set_needs_the_auditors_set_for_that_reason():
     record, chain, reveals, tally, _r = _week((BM.HK1, "Y", 1600), deadline=1500)
-    honest_old = replace(tally, registered_voters=None)  # counted before CR7
-    # CR8: with reveals the auditor's own set is always required (it was optional for this record before)
+    honest_old = replace(tally, registered_voters=None)  # counted before
+    # with reveals the auditor's own set is always required (it was optional for this record before)
     with pytest.raises(SV.SealedVoteError, match="own registered_at_round"):
         T.audit_commit_reveal_from_chain(chain, record, honest_old, reveals=reveals, reveal_deadline_block=1500)
     T.audit_commit_reveal_from_chain(chain, record, honest_old, reveals=reveals, reveal_deadline_block=1500, registered_at_round=BM.ROLL)
@@ -102,39 +102,39 @@ def test_a_voter_really_unregistered_passes_and_cannot_be_relabelled_otherwise()
     record, chain, reveals, tally, _r = _week((BM.HK1, "Y", 1200), deadline=1500, registered=others)
     assert {b.hotkey: b.void_reason for b in tally.ballots} == {BM.HK1: T.VOID_NOT_REGISTERED}
     assert tally.registered_voters == ()
-    with pytest.raises(SV.SealedVoteError, match="give registered_at_round"):  # CR8: the auditor's set is needed
+    with pytest.raises(SV.SealedVoteError, match="give registered_at_round"):  # the auditor's set is needed
         T.audit_commit_reveal_from_chain(chain, record, tally)
     T.audit_commit_reveal_from_chain(chain, record, tally, reveals=reveals, reveal_deadline_block=1500,
                                      registered_at_round=others)
     with pytest.raises(SV.SealedVoteError, match="not the set registered at round R"):
         T.audit_commit_reveal_from_chain(chain, record, tally, reveals=reveals, reveal_deadline_block=1500, registered_at_round=BM.ROLL)
     relabel = replace(tally, ballots=tuple(replace(b, void_reason=SV.VOID_REVEAL_LATE) for b in tally.ballots))
-    with pytest.raises(SV.SealedVoteError):  # CR10 (an owner ruling): given the official set the count used (others)
+    with pytest.raises(SV.SealedVoteError):  # given the official set the count used (others)
         T.audit_commit_reveal_from_chain(chain, record, relabel, registered_at_round=others)
 
 
-# ------------------------------------------------------------------ (2) deadline in the record hash (review CR6-02, review CR6-05)
+# ------------------------------------------------------------------ (2) deadline in the record hash
 
 
-def test_F3_the_recorded_deadline_is_hashed_and_the_official_one_is_compared():
+def test_the_recorded_deadline_is_hashed_and_the_official_one_is_compared():
     record, chain, reveals, tally, _r = _week((BM.HK1, "Y", 1200), (BM.HK2, "N", 1600), deadline=1700)
     assert tally.to_dict()["reveal_deadline_block"] == 1700  # the Clerk applied 1700
     assert replace(tally, reveal_deadline_block=1500).sha256 != tally.sha256  # bound by the published hash
     with pytest.raises(SV.SealedVoteError, match="not the one the count recorded"):
         T.audit_commit_reveal_from_chain(chain, record, tally, reveals=reveals, reveal_deadline_block=1500, registered_at_round=BM.ROLL)
-    # CR8 (review CR7-01; this pinned the old pass): without the official deadline the audit refuses to run
+    # (this pinned the old pass): without the official deadline the audit refuses to run
     with pytest.raises(SV.SealedVoteError, match="OFFICIAL reveal deadline"):
         T.audit_commit_reveal_from_chain(chain, record, tally, reveals=reveals, registered_at_round=BM.ROLL)
-    # CR8 (review CR7-02): compared without reveals too
+    # compared without reveals too
     with pytest.raises(SV.SealedVoteError, match="not the one the count recorded"):
         T.audit_commit_reveal_from_chain(chain, record, tally, reveal_deadline_block=1500)
     T.audit_commit_reveal_from_chain(chain, record, tally, reveals=reveals, reveal_deadline_block=1700, registered_at_round=BM.ROLL)
 
 
-# ------------------------------------------------------------------ (3) a late reveal is never a counted vote (review CR6-03)
+# ------------------------------------------------------------------ (3) a late reveal is never a counted vote
 
 
-def test_F4_weekly_a_late_reveal_recorded_as_a_vote_is_refused():
+def test_weekly_a_late_reveal_recorded_as_a_vote_is_refused():
     record, chain, reveals, tally, _r = _week((BM.HK1, "Y", 1600), deadline=1500)
     late = reveals[BM.HK1]
     forged = replace(tally, ballots=tuple(
@@ -144,7 +144,7 @@ def test_F4_weekly_a_late_reveal_recorded_as_a_vote_is_refused():
         T.audit_commit_reveal_from_chain(chain, record, forged, reveals=reveals, reveal_deadline_block=1500, registered_at_round=BM.ROLL)
 
 
-def test_F4_council_a_late_reveal_recorded_as_a_vote_is_refused():
+def test_council_a_late_reveal_recorded_as_a_vote_is_refused():
     chain = BM.make_chain()
     chain.advance(2)
     late = replace(C3.council_vote(chain, BM.HK1, "cluster-a", C3.line("c1")), received_block=1600)
@@ -160,10 +160,10 @@ def test_F4_council_a_late_reveal_recorded_as_a_vote_is_refused():
         C5._council_audit(chain, forged, stored, reveals=reveals)
 
 
-# ------------------------------------------------------------------ (4) the Oath anchor (review CR6-01)
+# ------------------------------------------------------------------ (4) the Oath anchor
 
 
-def test_F1_the_oath_anchor_of_the_first_check_is_refused_at_entry_and_the_recheck_anchor_works(monkeypatch):
+def test_the_oath_anchor_of_the_first_check_is_refused_at_entry_and_the_recheck_anchor_works(monkeypatch):
     monkeypatch.setattr(O, "verify_block", lambda *args, **kwargs: None)
     chain = OA.new_chain()
     OA.send_oath(chain)  # block 1000
@@ -184,7 +184,7 @@ def test_F1_the_oath_anchor_of_the_first_check_is_refused_at_entry_and_the_reche
     later = OA.check(chain, form)  # within MAX_ANCHOR_WALK of the window end: no anchor needed
     assert later.recheck_anchor is not None and upper + 1 <= later.recheck_anchor[0] <= upper + CH.MAX_ANCHOR_WALK
     assert later.oath_block == first.oath_block
-    assert replace(later, recheck_anchor=None) == later  # CR8 (review test 10): recheck_anchor is not part of equality
+    assert replace(later, recheck_anchor=None) == later  # (review test 10): recheck_anchor is not part of equality
     chain.advance(FAR)
     with pytest.raises(BlockReadError, match="explicit finalised anchor"):
         OA.check(chain, form)
@@ -192,10 +192,10 @@ def test_F1_the_oath_anchor_of_the_first_check_is_refused_at_entry_and_the_reche
     assert again.proven_by == O.PROVEN_BLOCKS and again.oath_block == 1000
 
 
-# ------------------------------------------------------------------ (5) anchor range checked before reading (review CR6-03, review CR6-04)
+# ------------------------------------------------------------------ (5) anchor range checked before reading
 
 
-def test_F2_an_anchor_off_by_one_or_too_far_is_refused_before_any_read(monkeypatch):
+def test_an_anchor_off_by_one_or_too_far_is_refused_before_any_read(monkeypatch):
     monkeypatch.setattr(CH, "MAX_ANCHOR_WALK", 10)
     source = Counting(30)
     with pytest.raises(BlockReadError, match="not between"):
@@ -210,7 +210,7 @@ def test_F2_an_anchor_off_by_one_or_too_far_is_refused_before_any_read(monkeypat
     assert scan_commitments(source, NET, CR.HK, 1, 5, anchor=(15, "0x%064x" % 15)).anchor == (15, "0x%064x" % 15)
 
 
-def test_F11_an_anchor_given_when_the_range_ends_at_the_head_is_checked_then_unused():
+def test_an_anchor_given_when_the_range_ends_at_the_head_is_checked_then_unused():
     source = C5.ForkSource(10)
     page = scan_commitments(source, NET, CR.HK, 1, 10, anchor=(7, "0x%064x" % 7))
     assert page.last_scanned == 10 and page.anchor is None
@@ -218,7 +218,7 @@ def test_F11_an_anchor_given_when_the_range_ends_at_the_head_is_checked_then_unu
         scan_commitments(source, NET, CR.HK, 1, 10, anchor=(7, "0x" + "ee" * 32))
 
 
-def test_F8_a_paged_read_with_an_anchor_gives_the_one_page_result():
+def test_a_paged_read_with_an_anchor_gives_the_one_page_result():
     record, chain, _reveals, _tally, reading = C6._old_week()
     anchor = C6.anchor_at(chain, record.window_last_block + 50)
     one = T.read_window_commits(chain, record, anchor=anchor)
@@ -229,10 +229,10 @@ def test_F8_a_paged_read_with_an_anchor_gives_the_one_page_result():
         T.read_window_commits(chain, record, anchor=(anchor[0], "0x" + "ee" * 32), max_blocks=7)
 
 
-# ------------------------------------------------------------------ (6) observe_ballots with an anchor (review CR6-02)
+# ------------------------------------------------------------------ (6) observe_ballots with an anchor
 
 
-def test_F7_observe_ballots_far_below_the_head_with_an_anchor():
+def test_observe_ballots_far_below_the_head_with_an_anchor():
     record = BM.make_record()
     chain = BM.make_chain()
     chain.advance(3)
@@ -250,10 +250,10 @@ def test_F7_observe_ballots_far_below_the_head_with_an_anchor():
     assert given[0].cause == T.CAUSE_SEALED
 
 
-# ------------------------------------------------------------------ (7) one hash shape (review CR6-04, review CR6-09)
+# ------------------------------------------------------------------ (7) one hash shape
 
 
-def test_F9_the_head_reading_contract_and_its_shapes():
+def test_the_head_reading_contract_and_its_shapes():
     class Fresh(C5.ForkSource):
         def finalised_head(self):
             return 10
@@ -301,10 +301,10 @@ def test_the_backend_protocol_takes_an_anchor():
     assert "anchor" in inspect.signature(CH.ChainBackend.commitments_in_range).parameters
 
 
-# ------------------------------------------------------------------ (8) the Council caster's other checks (review CR6-06)
+# ------------------------------------------------------------------ (8) the Council caster's other checks
 
 
-def test_F6_the_council_caster_refuses_off_roll_no_contribution_and_outside_the_window():
+def test_the_council_caster_refuses_off_roll_no_contribution_and_outside_the_window():
     chain = BM.make_chain()  # block 1000
     planned: list = []
     real = chain.plan_commitment
@@ -322,7 +322,7 @@ def test_F6_the_council_caster_refuses_off_roll_no_contribution_and_outside_the_
     with pytest.raises(B.BallotError, match="no contribution record"):
         prepare(caster(contribution={"cluster-a": 0}))
     with pytest.raises(B.BallotError, match="not inside the voting window"):
-        prepare(caster(window=(1002, 1100)))  # CR8 (review CR7-02): block 1000, the ballot lands in 1001 < 1002
+        prepare(caster(window=(1002, 1100)))  # block 1000, the ballot lands in 1001 < 1002
     assert planned == []
     chain.advance(5)
     assert prepare(caster(active_roll=C3.CLUSTERS, contribution={"cluster-a": 100}, window=(1001, 1100)))["ok"]
@@ -342,10 +342,10 @@ def test_a_plan_that_does_not_say_yes_is_not_ok():
     assert prepared["ok"] is False
 
 
-# ------------------------------------------------------------------ (9) pre-CR6 records and the stored anchor (review CR6-07/08)
+# ------------------------------------------------------------------ (9) pre- records and the stored anchor (08)
 
 
-def test_F10_a_record_made_before_cr6_is_audited_with_reveals_and_no_deadline():
+def test_a_record_made_before_cr6_is_audited_with_reveals_and_no_deadline():
     record, chain, reveals, untimed, _r = _week((BM.HK1, "Y", 1200))
     bare = replace(untimed, reveal_deadline_block=None, reveal_deadline_recorded=False)
     with pytest.raises(SV.SealedVoteError, match="needs the reveal deadline"):
@@ -375,7 +375,7 @@ def test_the_count_keeps_its_anchor_and_a_late_audit_reuses_it():
                                      no_reveal_deadline=True)
 
 
-# ------------------------------------------------------------------ (10) review CR5-03 / CR5-06
+# ------------------------------------------------------------------ (10) /
 
 
 def test_a_council_ballot_with_a_bad_line_passes_the_audit_with_reveals():

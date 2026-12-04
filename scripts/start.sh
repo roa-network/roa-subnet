@@ -3,12 +3,13 @@
 #
 #   scripts/start.sh demo
 #       One month of the mechanism in memory. Needs no network, no key, no coin.
-#   scripts/start.sh miner --network local|test|finney --hotkey ADDRESS [--evidence FILE]
+#   scripts/start.sh miner --network local|test|test-615|finney --hotkey ADDRESS [--evidence FILE]
 #       Is my hotkey registered, and what did I earn in a published epoch?
-#   scripts/start.sh validator --network local|test|finney --inputs DIR --day YYYY-MM-DD
+#   scripts/start.sh validator --network local|test|test-615|finney --inputs DIR --day YYYY-MM-DD
 #                              [--live --key-path FILE] [--i-understand-mainnet]
-#       One epoch: chain checks, evidence file, weights.
-#   scripts/start.sh register-pow --network test|finney --hotkey ADDRESS --wallet NAME
+#       One epoch (runs python -m roa.economy validator): chain checks, evidence file, weights.
+#       Note: the older v2 ranking CLI (python -m roa.validator) uses --publish-dir, not --inputs.
+#   scripts/start.sh register-pow --network test|test-615|finney --hotkey ADDRESS --wallet NAME
 #                                 --wallet-hotkey NAME [--live] [--i-understand-mainnet]
 #       Register a miner by proof of work: no TAO needed. A dry run prints the btcli command.
 #   scripts/start.sh check
@@ -16,6 +17,7 @@
 #
 # What it does: finds Python 3.12 with the package, takes config/networks/<network>.json,
 # and runs "python -m roa.economy <role> --config <file> ...". Nothing else.
+# Use --network test-615 for public testnet subnet 615 (config/networks/test-615.json).
 #
 # It holds no key and no address. A key file is named with --key-path for one run only.
 # Every run is a dry run unless --live is given. A live write on mainnet also needs
@@ -26,7 +28,7 @@ set -euo pipefail
 SCRIPT_DIR=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)
 REPO_ROOT=$(cd -- "$SCRIPT_DIR/.." && pwd -P)
 
-usage() { sed -n '2,22p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; }
+usage() { sed -n '2,24p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; }
 die() { printf 'start.sh: %s\n' "$*" >&2; exit 2; }
 
 find_python() {
@@ -66,7 +68,7 @@ rest=()
 while (($#)); do
   case $1 in
     --network)
-      (($# >= 2)) || die "--network needs a name: local, test or finney"
+      (($# >= 2)) || die "--network needs a name: local, test, test-615 or finney"
       network=$2
       shift 2
       ;;
@@ -85,9 +87,9 @@ while (($#)); do
 done
 
 case $network in
-  local|test|finney) ;;
-  "") die "say which network: --network local, --network test or --network finney" ;;
-  *) die "unknown network '$network' (use local, test or finney)" ;;
+  local|test|test-615|finney) ;;
+  "") die "say which network: --network local, --network test, --network test-615 or --network finney" ;;
+  *) die "unknown network '$network' (use local, test, test-615 or finney)" ;;
 esac
 
 config="$REPO_ROOT/config/networks/$network.json"

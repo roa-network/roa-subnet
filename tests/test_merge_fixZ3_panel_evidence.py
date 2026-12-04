@@ -1,18 +1,15 @@
-"""FIX-Z part 3, finding Z3-1 (RC2 audit review M + review M5, RC1 carry; an owner ruling 'disputes and appeals keep the
-FULL panel of 5 tier-S judges', an owner ruling/Q-2 'every dispute and appeal verdict gets the 5-judge check, at every start
-too', an owner ruling): a dispute verdict and a late verdict on a held part dispute must name the FIVE senior judges who
+"""a dispute verdict and a late verdict on a held part dispute must name the FIVE senior judges who
 actually GAVE it (panel_answers: five distinct authorised tier-S, non-local judges, each bound to this job, delivery,
 drand round and phase, each proof the hash of the judge's own signed answer read back through appeal_answer_of, the
 verdict's mark their median), not only the panel the market asked for; live AND at every start.
 
-FAILS on CANDIDATE-RELEASE-2 (an earlier candidate tree): there verdict() has no panel_answers (TypeError), a dispute verdict
+FAILS on an earlier release (an earlier candidate tree): there verdict() has no panel_answers (TypeError), a dispute verdict
 with no evidence is taken, a late part verdict is recorded with no panel check, and a start replays a dispute verdict
 record that names no judges. This module runs with the real gate (FIXZ3_RULES = True; tests/conftest.py puts the gate
-aside only for the older test files, as for the v15r3 / v15r5e / v15r5f gates).
+aside only for the older test files, as for the / / gates).
 
 Set-up copied from tests/_fixY2_util.py + tests/test_merge_fixZ1_qb_intake.py (defs durable world: all three files, real
 restarts) and tests/test_defs_j1_j7._ap (published judge answers in _eco_util.APPEAL_ANSWERS). Throwaway keys only.
-Written on a host without pytest: NOT run here; the test server decides.
 """
 
 from __future__ import annotations
@@ -29,7 +26,7 @@ from roa.economy import definitions as DEF
 from roa.economy import market as M
 from roa.economy import signed as S
 
-FIXZ3_RULES = True  # the real gate (tests/conftest.py _roa_market_before_fixZ3)
+FIXZ3_RULES = True  # the real gate (tests/conftest.py _roa_market_legacy_panel_evidence_seam)
 
 MISSING = getattr(M, "PANEL_EVIDENCE_MISSING", "names the five senior judges who gave it")
 BAD = getattr(M, "PANEL_EVIDENCE_BAD", "the five senior judges named for this verdict do not hold")
@@ -37,7 +34,7 @@ MARKS = (9000, 8000, 9500, 9000, 7000)  # median 9000
 
 
 def _record(signed):
-    """FIX-Z5: the record inside the signed envelope verdict() returns (S.Signed.to_dict: 'payload' is the record's
+    """the record inside the signed envelope verdict() returns (S.Signed.to_dict: 'payload' is the record's
     canonical JSON TEXT, never a mapping), read as every other market test reads it (S.parse(...).record())."""
     return S.parse(signed).record()
 
@@ -164,7 +161,7 @@ BAD_CASES = [_four, _six, _unauthorised, _tier_a, _local, _twice, _other_job, _o
              _other_phase, _unpublished, _answer_says_other, _answer_other_binding]
 
 
-def test_fixZ3_1_a_dispute_verdict_naming_no_judges_is_refused_and_changes_nothing(tmp_path):
+def test_a_dispute_verdict_naming_no_judges_is_refused_and_changes_nothing(tmp_path):
     world, files = _disputed(tmp_path)
     m = world.market
     assert m._five_senior_problem(m._jobs["job-1"].posted_value_usd_micro, m._jobs["job-1"].lane, True, False) is None
@@ -175,7 +172,7 @@ def test_fixZ3_1_a_dispute_verdict_naming_no_judges_is_refused_and_changes_nothi
 
 
 @pytest.mark.parametrize("bad", BAD_CASES, ids=[case.__name__.strip("_") for case in BAD_CASES])
-def test_fixZ3_1_dispute_verdict_evidence_that_does_not_hold_is_refused_then_the_right_five_are_taken(tmp_path, bad):
+def test_dispute_verdict_evidence_that_does_not_hold_is_refused_then_the_right_five_are_taken(tmp_path, bad):
     world, files = _disputed(tmp_path)
     m = world.market
     before, units = files.read(), len(m.journal())
@@ -195,7 +192,7 @@ def test_fixZ3_1_dispute_verdict_evidence_that_does_not_hold_is_refused_then_the
     U.restart(world, files)
 
 
-def test_fixZ3_1_a_start_stops_on_a_dispute_verdict_record_that_names_no_judges(tmp_path, monkeypatch):
+def test_a_start_stops_on_a_dispute_verdict_record_that_names_no_judges(tmp_path, monkeypatch):
     world, files = _disputed(tmp_path)
     m = world.market
     with monkeypatch.context() as patch:
@@ -208,7 +205,7 @@ def test_fixZ3_1_a_start_stops_on_a_dispute_verdict_record_that_names_no_judges(
 
 
 @pytest.mark.parametrize("forge", ["duplicate judge", "other delivery", "not the median", "keys apart"])
-def test_fixZ3_1_a_start_stops_on_signed_panel_evidence_that_does_not_hold(tmp_path, monkeypatch, forge):
+def test_a_start_stops_on_signed_panel_evidence_that_does_not_hold(tmp_path, monkeypatch, forge):
     world, files = _disputed(tmp_path)
     m = world.market
     rows = sorted(_rows(m), key=lambda row: row["judge"])
@@ -235,7 +232,7 @@ def test_fixZ3_1_a_start_stops_on_signed_panel_evidence_that_does_not_hold(tmp_p
         U.refused(world, files, "five senior judges|panel")
 
 
-def test_fixZ3_1_a_late_verdict_on_a_held_part_dispute_names_its_five_senior_judges_live_and_at_replay(tmp_path):
+def test_a_late_verdict_on_a_held_part_dispute_names_its_five_senior_judges_live_and_at_replay(tmp_path):
     world, files, _deadline = U.held(tmp_path)
     m = world.market
     before, units = files.read(), len(m.journal())
@@ -254,7 +251,7 @@ def test_fixZ3_1_a_late_verdict_on_a_held_part_dispute_names_its_five_senior_jud
     U.restart(world, files)
 
 
-def test_fixZ3_1_a_start_stops_on_a_late_part_verdict_record_that_names_no_judges(tmp_path, monkeypatch):
+def test_a_start_stops_on_a_late_part_verdict_record_that_names_no_judges(tmp_path, monkeypatch):
     world, files, _deadline = U.held(tmp_path)
     with monkeypatch.context() as patch:
         patch.setattr(M.Marketplace, "_panel_evidence", lambda self, *a, **k: {}, raising=False)
@@ -264,7 +261,7 @@ def test_fixZ3_1_a_start_stops_on_a_late_part_verdict_record_that_names_no_judge
         U.refused(world, files, re.escape(MISSING[:60]))
 
 
-def test_fixZ3_1_the_review_mark_of_a_seeded_refusal_names_its_five_senior_judges(tmp_path):
+def test_the_review_mark_of_a_seeded_refusal_names_its_five_senior_judges(tmp_path):
     world, files = U.durable_world(tmp_path)
     J._seed_delivered(world)
     world.market.verdict("seed-1", 9000, M.METHOD_JUDGES, H)  # the mark on the delivery: not a dispute, no panel rows
@@ -282,7 +279,7 @@ def test_fixZ3_1_the_review_mark_of_a_seeded_refusal_names_its_five_senior_judge
     U.restart(world, files)
 
 
-def test_fixZ3_1_panel_answers_belong_only_to_a_dispute_verdict(tmp_path):
+def test_panel_answers_belong_only_to_a_dispute_verdict(tmp_path):
     world, files = U.durable_world(tmp_path)
     J._delivered(world)
     m = world.market

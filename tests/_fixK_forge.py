@@ -1,4 +1,4 @@
-"""FIX-K (release merge 27 Nov, NC-I3): the test-side forgery of a 'two moments' closing.
+"""(release merge 27 Nov, NC-I3): the test-side forgery of a 'two moments' closing.
 
 The production settle() now writes the escrow ledger entry's own time into the closing record (and into the Desk
 file's finished-job marker) even when a test removes the ledger gate, so a market 'without the rule' can no longer

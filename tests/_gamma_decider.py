@@ -1,7 +1,7 @@
-"""Test-only stand-in for the sr25519 decision verifier of the Gamma Clerk (R13e, an owner ruling).
+"""Test-only stand-in for the sr25519 decision verifier of the Gamma Clerk.
 
 No key and no cryptography here: a "signature" is sha512 over a fixed test tag, the
-address and the signed bytes (64 bytes, the size of an sr25519 signature; R13f).  It only lets the tests produce records that the injected
+address and the signed bytes (64 bytes, the size of an sr25519 signature). It only lets the tests produce records that the injected
 verifier accepts or refuses; production injects a real sr25519 verifier.
 """
 

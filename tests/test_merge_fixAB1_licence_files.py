@@ -1,4 +1,4 @@
-"""FIX-AB part 1, item 1 (an owner ruling Apache-2.0 GO; RC4 audits review H, review H, review M1, review L, review note 1):
+"""
 the licence the owner approved is INSIDE the release tree.
 
 - top-level LICENSE = licenses/Apache-2.0.txt byte for byte (the canonical Apache License 2.0 text, sha256 pinned);
@@ -11,8 +11,7 @@ the licence the owner approved is INSIDE the release tree.
   CC BY-ND 4.0 summary; every file the README table names exists;
 - LICENSING-PROPOSAL.md is kept only as a marked historical record.
 
-FAILS on an earlier candidate tree (RC4): no LICENSE, no NOTICE, NOTICE.PROPOSED shipped, README/pyproject unchanged.
-Written on a host without pytest: NOT run here; the test server decides.
+Regression test: no LICENSE, no NOTICE, NOTICE.PROPOSED shipped, README/pyproject unchanged.
 """
 
 from __future__ import annotations
@@ -40,13 +39,13 @@ def _readme_licence_section() -> str:
     return text[start:] if end < 0 else text[start:start + 3 + end]
 
 
-def test_fixAB1_1_top_level_license_is_the_verbatim_apache_text():
+def test_top_level_license_is_the_verbatim_apache_text():
     data = (ROOT / "LICENSE").read_bytes()
     assert len(data) == 11358 and hashlib.sha256(data).hexdigest() == APACHE_SHA256
     assert data == (ROOT / "licenses" / "Apache-2.0.txt").read_bytes()
 
 
-def test_fixAB1_1_notice_is_final_and_the_proposed_one_is_gone():
+def test_notice_is_final_and_the_proposed_one_is_gone():
     notice = (ROOT / "NOTICE").read_text(encoding="utf-8")
     for line in NOTICE_LINES:
         assert line in notice, line
@@ -55,14 +54,14 @@ def test_fixAB1_1_notice_is_final_and_the_proposed_one_is_gone():
     assert not [p.name for p in ROOT.iterdir() if p.name.endswith(".PROPOSED")]
 
 
-def test_fixAB1_1_pyproject_declares_apache_2_0():
+def test_pyproject_declares_apache_2_0():
     project = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))["project"]
     assert project["license"] == "Apache-2.0"
     assert {"LICENSE", "NOTICE"} <= set(project["license-files"])
     assert not [c for c in project.get("classifiers", []) if c.startswith("License ::")]
 
 
-def test_fixAB1_1_readme_licence_section_gives_the_approved_matrix():
+def test_readme_licence_section_gives_the_approved_matrix():
     section = _readme_licence_section()
     assert "No licence file" not in section and "no licence file" not in section.lower()
     for needle in ("Apache-2.0", "`LICENSE`", "`NOTICE`", "CC BY 4.0", "CC BY-ND 4.0", "Manifesto", "Constitution",
@@ -73,7 +72,7 @@ def test_fixAB1_1_readme_licence_section_gives_the_approved_matrix():
     assert re.findall(r"`(licenses/[A-Za-z0-9.-]+)`", section)
 
 
-def test_fixAB1_1_licence_texts_kept_without_proposed_markers():
+def test_licence_texts_kept_without_proposed_markers():
     for name in ("BRAND-POLICY.md", "CC-BY-4.0.md", "CC-BY-ND-4.0.md", "CC0-1.0.md"):
         text = (ROOT / "licenses" / name).read_text(encoding="utf-8")
         assert "PROPOSED" not in text and "UNPUBLISHED" not in text, name
@@ -82,7 +81,7 @@ def test_fixAB1_1_licence_texts_kept_without_proposed_markers():
     assert "CC BY-ND 4.0" in (ROOT / "licenses" / "CC-BY-4.0.md").read_text(encoding="utf-8")
 
 
-def test_fixAB1_1_licensing_proposal_is_only_a_marked_historical_record():
+def test_licensing_proposal_is_only_a_marked_historical_record():
     path = ROOT / "LICENSING-PROPOSAL.md"
     if not path.exists():
         return

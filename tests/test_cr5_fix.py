@@ -1,12 +1,12 @@
-"""CR5 fix tests (2026-11-16): one group per CR5 item (CHANGE-LOG-CR5.md).
+"""tests (2026-11-16): one group per item (CHANGE-LOG-.md).
 
-Binding owner decisions (unchanged by CR5): commit-reveal stays ON; the first marked ballot counts
-(an owner ruling); in one block the earlier extrinsic index wins (an owner ruling option A); an identical copy counts once
-(an owner ruling); old-format ballots are refused on their own (an owner ruling); the Oath rules (an owner ruling); the
-Council ballot line (an owner ruling item 1: "Council ballot line format 'ROA-C1|<sorted candidate ids,
+Binding (unchanged by): commit-reveal stays ON; the first marked ballot counts
+in one block the earlier extrinsic index wins (option A); an identical copy counts once
+old-format ballots are refused on their own; the Oath rules; the
+Council ballot line ("Council ballot line format 'ROA-C1|<sorted candidate ids,
 comma-separated>' (prefix alone = abstain)"); public output is aggregate-only.
 
-NOT RUN by the writer (no host commands there): the test server runs the full suite.
+NOT RUN by the writer (no host commands there): the test suite runs the full suite.
 """
 
 from __future__ import annotations
@@ -83,7 +83,7 @@ def test_weekly_audit_with_reveals_follows_the_counts_deadline_rule():
     assert [b.void_reason for b in tally.ballots] == [SV.VOID_REVEAL_LATE]
     # the same deadline as the count: the late reveal does not count, the record is right
     T.audit_commit_reveal_from_chain(chain, record, tally, reveals=reveals, reveal_deadline_block=1500, registered_at_round=BM.ROLL)
-    # CR8 (review CR7-01, review CR7-01; test contract changed again): with reveals the auditor MUST give the
+    # (test contract changed again): with reveals the auditor MUST give the
     # official deadline - the recorded one alone is only the Clerk's word, so the audit refuses to run (it is
     # never a false relabel refusal: the message names the missing input)
     assert tally.audit_dict()["reveal_deadline_block"] == 1500
@@ -112,11 +112,11 @@ def _council_count(chain, reveals):
 def _council_audit(chain, opened, stored=None, **kwargs):
     opened = list(opened)
     if stored is None:
-        # CR6: the stored record states the count's deadline (null = none), as OpenedCount.private_dict() does
+        # the stored record states the count's deadline (null = none), as OpenedCount.private_dict() does
         stored = {"ballots_root": SV.ballots_root(opened), "void_counts": SV.void_counts(opened),
                   "reveal_deadline_block": None}
     kwargs.setdefault("scope", C3.SCOPE)
-    # CR9 (test contract, L110; review CR8-01): with reveals the auditor gives the OFFICIAL deadline. In these
+    # (test contract, L110): with reveals the auditor gives the OFFICIAL deadline. In these
     # tests the official deadline is the one the count applied, so the helper passes the stored one (None = the
     # election set none). A record that states none, or a deadline the test gives, is left to the audit.
     wants_official = kwargs.get("reveals") is not None and "reveal_deadline_block" not in kwargs
@@ -125,7 +125,7 @@ def _council_audit(chain, opened, stored=None, **kwargs):
             kwargs["no_reveal_deadline"] = True
         else:
             kwargs["reveal_deadline_block"] = stored["reveal_deadline_block"]
-    # CR10 (an owner ruling STRICT AUDITS, test contract, L110): every Council audit is given the official registered set.
+    # (STRICT AUDITS, test contract, L110): every Council audit is given the official registered set.
     # BM.make_chain() registers every hotkey of BM.ROLL (the voting keys of C3.KEYS among them), so BM.ROLL is it.
     kwargs.setdefault("registered_at_round", BM.ROLL)
     return T.council_audit_from_chain(chain, NET, opened, stored, roll=C3.CLUSTERS, voter_of=C3.VOTER_OF.get,
@@ -155,8 +155,8 @@ def test_an_audit_with_reveals_needs_the_roll():
     opened = SV.open_ballots("s", [commit], {"v1": SV.Reveal("v1", salt, "a")}, roll=["v1"], first_block=100,
                              last_block=200)
     SV.audit_opened([commit], opened, first_block=100, last_block=200, roll=["v1"], scope="s",
-                    reveals={"v1": SV.Reveal("v1", salt, "a")}, no_reveal_deadline=True,  # CR6: the count had none
-                    registered_at_round=["v1"])  # CR10b (an owner ruling): the official set (v1 registered)
+                    reveals={"v1": SV.Reveal("v1", salt, "a")}, no_reveal_deadline=True,  # the count had none
+                    registered_at_round=["v1"])  # CR10b: the official set (v1 registered)
     with pytest.raises(SV.SealedVoteError, match="needs the roll"):
         SV.audit_opened([commit], opened, first_block=100, last_block=200, scope="s", reveals={})
 
@@ -320,7 +320,7 @@ def test_the_timelock_path_refuses_a_pruning_node_first():
 
 
 def test_a_void_council_voter_is_counted_once():
-    """review CR4-03: cluster-c sends an old-format ballot its reveal opens (and, in the second count, has
+    """cluster-c sends an old-format ballot its reveal opens (and, in the second count, has
     no contribution). It is ONE void (old format), never also 'no contribution'; votes + voids = voters."""
     chain = BM.make_chain()
     chain.advance(2)
@@ -366,12 +366,12 @@ def test_the_council_builder_binds_the_cluster_id_and_the_marked_format():
 
 
 def test_a_council_election_sent_by_the_builder_is_counted_end_to_end_from_the_chain():
-    """review CR4-01: ballots built and planned by the shipped caster, written into the chain's
+    """ballots built and planned by the shipped caster, written into the chain's
     blocks, counted by count_election_from_chain and audited with reveals. cluster-b abstains
-    ("ROA-C1|", an owner ruling item 1): it counts for quorum and approves nobody."""
+    ("ROA-C1|"): it counts for quorum and approves nobody."""
     chain = BM.make_chain()
     chain.advance(2)  # 1002
-    caster = B.CouncilBallotCaster(Settings(netuid=NET), chain, voting_keys=C3.KEYS, standing=["c1", "c2"])  # CR6
+    caster = B.CouncilBallotCaster(Settings(netuid=NET), chain, voting_keys=C3.KEYS, standing=["c1", "c2"])  #
     choices = {"cluster-a": ["c1"], "cluster-b": [], "cluster-c": ["c2", "c1"]}
     reveals = {}
     for cluster, approved in choices.items():
@@ -419,7 +419,7 @@ def test_the_council_caster_sends_the_marked_format_with_the_voting_key(monkeypa
     monkeypatch.setattr(B, "WriteGuard", Guard)
     monkeypatch.setattr(B, "load_operator_key", lambda permit, action, loader: signer)
     salt = salt_of("cast-a")
-    caster = B.CouncilBallotCaster(Settings(netuid=NET), chain, voting_keys=C3.KEYS, standing=["c1", "c2"])  # CR6
+    caster = B.CouncilBallotCaster(Settings(netuid=NET), chain, voting_keys=C3.KEYS, standing=["c1", "c2"])  #
     result = caster.cast(scope=C3.SCOPE, cluster_id="cluster-a", salt=salt, approved=["c1"])
     assert result["mode"] == "live" and result["sent"] is True and sent == [SV.ballot_info(result["commit_sha256"])]
     BM.close(chain)

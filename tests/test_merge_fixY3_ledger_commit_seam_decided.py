@@ -1,11 +1,10 @@
-"""FIX-Y part 3, finding 8, the decided closes (rel1 audit 4 review H: 'single and split payments and signed refunds').
+"""part 3, the decided closes ('single and split payments and signed refunds').
 
 A person's signed pay decision (one payment, job k), a signed refund decision (job k) and a decided seeded split
 (task s), each cut right after the escrow ledger commit and before the first durable marker / outbox save: the start
 finds the kept plan matching the close and the next sweep writes the closing records (time = the ledger entry's own,
-an owner ruling / v15r5l one moment), once; two restarts later nothing changed. See test_merge_fixY3_ledger_commit_seam.
+/ one moment), once; two restarts later nothing changed. See test_merge_fixY3_ledger_commit_seam.
 
-Expected to FAIL on the frozen tree. Written on a host without pytest: NOT run here; the test server decides.
 """
 
 from __future__ import annotations
@@ -26,6 +25,6 @@ configured = r5.configured
 
 
 @pytest.mark.parametrize("case", ["pay", "refund", "split"])
-def test_fixY3_f8_a_decided_close_cut_right_after_the_ledger_commit_is_finished_once(tmp_path, monkeypatch, configured, case):
+def test_a_decided_close_cut_right_after_the_ledger_commit_is_finished_once(tmp_path, monkeypatch, configured, case):
     host, _w, job_id, _outcome = r5i._decided(tmp_path, monkeypatch, case)
     cut_right_after_the_ledger_commit(host, job_id, r5.SETTLE_AFTER, monkeypatch)

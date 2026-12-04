@@ -24,8 +24,8 @@
 
     --commit-reveal on|off
         The weights commit-reveal setting the scoring law expects. Default: off on
-        finney (mainnet, owner decision #7257 item 4), on on every other network
-        (testnet 615, #6387 item 1). A send is refused when the chain's setting differs.
+        finney (mainnet), on every other network
+        (testnet 615). A send is refused when the chain's setting differs.
 
 Rule S13: the default is a preview. Only --live signs and sends. The network is
 always named. The key is read only from the file named with --key-path, and only
@@ -70,7 +70,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--publish-dir", default=None, help="the publish folder that holds the day's evidence file and final Gazette")
     parser.add_argument("--day", default=None, help="the day, like 2026-11-12 (default: the latest published day)")
     parser.add_argument("--operator-address", default=None, help="the public address of the Operator's key, for a preview against a chain. Never a key")
-    parser.add_argument("--commit-reveal", choices=("on", "off"), default=None, help="the weights commit-reveal setting the scoring law expects (default: off on finney, #7257; on elsewhere, #6387); a send is refused when the chain differs")
+    parser.add_argument("--commit-reveal", choices=("on", "off"), default=None, help="the weights commit-reveal setting the scoring law expects (default: off on finney; on elsewhere); a send is refused when the chain differs")
     parser.add_argument("--loop", action="store_true", help="repeat every --every-seconds: send each day's vector when due, outage rule when no new vector can be made (a preview unless --live)")
     parser.add_argument("--every-seconds", type=int, default=300, help="with --loop: seconds between two cycles (default 300)")
     parser.add_argument("--cycles", type=int, default=0, help="with --loop: stop after this many cycles (default 0: until stopped)")
@@ -79,7 +79,7 @@ def build_parser() -> argparse.ArgumentParser:
 
 def expected_commit_reveal(args: argparse.Namespace, settings: Any) -> bool:
     """The weights commit-reveal setting the law expects for this run: --commit-reveal when
-    it is given, else off on mainnet (#7257 item 4) and on everywhere else (#6387 item 1)."""
+    it is given, else off on mainnet and on everywhere else."""
     chosen = getattr(args, "commit_reveal", None)
     if chosen is not None:
         return chosen == "on"

@@ -1,10 +1,8 @@
-"""FIX-Z part 2, finding Z2-4 (RC2 audit review H5; DEFS fix4 review M2 'appeal timeout: the refusal stands, the requester's
-own part only'; judges v15 S1b 'every step the live market takes has its record'; an owner ruling 'restart must
-match live').
+"""Journaled review-timeout transitions for overdue seeded tasks.
 
 A SEEDED task in review gets the review panel's ordinary mark with its 24 h appeal window open (appeal_pending: the job
 stays in review). At the review due time, with no upheld appeal, the sweep (_close_overdue_one) settles the requester's
-own part at that mark. On CANDIDATE-RELEASE-2 (an earlier candidate tree roa/economy/market.py L9624-9644) the sweep turned
+own part at that mark. On an earlier release (an earlier candidate tree roa/economy/market.py L9624-9644) the sweep turned
 the job ACCEPTED in memory only and settled: the journal held the mark (replay: still in review) and then the
 settlement / refund record, which replay takes only on an ACCEPTED job (L7590 'not ready to settle (never while in
 review...)') - so the NEXT START STOPPED. Now the sweep journals a Desk-signed roa.review-timeout/1 record FIRST (the
@@ -14,8 +12,7 @@ ACCEPTED (as the journal says) and the next tick settles it.
 Cases (all three files, real restarts; set-up copied from tests/_fixY2_util.py + test_defs_j1_j7 seeded helpers):
 refusal + mark (refund), part acceptance + mark (the requester's part paid), drawn results (split), a seeded part hold
 REOPENED by the person + a fresh mark + timeout; cuts: AT the timeout unit, after it before the ledger, a failed settle.
-Every test FAILS on fixY (the restart STOPS, or no timeout record exists / the job was put back to review).
-Written on a host without pytest: NOT run here; the test server decides.
+Every test FAILS on an earlier release (the restart STOPS, or no timeout record exists / the job was put back to review).
 """
 
 from __future__ import annotations
@@ -70,7 +67,7 @@ def _split(world):
 
 
 def _reopened(world):
-    """A seeded part hold (an owner ruling QA) that the person REOPENS (an owner ruling: reopen only), then a fresh panel mark."""
+    """A seeded part hold (QA) that the person REOPENS (reopen only), then a fresh panel mark."""
     J._seed_delivered(world)
     world.market.accept(world.acceptance("requester", "seed-1", 4000, criterion=3))
     world.clock.now = M.add_hours(world.market._jobs["seed-1"].review_utc, DEF.REVIEW_DUE_HOURS)
@@ -92,7 +89,7 @@ def _marked(tmp_path, steps):
 
 @pytest.mark.parametrize("steps, closed", [(_refused, M.STATUS_REFUNDED), (_part, M.STATUS_SETTLED),
                                            (_split, M.STATUS_SETTLED), (_reopened, M.STATUS_SETTLED)])
-def test_fixZ2_4_a_seeded_review_timeout_is_journaled_before_its_money_and_two_restarts_reach_the_same_state(
+def test_a_seeded_review_timeout_is_journaled_before_its_money_and_two_restarts_reach_the_same_state(
         tmp_path, steps, closed):
     world, files = _marked(tmp_path, steps)
     job = world.market._jobs["seed-1"]
@@ -109,13 +106,13 @@ def test_fixZ2_4_a_seeded_review_timeout_is_journaled_before_its_money_and_two_r
     job = world.market._jobs["seed-1"]
     assert job.review_timeout_utc == world.clock.now and job.appeal_upheld is False and job.share_how == DEF.HOW_DISPUTE
     head, settled = world.ledger.head_hash(), world.market.settled_jobs()
-    world = U.restart(world, files)  # fixY: STOPPED here (its settlement / refund record on a job still in review)
+    world = U.restart(world, files)  # earlier release: STOPPED here (its settlement / refund record on a job still in review)
     world = U.restart(world, files)
     assert world.ledger.head_hash() == head and world.market.settled_jobs() == settled
     assert world.market._jobs["seed-1"].review_timeout_utc == timeout["timeout_utc"]
 
 
-def test_fixZ2_4_a_cut_at_the_timeout_unit_moves_nothing_and_the_next_start_times_the_review_out_once(tmp_path, monkeypatch):
+def test_a_cut_at_the_timeout_unit_moves_nothing_and_the_next_start_times_the_review_out_once(tmp_path, monkeypatch):
     world, files = _marked(tmp_path, _part)
     before = files.read()
     real_append = M.Marketplace._journal_append
@@ -127,7 +124,7 @@ def test_fixZ2_4_a_cut_at_the_timeout_unit_moves_nothing_and_the_next_start_time
 
     with monkeypatch.context() as patch:
         patch.setattr(M.Marketplace, "_journal_append", die_at_the_timeout)
-        with pytest.raises(s1c.PowerCut):  # fixY: no timeout unit is ever written (no cut)
+        with pytest.raises(s1c.PowerCut):  # earlier release: no timeout unit is ever written (no cut)
             world.market.tick()
     assert files.read()[0] == before[0] and files.read()[2] == before[2]  # no money moved, no unit written
     world = U.boot(world, files)
@@ -139,7 +136,7 @@ def test_fixZ2_4_a_cut_at_the_timeout_unit_moves_nothing_and_the_next_start_time
     assert len(_timeouts(world.market)) == 1
 
 
-def test_fixZ2_4_a_cut_after_the_timeout_unit_before_the_ledger_is_settled_by_the_next_start_once(tmp_path, monkeypatch):
+def test_a_cut_after_the_timeout_unit_before_the_ledger_is_settled_by_the_next_start_once(tmp_path, monkeypatch):
     world, files = _marked(tmp_path, _part)
     with monkeypatch.context() as patch:
         patch.setattr(E.EscrowLedger, "settle", s1c._die)
@@ -155,11 +152,11 @@ def test_fixZ2_4_a_cut_after_the_timeout_unit_before_the_ledger_is_settled_by_th
     assert world.market.status("seed-1") == M.STATUS_SETTLED and world.ledger.job_locked("seed-1") is None
     assert len(_timeouts(world.market)) == 1
     assert len([1 for schema, _r in _rows(world.market) if schema == M.SETTLEMENT_SCHEMA]) == 1
-    world = U.restart(world, files)  # fixY: STOPPED (settlement on a job its replay leaves in review)
+    world = U.restart(world, files)  # earlier release: STOPPED (settlement on a job its replay leaves in review)
     world = U.restart(world, files)
 
 
-def test_fixZ2_4_a_failed_settle_after_the_timeout_keeps_the_job_accepted_and_the_next_tick_settles_it_once(
+def test_a_failed_settle_after_the_timeout_keeps_the_job_accepted_and_the_next_tick_settles_it_once(
         tmp_path, monkeypatch):
     world, files = _marked(tmp_path, _part)
 
@@ -170,7 +167,7 @@ def test_fixZ2_4_a_failed_settle_after_the_timeout_keeps_the_job_accepted_and_th
         patch.setattr(M.Marketplace, "settle", transient)
         assert world.market.tick()["overdue"] == []
     job = world.market._jobs["seed-1"]
-    assert job.status == M.STATUS_ACCEPTED  # fixY: put back to REVIEW (in memory only)
+    assert job.status == M.STATUS_ACCEPTED  # earlier release: put back to REVIEW (in memory only)
     assert len(_timeouts(world.market)) == 1 and world.ledger.job_locked("seed-1") is not None
     assert any(job_id == "seed-1" for job_id, _utc, _error in world.market.overdue_errors())
     assert "seed-1" in world.market.tick()["overdue"]

@@ -93,7 +93,7 @@ def test_quality_gate_and_rate_ceiling() -> None:
     out = counted_map(D.count_jobs(jobs, world.members, launch_params(), rate_card={"code.review/1": 100 * USD}))
     assert out["low"] == (0, 0, ("R3-quality-gate",))
     assert out["ok"] == (100, 100, ())
-    # an owner ruling (2026-11-16): a job above 3x its category median is now also flagged for the Verifiers;
+    # (2026-11-16): a job above 3x its category median is now also flagged for the Verifiers;
     # the counted value is unchanged (three times the rate, no more).
     assert out["dear"] == (300, 300, ("R4-rate-ceiling", "F-price-3x-median"))
 
@@ -190,7 +190,7 @@ def test_report_and_suspects() -> None:
 # ---------------------------------------------------------------------------
 
 
-CREDIT_DAY = "2026-11-16"  # v3.1: a job settled on DAY is credited when its 72-hour hold ends (CN-MI13)
+CREDIT_DAY = "2026-11-16"  # v3.1: a job settled on DAY is credited when its 72-hour hold ends
 
 
 def shares_for(world, jobs, params=None, standing=None, treasury=True, row_usd=1000 * USD):

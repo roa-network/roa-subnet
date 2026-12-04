@@ -134,7 +134,7 @@ class World:
                  "ballots_root": "aa" * 32, "results": [result(17, "law", 2, 0, 0, "passed"), result(18, "law", 0, 2, 0, "failed"),
                                                         result(19, "constitutional", 1, 0, 1, "keeper_decides")],
                  "ballots_sent": 3, "ballots_not_opened": 1, "rerun": False}
-        # Fix pass 3 (CG3-1): a counted vote is served only in Tally.public_dict() form
+        # a counted vote is served only in Tally.public_dict() form
         # (aggregate_only: true); the tally hash is taken over the public fields + results.
         public = {name: tally[name] for name in ("record_sha256", "week_of", "netuid", "reveal_round", "ballots_root", "ballots_sent",
                                                  "ballots_not_opened", "rerun", "results")}
@@ -216,7 +216,7 @@ def test_every_field_the_site_reads_is_served_or_named_as_not_published(world):
         assert name in counted or f"weeks[].{name}" in body["not_published"], name
     for name in ("id", "title", "kind", "summary", "proposal_hash", "poll", "tally", "outcome", "in_force", "keeper"):
         assert name in counted["measures"][0] or f"weeks[].measures[].{name}" in body["not_published"], name
-    assert set(counted["roll"]) == {"size", "hash", "block"} and counted["ballots"] == []  # an owner ruling: aggregate only after the count
+    assert set(counted["roll"]) == {"size", "hash", "block"} and counted["ballots"] == []  # aggregate only after the count
     body = world.get("ledger")
     purchase = body["entries"][6]
     for name in ("id", "day", "time", "dir", "category", "memo", "asset", "amount", "rate_usd", "usd", "ref", "wallet", "drand_round", "alpha_received"):
@@ -309,7 +309,7 @@ def test_a_draft_is_never_shown_as_the_days_ranking(tmp_path):
 
 
 def test_ballots_show_a_counted_weeks_aggregate_and_an_open_week_sealed(world):
-    # an owner ruling (was ..._counted_week_whole_...): no ballot row after the count.
+    # (was..._counted_week_whole_...): no ballot row after the count.
     response = world.client.get("/v1/site/ballots")
     body = response.json()
     k = world.keys
@@ -349,7 +349,7 @@ def test_the_weeks_record_is_served_whole_checked_and_never_replaced(world):
     data = world.client.get("/v1/ballots", params={"vote_id": "2026-W48"}).json()
     assert data["data"]["record"] == world.record48 and data["data"]["checks"]["record_hash_matches"] is True
     assert data["also_from"][0]["file"] == "votes/2026-W48/record.json" and data["also_from"][0]["manifest_ok"] is True
-    assert data["data"]["fields_withheld"] == 6  # the operator_id of three ballots + the three ballot rows: never shown (an owner ruling)
+    assert data["data"]["fields_withheld"] == 6  # the operator_id of three ballots + the three ballot rows: never shown
     assert "also_from" not in world.client.get("/v1/ballots", params={"vote_id": "2026-W50"}).json()
     from roa.api.publish import PublishError
 

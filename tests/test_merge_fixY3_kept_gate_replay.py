@@ -1,16 +1,14 @@
-"""FIX-Y part 3, finding 9 (rel1 audits 2 review L, 4 review M, 6 review M; an owner ruling,
-an owner ruling): ONE effective quality gate for live and replay.
+"""ONE effective quality gate for live and replay.
 
 A person's pay decision on a held SEEDED task paid as ONE payment (no drawn result) keeps its gate with its plan
-(v15r5l). The live settle() pays by that kept gate. The replay of the SETTLEMENT record compared the lead's mark with
+. The live settle() pays by that kept gate. The replay of the SETTLEMENT record compared the lead's mark with
 the gate of the START instead (frozen merged/roa/economy/market.py L7268 SETTLEMENT_SCHEMA, L7384 REFUND_SCHEMA), so a
 later start with a raised gate STOPPED on the payment its own live path had made ('a refused delivery is refunded,
 never settled'). Now both use Marketplace._effective_gate (the kept gate, else the market's).
 
 Fails on the frozen tree: the boot with the raised gate stops at the replay of the settlement. Not a gate weakening:
-the kept gate is still bounded (HELD_PLAN_GATE_LOW, an owner ruling fixed floor), the start still notes the difference for a
+the kept gate is still bounded (HELD_PLAN_GATE_LOW, fixed floor), the start still notes the difference for a
 person, and every job WITHOUT a kept plan is judged by the start's gate as before.
-Written on a host without pytest: NOT run here; the test server decides.
 """
 
 from __future__ import annotations
@@ -26,7 +24,7 @@ from roa.economy.params import launch_params
 V15R3_RULES = True   # conftest: the real appeal hold and the real derived round
 V15R5E_RULES = True  # conftest: the real start gate of the marketplace (the Council signer)
 V15R5F_RULES = True  # conftest: the real start gate of 'serve'
-ROA_JUDGES_OPEN_CATEGORIES = True  # conftest (FIX-M): this module drives the judges' Host (s1c)
+ROA_JUDGES_OPEN_CATEGORIES = True  # conftest: this module drives the judges' Host (s1c)
 end_every_process = s1c.end_every_process
 configured = r5.configured
 
@@ -62,7 +60,7 @@ def _paid_single(tmp_path, monkeypatch):
     return host, w, lead, plan, _view(m.settled_jobs())
 
 
-def test_fixY3_f9_a_raised_gate_start_replays_a_single_seeded_payment_by_its_kept_gate(tmp_path, monkeypatch, configured):
+def test_a_raised_gate_start_replays_a_single_seeded_payment_by_its_kept_gate(tmp_path, monkeypatch, configured):
     """Fails on the frozen tree: the boot with gate 9500 stops at the SETTLEMENT replay (9000 < 9500 -> money 0)."""
     host, w, lead, plan, live = _paid_single(tmp_path, monkeypatch)
     head = w.ledger.head_hash()
@@ -79,7 +77,7 @@ def test_fixY3_f9_a_raised_gate_start_replays_a_single_seeded_payment_by_its_kep
     assert again.ledger.head_hash() == head and host.files() == before
 
 
-def test_fixY3_f9_the_one_gate_is_the_kept_gate_live_and_the_market_gate_without_a_plan(tmp_path, monkeypatch, configured):
+def test_the_one_gate_is_the_kept_gate_live_and_the_market_gate_without_a_plan(tmp_path, monkeypatch, configured):
     """The shared rule itself: with a pay decision in force _effective_gate is its KEPT gate (live and in the replayed
     process alike); a job with no kept plan is judged by the start's own gate (unchanged)."""
     host, w, names = r5e._seeded_held(tmp_path, monkeypatch, co=None, mark=9000)

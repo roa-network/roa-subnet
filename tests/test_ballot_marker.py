@@ -1,4 +1,4 @@
-"""The ballot marker (an owner ruling) and the callers switched to the block reader (chain-reader fix pass 2).
+"""The ballot marker and the callers switched to the block reader (chain-reader).
 
 A ballot on the chain is a set_commitment with exactly two Sha256 fields: the fixed ballot
 marker (sealed_vote.BALLOT_MARKER, defined once), then the commit hash. The counter and every
@@ -9,10 +9,10 @@ the voter's record is void with a reason that names the old format; a tally that
 in the marked format is refused by the audit. Tamper tests start from the original result and
 change one thing.
 
-Run on the test server (suite 2031 passed x3 on the test server, 2026-11-15). Fix pass 3 (caller switch, an owner ruling):
-the Council test now expects the old-format ballot recorded void (one assertion changed). CR3-FIX (2):
+Run on the test suite (suite 2031 passed x3 on the test suite, 2026-11-15). (caller switch):
+the Council test now expects the old-format ballot recorded void (one assertion changed).:
 a tally with no format stamp is refused by the list audit too; only the chain path's stamp publishes.
-CR10 (an owner ruling STRICT AUDITS, test contract, L110): every audit is now given the official registered set of the
+(STRICT AUDITS, test contract, L110): every audit is now given the official registered set of the
 round. make_chain() registers every hotkey of ROLL and the counts here use ROLL, so ROLL is that set.
 """
 
@@ -72,7 +72,7 @@ def make_chain() -> FakeChain:
 
 
 def vote(chain: FakeChain, record, hotkey: str, choice: str, *, old: bool = False) -> SV.Reveal:
-    """One commit-reveal ballot in the current block: marked (an owner ruling), or in the old format."""
+    """One commit-reveal ballot in the current block: marked, or in the old format."""
     salt = hashlib.sha256((hotkey + choice).encode("utf-8")).digest()
     line = f"ROA1|P17:{choice}"
     commit = SV.commitment(record.sha256, hotkey, salt, line)
@@ -171,7 +171,7 @@ def test_an_old_format_ballot_is_refused_with_the_old_format_named():
     tally, reading = T.count_commit_reveal_from_chain(chain, record, reveals, ROLL)
     by = {ballot.hotkey: ballot for ballot in tally.ballots}
     assert by[HK1].void_reason == SV.VOID_OLD_FORMAT and SV.OLD_BALLOT_FORMAT in by[HK1].void_reason
-    # CR2-02: the old-format record keeps the line its reveal opened (private, never counted)
+    # the old-format record keeps the line its reveal opened (private, never counted)
     assert by[HK1].line == "ROA1|P17:Y" and not by[HK1].valid and by[HK1].choices == {}
     assert by[HK1].commit_block == 1003
     assert by[HK2].valid
@@ -236,7 +236,7 @@ def test_a_tally_not_counted_in_the_marked_format_is_refused():
         T.audit_commit_reveal(
             record, list(reading.commits), replace(tally, ballot_format=SV.OLD_BALLOT_FORMAT), old_format=reading.old_format
         )
-    # CR3-FIX (2): a count from a list is stamped SV.LIST_BALLOT_FORMAT and the list API still audits it;
+    # a count from a list is stamped SV.LIST_BALLOT_FORMAT and the list API still audits it;
     # a tally with no stamp at all (built by hand) is refused, and neither is ever published.
     listed = replace(tally, ballot_format=SV.LIST_BALLOT_FORMAT)
     T.audit_commit_reveal(record, list(reading.commits), listed, old_format=reading.old_format,
@@ -290,7 +290,7 @@ def test_the_council_path_reads_marked_ballots_from_the_chain():
     result = T.council_count_from_chain(
         chain, scope, NET, reveals, roll=roll, first_block=1001, last_block=1100, voter_of=clusters.get
     )
-    # fix pass 3 (an owner ruling): the old-format ballot of cluster-c is recorded void, as the weekly tally records it
+    # the old-format ballot of cluster-c is recorded void, as the weekly tally records it
     assert sorted((b.voter, b.void_reason) for b in result.counted.opened) == [
         ("cluster-a", None), ("cluster-b", None), ("cluster-c", SV.VOID_OLD_FORMAT)]
     assert [voter for voter, _commit in result.old_format] == ["cluster-c"]
@@ -307,7 +307,7 @@ def test_the_council_path_reads_marked_ballots_from_the_chain():
         )
 
 
-# ------------------------------------------------------------------ the fixed end in the record (review CR-05)
+# ------------------------------------------------------------------ the fixed end in the record
 
 
 def test_a_timelock_tally_keeps_the_fixed_end_in_its_audit_record():

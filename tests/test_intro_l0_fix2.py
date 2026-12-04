@@ -1,5 +1,5 @@
-"""Regression tests for fix round 2 (re-reviews of 2026-11-21: review K1/K3/N1, review N1/N2,
-review H1 + MEDs, review N1). Throwaway in-memory keys only."""
+"""Regression tests for (re-reviews of 2026-11-21: review K1/K3/N1, review N1/N2,
++ MEDs, review N1). Throwaway in-memory keys only."""
 
 import copy
 import json
@@ -57,7 +57,7 @@ def day_file(entries, w, day, prev_sha):
             "rules_sha256": w.params.rules_sha256, "share_rate_bp": 0, "entries": entries,
             "counts": {k: sum(1 for e in entries if e["kind"] == k) for k in KINDS},
             "head": entries[-1]["hash"] if entries else prev_sha, "previous_sha256": prev_sha}
-    # fix round 3: every day file carries the Clerk's checkpoint (here by the pinned Clerk,
+    # every day file carries the Clerk's checkpoint (here by the pinned Clerk,
     # so the entry-level refusal under test is the one that fires)
     from roa.introduction.envelope import DOMAIN_INTRO_CHECKPOINT
     from roa.introduction.register import checkpoint_body

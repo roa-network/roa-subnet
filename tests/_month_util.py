@@ -1,6 +1,6 @@
-"""Whole evidence files of quiet days, for the Welfare vote tests (FIX ROUND 5, F1).
+"""Whole evidence files of quiet days, for the Welfare vote tests.
 
-Since FIX ROUND 5 a Welfare vote rebuilds every day file of the funded month from its own inputs
+Since a Welfare vote rebuilds every day file of the funded month from its own inputs
 (welfare_vote.verify_month -> pipeline.rebuild), so a test month must be made of files that the
 pipeline itself computed. These are days with no member and no job: the smallest day run_epoch
 accepts. They need no key and no chain code, so they run on any copy of the tree.
@@ -43,7 +43,7 @@ def _computed(day: str, params: EconomyParams, burn_all: bool, start_day: str | 
 
 def earned_day(day: str, params: EconomyParams | None = None, *, start_day: str | None = START_DAY, netuid: int = NETUID) -> dict[str, Any]:
     """The evidence file of one earned day, as the pipeline wrote it (a fresh copy each call).
-    FIX ROUND 6 (G2): netuid gives the same day on another network (a file that rebuilds, of another netuid)."""
+    : netuid gives the same day on another network (a file that rebuilds, of another netuid)."""
     return json.loads(_computed(day, params or launch_params(), False, start_day, netuid))
 
 

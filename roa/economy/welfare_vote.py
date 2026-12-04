@@ -1,4 +1,4 @@
-"""A Welfare vote from proposal to payment, end to end (BUILD-NOTES item 7).
+"""A Welfare vote from proposal to payment, end to end.
 
     1 proposal   the opener publishes the spend lines (checked by welfare.check_month,
                  under the Welfare cap in force for the month's money: linked_cap) and
@@ -53,7 +53,7 @@ def _utc(value: str) -> _dt.datetime:
 
 
 def month_evidence_sha256(month_evidence: Sequence[Mapping[str, Any]]) -> str:
-    """FIX ROUND 5 (F1): one hash for the evidence files of a funded month: the canonical hash of
+    """one hash for the evidence files of a funded month: the canonical hash of
     [[day, sha256 of that day's evidence file], ...] in day order. A proposal states it, so the count
     is made on the very files the proposal was built on, and anyone can compare them with the
     published days."""
@@ -68,11 +68,11 @@ _PROTECTED_REBUILD_KWARGS = frozenset({"prior_fee_txs", "clerk_ss58", "legacy_be
 
 def verify_month(params: EconomyParams, month_evidence: Sequence[Mapping[str, Any]], *, clerk_ss58: str | None = None,
                  vetted_rule_approved: bool = False, rebuild_kwargs: Mapping[str, Any] | None = None) -> None:
-    """FIX ROUND 5 (F1): every day file of the funded month is rebuilt from its own inputs
+    """every day file of the funded month is rebuilt from its own inputs
     (pipeline.rebuild: the mode follows from inputs.burn_all, the outputs and the published Welfare
     cap from the inputs under the file's parameters) before the month is used. A file that does not
     rebuild is REFUSED, whatever it states: a relabelled day, a stripped day, a hand-made figure.
-    The cut-over day is the one of the parameters that read the month; the Clerk and the #9370 switch
+    The cut-over day is the one of the parameters that read the month; the Clerk and the switch
     are the reader's (network file), never the file's."""
     from roa.economy import pipeline as PL  # here, not at import: pipeline is the heavier module
 
@@ -118,14 +118,14 @@ def rail_f_settings(config: Any, chain_factory: Any = None, settings: Any = None
 def linked_cap(params: EconomyParams, month_evidence: Sequence[Mapping[str, Any]], *, funded_month_start: str,
                clerk_ss58: str | None = None, vetted_rule_approved: bool = False,
                rebuild_kwargs: Mapping[str, Any] | None = None) -> Fraction:
-    """FIX ROUND 3 (#9351 a): the Welfare cap a proposal is held to (activity-linked + grants +
+    """: the Welfare cap a proposal is held to (activity-linked + grants +
     voter-linked vendors, as a share of its spending): the LOWER of the cap in force under the
     parameters (invariant.welfare_cap_in_force) and the lowest cap published by the earned days
     whose money is spent (welfare.month_linked_max). Refused (ConfigError, WelfareError) when
     either cannot be computed: no evidence, an earned day without its figure, parameters that
     fail the combined check. A cap is never assumed to be the full 40%.
 
-    FIX ROUND 5 (F1): the month is first read (welfare.month_linked_max: whole month, modes that
+    the month is first read (welfare.month_linked_max: whole month, modes that
     follow from the inputs, no burn-all day after validation started) and then EVERY day file is
     rebuilt from its own inputs (verify_month). Only then is the cap returned. clerk_ss58 and
     vetted_rule_approved are the reader's network values for that rebuild."""
@@ -135,7 +135,7 @@ def linked_cap(params: EconomyParams, month_evidence: Sequence[Mapping[str, Any]
     require_combined_invariant(params)
     if not isinstance(funded_month_start, str):
         raise WF.WelfareError("the funded month is not named (funded_month_start): no Welfare cap can be read for the vote")
-    # FIX ROUND 4 (R2): the cut-over day of the parameters that read the month (the same day the network names)
+    # the cut-over day of the parameters that read the month (the same day the network names)
     month_cap = WF.month_linked_max(month_evidence, month_start=funded_month_start, cutover=params.invariant_rule_from_day)
     verify_month(params, month_evidence, clerk_ss58=clerk_ss58, vetted_rule_approved=vetted_rule_approved,
                  rebuild_kwargs=rebuild_kwargs)
@@ -161,16 +161,16 @@ def build_proposal(
     vetted_rule_approved: bool = False,
     rebuild_kwargs: Mapping[str, Any] | None = None,
 ) -> dict[str, Any]:
-    """FIX ROUND 3 (#9351 a): month_evidence (the evidence files of the days whose Welfare money
+    """: month_evidence (the evidence files of the days whose Welfare money
     the proposal spends) is REQUIRED. The lines are checked against linked_cap(params,
     month_evidence), and the proposal states that cap (linked_max), so the count re-checks the
     same number.
 
-    FIX ROUND 4 (R4): funded_month_start (the first day of the 30-day month the money is funded
+    : funded_month_start (the first day of the 30-day month the money is funded
     from) is REQUIRED too, and month_evidence must hold every day of that month and no other day
     (welfare.month_linked_max). The proposal states it (funded_month_start), and count re-checks it.
 
-    FIX ROUND 5 (F1): every day file is rebuilt first (linked_cap), and the proposal states the hash
+    every day file is rebuilt first (linked_cap), and the proposal states the hash
     of the month's files (funded_month_evidence_sha256), which count re-checks."""
     month_evidence = tuple(month_evidence)  # FIX 2: read once (linked_cap + the hash below see the same files)
     cap = linked_cap(params or launch_params(), month_evidence, funded_month_start=funded_month_start,
@@ -238,23 +238,23 @@ def count(
 ) -> dict[str, Any]:
     """Check every ballot and count the valid ones. Returns the (unsigned) tally record.
 
-    G2 S7 (Law 1.10, PLAN 6.4 S7, owner GO #6821): a cluster votes only once one of its members
+    G2 S7 (Law 1.10, PLAN 6.4 S7): a cluster votes only once one of its members
     has been graduated for welfare_vote_graduated_days (30) days on the closing day
     (admission.cluster_may_vote). graduations maps cluster -> the graduation days of its members
     (None = not graduated); it is required, so no caller can count without the rule. A cluster
     missing from it has no graduated member."""
     params = params or launch_params()
     month_evidence = tuple(month_evidence)  # FIX 2: read once (linked_cap + the hash check see the same files)
-    # FIX ROUND 2 (an owner ruling): a Welfare vote decides money that can flow back to fee payers, so
+    # a Welfare vote decides money that can flow back to fee payers, so
     # it is counted only under parameters that keep credit + floor + Welfare return +
     # Introduction share at or below 0.85 (ConfigError otherwise: no tally record is made).
-    # FIX ROUND 3 (an owner ruling): and the spending itself is held to the Welfare cap in force. The
+    # and the spending itself is held to the Welfare cap in force. The
     # cap is computed again here from the month's evidence (required) and the parameters; the
     # proposal must state exactly that cap and its lines must pass welfare.check_month under
     # it. A proposal built another way, or before a change that lowered the cap, is not counted.
-    # FIX ROUND 4 (R4): the funded month is the one the proposal states; the evidence must cover
+    # the funded month is the one the proposal states; the evidence must cover
     # every day of it (linked_cap refuses otherwise), so a vote on a partial month is never counted.
-    # FIX ROUND 5 (F1): every day file of that month is rebuilt from its own inputs before it is used
+    # every day file of that month is rebuilt from its own inputs before it is used
     # (linked_cap -> verify_month), and the files are the ones the proposal was built on (their hash).
     cap = linked_cap(params, month_evidence, funded_month_start=proposal.get("funded_month_start"),
                      clerk_ss58=clerk_ss58, vetted_rule_approved=vetted_rule_approved, rebuild_kwargs=rebuild_kwargs)

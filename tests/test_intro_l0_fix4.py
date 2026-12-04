@@ -1,4 +1,4 @@
-"""Regression tests for fix round 4 (re-review 3 of 2026-11-21): J1 the reader pin carries
+"""Regression tests for (re- of 2026-11-21): J1 the reader pin carries
 the required through_day; J2 durability fails closed + predecessor checkpoint; J3 the
 mainnet public file is Clerk-signed and pinned to the network; J4 the public fields name the
 two hotkeys. Throwaway in-memory keys only."""

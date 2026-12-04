@@ -1,7 +1,7 @@
-"""FIX-N (release merge 27 Nov; an owner ruling). Judges v15 S1b: a job that has just
+"""(release merge 27 Nov).: a job that has just
 finished is marked in the Desk file BEFORE its closing record goes to the journal. The merged settle (defs durable
-outbox + judges marker) saved the marker AFTER the closing unit; FIX-N saves it before the outbox save, and the
-outbox save brings the escrow ledger file up first (v15 S1c order on disk: ledger, Desk file, journal).
+outbox + judges marker) saved the marker AFTER the closing unit; saves it before the outbox save, and the
+outbox save brings the escrow ledger file up first (order on disk: ledger, Desk file, journal).
 
 These tests cut the process in the gap between the marker save and the outbox save: the payment is never lost and
 never made twice."""
@@ -16,13 +16,13 @@ from roa.economy import escrow as E
 from roa.economy import market as M
 
 CLOSE = s1c.CLOSE
-# FIX-O: this module drives the judges' Host (s1c): it opts in to the conftest category set-up (DEFS J4), as FIX-M
+# this module drives the judges' Host (s1c): it opts in to the conftest category set-up (DEFS J4), as
 # merge modules do (the run-9 failures were "J4: category code/1 is not open for jobs" in the set-up, not the rule)
 ROA_JUDGES_OPEN_CATEGORIES = True
 end_every_process = s1c.end_every_process  # no lock is left held after a test of this file
 
 
-def test_fixN_m2_the_marker_is_saved_before_the_closing_unit(tmp_path, monkeypatch):
+def test_the_marker_is_saved_before_the_closing_unit(tmp_path, monkeypatch):
     """The order of one plain settle: the marker save comes before the outbox save, and no Desk save follows the
     closing unit (the Desk file has seen every unit but the closing one)."""
     host, w = s1c._accepted(tmp_path)
@@ -41,7 +41,7 @@ def test_fixN_m2_the_marker_is_saved_before_the_closing_unit(tmp_path, monkeypat
     assert json.loads(host.desk.read_text())[M.TERMINAL_KEY]["j"]["status"] == M.STATUS_SETTLED
 
 
-def test_fixN_m2_a_crash_between_the_marker_save_and_the_outbox_save_never_loses_the_payment_or_pays_twice(
+def test_a_crash_between_the_marker_save_and_the_outbox_save_never_loses_the_payment_or_pays_twice(
         tmp_path, monkeypatch):
     host, _ = s1c._accepted(tmp_path)
     before = host.files()  # the three files right before the payment

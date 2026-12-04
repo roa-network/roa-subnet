@@ -1,9 +1,9 @@
-"""FIX-Y part 3, finding 10 (rel1 audit 4 review M; an owner ruling; v15 S1b).
+"""part 3,.
 
 A Rail F payer refusal ends the job WITH one Desk refund record and one finished-job marker. The frozen accept()
 (merged/roa/economy/market.py accept(), Rail F branch + _close_refunded) wrote the refusal's journal unit FIRST and
 only then the marker and the refund: a cut right after the refusal unit left neither, and the start took the job as
-REFUNDED with no refund record and no marker (the replay's 'a journal from before RF-1 has none' allowance). Now the
+REFUNDED with no refund record and no marker (the replay's 'a journal from before has none' allowance). Now the
 close INTENT (the signed refusal + the presigned refund record, in the marker) is saved before the refusal unit:
   cut 1: after the refusal unit, before the marker save that used to come first -> the refund is taken from the marker
   cut 2: before the refusal unit (right after the intent save) -> refusal and refund are both taken from the marker
@@ -12,7 +12,6 @@ Plus: a refusal left with no refund record anywhere is refused at start unless i
 marketplace that is not live and not finney (RF1_RELEASE_UTC), and then it is always listed.
 
 Cut 1 and cut 2 are EXPECTED to fail on the frozen tree (cut 1: no refund record after the start; cut 2: the refusal
-is lost, the job stays delivered). Written on a host without pytest: NOT run here; the test server decides.
 """
 
 from __future__ import annotations
@@ -27,7 +26,7 @@ from roa.economy import market as M
 from roa.economy import signed as S
 
 CLOSE = s1c.CLOSE
-ROA_JUDGES_OPEN_CATEGORIES = True  # conftest (FIX-M/FIX-W): this module drives the judges' Host (s1c)
+ROA_JUDGES_OPEN_CATEGORIES = True  # conftest: this module drives the judges' Host (s1c)
 end_every_process = s1c.end_every_process
 
 AFTER = "2026-11-17T00:00:00Z"
@@ -71,7 +70,7 @@ def _closed_once(host, w, head):
     return w
 
 
-def test_fixY3_f10_a_cut_after_the_refusal_unit_before_the_marker_gives_one_refund_and_one_marker(tmp_path, monkeypatch):
+def test_a_cut_after_the_refusal_unit_before_the_marker_gives_one_refund_and_one_marker(tmp_path, monkeypatch):
     """Fails on the frozen tree: there the marker save came after the refusal unit (cut here), so the start has no
     refund record (the journal holds only the refusal; the Desk file has no marker of f)."""
     host, w = _delivered(tmp_path)
@@ -88,7 +87,7 @@ def test_fixY3_f10_a_cut_after_the_refusal_unit_before_the_marker_gives_one_refu
     _closed_once(host, new, head)
 
 
-def test_fixY3_f10_a_cut_right_before_the_refusal_unit_takes_refusal_and_refund_from_the_marker(tmp_path, monkeypatch):
+def test_a_cut_right_before_the_refusal_unit_takes_refusal_and_refund_from_the_marker(tmp_path, monkeypatch):
     """Fails on the frozen tree: no Desk save came before the refusal unit, so the cut loses the refusal (the job
     stays delivered). Here the intent was saved: the start takes both records, once."""
     host, w = _delivered(tmp_path)
@@ -106,7 +105,7 @@ def test_fixY3_f10_a_cut_right_before_the_refusal_unit_takes_refusal_and_refund_
     _closed_once(host, new, head)
 
 
-def test_fixY3_f10_the_live_refusal_saves_the_intent_before_its_unit_and_changes_nothing_when_that_save_fails(tmp_path, monkeypatch):
+def test_the_live_refusal_saves_the_intent_before_its_unit_and_changes_nothing_when_that_save_fails(tmp_path, monkeypatch):
     """The order on disk, and the failure side: a Desk save that fails before its rename refuses the refusal and
     changes nothing (no journal unit, no marker, the job still waits for its payer's answer)."""
     host, w = _delivered(tmp_path)
@@ -127,9 +126,8 @@ def test_fixY3_f10_the_live_refusal_saves_the_intent_before_its_unit_and_changes
     _closed_once(host, w, w.ledger.head_hash())
 
 
-def test_fixY3_f10_a_refusal_with_no_refund_anywhere_is_listed_history_or_a_stop(tmp_path, monkeypatch):
-    """A journal written by code from before RF-1: the refusal's unit, no refund, no marker. FIX-Z1-a (an owner ruling QB, 615
-    inventory: no legacy journal exists): there is no history branch any more - the start STOPS on every marketplace,
+def test_a_refusal_with_no_refund_anywhere_is_listed_history_or_a_stop(tmp_path, monkeypatch):
+    """A journal written by code from before: the refusal's unit, no refund, no marker. there is no history branch any more - the start STOPS on every marketplace,
     whatever the refusal's signed time (the name is kept for the diff trail)."""
     host, w = _delivered(tmp_path)
     ledger, desk, _journal = host.files()

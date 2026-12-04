@@ -1,4 +1,4 @@
-"""Gamma Clerk for ROA Seller Rail G (G-B2, plan PLAN-FINAL-v2 1.3-1.6, an owner ruling/#10155/#10177/#10219).
+"""Gamma Clerk for ROA Seller Rail G.
 
 The Clerk is READ-ONLY on chain: it sends no transaction, holds no key and reads
 the chain only through an injectable ChainReader (a fake chain in tests).
@@ -8,7 +8,7 @@ Units: gamma and alpha are whole base units (1 gamma = GAMMA = 10**9 units).
 use the same base unit.  Judge cash costs are micro-USD (USD 1 = 10**6).
 All division rounds down; dust is never credited.
 
-R13 update (papers frozen at R13; rulings after R8, after R9 and the G5 correction):
+Settlement and hold rules:
 time is whole seconds given by the caller (the Clerk has no clock of its own).
 - A settlement is a mark in the ledger.  The credit is entered later (score entry)
   and its hold closes 72 h after the LATER of the two; payout only after the close.
@@ -30,7 +30,7 @@ time is whole seconds given by the caller (the Clerk has no clock of its own).
 - Payout: only after the hold has closed, in 20 equal parts over the next 20 tempos;
   what a division leaves is rounded down and never paid out.
 
-R13b (an owner ruling, plan v4 Clerk gate G1.1):
+(plan v4 Clerk gate G1.1):
 - An appeal filed at EXACTLY the 72-hour mark is LATE: the deadline instant itself is
   out of time.  In time means filed before start + 72 h.
 - If a recovered appeal window (from notice) would run past the refusal-filing + 168 h
@@ -41,11 +41,11 @@ R13b (an owner ruling, plan v4 Clerk gate G1.1):
   a deposit closed with gamma still indexed is frozen and quarantined, never written
   off as dust.  The journal is keyed by the event (block hash + index), written once.
 
-R13d (owner rulings #10677, #10708, #10833, #11100):
+
 - rebuild() replays on a SEPARATE copy and commits in one assignment only after a
   gap-free replay with no exception and a checkpoint that reconciles; every payer of a
   still-quarantined over-index spend or nonzero close stays frozen.
-- While a job is HELD for a person the WHOLE job is frozen (an owner ruling): no
+- While a job is HELD for a person the WHOLE job is frozen: no
   co-result settles, no part is released for payout and no new payout instalment is
   named; instalments already reported before the hold stay as recorded.
 - The hold is dated at the Clerk's own transition time; a person's decision dated
@@ -55,17 +55,17 @@ R13d (owner rulings #10677, #10708, #10833, #11100):
 - A quarantine release first reconciles every credited spend, event by event, with the
   pinned replay; any difference is an incident and nothing changes.
 
-R13e (owner rulings #11136/#11204, #11100, #10708, #10677, #10833, #11028, #11146):
-- A person's decision on a held job is a SIGNED record, verified before anything moves
-  (#11136/#11204).  The signed bytes (person_decision_payload) bind the network, the job, the
+Signed person decisions:
+- A person's decision on a held job is a SIGNED record, verified before anything moves.
+  The signed bytes (person_decision_payload) bind the network, the job, the
   decision, the hold (its time, reason and cutoff), the held amount, the record id and
-  the signing time.  The signature is sr25519 (#10833 J13) by one of a configured list of
+  the signing time. The signature is sr25519 (J13) by one of a configured list of
   decider addresses, checked by an injected verifier: the Clerk holds no key.  A record
   id is used once; a replay must carry the same record, which is kept on the job and
   verified again (also at startup when a verifier is configured).
 - A hold is never re-opened: once a job was held, a later notice is kept as a record
   only; it sets no appeal window and never re-holds a decided job.
-- enter_score is refused while the job is held (#11100: the whole job is frozen).
+- enter_score is refused while the job is held (the whole job is frozen).
 - The payout instalments that stay named while a job is held are fixed AT THE HOLD from
   the release time and the tempo length, not from how often payout_due was asked.
   payout_due is a pure query again.
@@ -76,9 +76,9 @@ R13e (owner rulings #11136/#11204, #11100, #10708, #10677, #10833, #11028, #1114
   by every path that would move the job (close, appeal, co-result, score entry, payout
   release), and by sweep_notice_holds(now) for a runner.
 - Optional injected clock; write times of the notice and hold steps never go back
-  per job.  Optional second own reader (#10833 J5): any disagreement is an incident.
+  per job. Optional second own reader (J5): any disagreement is an incident.
 
-R13f (owner rulings #11136/#11204, #11100, #10708, #10677, #10833, #11028, #11146):
+Clock and startup verification:
 - The five moving paths (enter_score, settle_co_result, file_appeal, release_payout,
   close_dispute) take their time from the injected clock when one is set, and refuse a
   time before the job's last write (notice, hold or decision) before anything else.
@@ -97,10 +97,10 @@ R13f (owner rulings #11136/#11204, #11100, #10708, #10677, #10833, #11028, #1114
 - strict=True (production) requires two readers, a clock and a decision verifier with
   a decider list.
 
-R13g (owner rulings #11217, #11136/#11204, #11028, #11100, #10708):
+Structural decision checks:
 - A stored person decision that fails its check at startup (signature, signer, encoding,
   signing time or record shape) is STRUCTURAL: the Clerk does not start (ClerkIncident)
-  until a person repairs it (#11217, the R13e behaviour).  There is no per-job freeze for
+  until a person repairs it (the behaviour). There is no per-job freeze for
   a failing stored record.  The former-decider list stays.
 - A settlement that names a decision record must have that stored decision on its job.
 - With a clock, every successful moving path advances the job's commit time; a later
@@ -111,8 +111,8 @@ R13g (owner rulings #11217, #11136/#11204, #11028, #11100, #10708):
 - strict also refuses the same reader object twice and a clock or verifier that is not
   callable.
 
-R13h (owner rulings #11217, #11136/#11204, #10833, #10708, #11100):
-- The state format is gamma-clerk-r13h.  An R13f/R13g snapshot is refused at startup: a
+State version and startup self-test:
+- The state format is gamma-clerk-. An / snapshot is refused at startup: a
   missing-notice hold written there may carry an instalment cap counted to the hold's
   transition time, and its pre-hold write time is no longer in the state, so the cap
   cannot be recomputed from trusted evidence.  A person reconciles such a job.
@@ -123,20 +123,20 @@ R13h (owner rulings #11217, #11136/#11204, #10833, #10708, #11100):
   start-up self-test: the clock gives a plausible UTC epoch second twice without going
   back, the verifier accepts a known-good test vector and refuses it with a changed
   signature and with changed bytes, and the two readers name different endpoints.
-- Stored decisions with no verifier configured are a structural incident (#11217).
+- Stored decisions with no verifier configured are a structural incident.
 - A settlement that is not a record (dict) is an incident (bad-settlement).
 
-R13i (owner rulings #11217, #11136/#11204, #10833, #10766):
+Strict startup self-test:
 - The strict self-test vector is (address, a second different address, bytes, 64-byte
   signature): the verifier must also refuse the known-good signature under the second
   address and under a changed address, so a verifier that ignores the address does not
   pass.  Each reader must answer a first read (genesis, finalized number) and the two
-  genesis hashes must agree (a disagreement is an incident, #10833 J5).  Endpoints are
+  genesis hashes must agree (a disagreement is an incident, J5). Endpoints are
   compared without spaces or a trailing '/'.  The self-test is a sanity check, not proof
   of adapter provenance or physical independence: the paid-run runner gate stays blocking.
 - A snapshot with stored decisions and no callable verifier or no decider list is a
-  structural incident in strict mode too (#11217), before any generic set-up refusal.
-- The state format is unchanged (gamma-clerk-r13h).
+  structural incident in strict mode too, before any generic set-up refusal.
+- The state format is unchanged (gamma-clerk-).
 """
 
 from __future__ import annotations
@@ -157,12 +157,12 @@ NETUID = 57
 # G-BURN: emission credit <= floor(0.80 x B(job))
 BURN_CAP_NUM, BURN_CAP_DEN = 80, 100
 TREASURY_NUM, TREASURY_DEN = 10, 100
-# G-CASH sub-caps (an owner ruling item 3), micro-USD
+# G-CASH sub-caps, micro-USD
 SUBCAP_DAY = 5 * MICRO_USD
 SUBCAP_MONTH_ONE = 60 * MICRO_USD
 SUBCAP_PAYER_DAY = 2 * MICRO_USD
 MONTH_ONE_DAYS = 30
-# Dispute fee lock (an owner ruling): max(USD 1, 5% of V), in service credit
+# Dispute fee lock: max(USD 1, 5% of V), in service credit
 DISPUTE_MIN = 1 * GAMMA
 DISPUTE_PCT_NUM, DISPUTE_PCT_DEN = 5, 100
 
@@ -185,9 +185,9 @@ EV_SPENT = "GammaSpent"
 EV_CLOSED = "GammaDepositClosed"
 EV_REMOVED = "NetworkRemoved"
 
-HELD_FOR_PERSON = "HELD_FOR_PERSON"  # job state under an owner ruling O-G1b
-STATE_VERSION = "gamma-clerk-r13h"  # persisted state format (R13h: fixed missing-notice caps)
-# R13h strict self-test: a plausible clock reading, in UTC epoch seconds (2024-01-01 .. 2100-01-01)
+HELD_FOR_PERSON = "HELD_FOR_PERSON"  # job state under
+STATE_VERSION = "gamma-clerk-r13h"  # persisted state format (fixed missing-notice caps)
+# strict self-test: a plausible clock reading, in UTC epoch seconds (2024-01-01.. 2100-01-01)
 CLOCK_MIN, CLOCK_MAX = 1_704_067_200, 4_102_444_800
 TEMPO_SECONDS = 360 * 12  # one tempo of 360 blocks of 12 s; set per network at construction
 PERSON_DOMAIN = "ROA-GAMMA-PERSON-DECISION/2"
@@ -220,12 +220,12 @@ def person_decision_payload(genesis: str, netuid: int, job_id: str, decision: st
                             hold: dict, held_credit: int, verdict_share: int,
                             record_id: str, signer: str, signed_at: int,
                             job_digest: str = "") -> bytes:
-    """The exact bytes a decider signs for a person's decision on a held job (#11136/#11204).
+    """The exact bytes a decider signs for a person's decision on a held job.
 
     Canonical JSON (sorted keys, no spaces).  It binds the network (genesis, netuid),
     the job, the decision, the hold instance (since, reason, cutoff), the held amount
     and the verdict share it decides on, the record id, the signer and the signing time.
-    R13f: job_digest binds the job and verdict inputs the decision settles on.
+    job_digest binds the job and verdict inputs the decision settles on.
     The payer and the co-result parts are bound through the intent hash in the digest.
     """
     body = {"domain": PERSON_DOMAIN, "genesis": genesis, "netuid": netuid, "job_id": job_id,
@@ -237,7 +237,7 @@ def person_decision_payload(genesis: str, netuid: int, job_id: str, decision: st
 
 
 class TwoReaders:
-    """Two independent own readers of the same chain (#10833 J5).
+    """Two independent own readers of the same chain (J5).
 
     Every read is asked of both.  Any disagreement on genesis, a finalized hash, a
     block's events, the subnet counter, a deposit balance or a spent total raises
@@ -330,7 +330,7 @@ def _write_lock(obj: Any) -> Any:
 
 
 def _writer(fn: Any) -> Any:
-    """R13f: a ledger writer runs whole under the write lock, so rebuild() can publish
+    """a ledger writer runs whole under the write lock, so rebuild() can publish
     with a compare-and-swap that no other write can interleave with."""
     @functools.wraps(fn)
     def run(self: Any, *a: Any, **k: Any) -> Any:
@@ -346,7 +346,7 @@ def _address_list(value: Any, what: str) -> tuple:
     if isinstance(value, (str, bytes)):
         raise ClerkError(f"bad {what}: a list of non-empty address strings")
     try:
-        value = tuple(value)  # R13g (review L1): read once, so a generator is not consumed twice
+        value = tuple(value)  # read once, so a generator is not consumed twice
     except TypeError:
         raise ClerkError(f"bad {what}: a list of non-empty address strings") from None
     if not all(type(d) is str and d.strip() for d in value):
@@ -355,7 +355,7 @@ def _address_list(value: Any, what: str) -> tuple:
 
 
 def _endpoint_key(value: Any) -> str | None:
-    """R13i (review L1, review L1): an endpoint compared without surrounding spaces or a
+    """an endpoint compared without surrounding spaces or a
     trailing '/', so 'ws://x:9944' and 'ws://x:9944/ ' are one endpoint."""
     if type(value) is not str:
         return None
@@ -364,7 +364,7 @@ def _endpoint_key(value: Any) -> str | None:
 
 
 def _stored_decision_jobs(state: Any) -> list:
-    """R13i (review M): the job ids of a snapshot that carry a stored person decision, read
+    """the job ids of a snapshot that carry a stored person decision, read
     without building a ledger (a malformed entry is skipped here; the full startup
     checks still classify it)."""
     jobs = state.get("jobs") if isinstance(state, dict) else None
@@ -382,23 +382,23 @@ def _strict_self_test(reader: Any, peer_reader: Any, clock: Any, verifier: Any,
                       vector: Any) -> None:
     """Perform start-up configuration and known-answer sanity checks.  This does not
     establish adapter provenance or physical reader independence; those remain blocking
-    runner/integration checks (R13i, review L; review H).
+    runner/integration checks.
 
-    - R13h (review M1): the two readers are distinct objects that name different, non-empty
-      endpoints (reader.endpoint, compared without spaces or a trailing '/', R13i), so one
-      node is not counted twice by name (#10833 J5);
-    - R13i (review H): each reader answers a read now: genesis_hash() a non-empty str and
+    -: the two readers are distinct objects that name different, non-empty
+      endpoints (reader.endpoint, compared without spaces or a trailing '/'), so one
+      node is not counted twice by name (J5);
+    - each reader answers a read now: genesis_hash() a non-empty str and
       finalized_number() an int >= 0; the two genesis hashes must be the same, else
-      ClerkIncident ("two-reader disagreement = incident", #10833 J5);
+      ClerkIncident ("two-reader disagreement = incident", J5);
     - the clock returns an int UTC epoch second inside [CLOCK_MIN, CLOCK_MAX] twice, and
       the second reading is not before the first (a frozen clock cannot be told apart
       at start: the runner gate checks time against a trusted reference);
     - the verifier accepts the known-good vector (address, other_address, payload bytes,
       64 signature bytes) and refuses it with one signature byte changed, with one
-      payload byte added, and (R13i, review M1) under other_address and under a changed
+      payload byte added, and under other_address and under a changed
       address: a verifier that ignores the address is refused.  Only a result that is
       exactly True counts as yes.  The vector is public test data: no key is given to
-      the Clerk (#10833 J13).
+      the Clerk (J13).
     Any failure or exception is a ClerkError: the Clerk does not start.
     """
     ea, eb = _endpoint_key(getattr(reader, "endpoint", None)), \
@@ -444,7 +444,7 @@ def _strict_self_test(reader: Any, peer_reader: Any, clock: Any, verifier: Any,
     if says_yes(addr, payload, bad_sig) or says_yes(addr, payload + b"\x00", sig):
         raise ClerkError("strict self-test: the verifier accepts a bad signature")
     if says_yes(other_addr, payload, sig) or says_yes(bad_addr, payload, sig):
-        # R13i (review M1): the signature must be bound to the address it is checked for
+        # the signature must be bound to the address it is checked for
         raise ClerkError("strict self-test: the verifier does not bind the signature "
                          "to the address")
 
@@ -456,48 +456,48 @@ class GammaClerk:
                  peer_reader: ChainReader | None = None, clock: Any = None,
                  tempo_seconds: int = TEMPO_SECONDS, former_deciders: Any = (),
                  strict: bool = False, verifier_vector: Any = None) -> None:
-        # R13e: peer_reader = a second own reader (an owner ruling); decision_verifier(address,
+        # peer_reader = a second own reader; decision_verifier(address,
         # payload_bytes, signature_bytes) -> bool checks an sr25519 signature outside the
-        # Clerk (an owner ruling), and deciders is the configured list of decider addresses
-        # (an owner ruling); clock() -> int is an optional trusted time source.  None of them is
+        # Clerk, and deciders is the configured list of decider addresses
+        # clock() -> int is an optional trusted time source. None of them is
         # kept in the persisted state, so a state edit cannot add a decider.
         if peer_reader is not None and peer_reader is reader:
-            # R13h (review L1): one reader object twice is one reader, in every mode
+            # one reader object twice is one reader, in every mode
             raise ClerkError("peer_reader is the same reader object: two readers are required")
         if state is not None and _stored_decision_jobs(state) and (
                 not callable(decision_verifier)
                 or not (_address_list(deciders, "decider list")
                         or _address_list(former_deciders, "former decider list"))):
-            # R13i (review M): a stored decision that cannot be checked is structural (an owner ruling),
+            # a stored decision that cannot be checked is structural,
             # in strict and in non-strict mode alike, before any generic set-up refusal
             raise ClerkIncident("incident: stored person decisions need a verifier and "
                                 "a decider list: refused at startup")
         self.reader = TwoReaders(reader, peer_reader) if peer_reader is not None else reader
         self.decision_verifier = decision_verifier
-        # R13f: former_deciders verify STORED records only (rotation, handover); a new
+        # former_deciders verify STORED records only (rotation, handover); a new
         # record needs a current decider.  Neither list is kept in state.
         self.deciders = _address_list(deciders, "decider list")
         self.former_deciders = _address_list(former_deciders, "former decider list")
         self.clock = clock
         self._wlock = threading.RLock()
-        self._moving_t = None  # R13g: the clock time of the moving path now running
+        self._moving_t = None  # the clock time of the moving path now running
         if decision_verifier is not None and not self.deciders:
             raise ClerkError("a decision verifier needs a decider list")
         if strict and (peer_reader is None or clock is None or decision_verifier is None):
             raise ClerkError("strict: two own readers, a clock and a decision verifier "
                              "with its decider list are required")
         if strict and (not callable(clock) or not callable(decision_verifier)):
-            # R13g (review M3): a clock or verifier that cannot be called is not configured;
-            # the same reader twice is refused above in every mode (R13i, review L3)
+            # a clock or verifier that cannot be called is not configured;
+            # the same reader twice is refused above in every mode
             raise ClerkError("strict: two different readers and a callable clock and "
                              "decision verifier are required")
         if strict:
             _strict_self_test(reader, peer_reader, clock, decision_verifier, verifier_vector)
         if state is not None:
-            # R13d: a snapshot of another format (one written before the quarantine
-            # journal and the R13d holds, or a later one) is refused at startup; it is
+            # a snapshot of another format (one written before the quarantine
+            # journal and the holds, or a later one) is refused at startup; it is
             # never silently turned into a usable ledger
-            # R13h (review H1): R13f/R13g snapshots are refused too; a missing-notice hold
+            # / snapshots are refused too; a missing-notice hold
             # written there may carry a cap counted to the hold time (see module notes)
             if not isinstance(state, dict) or state.get("state_version") != STATE_VERSION \
                     or not isinstance(state.get("quarantine"), dict):
@@ -520,7 +520,7 @@ class GammaClerk:
             ts = self.s["tempo_seconds"]
             if type(ts) is not int or ts <= 0:
                 raise ClerkError("bad tempo length in the persisted state")
-            # R13f: the record-id index and the stored decisions match one to one, and
+            # the record-id index and the stored decisions match one to one, and
             # every hold that has ended carries its decision
             issues = self._person_index_issues()
             if issues:
@@ -528,14 +528,14 @@ class GammaClerk:
             if any((j.get("held_for_person") or {}).get("decision") is not None
                    for j in self.s["jobs"].values()):
                 if self.decision_verifier is None:
-                    # R13h (review M1): a stored decision that cannot be checked is structural
+                    # a stored decision that cannot be checked is structural
                     raise ClerkIncident("incident: stored person decisions need a verifier and "
                                         "a decider list: refused at startup")
-                # every stored person decision is verified again at startup (R13e), on the
-                # current and the former decider lists (R13f).  Owner ruling: "a
+                # every stored person decision is verified again at startup, on the
+                # current and the former decider lists.: "a
                 # stored gamma person decision that fails its signature check at Clerk
                 # start is STRUCTURAL -> the Clerk stops with an incident until a person
-                # repairs it (R13e behaviour; an owner ruling); NOT a per-job freeze."
+                # repairs it (behaviour); NOT a per-job freeze."
                 bad = self.verify_person_records()
                 if bad:
                     raise ClerkIncident("incident: stored person decision(s) fail verification "
@@ -634,7 +634,7 @@ class GammaClerk:
             report["stopped"] = "frozen:" + self.s["frozen_all"]
             return report
         if self.reader.genesis_hash() != self.s["genesis"]:
-            self.s = dict(self.s, frozen_all="genesis-changed")  # R13f: a new state object
+            self.s = dict(self.s, frozen_all="genesis-changed")  # a new state object
             report["stopped"] = "genesis-changed"
             return report
         head = self.reader.finalized_number()
@@ -645,7 +645,7 @@ class GammaClerk:
             if h is None or evs is None:
                 report["stopped"] = f"gap:{n}"  # missing block = stop, never skip
                 if self.s.get("index_gap") != n:
-                    self.s = dict(self.s, index_gap=n)  # R13f: a new state object
+                    self.s = dict(self.s, index_gap=n)  # a new state object
                 break
             s = copy.deepcopy(self.s)
             self._apply_block(s, n, h, evs)
@@ -707,7 +707,7 @@ class GammaClerk:
                     # payer.  Frozen, written to the journal, NO credit, listed service or not.
                     self._freeze_hk(s, payer, f"spend-over-balance@{n}")
                     # written even when the spend was credited before (a later replay that
-                    # sees it over the index): never a freeze without a record (R13d)
+                    # sees it over the index): never a freeze without a record
                     self._quarantine(s, key, Q_OVER, ev, n, h, payer, svc, g, had, b, listed)
                 elif q is not None and q["state"] == "QUARANTINED":
                     # a quarantined event met again (rebuild): still no credit, payer
@@ -728,7 +728,7 @@ class GammaClerk:
                     # new service credit clears an open fee of that payer first
                     self._add_credit(s, payer, g, b, clear_fee=True)
                 else:
-                    # R13e: a credited spend met again (only rebuild() replays from the
+                    # a credited spend met again (only rebuild() replays from the
                     # enable block, on a clean index): the credited figures must be the
                     # replay's own, event by event; a difference is noted for rebuild()
                     old = s["spends"][key]
@@ -802,16 +802,16 @@ class GammaClerk:
 
         Ledger state (jobs, reservations) is kept; credit from spends already in
         'spends' is never added twice because spends are keyed by block hash + index.
-        R13e: a credited spend whose payer, service, gamma or backing differ from the
+        a credited spend whose payer, service, gamma or backing differ from the
         clean replay raises ClerkIncident and nothing is committed.  Single writer: a
         ledger write while the replay runs stops the commit ("ledger-written-during-
         rebuild"); call it again.
         """
-        # R13d: the replay runs on a SEPARATE clerk over a deep copy of the state; nothing
+        # the replay runs on a SEPARATE clerk over a deep copy of the state; nothing
         # is assigned to self.s while it runs.  A reader exception propagates with the
         # live state untouched.  The result is committed in ONE assignment, and only if
         # the replay stopped on nothing, reached the indexed block and reconciles.
-        # R13e: single writer.  Every ledger write commits a NEW state object, so the
+        # single writer. Every ledger write commits a NEW state object, so the
         # identity of self.s at the start is the generation this rebuild is based on; a
         # write in between (another caller) stops the commit instead of being lost.
         base = self.s
@@ -828,7 +828,7 @@ class GammaClerk:
         work._wlock = threading.RLock()
         work.s = s
         rep = work.sync()
-        # R13f (review L1): the replay's difference list is taken out of the scratch state
+        # the replay's difference list is taken out of the scratch state
         # before the checkpoint, so it is never part of anything the checkpoint reads
         diff = work.s.pop("_replay_diff", None)
         out = {"sync": rep, "checkpoint": None, "committed": False}
@@ -841,7 +841,7 @@ class GammaClerk:
         out["checkpoint"] = cp
         if not cp["ok"]:
             return out
-        # R13e (audit H2): every credited spend must carry the clean replay's own payer,
+        # Every credited spend must carry the clean replay's own payer,
         # service, gamma and backing; otherwise the ledger's backing is not the chain's.
         # Incident: nothing committed, nothing rewritten (backing may already be in jobs).
         if diff:
@@ -853,7 +853,7 @@ class GammaClerk:
             if w["c"] < v["c"] or w["b"] < v["b"]:
                 out["sync"] = dict(rep, stopped="credit-fell")
                 return out
-        # R13f (audit H3): compare-and-swap under the write lock.  Every writer holds the
+        # Compare-and-swap under the write lock. Every writer holds the
         # lock for its whole call and never mutates a published state, so nothing can
         # land between this check and the assignment.
         with _write_lock(self):
@@ -915,7 +915,7 @@ class GammaClerk:
                 or sp["payer"] != q0["payer"] or sp["service"] != q0["service"]:
             raise ClerkError("the full replay does not show this spend inside the balance: "
                              "it stays quarantined")
-        # R13d: every spend already credited must carry, event by event, the same payer,
+        # every spend already credited must carry, event by event, the same payer,
         # service, gamma and backing as in the pinned replay; otherwise the backing of the
         # existing ledger is not the chain's and a release could add backing twice
         diff = []
@@ -999,7 +999,7 @@ class GammaClerk:
                "held_c": 0, "held_b": 0, "parts": {}, "accepted": None,
                "accepted_at": None, "filed_at": None, "verdict": None, "appeal": None}
         s["jobs"][intent.job_id] = job
-        # R13f: admitted or queued on the copy, then published (no in-place write)
+        # admitted or queued on the copy, then published (no in-place write)
         self._admit_or_queue(intent.job_id, day, s)
         self.s = s
         j = self.s["jobs"][intent.job_id]
@@ -1040,7 +1040,7 @@ class GammaClerk:
     def run_queue(self, day: int) -> list[str]:
         """Admit queued jobs FIFO; a job that does not fit stays queued (payer cap may skip)."""
         admitted, rest = [], []
-        s = copy.deepcopy(self.s)  # R13f: never a write into the published state
+        s = copy.deepcopy(self.s)  # never a write into the published state
         for jid in s["queue"]:
             j = s["jobs"][jid]
             if self._judge_room(j["payer"], j["judge_cost"], day, s):
@@ -1188,7 +1188,7 @@ class GammaClerk:
             raise ClerkError("job now held for a person (missing notice past the cutoff): "
                              "no score entry")
         if j0["state"] == HELD_FOR_PERSON:
-            # R13e (an owner ruling, whole job frozen): no score, no Treasury share and
+            # (whole job frozen): no score, no Treasury share and
             # no hold close is written while a person has yet to rule; an entry made
             # before the hold is the replay above
             raise ClerkError("job held for a person to decide: no score entry")
@@ -1275,7 +1275,7 @@ class GammaClerk:
             raise ClerkError("job now held for a person (missing notice past the cutoff): "
                              "no new payout")
         if j0["state"] == HELD_FOR_PERSON:
-            # an owner ruling O-G1b + an owner ruling: the WHOLE job is frozen while held, every
+            # +: the WHOLE job is frozen while held, every
             # part included (co-results too); a payout released BEFORE the hold keeps its
             # record (the replay above) and is not reopened
             raise ClerkError("job held for a person to decide: no new payout")
@@ -1303,14 +1303,14 @@ class GammaClerk:
 
         The Clerk pays nothing itself (it has no key): this is the figure for the
         weight row.  The leftover of the division is in none of the parts.
-        R13e: a pure query.  While the job is held (an owner ruling) no instalment
+        a pure query. While the job is held no instalment
         beyond those that had come due AT THE HOLD is named; that count is written on
         the part when the hold starts, from the release time and the tempo length.
         The payout consumer still checks the hold and pays each instalment once.
-        R13f: with now given (or a configured clock), a job whose missing notice can no
+        with now given (or a configured clock), a job whose missing notice can no
         longer fit is reported as held (the hold itself is written by the next moving
         path or sweep_notice_holds); still a query.
-        R13g (review H2): that cap is fixed at the first instant the notice could no longer
+        that cap is fixed at the first instant the notice could no longer
         fit (_notice_cap_at), the same instant the written hold uses, so repeated reads
         never grow it; and with a time known, no more tempos are named than have elapsed
         since the release.
@@ -1337,7 +1337,7 @@ class GammaClerk:
                 cap = min(PAYOUT_TEMPOS, max(0, self._notice_cap_at(j, t)
                                              - p["payout_released_at"]) // tempo)
         if held:
-            # an owner ruling: no NEW instalment while the job is held; those that had
+            # no NEW instalment while the job is held; those that had
             # come due by the hold (fixed when the hold started) stay as they were
             n = min(n, cap)
         return {"tempos_paid": n, "due": p["payout_per_tempo"] * n,
@@ -1496,14 +1496,14 @@ class GammaClerk:
         verdict itself.  at: when the notice reached the party.  now: the Clerk's own
         time of writing it (default: at); a notice is never after its writing.
         A hold is dated at the Clerk's own time of the transition, never earlier than
-        the later notice (R13d).  A notice recorded while the job is held for a person
+        the later notice. A notice recorded while the job is held for a person
         is kept as a record and never clears the hold.
-        R13e: once the job has been held (open or already decided), a later notice is a
+        once the job has been held (open or already decided), a later notice is a
         record only: it sets no appeal base and no window, changes no state and never
         re-holds the job.  With a configured clock, now is the clock's time.  Without
         one, an omitted now is the later of at and the job's last write time; a given
         now earlier than that last write time is refused.
-        R13i (review L): three times are kept apart.  at is the notice EVIDENCE time (when the
+        three times are kept apart. at is the notice EVIDENCE time (when the
         notice reached the party; it may be before the job's last write, and it is never
         clamped to it without a ruling).  now is the WRITE time of this record; it is
         never before the job's last write (write_hw or the last moving write, commit_hw;
@@ -1519,7 +1519,7 @@ class GammaClerk:
         if party not in ("payer", "supplier"):
             raise ClerkError("a notice is to the payer or to the Supplier")
         open_hold = j0["state"] == HELD_FOR_PERSON
-        was_held = j0.get("held_for_person") is not None  # open or already decided (R13e)
+        was_held = j0.get("held_for_person") is not None  # open or already decided
         if party in v0["notice"]:
             # a duplicate notice, or one repeated after a reboot: nothing moves, and a job
             # held for a person stays held
@@ -1529,7 +1529,7 @@ class GammaClerk:
                     "held_for_person": open_hold, "replay": True}
         if type(at) is not int or at < v0["recorded_at"]:
             raise ClerkError("a notice of a recovered verdict comes after the restart")
-        # R13h (review L1): the last moving write (commit_hw) counts as a write here too
+        # the last moving write (commit_hw) counts as a write here too
         hw = max(j0.get("write_hw", 0), j0.get("commit_hw", 0))
         now = self._clock_now(now)
         if now is None:
@@ -1546,14 +1546,14 @@ class GammaClerk:
         cutoff = j["filed_at"] + MARK_WAIT
         held = open_hold
         if was_held:
-            # R13e: a notice after a hold (open or decided) is evidence only
+            # a notice after a hold (open or decided) is evidence only
             v.setdefault("notice_after_hold", {})[party] = {"at": at, "written": now}
             self.s = s
             return {"party": party, "at": at, "appeal_base": v["appeal_base"],
                     "appeal_until": None, "held_for_person": open_hold, "replay": False}
         if "payer" in v["notice"] and "supplier" in v["notice"]:
             v["appeal_base"] = max(v["notice"]["payer"], v["notice"]["supplier"])
-            # an owner ruling O-G1b: "if a recovered appeal window (an owner ruling, from notice) would
+            # "if a recovered appeal window (from notice) would
             # run past the refusal-filing + 168 h appeal cutoff, the job is HELD for a
             # person to decide - no payout and no refund until then."  Past means after
             # the cutoff; a window that ends at the cutoff itself is an ordinary window.
@@ -1564,8 +1564,8 @@ class GammaClerk:
                 held = True
         elif not open_hold and now + APPEAL_WINDOW > cutoff:
             # one notice only, and a full window from any later notice can no longer end
-            # by the cutoff: held for a person now (R13d)
-            # R13h (review M1): the cap is the fixed first-impossible instant, as in
+            # by the cutoff: held for a person now
+            # the cap is the fixed first-impossible instant, as in
             # _hold_if_late; j0 still carries the write time before this notice
             self._hold(j, now, None, cutoff, "notice-pair-missing",
                        cap_at=self._notice_cap_at(j0, now))
@@ -1591,10 +1591,10 @@ class GammaClerk:
               cap_at: int | None = None) -> None:
         """Put the job on hold for a person, dated at the Clerk's own transition time.
 
-        R13e: a job is held once; the instalments that had come due on every released
+        a job is held once; the instalments that had come due on every released
         part by the hold are fixed here (release time + whole tempos), so what stays
         named while held does not depend on how often payout_due was asked.
-        R13g: cap_at (at most since) is the instant those instalments are counted to;
+        cap_at (at most since) is the instant those instalments are counted to;
         a missing-notice hold counts to the first instant the notice could not fit.
         """
         if j.get("held_for_person") is not None:
@@ -1612,13 +1612,13 @@ class GammaClerk:
                                 "cutoff": cutoff, "reason": reason, "decision": None}
 
     def _moving_now(self, j0: dict, now: Any) -> int:
-        """R13f (audit M1): the time of a moving path.  The injected clock when one is set
+        """The time of a moving path. The injected clock when one is set
         (a different caller time is refused); never before the job's last write (notice,
         hold or decision).  Checked before the missing-notice hold and before any write."""
         now = self._clock_now(now)
         if type(now) is not int:
             raise ClerkError("bad time")
-        # R13g (review M1): commit_hw is the clock time of the job's last moving write
+        # commit_hw is the clock time of the job's last moving write
         if now < max(j0.get("write_hw", 0), j0.get("commit_hw", 0)):
             raise ClerkError("write time before the job's last write: refused")
         self._moving_t = now
@@ -1626,9 +1626,9 @@ class GammaClerk:
 
     @staticmethod
     def _notice_cap_at(j0: dict, now: int) -> int:
-        """R13g (review H2): the instant a missing-notice hold counts instalments to: the first
+        """the instant a missing-notice hold counts instalments to: the first
         whole second at which a notice could no longer fit a full window before the
-        cutoff (filing + 168 h - 72 h + 1; exactly fitting is still in time, #10708), or
+        cutoff (filing + 168 h - 72 h + 1; exactly fitting is still in time), or
         the job's last write if later, never after now."""
         first = j0["filed_at"] + MARK_WAIT - APPEAL_WINDOW + 1
         return min(now, max(first, j0.get("write_hw", 0)))
@@ -1646,10 +1646,10 @@ class GammaClerk:
         return now + APPEAL_WINDOW > j0["filed_at"] + MARK_WAIT
 
     def _hold_if_late(self, job_id: str, now: Any) -> bool:
-        """R13e (audit M4): a recovered verdict still missing a notice, at a time when no
+        """A recovered verdict still missing a notice, at a time when no
         later notice can fit a full window before the cutoff, is put on hold here by any
         path that would move the job.  Commits the hold and returns True; else False.
-        The callers pass a time already taken from the clock (R13f)."""
+        The callers pass a time already taken from the clock."""
         j0 = self._job(job_id)
         if not self._late(j0, now):
             return False
@@ -1662,7 +1662,7 @@ class GammaClerk:
 
     def sweep_notice_holds(self, now: int | None = None) -> list:
         """For the runner, every tick and after a restart: hold every recovered verdict
-        whose missing notice can no longer fit (an owner ruling O-G1b).  Returns the
+        whose missing notice can no longer fit. Returns the
         job ids put on hold now."""
         now = self._clock_now(now)
         if type(now) is not int:
@@ -1672,7 +1672,7 @@ class GammaClerk:
     def hold_if_notice_late(self, job_id: str, now: int) -> dict:
         """A recovered verdict without both notices: once now + 72 h is past the
         refusal-filing + 168 h cutoff, no window from notice can fit, and the job is
-        HELD for a person (an owner ruling O-G1b), dated now.  Otherwise nothing."""
+        HELD for a person, dated now. Otherwise nothing."""
         j0 = self._job(job_id)
         if j0["state"] == HELD_FOR_PERSON:
             return {"held_for_person": True, "since": j0["held_for_person"]["since"],
@@ -1694,7 +1694,7 @@ class GammaClerk:
     _RECORD_FIELDS = ("record_id", "decision", "signer", "signed_at", "signature")
 
     def _job_digest(self, j: dict) -> str:
-        """R13f (audit M1, review): sha256 over the job and verdict inputs the decision settles
+        """sha256 over the job and verdict inputs the decision settles
         on.  The held backing is pinned at the decision, as the held credit is."""
         hold, v = j["held_for_person"], j["verdict"]
         body = {"enable_block": self.s["enable_block"], "intent_hash": j["intent_hash"],
@@ -1718,14 +1718,14 @@ class GammaClerk:
         """True only if a decider's signature over the bound bytes verifies.
 
         A new record: a CURRENT decider.  A stored record (startup, replay): a current or
-        a former decider (R13f), so a rotation or a handover never stops the Clerk.
+        a former decider, so a rotation or a handover never stops the Clerk.
         """
         allowed = self.deciders + (self.former_deciders if stored else ())
         if self.decision_verifier is None or rec.get("signer") not in allowed:
             return False
         sig_hex = rec.get("signature")
         if type(sig_hex) is not str or not SIG_HEX.fullmatch(sig_hex):
-            return False  # R13f: one canonical encoding only
+            return False  # one canonical encoding only
         try:
             return self.decision_verifier(rec["signer"], self._person_payload(job_id, j, rec),
                                           bytes.fromhex(sig_hex)) is True
@@ -1742,24 +1742,24 @@ class GammaClerk:
         return bad
 
     def _person_index_issues(self) -> list:
-        """R13f (audit H1, review; L6, review): the stored decisions, the holds and the
+        """The stored decisions, the holds and the
         record-id index must agree one to one.  Returns what is out of step."""
         issues, expect = [], {}
         for jid, j in sorted(self.s["jobs"].items()):
             h = j.get("held_for_person")
             st = j.get("settlement")
             if st is not None and type(st) is not dict:
-                # R13h (review L3): never skipped silently
+                # never skipped silently
                 issues.append(f"{jid}:bad-settlement")
-                continue  # R13i (review L4): the incident stops the Clerk; no further checks needed
+                continue  # the incident stops the Clerk; no further checks needed
             named = st.get("decision_record") if type(st) is dict else None
             if h is None:
-                # R13g (review H1): a settlement made by a person's decision names its record;
+                # a settlement made by a person's decision names its record;
                 # the hold and the decision it names cannot be dropped from the state
                 if named is not None:
                     issues.append(f"{jid}:settled-by-a-missing-decision")
                 continue
-            # R13g (review L1): a malformed hold or record is an incident, not a crash
+            # a malformed hold or record is an incident, not a crash
             if type(h) is not dict or type(h.get("since")) is not int:
                 issues.append(f"{jid}:bad-hold")
                 continue
@@ -1797,14 +1797,13 @@ class GammaClerk:
                                                 "signer": signer, "signed_at": signed_at})
 
     def record_person_decision(self, job_id: str, record: dict, now: int | None = None) -> dict:
-        """The only way out of HELD_FOR_PERSON: a SIGNED decision record of a person
-        (#11136/#11204).
+        """The only way out of HELD_FOR_PERSON: a SIGNED record of a person's decision.
 
         record = {"record_id", "decision", "signer", "signed_at", "signature" (hex)}.
         The signed bytes are person_decision_payload(...) for THIS job and THIS hold.
         The Clerk verifies, it holds no key: the signer must be one of the configured
         decider addresses and the injected verifier must accept the sr25519 signature
-        (#10833 J13).  signed_at lies between the hold's start and now.  A record id is
+        (J13). signed_at lies between the hold's start and now. A record id is
         used once, for one job and one hold.  Anything else is refused and nothing
         changes.  The one decision the Clerk carries out is "verdict_stands": the
         disputed part is then settled in ONE STEP on the verdict as written.  The record
@@ -1850,7 +1849,7 @@ class GammaClerk:
         s = copy.deepcopy(self.s)
         j = s["jobs"][job_id]
         j["held_for_person"]["held_credit"] = j["held_c"]  # the figure signed over, kept
-        j["held_for_person"]["held_backing"] = j["held_b"]  # R13f: bound by the job digest
+        j["held_for_person"]["held_backing"] = j["held_b"]  # bound by the job digest
         j["held_for_person"]["decision"] = dict(rec, recorded_at=now)
         j["write_hw"] = max(j.get("write_hw", 0), now)
         s["person_records"][rec["record_id"]] = {"job_id": job_id, "hold_since": since}
@@ -1896,7 +1895,7 @@ class GammaClerk:
         if base is None:
             raise ClerkError("recovered verdict: the appeal window starts when both parties "
                              "have been notified after the restart")
-        # an owner ruling O-G1a: "an appeal filed at EXACTLY the 72-hour mark is LATE (deadline
+        # "an appeal filed at EXACTLY the 72-hour mark is LATE (deadline
         # instant itself is out of time)".  In time: base <= now < base + 72 h.
         if type(now) is not int or now < base or now >= base + APPEAL_WINDOW:
             raise ClerkError("outside the 72 hours of the appeal window")
@@ -2064,7 +2063,7 @@ class GammaClerk:
             raise ClerkError("job now held for a person (missing notice past the cutoff): "
                              "no refund, no settlement")
         if j0["state"] == HELD_FOR_PERSON:
-            # an owner ruling O-G1b: no refund and no settlement of the held part at any clock's end
+            # no refund and no settlement of the held part at any clock's end
             raise ClerkError("job held for a person to decide: no refund, no settlement")
         if j0["state"] != "VERDICT":
             raise ClerkError("no verdict waiting on this job")
@@ -2072,7 +2071,7 @@ class GammaClerk:
         if base is None:
             raise ClerkError("recovered verdict: both parties are not yet notified; "
                              "the disputed part stays held")
-        # the window is closed from the 72-hour mark itself (an owner ruling O-G1a: an appeal at
+        # the window is closed from the 72-hour mark itself (an appeal at
         # that instant is already late), so the disputed part may be settled from it
         if type(now) is not int or now < base + APPEAL_WINDOW:
             raise ClerkError("the 72 hours of the appeal window have not passed")
@@ -2156,7 +2155,7 @@ class GammaClerk:
         no credit.  The mark is waited for at most 168 h: from the filing of a judged
         refusal, or from a plain acceptance.  A mark received later changes nothing.
         It does not wait for an appeal of the lead's verdict, but it does wait while the
-        job is HELD for a person (an owner ruling) and resumes after the decision.
+        job is HELD for a person and resumes after the decision.
         """
         j0 = self._job(job_id)
         if type(index) is not int or not 0 <= index < len(j0["co"]):
@@ -2169,7 +2168,7 @@ class GammaClerk:
                              "no co-result is settled")
         j0 = self._job(job_id)
         if j0["state"] == HELD_FOR_PERSON:
-            # an owner ruling: the whole job freezes while held, co-results included:
+            # the whole job freezes while held, co-results included:
             # no payout, no refund, no co-result settled until a person decides
             raise ClerkError("job held for a person to decide: no co-result is settled")
         if j0["verdict"] is not None:
@@ -2213,13 +2212,13 @@ class GammaClerk:
 
 
 def _moving(fn: Any) -> Any:
-    """R13g (review M1): after a moving path returns, with a clock set, the job's commit_hw
+    """after a moving path returns, with a clock set, the job's commit_hw
     is advanced to the clock time the path ran at (a new state object).  Without a clock
     the caller's time is evidence time (a co-result mark may predate the lead's score
     entry), so nothing is advanced; commit_hw is checked in every case.
     Any call that returns normally after taking its time advances commit_hw, also one
-    that only put the job on hold or was a replay (review L2): the clock was read then.
-    R13h (review L4): job_id may be given by position or by keyword."""
+    that only put the job on hold or was a replay: the clock was read then.
+    job_id may be given by position or by keyword."""
     @functools.wraps(fn)
     def run(self: Any, *a: Any, **k: Any) -> Any:
         job_id = a[0] if a else k.get("job_id")
@@ -2243,7 +2242,7 @@ for _name in ("enter_score", "release_payout", "file_appeal", "close_dispute",
               "settle_co_result"):
     setattr(GammaClerk, _name, _moving(getattr(GammaClerk, _name)))
 
-# R13f (audit H3, review): every ledger writer holds the one write lock for its whole call.
+# Every ledger writer holds the one write lock for its whole call.
 # rebuild() is not wrapped: it replays outside the lock and publishes under it.
 for _name in ("add_publisher", "sync", "checkpoint", "release_quarantine", "reserve",
               "run_queue", "settle", "enter_score", "release_payout", "open_dispute",

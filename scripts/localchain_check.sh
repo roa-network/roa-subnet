@@ -1,6 +1,6 @@
 #!/bin/bash
-# Read-only checks of the ROA local chain on 127.0.0.1:19944 (owner decision #6039 c).
-# Usage on the build host: bash scripts/localchain_check.sh [fast|real|exact]
+# Read-only checks of the ROA local chain on 127.0.0.1:19944.
+# Usage: bash scripts/localchain_check.sh [fast|real|exact]
 set -u
 rpc() { curl -fsS --max-time 5 -H 'Content-Type: application/json' -d "{\"id\":1,\"jsonrpc\":\"2.0\",\"method\":\"$1\",\"params\":$2}" http://127.0.0.1:19944; }
 rpc system_health '[]' | jq -c .result                     # peers 0, isSyncing false

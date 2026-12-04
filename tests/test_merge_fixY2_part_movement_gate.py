@@ -1,5 +1,4 @@
-"""FIX-Y part 2, finding 5 (rel1 audits 1 review M / 2 review M / 4 review H / 6 review M; an owner ruling with
-an owner ruling): a person's PART-dispute pay or refund decision is used to move money only while it is less than 72
+"""a person's PART-dispute pay or refund decision is used to move money only while it is less than 72
 hours old at the moment the escrow LEDGER records the movement (its own clock reading, inside its lock:
 _movement_gate), as the held-judges decision; and the closing record carries that very moment.
 
@@ -8,7 +7,7 @@ decision): there settle() asked the 72 hours of its own earlier reading only, th
 - settle() at 71:59:59 with the ledger reading 72:00:00 MOVED the money (and the next start refused that close);
 - a REFUND_WHOLE wrote its refund record with settle()'s reading, not the ledger entry's (L11119 `now`).
 (The PAY_ACCEPTED_PART case of the moment test passes on the frozen tree too: its settlement record already took the
-ledger entry's time; kept as a guard.) Real files and restarts. NOT run on the writing host: the test server decides.
+ledger entry's time; kept as a guard.) Real files and restarts. NOT run on the writing host: the test suite decides.
 """
 
 from __future__ import annotations
@@ -25,7 +24,7 @@ H72 = 72 * 3600
 
 
 @pytest.mark.parametrize("outcome", [M.PART_PAY, M.PART_REFUND])
-def test_merge_fixY2_f5_settle_at_71_59_59_with_the_ledger_at_72_00_00_moves_nothing(tmp_path, monkeypatch, outcome):
+def test_settle_at_71_59_59_with_the_ledger_at_72_00_00_moves_nothing(tmp_path, monkeypatch, outcome):
     world, files, _deadline = U.held(tmp_path)
     m = world.market
     _signed, decided = I._unused_pay(monkeypatch, world, outcome)  # in force, unused
@@ -45,7 +44,7 @@ def test_merge_fixY2_f5_settle_at_71_59_59_with_the_ledger_at_72_00_00_moves_not
 
 
 @pytest.mark.parametrize("outcome", [M.PART_PAY, M.PART_REFUND])
-def test_merge_fixY2_f5_at_71_59_59_on_the_ledger_the_money_moves_and_every_record_says_that_moment(
+def test_at_71_59_59_on_the_ledger_the_money_moves_and_every_record_says_that_moment(
         tmp_path, monkeypatch, outcome):
     world, files, _deadline = U.held(tmp_path)
     m = world.market

@@ -1,4 +1,4 @@
-"""Code-gap fixes, second pass (owner decisions 2026-11-14)."""
+"""Code-gap fixes, second pass (2026-11-14)."""
 
 from __future__ import annotations
 
@@ -40,7 +40,7 @@ def _raw(network, reveal):
 
 @pytest.mark.parametrize("network", ["test"])
 def test_item1_test_and_finney_refuse_commit_reveal_false(network):
-    # an owner ruling item 4: finney left this rule (mainnet OFF); see test_item1_finney_refuses_commit_reveal_true.
+    # finney left this rule (mainnet OFF); see test_item1_finney_refuses_commit_reveal_true.
     from roa.common.errors import ConfigError
 
     NW, raw = _raw(network, False)
@@ -51,7 +51,7 @@ def test_item1_test_and_finney_refuse_commit_reveal_false(network):
 
 
 def test_item1_finney_refuses_commit_reveal_true():
-    # an owner ruling item 4 (2026-11-17): commit-reveal stays OFF on mainnet.
+    # (2026-11-17): commit-reveal stays OFF on mainnet.
     from roa.common.errors import ConfigError
 
     NW, raw = _raw("finney", True)
@@ -81,7 +81,7 @@ def test_item1_the_validator_command_builds_send_rules_from_the_config_not_the_c
 
 # ---------------------------------------------------------------- item 2 -----
 def _m(m, history, council=None, before=None, month_before=None, replacement=None):
-    # CG3-6: a Council cut must name the published replacement evidence; H for month 7 here
+    # a Council cut must name the published replacement evidence; H for month 7 here
     replacement = {7: H} if replacement is None else replacement
     return C.lane_b_state(S, _day(30 * (m - 1)), P, history, council, before, month_before, replacement)
 
@@ -165,7 +165,7 @@ def test_item3_text_is_required_unless_deterministic():
 
 
 def test_item3_padding_does_not_hide_a_copy():
-    # Fix pass 3 (CG3-4): containment counts only between texts of comparable length (the
+    # containment counts only between texts of comparable length (the
     # smaller holds >= 50% of the larger's shingles); padding within that range is still caught.
     padded = WORK + " " + " ".join(f"novel{i} filler{i}" for i in range(30))
     report = CP.find_copies([item("r1", "a", "c1", "2026-12-01T10:00:00Z"), item("r2", "b", "c2", "2026-12-01T11:00:00Z", padded)])
@@ -258,7 +258,7 @@ def _commits(scope, voter, lines_blocks):
 def test_item4_same_block_tie_break_is_order_free_and_late_commits_keep_the_last():
     scope = "s"
     commits, salt = _commits(scope, "v1", [("a", 100), ("b", 100)])
-    # an owner ruling option A (CR2 fix): same block -> the EARLIER extrinsic index counts, whatever the hashes
+    # option A: same block -> the EARLIER extrinsic index counts, whatever the hashes
     for a_index, b_index in ((2, 3), (3, 2)):
         indexed = [replace(commits[0], extrinsic_index=a_index), replace(commits[1], extrinsic_index=b_index)]
         first, first_line = (indexed[0], "a") if a_index < b_index else (indexed[1], "b")
@@ -299,7 +299,7 @@ def cand(cid, cluster, **kw):
 def test_item5_only_the_active_roll_votes_and_void_counts_are_published():
     contribution = {f"v{i}": 100 for i in range(10)}
     approvals = {f"v{i}": ["a"] for i in range(10)} | {"ghost": ["a"]}
-    # CG3-7: active_roll_clusters == len(active_roll); the roll is filled to 16 with clusters that do not vote
+    # active_roll_clusters == len(active_roll); the roll is filled to 16 with clusters that do not vote
     result = CE.count_approvals([cand("a", "k1")], approvals, contribution, full_roll_clusters=16,
                                 active_roll=[f"v{i}" for i in range(6)] + ["ghost"] + [f"idle{i}" for i in range(9)], active_roll_clusters=16)
     assert result.votes_counted == 6 and dict(result.void_counts) == {CE.VOID_NOT_ACTIVE: 4, CE.VOID_NO_CONTRIBUTION: 1}
@@ -307,7 +307,7 @@ def test_item5_only_the_active_roll_votes_and_void_counts_are_published():
 
 
 def test_item5_quorum_exactly_30_percent_is_met():
-    # CG3-7: full_roll_clusters >= active roll, so the case is 20 clusters: 6 voting is exactly
+    # full_roll_clusters >= active roll, so the case is 20 clusters: 6 voting is exactly
     # 30% (threshold ceil(sqrt(20)) = 5 is met); 5 voting is 25%.
     roll = [f"v{i}" for i in range(20)]
     contribution = {c: 100 for c in roll}
@@ -351,7 +351,7 @@ def test_item5_removal_works_with_a_vacant_seat():
         CE.removal_for_cause(1, 2, 0)
 
 def _published(result):
-    """CR3-FIX (2) (an owner ruling): these results are counted from hand-built lists that stand for MARKED
+    """: these results are counted from hand-built lists that stand for MARKED
     ballots read from the chain. Publishing needs the marked format stamp, which in production only
     the chain path gives (tally.count_commit_reveal_from_chain, council.count_election_from_chain);
     a list count is stamped sealed_vote.LIST_BALLOT_FORMAT and is never published, so the test

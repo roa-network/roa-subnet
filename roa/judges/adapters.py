@@ -48,7 +48,7 @@ class ProviderError(RuntimeError):
         self.billed_unknown = billed_unknown
         self.status = status
         self.excerpt = excerpt
-        #: v13 (audit V12 review M7 / review M7): the provider's STRUCTURED error code/message, when its error
+        #: v13: the provider's STRUCTURED error code/message, when its error
         #: body is a JSON object ({"error": {"code", "message"}} or top-level); None otherwise.
         self.provider_code = provider_code
         self.provider_message = provider_message
@@ -68,7 +68,7 @@ def _structured_error(text: str) -> tuple[str | None, str | None]:
     return code, (message[:300] if isinstance(message, str) else None)
 
 
-#: v14 (audit V13 review L2 / review L2 / review INFO1 / review INFO3): an HTTP 400 or 404 answer is booked as
+#: v14 (review INFO1 / review INFO3): an HTTP 400 or 404 answer is booked as
 #: FREE (not billed) only when the provider's own documentation says such an answer is not billed. Key:
 #: (family_id, route) -> the statuses documented as free, with the source. EMPTY until a person has read the
 #: provider docs (docs-first rule): until then every 400/404 is booked at the call's worst case (billed
@@ -93,9 +93,9 @@ class JudgeCall:
     user: str
     max_out_tokens: int
     timeout_seconds: float = DEFAULT_TIMEOUT_SECONDS
-    #: v14 (audit V13 review M1 / review M1): called by the adapter right before the request is sent: the run
+    #: v14: called by the adapter right before the request is sent: the run
     #: guard's LAST RE-CHECK of the latch; raising stops the send (nothing leaves this machine).
-    #: v15 wording (audit V14 review M2): a re-check, not an atomic step with the send. A latch set after the
+    #: v15 wording: a re-check, not an atomic step with the send. A latch set after the
     #: gate returned does not stop this one request; it is already counted at its maximum bill.
     gate: Callable[[], None] | None = field(default=None, compare=False, repr=False)
 
@@ -221,7 +221,7 @@ class OpenAICompatibleAdapter(_HttpAdapter):
             body["temperature"] = float(family.temperature)
         pinned = OPENROUTER_PROVIDER.get(family.family_id) if family.route == "openrouter" else None
         if pinned:
-            # Judge-fix 2026-11-14 (an owner ruling: no ZDR requirement): the vendor's own
+            # Judge-fix 2026-11-14 (no ZDR requirement): the vendor's own
             # endpoint only, no silent fallback to another host, so price and terms match J-T.
             body["provider"] = {"order": [pinned], "allow_fallbacks": False}
         status, data = self._post(f"{base_url}/chat/completions", _auth_headers(family, secret), body, call.timeout_seconds, secret,

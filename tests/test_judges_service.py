@@ -172,7 +172,7 @@ def test_a_family_without_its_settings_leaves_a_vacant_seat():
     assert attempt.outcome == "not_ready" and "ROA_JUDGE_" in attempt.error_code and fake.calls(first) == 0
 
 
-def test_g4_non_public_item_gets_the_same_full_outside_panel_plus_the_local_check():
+def test_non_public_item_gets_the_same_full_outside_panel_plus_the_local_check():
     # JG-G4 (no-single-judge rule): same seats/tiers/draw as a public item; the local model is an extra check
     service, fake, ledger, _ = build()
     seats = drawn("item-1")
@@ -186,7 +186,7 @@ def test_g4_non_public_item_gets_the_same_full_outside_panel_plus_the_local_chec
     assert result.to_dict()["flags"]["redacted"] is True and "local-check-agrees" in result.why
 
 
-def test_g4_there_is_no_off_switch_and_the_environment_cannot_turn_the_panel_off():
+def test_there_is_no_off_switch_and_the_environment_cannot_turn_the_panel_off():
     service, fake, _, env = build()
     with pytest.raises(TypeError):
         JudgeService(service.schedule, service.ledger, service._adapters, environ=env, restricted_outside_family=False)
@@ -195,7 +195,7 @@ def test_g4_there_is_no_off_switch_and_the_environment_cannot_turn_the_panel_off
     assert result.status == STATUS_JUDGED and len({s.family_id for s in result.seats if s.source == "drawn"}) == 3
 
 
-def test_g4_local_check_far_from_the_panel_holds_the_item():
+def test_local_check_far_from_the_panel_holds_the_item():
     service, fake, _, _ = build()
     for seat in drawn("item-1"):
         fake.set(seat.family_id, {"mark": 0.9})

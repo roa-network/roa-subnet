@@ -100,7 +100,7 @@ class RowBuild:
     treasury_uid: int | None
     treasury_units: int
     max_rounding_error: Fraction  # the largest gap between what an entry was owed and what its units pay
-    # v3.1 fix pass (EC-1): the rounding carry ledger of docs 09 s4.2. Key = member hotkey or
+    # The rounding carry ledger of docs 09 s4.2. Key = member hotkey or
     # TREASURY_CARRY_KEY; value = the part of the miner row owed but not paid this time
     # (negative = paid ahead). Empty when nothing is carried.
     carry_out: Mapping[str, Fraction] = field(default_factory=dict)
@@ -177,7 +177,7 @@ def build_row(
 ) -> RowBuild:
     """Turn shares of the miner row into raw u16 units, with the rounding carry ledger.
 
-    v3.1 fix pass (audit EC-1; docs 09 s4.2): a share is never rounded UP to a whole unit.
+    Rounding rule (docs 09 s4.2): a share is never rounded UP to a whole unit.
     Each entry is owed its share plus its carry from the last row; the owed amounts are
     scaled (the burn entry, when it is the largest, gets exactly 65,535 units and absorbs
     the rounding; otherwise the largest entry gets 65,535), floored to whole units, and the
@@ -373,7 +373,7 @@ class RawChain(Protocol):
 
 @dataclass(frozen=True)
 class ReadySend:
-    """FIX ROUND 6 (G1): the outcome of NullWeightSender.prepare. ready True: every check a send makes
+    """: the outcome of NullWeightSender.prepare. ready True: every check a send makes
     has passed and submit may send the row. ready False: nothing is sent (reason says why: the row is
     not due, or the mode is not live). The signer is the operator key object already loaded for this
     one send; it is held in memory only and is never written or printed."""
@@ -443,7 +443,7 @@ class NullWeightSender:
         chain_settings = self._chain.weights_settings(netuid)
         failures += check_null(view, validator or "", vector)
         failures += check_limits(chain_settings, vector, view.mechanism_count)
-        # Fix pass 4 (CG4-8): the chain's commit-reveal must be what the rules (the network
+        # the chain's commit-reveal must be what the rules (the network
         # file: the law) expect. Before this, NullWeightSender never compared them, so a chain
         # with commit-reveal switched off would have been sent a plain row.
         if chain_settings.commit_reveal != self._rules.expect_commit_reveal:
@@ -483,7 +483,7 @@ class NullWeightSender:
         }
 
     def prepare(self, vector: WeightVector) -> "ReadySend":
-        """FIX ROUND 6 (G1): every check a send makes, with nothing sent.
+        """: every check a send makes, with nothing sent.
 
         The checks of send, in the order of send: the Null checks, the timing, the mode, the write
         guard, the operator key and its proxy rule, and the chain's own plan of the raw row. Raises
@@ -528,7 +528,7 @@ class NullWeightSender:
         return ReadySend(vector=vector, ready=True, reason=timing.reason, signer=signer, proxy_for=proxy_for, permit=permit)
 
     def submit(self, ready: "ReadySend") -> dict[str, Any]:
-        """FIX ROUND 6 (G1): the submission of a row that prepare found ready. Nothing else is accepted."""
+        """: the submission of a row that prepare found ready. Nothing else is accepted."""
         if not isinstance(ready, ReadySend) or not ready.ready or ready.permit is None or ready.signer is None:
             raise NullRefused(["only a row that passed every check of the send is submitted"])
         vector = ready.vector
@@ -551,7 +551,7 @@ class NullWeightSender:
 
     def send(self, vector: WeightVector) -> dict[str, Any]:
         """Send the row. Raises NullRefused when a check fails; returns the chain's answer.
-        FIX ROUND 6 (G1): the same checks, in the same order, as before: prepare, then submit."""
+        : the same checks, in the same order, as before: prepare, then submit."""
         ready = self.prepare(vector)
         if not ready.ready:
             return {"sent": False, "reason": ready.reason, "vector_sha256": vector.sha256}
@@ -588,7 +588,7 @@ class BittensorNullBackend(BittensorBackend):
         # client.query((pallet, item), params) on the sync client.
         return self.client().query(("SubtensorModule", name), params)
 
-    #: Rail F FIX-3 (RF2-01): the public entry endpoint of each SDK network name, as the vendor docs
+    #: Rail F (RF2-01): the public entry endpoint of each SDK network name, as the vendor docs
     #: list them (concepts/network). Used for fee reads only when the network file names no endpoint.
     FEE_PUBLIC_ENDPOINTS = {
         "finney": "wss://entrypoint-finney.opentensor.ai:443",
@@ -599,7 +599,7 @@ class BittensorNullBackend(BittensorBackend):
     _fee_substrate_factory: Any = None
 
     def _open_fee_substrate(self, url: str) -> Any:
-        """Rail F FIX-3 (RF2-01): our OWN SubstrateInterface on an explicit URL, the same pattern as
+        """Rail F (RF2-01): our OWN SubstrateInterface on an explicit URL, the same pattern as
         BittensorBackend.block_source(): the SDK client holds no substrate interface, so the fee
         reader never looks for one on it. Every interface opened here is closed by close()."""
         factory = self._fee_substrate_factory
@@ -622,7 +622,7 @@ class BittensorNullBackend(BittensorBackend):
     def fee_source(self) -> Any:
         """Rail F build: a reader of Rail F fee transfers (fee_reader.SubstrateFeeSource) on the
         network's own endpoint (the network file's endpoint, else the public entry endpoint of the
-        network name), over a substrate interface this backend opens itself (FIX-3, RF2-01: it
+        network name), over a substrate interface this backend opens itself (RF2-01: it
         never relies on the SDK client having one). None when no endpoint is known or it cannot be
         opened (then no Rail F fee is credited: fail closed). Opened once per backend.
         [A] Only the open (SubstrateInterface(url=...)) and get_block/get_events are shared with
@@ -649,7 +649,7 @@ class BittensorNullBackend(BittensorBackend):
         return source
 
     def fee_archive_source(self, endpoint: str) -> Any:
-        """Rail F FIX-2/FIX-3 (RF-03, RF2-01): a fee transfer reader over an ARCHIVE endpoint (for fee
+        """Rail F / (RF2-01): a fee transfer reader over an ARCHIVE endpoint (for fee
         blocks the weight endpoint has pruned), on a substrate interface this backend opens itself.
         The archive must be the SAME chain: its block-0 hash must equal the one the network's own
         endpoint gives, else None. None also when it cannot be opened (no fee is credited)."""
@@ -669,7 +669,7 @@ class BittensorNullBackend(BittensorBackend):
         return SubstrateFeeSource(substrate)
 
     def close(self) -> None:
-        """Rail F FIX-3: also close the substrate interfaces the fee reader opened."""
+        """Rail F: also close the substrate interfaces the fee reader opened."""
         opened = self.__dict__.pop("_fee_substrates", [])
         self.__dict__.pop("_fee_recent", None)
         self.__dict__.pop("_fee_recent_substrate", None)

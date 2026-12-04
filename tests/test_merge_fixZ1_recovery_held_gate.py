@@ -1,19 +1,19 @@
-"""FIX-Z part 1, finding Z1-b, the HELD-JUDGES equivalent (RC2 audit review H1; an owner ruling,
-an owner ruling 72 h at use, an owner ruling notice wait).
+""", the HELD-JUDGES equivalent (
+72 h at use, notice wait).
 
 Job k held for a person (r5._held: verdict recovered, notice past the cutoff); the person's signed decision (pay, or
 refund on a refusing mark) is taken; after the notice wait settle() stages the plan and the process dies AT the escrow
 ledger call (nothing committed). A journaled start replays job k into memory (then settle() and its _movement_gate
-decide, as before). The recovery path review H1 names is the one for a job NOT in memory (recover_deadlines ->
+decide, as before). The recovery path names is the one for a job NOT in memory (recover_deadlines ->
 _apply_outcome: a marketplace with no journal file, or a tick before replay_journal): it is reached here by taking the
 replayed job out of memory after the start, which leaves exactly the Desk file's kept entry, as that recovery sees it.
   recovery at 71:59:59 after the signed time (r5f.USE_LAST) -> the plan is finished: the lock moves at that instant;
   recovery at exactly 72:00:00 (r5f.USE_MARK)              -> nothing moves, the entry is kept and listed ('too old');
   recovery before the notice wait ended                     -> nothing moves.
 
-FAILS on CANDIDATE-RELEASE-2 (an earlier candidate tree): there recover_deadlines handed the kept plan to _apply_outcome
+FAILS on an earlier release (an earlier candidate tree): there recover_deadlines handed the kept plan to _apply_outcome
 with no admission (no close_kw): the lock moved at 72:00:00 and inside the notice wait. Written on a host without
-pytest: NOT run here; the test server decides. Throwaway keys only.
+pytest: NOT run here; the test suite decides. Throwaway keys only.
 """
 
 from __future__ import annotations
@@ -28,7 +28,7 @@ from roa.economy import market as M
 
 V15R3_RULES = True   # conftest: the real appeal hold and the real derived round (as test_judges_v15r5i)
 V15R5E_RULES = True  # conftest: the real start gate of the marketplace (the Council signer), as test_judges_v15r5i
-ROA_JUDGES_OPEN_CATEGORIES = True  # conftest (FIX-M): this module drives the judges' Host (s1c) with category code/1 open
+ROA_JUDGES_OPEN_CATEGORIES = True  # conftest: this module drives the judges' Host (s1c) with category code/1 open
 end_every_process = s1c.end_every_process
 configured = r5.configured  # every marketplace here starts with r5.PERSON as its decision signer
 
@@ -56,7 +56,7 @@ def _recovering(host, now):
     m = new.market
     entry = m._review_due["k"]
     assert entry["phase"] == "staged" and entry["plan"] is not None
-    binding = entry[M.PERSON_DECISION_KEY]  # FIX-Z1-b: the kept plan names the person's decision it executes
+    binding = entry[M.PERSON_DECISION_KEY]  # -b: the kept plan names the person's decision it executes
     assert binding["kind"] == "hold" and binding["decided_utc"] == r5.DECIDED
     assert binding["not_before_utc"] == NOTICE_END
     m._jobs.pop("k")  # the recovery's view: only the Desk file's kept entry (see the module docstring)
@@ -69,7 +69,7 @@ def _errors(market):
 
 
 @pytest.mark.parametrize("outcome", [M.HOLD_PAY, M.HOLD_REFUND])
-def test_fixZ1_held_recovery_at_72_00_00_moves_nothing(tmp_path, monkeypatch, configured, outcome):
+def test_held_recovery_at_72_00_00_moves_nothing(tmp_path, monkeypatch, configured, outcome):
     host = _decided_then_cut(tmp_path, monkeypatch, outcome)
     new = _recovering(host, r5f.USE_MARK)
     head = new.ledger.head_hash()
@@ -81,7 +81,7 @@ def test_fixZ1_held_recovery_at_72_00_00_moves_nothing(tmp_path, monkeypatch, co
 
 
 @pytest.mark.parametrize("outcome", [M.HOLD_PAY, M.HOLD_REFUND])
-def test_fixZ1_held_recovery_at_71_59_59_moves_at_that_instant(tmp_path, monkeypatch, configured, outcome):
+def test_held_recovery_at_71_59_59_moves_at_that_instant(tmp_path, monkeypatch, configured, outcome):
     host = _decided_then_cut(tmp_path, monkeypatch, outcome)
     new = _recovering(host, r5f.USE_LAST)
     new.market.recover_deadlines()
@@ -92,7 +92,7 @@ def test_fixZ1_held_recovery_at_71_59_59_moves_at_that_instant(tmp_path, monkeyp
 
 
 @pytest.mark.parametrize("outcome", [M.HOLD_PAY, M.HOLD_REFUND])
-def test_fixZ1_held_recovery_inside_the_notice_wait_moves_nothing(tmp_path, monkeypatch, configured, outcome):
+def test_held_recovery_inside_the_notice_wait_moves_nothing(tmp_path, monkeypatch, configured, outcome):
     host = _decided_then_cut(tmp_path, monkeypatch, outcome)
     new = _recovering(host, r5f.USE_LAST)
     new.clock.now = INSIDE  # the clock went back inside the notice wait (the decision itself is not future-dated)
@@ -103,7 +103,7 @@ def test_fixZ1_held_recovery_inside_the_notice_wait_moves_nothing(tmp_path, monk
 
 
 @pytest.mark.parametrize("outcome", [M.HOLD_PAY, M.HOLD_REFUND])
-def test_fixZ1_held_recovery_ledger_reading_decides(tmp_path, monkeypatch, configured, outcome):
+def test_held_recovery_ledger_reading_decides(tmp_path, monkeypatch, configured, outcome):
     host = _decided_then_cut(tmp_path, monkeypatch, outcome)
     new = _recovering(host, "2026-11-26T11:59:58Z")  # the early check passes
     new.ledger._clock = lambda: r5f.USE_MARK  # the ledger's own reading: exactly 72:00:00

@@ -1,4 +1,4 @@
-"""judges v12 (audit V11, six seats + an owner ruling): billed hard stop without an over-bill assumption,
+"""(six seats): billed hard stop without an over-bill assumption,
 market identity by lookup, run identity / ledger lease, dispute+appeal for all jobs, keys only, pinned
 phases with P9 gold + P12 router, P0 fallback + 2x unknown, gateway verification, spec 09 S4."""
 
@@ -37,7 +37,7 @@ def _sha(path):
 
 # ---------------------------------------------------------------- (1) USD 10 hard on BILLED spend
 
-def test_v12_gpt_case_7_00_plus_0_15_billed_3_10_latches_before_any_further_send():
+def test_budget_7_00_plus_0_15_billed_3_10_latches_before_any_further_send():
     g = g12()
     v11._fill_settled(g, 7_000_000)
     g.reserve("big", 150_000)  # admitted: 7.00 + 2 x 0.15 + 2.00 = 9.30 <= 10
@@ -57,7 +57,7 @@ def test_v12_gpt_case_7_00_plus_0_15_billed_3_10_latches_before_any_further_send
     (7_700_000, 150_000, 2_400_000, True),   # USD 10.10 case: admitted at exactly 10.00; 10.10 recorded + latched
     (7_000_000, 150_000, 2_100_000, True),   # inside the band: 9.10 + abort
 ])
-def test_v12_the_10_09_and_10_10_cases(settled, worst, billed, admitted):
+def test_the_10_09_and_10_10_cases(settled, worst, billed, admitted):
     g = g12()
     v11._fill_settled(g, settled)
     try:
@@ -72,7 +72,7 @@ def test_v12_the_10_09_and_10_10_cases(settled, worst, billed, admitted):
         g.reserve("after", 1)
 
 
-def test_v12_the_16_20_aggregate_case_stays_at_or_below_10():
+def test_the_16_20_aggregate_case_stays_at_or_below_10():
     g = g12()
     admitted = []
     for n in range(200):
@@ -87,7 +87,7 @@ def test_v12_the_16_20_aggregate_case_stays_at_or_below_10():
 
 
 @pytest.mark.parametrize("seed", range(60))
-def test_v12_random_unbounded_overbills_never_admit_a_send_after_the_latch(seed):
+def test_random_unbounded_overbills_never_admit_a_send_after_the_latch(seed):
     """No cap on the over-bill (up to 60x): the guard never admits a send once any settle went above its
     reservation or above the hard line; and while the in-flight excess stays <= headroom, billed <= hard."""
     rnd = random.Random(seed)
@@ -121,7 +121,7 @@ def test_v12_random_unbounded_overbills_never_admit_a_send_after_the_latch(seed)
         assert g.aborted and any(k == "billed-over-hard" for k, _ in g.events())
 
 
-def test_v12_assumed_settle_books_the_counted_share_without_an_overbill_abort():
+def test_assumed_settle_books_the_counted_share_without_an_overbill_abort():
     g = g12()
     g.reserve("u", 100_000)
     g.settle("u", 100_000, assumed=True)
@@ -146,7 +146,7 @@ def _runner12(tmp_path, raw=None, models_extra=None, environ=None, behaviour=Non
                 main_caps=Caps(month_microusd=9 * MICRO, day_microusd=9 * MICRO), drain_caps=Caps(month_microusd=MICRO, day_microusd=800_000),
                 environ=environ if environ is not None else {keyfiles.KEYS_DIR_ENV: v10._key_dir(tmp_path, schedule)}, run_id="run-12")
     args.update(pins)
-    # v15 test seam only (audit V14 F2): pulse_verifier="production" leaves the runner's own verifier in place
+    # v15 test seam only pulse_verifier="production" leaves the runner's own verifier in place
     verifier = kw.pop("pulse_verifier", v10.vouch_for_the_test_pulse)
     args.update(kw)
     stub = v10.Stub()
@@ -165,7 +165,7 @@ def _runner12(tmp_path, raw=None, models_extra=None, environ=None, behaviour=Non
 
 # ---------------------------------------------------------------- (9) P0 unknown outcome at 2x
 
-def test_v12_p0_unknown_outcome_is_booked_at_the_counted_share(tmp_path):
+def test_unknown_outcome_is_booked_at_the_counted_share(tmp_path):
     r, stub = _runner12(tmp_path, behaviour={"kimi": ProviderError("timeout", billed_unknown=True)})
     bad = r.canary(["kimi"])
     assert bad == {"kimi": "no-reply"}
@@ -176,7 +176,7 @@ def test_v12_p0_unknown_outcome_is_booked_at_the_counted_share(tmp_path):
 
 # ---------------------------------------------------------------- (7) P0 fallback rule + classifier
 
-def test_v12_p0_uses_the_glm_5_4_to_glm_5_3_fallback_with_its_own_reservation(tmp_path):
+def test_uses_the_glm_5_4_to_glm_5_3_fallback_with_its_own_reservation(tmp_path):
     not_offered = ProviderError("http-status", billed_unknown=False, status=400, excerpt=v11.ZAI_1211)
     r, stub = _runner12(tmp_path, raw=v10._raw_schedule(mutate=v10._sign_glm53), models_extra={"ROA_JUDGE_ZAI_S_MODEL": "glm-5.4"},
                         behaviour={"zai": lambda m: not_offered if m == "glm-5.4" else {"mark": 0.8}})
@@ -188,7 +188,7 @@ def test_v12_p0_uses_the_glm_5_4_to_glm_5_3_fallback_with_its_own_reservation(tm
     r.close()
 
 
-def test_v12_p0_without_a_signed_glm_5_3_row_or_on_other_errors_does_not_fall_back(tmp_path):
+def test_without_a_signed_glm_5_3_row_or_on_other_errors_does_not_fall_back(tmp_path):
     not_offered = ProviderError("http-status", billed_unknown=False, status=400, excerpt=v11.ZAI_1211)
     with pytest.raises(RunnerRefused, match="no signed price row"):  # unsigned glm-5.3 row: the run never starts
         _runner12(tmp_path, models_extra={"ROA_JUDGE_ZAI_S_MODEL": "glm-5.4"}, behaviour={"zai": not_offered})
@@ -201,7 +201,7 @@ def test_v12_p0_without_a_signed_glm_5_3_row_or_on_other_errors_does_not_fall_ba
 
 
 @pytest.mark.parametrize("text, falls", [
-    # v13 (audit V12 review M7 / review M7): only the STRUCTURED body counts; free text never does
+    # v13: only the STRUCTURED body counts; free text never does
     ("Model does not exist.", False), ('{"error":{"code":"1211","message":"..."}}', True), ('{"code": 1211}', True),
     ("error code: 1211", False), ("model 'glm-5.4' does not exist", False),
     ('{"error":{"message":"Model does not exist."}}', True), ('{"error":{"code":"1211","message":"Model glm-5.3 does not exist."}}', False),
@@ -210,7 +210,7 @@ def test_v12_p0_without_a_signed_glm_5_3_row_or_on_other_errors_does_not_fall_ba
     ("model_not_available", False), ("no such model", False), ("the model parameter does not exist here", False),
     ("code 12110", False),
 ])
-def test_v12_not_offered_is_only_zai_code_1211_or_model_does_not_exist(text, falls):
+def test_not_offered_is_only_zai_code_1211_or_model_does_not_exist(text, falls):
     fam = make_schedule().get("zai")
     exc = ProviderError("http-status", billed_unknown=False, status=400, excerpt=text)
     assert (model_fallback(fam, "glm-5.4", exc) == "glm-5.3") is falls
@@ -239,13 +239,13 @@ def _plan(tmp_path, mutate=None):
     (lambda p: p["phases"][0].update(items=[]), "non-empty"),
     (lambda p: p.update(extra=1), "unknown top-level"),
 ])
-def test_v12_phases_file_market_identity_and_full_validation(tmp_path, mutate, text):
+def test_phases_file_market_identity_and_full_validation(tmp_path, mutate, text):
     path = _plan(tmp_path, mutate)
     with pytest.raises(RunnerRefused, match=text):
         Runner615.load_phases(path, _sha(path))
 
 
-def test_v12_phases_file_is_pinned(tmp_path):
+def test_phases_file_is_pinned(tmp_path):
     path = _plan(tmp_path)
     with pytest.raises(RunnerRefused, match="pin"):
         Runner615.load_phases(path, "0" * 64)
@@ -253,7 +253,7 @@ def test_v12_phases_file_is_pinned(tmp_path):
         Runner615.load_phases(path, None)
 
 
-def test_v12_a_market_job_is_bound_by_lookup_of_its_id(tmp_path):
+def test_a_market_job_is_bound_by_lookup_of_its_id(tmp_path):
     def fix_rubric(p):
         p["phases"][4]["items"][-1]["rubric_text"] = v10.RUBRIC
 
@@ -274,7 +274,7 @@ def test_v12_a_market_job_is_bound_by_lookup_of_its_id(tmp_path):
     r.close()
 
 
-def test_v12_public_is_required_everywhere():
+def test_public_is_required_everywhere():
     with pytest.raises(TypeError):
         JudgeItem(item_id="i", task_text="t", rubric_text="r", delivery_text="d")  # no default
     with pytest.raises(ValueError, match="public is required"):
@@ -283,7 +283,7 @@ def test_v12_public_is_required_everywhere():
         JudgeItem.for_market_job(v10._Market(), "j1", v10.TASK, v10.RUBRIC, v10.DELIVERY, public=True, market_bound=True)
 
 
-def test_v12_router_never_rewrites_a_market_bound_dispute_flag():
+def test_router_never_rewrites_a_market_bound_dispute_flag():
     from roa.judges.router import PURPOSE_DISPUTE, FamilyCaps, JudgeRouter
 
     svc, stub, _ = v10.build()
@@ -296,7 +296,7 @@ def test_v12_router_never_rewrites_a_market_bound_dispute_flag():
 
 # ---------------------------------------------------------------- (3) run lease, ledger binding, resume
 
-def test_v12_a_second_guard_cannot_take_the_same_ledgers_live_or_later(tmp_path):
+def test_a_second_guard_cannot_take_the_same_ledgers_live_or_later(tmp_path):
     lp = str(tmp_path / "main.db")
     caps = Caps(month_microusd=9 * MICRO, day_microusd=9 * MICRO)
     g1 = g12(str(tmp_path / "g1.db"), run_id="run-a")
@@ -312,7 +312,7 @@ def test_v12_a_second_guard_cannot_take_the_same_ledgers_live_or_later(tmp_path)
     g2.close()
 
 
-def test_v12_resume_is_bound_to_the_same_run_id(tmp_path):
+def test_resume_is_bound_to_the_same_run_id(tmp_path):
     gp = str(tmp_path / "g.db")
     g12(gp, run_id="run-a").close()
     with pytest.raises(RunStateInUse, match="another run id"):
@@ -320,7 +320,7 @@ def test_v12_resume_is_bound_to_the_same_run_id(tmp_path):
     g12(gp, run_id="run-a").close()
 
 
-def test_v12_memory_guard_state_is_refused_for_paid_runs(tmp_path):
+def test_memory_guard_state_is_refused_for_paid_runs(tmp_path):
     from roa.judges.__main__ import main
 
     with pytest.raises(ValueError, match="memory"):
@@ -332,7 +332,7 @@ def test_v12_memory_guard_state_is_refused_for_paid_runs(tmp_path):
         _runner12(tmp_path, run_id="")
 
 
-def test_v12_results_file_of_another_run_or_a_torn_line_refuses_the_restart(tmp_path):
+def test_results_file_of_another_run_or_a_torn_line_refuses_the_restart(tmp_path):
     r, _ = _runner12(tmp_path)
     path = _plan(tmp_path)
     out = tmp_path / "o.jsonl"
@@ -345,7 +345,7 @@ def test_v12_results_file_of_another_run_or_a_torn_line_refuses_the_restart(tmp_
     r.close()
 
 
-def test_v12_crash_recovered_inflight_row_does_not_pause_the_family(tmp_path):
+def test_crash_recovered_inflight_row_does_not_pause_the_family(tmp_path):
     gp, lp = str(tmp_path / "g.db"), str(tmp_path / "l.db")
     caps = Caps(month_microusd=9 * MICRO, day_microusd=9 * MICRO)
     g = g12(gp, run_id="r")
@@ -364,7 +364,7 @@ def test_v12_crash_recovered_inflight_row_does_not_pause_the_family(tmp_path):
 
 # ---------------------------------------------------------------- (6) run: P9 gold, P12 router, last-step abort
 
-def test_v12_run_records_p9_gold_and_sends_p12_through_the_router(tmp_path):
+def test_run_records_p9_gold_and_sends_p12_through_the_router(tmp_path):
     r, _ = _runner12(tmp_path)
     path = _plan(tmp_path)
     out = tmp_path / "o.jsonl"
@@ -379,7 +379,7 @@ def test_v12_run_records_p9_gold_and_sends_p12_through_the_router(tmp_path):
     r.close()
 
 
-def test_v12_an_abort_in_the_last_paid_step_is_a_stop_not_end(tmp_path):
+def test_an_abort_in_the_last_paid_step_is_a_stop_not_end(tmp_path):
     r, _ = _runner12(tmp_path)
     real = r._run_item
 
@@ -399,7 +399,7 @@ def test_v12_an_abort_in_the_last_paid_step_is_a_stop_not_end(tmp_path):
     r.close()
 
 
-def test_v12_cli_needs_the_phases_pin_and_the_run_id():
+def test_cli_needs_the_phases_pin_and_the_run_id():
     from roa.judges.__main__ import build_parser
 
     base = ["run615", "--main-db", "a", "--drain-db", "b", "--guard-db", "c", "--schedule", "s", "--schedule-sha256", "0" * 64,
@@ -414,7 +414,7 @@ def test_v12_cli_needs_the_phases_pin_and_the_run_id():
 
 # ---------------------------------------------------------------- (5) keys only
 
-def test_v12_key_files_supply_only_keys_and_models_bytes_are_not_reread(tmp_path, monkeypatch):
+def test_key_files_supply_only_keys_and_models_bytes_are_not_reread(tmp_path, monkeypatch):
     schedule = make_schedule(mutate=v10._with_key_files)
     folder = v10._key_dir(tmp_path, schedule)
     zai = Path(folder) / "zai-judge.env"
@@ -433,12 +433,12 @@ def test_v12_key_files_supply_only_keys_and_models_bytes_are_not_reread(tmp_path
     r.close()
 
 
-def test_v12_shipped_models_file_pins_the_direct_addresses():
+def test_shipped_models_file_pins_the_direct_addresses():
     raw = json.loads((Path(keyfiles.__file__).parent / "config" / "models.json").read_text())
     assert raw["values"]["ROA_JUDGE_ZAI_BASE_URL"].startswith("https://") and raw["values"]["ROA_JUDGE_ZAI_S_MODEL"] == "glm-5.4"
 
 
-def test_v12_a_fallback_price_row_must_fit_the_call_cap():
+def test_a_fallback_price_row_must_fit_the_call_cap():
     def huge(raw):
         v10._sign_glm53(raw)
         for fam in raw["families"]:
@@ -451,7 +451,7 @@ def test_v12_a_fallback_price_row_must_fit_the_call_cap():
 
 # ---------------------------------------------------------------- (8) gateway refuses unverified services
 
-def test_v12_gateway_refuses_an_unverified_service():
+def test_gateway_refuses_an_unverified_service():
     gw = pytest.importorskip("roa.judges.gateway", exc_type=ImportError)
     svc, _, _ = v10.build()
     with pytest.raises(ValueError, match="unverified"):
@@ -479,7 +479,7 @@ def _market(tmp_path, check_name):
     return w, M
 
 
-def test_v12_a_buyer_job_dispute_is_persisted_on_disk_and_survives_a_restart(tmp_path):
+def test_a_buyer_job_dispute_is_persisted_on_disk_and_survives_a_restart(tmp_path):
     w, M = _market(tmp_path, "CHECK_BUYER")
     m = w.market
     assert "job-1" not in m._job_lanes  # a non-seeded job: no lane record at posting
@@ -492,11 +492,11 @@ def test_v12_a_buyer_job_dispute_is_persisted_on_disk_and_survives_a_restart(tmp
     m._jobs["job-1"] = job
 
 
-def test_v12_appeal_reopens_a_judges_verdict_once_and_unknown_jobs_are_refused(tmp_path):
+def test_appeal_reopens_a_judges_verdict_once_and_unknown_jobs_are_refused(tmp_path):
     w, M = _market(tmp_path, "CHECK_JUDGES")
     m = w.market
     from conftest import payer_accepts
-    payer_accepts(w, "job-1")  # FIX-B2 Q1 (an owner ruling): the payer's key first; the verdict is the mark
+    payer_accepts(w, "job-1")  # Q1: the payer's key first; the verdict is the mark
     m.fix_judge_round("job-1", 1000)
     m.verdict("job-1", 3000, M.METHOD_JUDGES, "ab" * 32)
     fields = m.mark_appeal("job-1")  # the appeal reopens the decided job
@@ -510,9 +510,9 @@ def test_v12_appeal_reopens_a_judges_verdict_once_and_unknown_jobs_are_refused(t
     assert raw[M.JOB_LANES_KEY]["job-1"]["appeal"] is True and raw[M.JOB_LANES_KEY]["job-1"]["drand_round"] == 1000
 
 
-# ---------------------------------------------------------------- (10) an owner ruling: spec 09 S4
+# ---------------------------------------------------------------- (10): spec 09 S4
 
-def test_v12_spec_09_s4_entrant_lane_is_two_outside_tier_a_judges_in_both_copies():
+def test_spec_09_s4_entrant_lane_is_two_outside_tier_a_judges_in_both_copies():
     root = Path(__file__).resolve().parents[1]
     a = (root / "docs" / "09-INCENTIVE-MECHANISM-SPEC.md").read_text()
     b = (root / "roa" / "documents" / "09-INCENTIVE-MECHANISM-SPEC.md").read_text()

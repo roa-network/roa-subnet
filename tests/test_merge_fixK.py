@@ -1,20 +1,20 @@
-"""FIX-K (release merge 27 Nov) - tests for an owner ruling (H-3, H-5, H-6) and the operator items NC-I1 (no ruling:
-an existing rule restored on the one Council-signer field) and NC-I2 (an owner ruling: a buyer's silence = the customer's
+"""Tests for full-acceptance persistence, single council signer input, lapsed part-decision alerts, and operator checks (NC-I1:
+an existing rule restored on the one Council-signer field) and NC-I2 (a buyer's silence = the customer's
 acceptance on EVERY job; on a judges-checked job it turns only the customer's key, the money waits for the judges'
-mark - two keys, an owner ruling b / an owner ruling).
+mark - two keys, b).
 
-H-3 a FULL acceptance (accept_bp = the whole award) saves a signed copy with its first Desk save, as a part acceptance
-    does (NC-F3): a crash between the Desk file and the journal file does not lose the customer's key.
-H-5 ONE signer input name; the old name is accepted only as an alias naming the SAME account, else refused (network
+- A FULL acceptance (accept_bp = the whole award) saves a signed copy with its first Desk save, as a part acceptance
+    does: a crash between the Desk file and the journal file does not lose the customer's key.
+- ONE signer input name; the old name is accepted only as an alias naming the SAME account, else refused (network
     file and marketplace).
-H-6 a held part-dispute decision that is past its 72 hours unused gets its OWN line in the daily check.
+- A held part-dispute decision that is past its 72 hours unused gets its OWN line in the daily check.
 NC-I1 the one Council-signer field is never the validator hotkey, the penalty record key or the Desk (whichever name
     gave it).
 NC-I2 (here: the restart side) silence on a judges-checked job turns the customer's key only; nothing is paid.
 
-Rules kept, never weakened: N3 STOP; two keys; only a signed decision ends a held part dispute (an owner ruling); the 72-hour
-age and replace-once rules (an owner ruling). Written against the FIX-J production change and NOT run here (no pytest on the
-writing host): the test server decides. Every new text is matched loosely on purpose. Throwaway keys only; no names,
+Rules kept, never weakened: N3 STOP; two keys; only a signed decision ends a held part dispute; the 72-hour
+age and replace-once rules. Written against the production change and NOT run here (no pytest on the
+writing host): the test suite decides. Every new text is matched loosely on purpose. Throwaway keys only; no names,
 no secrets.
 """
 
@@ -34,7 +34,7 @@ from roa.economy import market as M
 from roa.economy import networks as NW
 from roa.economy import signed as S
 
-#: FIX-M: the s1c Host posts code/1 jobs; DEFS J4 needs a signed category decision (conftest _roa_judges_open_categories)
+#: the s1c Host posts code/1 jobs; DEFS J4 needs a signed category decision (conftest _roa_judges_open_categories)
 ROA_JUDGES_OPEN_CATEGORIES = True
 
 end_every_process = s1c.end_every_process  # no lock is left held after a test of this file
@@ -48,9 +48,9 @@ def _dies(monkeypatch, step):
             step()
 
 
-# ================================================================ H-3: a full acceptance survives a crash
+# ================================================================ full acceptance survives a crash
 
-def test_fixK_h3_a_full_acceptance_saves_its_signed_copy_with_the_first_desk_save_and_survives_a_crash(tmp_path, monkeypatch):
+def test_a_full_acceptance_saves_its_signed_copy_with_the_first_desk_save_and_survives_a_crash(tmp_path, monkeypatch):
     host, w = s1c._first(tmp_path)
     m = w.market
     s1c._post(w, "j")
@@ -61,7 +61,7 @@ def test_fixK_h3_a_full_acceptance_saves_its_signed_copy_with_the_first_desk_sav
     _dies(monkeypatch, lambda: m.accept(w.acceptance("ann", "j")))  # the WHOLE award (accept_bp = 10000)
     assert len(host.units()) == units  # the journal never took the acceptance
     saved = json.loads(host.desk.read_text())
-    copy = S.parse(saved[M.PENDING_KEY]["j"]).record()  # H-3: the signed copy travelled with the first Desk save
+    copy = S.parse(saved[M.PENDING_KEY]["j"]).record()  # the signed copy travelled with the first Desk save
     assert copy["job_id"] == "j" and copy["accept_bp"] == 10000
     w = host.boot(s1c.CLOSE)
     m = w.market
@@ -77,7 +77,7 @@ def test_fixK_h3_a_full_acceptance_saves_its_signed_copy_with_the_first_desk_sav
         final.market.settle("j")  # paid once
 
 
-def test_fixK_h3_a_changed_full_acceptance_copy_in_the_desk_file_does_not_start(tmp_path, monkeypatch):
+def test_a_changed_full_acceptance_copy_in_the_desk_file_does_not_start(tmp_path, monkeypatch):
     """The copy is taken through the same checks as any journal record: a copy signed by another key is refused."""
     host, w = s1c._first(tmp_path)
     m = w.market
@@ -94,9 +94,9 @@ def test_fixK_h3_a_changed_full_acceptance_copy_in_the_desk_file_does_not_start(
     host.refused(".")  # the start stops for a person; no file changed (Host.refused)
 
 
-# ================================================================ H-5: one signer input name, an alias is the same account
+# ================================================================ one signer input name, an alias is the same account
 
-def test_fixK_h5_a_legacy_alias_that_names_another_account_is_refused_in_the_network_file():
+def test_a_legacy_alias_that_names_another_account_is_refused_in_the_network_file():
     one, other = throwaway_keypair().ss58_address, throwaway_keypair().ss58_address
     for legacy in ({CS.LEGACY: other, CS.LEGACY_KEY: "sr25519"},):
         with pytest.raises(ConfigError):
@@ -106,7 +106,7 @@ def test_fixK_h5_a_legacy_alias_that_names_another_account_is_refused_in_the_net
     assert NW.parse_config(CS._one(one, **{CS.LEGACY: one, CS.LEGACY_KEY: "sr25519"})).held_lock_signer == one
 
 
-def test_fixK_h5_the_marketplace_refuses_an_alias_naming_another_account_and_opens_nothing(tmp_path):
+def test_the_marketplace_refuses_an_alias_naming_another_account_and_opens_nothing(tmp_path):
     from roa.common.keys import signer_key_type
 
     world = PD.make_world()
@@ -131,15 +131,15 @@ def test_fixK_h5_the_marketplace_refuses_an_alias_naming_another_account_and_ope
     assert started._hold_signer == one.ss58_address
 
 
-# ================================================================ H-6: a lapsed held part decision has its own alert line
+# ================================================================ a lapsed held part decision has its own alert line
 
-def test_fixK_h6_a_held_part_decision_past_its_72_hours_gets_its_own_daily_alert_line(monkeypatch):
+def test_a_held_part_decision_past_its_72_hours_gets_its_own_daily_alert_line(monkeypatch):
     world, _deadline = PD._held()
     m = world.market
     _signed, decided = PD._unused_pay(monkeypatch, world, M.PART_PAY)
     world.clock.now = M.add_hours(decided, 71)
     check = m.hold_daily_check()
-    # FIX-M: the H-6 line is found by its OWN text (FIX-J wording "past its 72 h unused"; the word 'lapsed' is its key)
+    # the lapsed-decision line is found by its OWN text (wording "past its 72 h unused"; the word 'lapsed' is its key)
     lapsed_text = dict(M.Marketplace.HOLD_DAILY_ALERTS)["part_decisions_lapsed"]
     assert not [line for line in check["alerts"] if "job-1" in line and lapsed_text in line]  # still valid: no lapse line
     world.clock.now = M.add_hours(decided, 72)  # exactly 72 hours: lapsed unused
@@ -159,7 +159,7 @@ def test_fixK_h6_a_held_part_decision_past_its_72_hours_gets_its_own_daily_alert
 
 @pytest.mark.parametrize("name", ["validator_hotkey", "penalty_record_key"])
 @pytest.mark.parametrize("field", ["one", "legacy"])
-def test_fixK_nci1_the_council_signer_is_never_a_key_of_the_validator(name, field):
+def test_nci1_the_council_signer_is_never_a_key_of_the_validator(name, field):
     signer = throwaway_keypair().ss58_address
     given = CS._one(signer) if field == "one" else CS._raw(**{CS.LEGACY: signer, CS.LEGACY_KEY: "sr25519"})
     given[name] = signer
@@ -170,7 +170,7 @@ def test_fixK_nci1_the_council_signer_is_never_a_key_of_the_validator(name, fiel
 
 
 @pytest.mark.parametrize("field", ["one", "legacy"])
-def test_fixK_nci1_the_desk_is_never_the_council_signer(field):
+def test_nci1_the_desk_is_never_the_council_signer(field):
     signer = throwaway_keypair().ss58_address
     given = CS._one(signer) if field == "one" else CS._raw(**{CS.LEGACY: signer, CS.LEGACY_KEY: "sr25519"})
     config = NW.parse_config(given)
@@ -181,7 +181,7 @@ def test_fixK_nci1_the_desk_is_never_the_council_signer(field):
 
 # ================================================================ NC-I2: silence on a judges-checked job, across a restart
 
-def test_fixK_nci2_silence_on_a_judges_checked_job_turns_only_the_customers_key_and_waits_for_the_mark(tmp_path):
+def test_nci2_silence_on_a_judges_checked_job_turns_only_the_customers_key_and_waits_for_the_mark(tmp_path):
     host, w = s1c._first(tmp_path)
     m = w.market
     s1c._post(w, "k", check=M.CHECK_JUDGES)

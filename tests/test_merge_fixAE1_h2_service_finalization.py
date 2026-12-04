@@ -1,11 +1,11 @@
-"""FIX-AE1 H2: only the judging service finalizes a judging record (a private capability), the job facts and the judging binding
+"""FIX- H2: only the judging service finalizes a judging record (a private capability), the job facts and the judging binding
 are read as one snapshot (read twice, equal, and naming this job's round and phase), and the answers are signed on the
 finalized record.
 
-On CANDIDATE-RELEASE-7 finalize_judging() took no capability (any copy could be finalized), the item read the facts and the
+On an earlier release finalize_judging() took no capability (any copy could be finalized), the item read the facts and the
 binding in two separate readings, and signing and the verdict used the live result's mark. Every test except the keep guard
-FAILS on RC7. Set-up: the Rig of tests/test_merge_fixAA2_panel_verdict_e2e.py. Throwaway keys only. Written on a host without
-pytest: the test server decides.
+FAILS on earlier release. Set-up: the Rig of tests/test_merge_fixAA2_panel_verdict_e2e.py. Throwaway keys only. Written on a host without
+pytest: the test suite decides.
 """
 
 from __future__ import annotations
@@ -21,7 +21,7 @@ from roa.judges.service import JudgeItem
 FIXZ3_RULES = True  # the real gate (as the e2e module)
 
 
-def test_fixAE1_h2_a_copy_cannot_be_finalized_without_the_service_capability(tmp_path):
+def test_a_copy_cannot_be_finalized_without_the_service_capability(tmp_path):
     rig = E2E.Rig(tmp_path)
     rig.disputed()
     result = rig.judge()
@@ -34,8 +34,8 @@ def test_fixAE1_h2_a_copy_cannot_be_finalized_without_the_service_capability(tmp
     assert copy.finalized_record() is None
 
 
-def test_fixAE1_h2_a_copy_with_another_binding_is_refused_at_signing(tmp_path):
-    """RC7 let a caller finalize a copy whose binding was replaced, and signed it."""
+def test_a_copy_with_another_binding_is_refused_at_signing(tmp_path):
+    """earlier release let a caller finalize a copy whose binding was replaced, and signed it."""
     mv = E2E._mv()
     rig = E2E.Rig(tmp_path)
     m = rig.disputed()
@@ -48,7 +48,7 @@ def test_fixAE1_h2_a_copy_with_another_binding_is_refused_at_signing(tmp_path):
     assert E2E._answers_on_disk(rig) == []
 
 
-def test_fixAE1_h2_a_job_read_that_changes_between_its_two_readings_is_refused(tmp_path, monkeypatch):
+def test_a_job_read_that_changes_between_its_two_readings_is_refused(tmp_path, monkeypatch):
     rig = E2E.Rig(tmp_path)
     m = rig.disputed()
     real = m.judge_fields
@@ -66,7 +66,7 @@ def test_fixAE1_h2_a_job_read_that_changes_between_its_two_readings_is_refused(t
         JudgeItem.for_market_job(m, "job-1", v10.TASK, v10.RUBRIC, v10.DELIVERY, public=True)
 
 
-def test_fixAE1_h2_a_binding_naming_another_round_is_refused_by_the_item(tmp_path, monkeypatch):
+def test_a_binding_naming_another_round_is_refused_by_the_item(tmp_path, monkeypatch):
     rig = E2E.Rig(tmp_path)
     m = rig.disputed()
     real = m.panel_binding_of
@@ -76,7 +76,7 @@ def test_fixAE1_h2_a_binding_naming_another_round_is_refused_by_the_item(tmp_pat
         JudgeItem.for_market_job(m, "job-1", v10.TASK, v10.RUBRIC, v10.DELIVERY, public=True)
 
 
-def test_fixAE1_h2_keep_guard_a_service_judged_result_is_finalized_and_signed(tmp_path):
+def test_a_service_judged_result_is_finalized_and_signed(tmp_path):
     mv = E2E._mv()
     rig = E2E.Rig(tmp_path)
     m = rig.disputed()

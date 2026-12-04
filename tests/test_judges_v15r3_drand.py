@@ -1,11 +1,11 @@
-"""Judges v15r3, audit V15R2 M1 (review): a judging round is DERIVED, never accepted.
+"""Judges, M1: a judging round is DERIVED, never accepted.
 
 docs/09 section 7.2, step 1: at POSTED the job fixes a future drand round R: the first round after the delivery
-deadline. v15r2 checked that a typed round carries a real drand signature; that never proved the round was the one
-of the job's deadline. v15r3: drand.first_round_after(deadline) computes it from the pinned quicknet genesis time
+deadline. checked that a typed round carries a real drand signature; that never proved the round was the one
+of the job's deadline.: drand.first_round_after(deadline) computes it from the pinned quicknet genesis time
 and period, and the 615 runner refuses a market row whose round is any other.
 
-Every test here fails on v15r2 on names that are not there (first_round_after, the pins, the row's deadline_utc):
+Every test here fails on names that are not there (first_round_after, the pins, the row's deadline_utc):
 the path is new. The market side (fix_judge_round) is in tests/test_judges_v15r3.py and fails there on behaviour.
 
 HONEST LIMIT (also in the runbook): in the 615 plan the deadline is itself a typed value of the plan. The check
@@ -36,7 +36,7 @@ def _utc(stamp):
     return dt.datetime.fromtimestamp(stamp, tz=dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
-def test_v15r3_m1_the_genesis_time_and_the_period_are_pinned_as_numbers():
+def test_the_genesis_time_and_the_period_are_pinned_as_numbers():
     assert (D.QUICKNET_GENESIS_PINNED, D.QUICKNET_PERIOD_PINNED) == (GENESIS, PERIOD)
     assert (D.QUICKNET_GENESIS, D.QUICKNET_PERIOD) == (GENESIS, PERIOD)  # the SDK's (or the stand-in's) agree
     assert _utc(GENESIS) == "2023-08-23T15:09:27Z"
@@ -50,12 +50,12 @@ def test_v15r3_m1_the_genesis_time_and_the_period_are_pinned_as_numbers():
 
 @pytest.mark.parametrize("offset, wanted", [(0, 2), (1, 2), (2, 2), (3, 3), (4, 3), (5, 3), (6, 4), (2994, 1000), (2996, 1000),
                                              (2997, 1001), (2993, 999)])
-def test_v15r3_m1_the_first_round_after_a_deadline_by_hand(offset, wanted):
+def test_the_first_round_after_a_deadline_by_hand(offset, wanted):
     """Round r is published at genesis + (r - 1) * 3 s. A round published exactly AT the deadline is not after it."""
     assert D.first_round_after(_utc(GENESIS + offset)) == wanted
 
 
-def test_v15r3_m1_the_derived_round_is_after_the_deadline_and_the_one_before_it_is_not():
+def test_the_derived_round_is_after_the_deadline_and_the_one_before_it_is_not():
     for deadline in ("2026-11-20T00:00:00Z", "2026-11-20T00:00:01Z", "2026-11-19T23:59:59Z", "2024-02-29T12:00:00Z",
                      "2030-01-01T00:00:00Z", ROW_DEADLINE):
         moment = dt.datetime.strptime(deadline, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=dt.timezone.utc)
@@ -72,7 +72,7 @@ class _LooksLikeADeadline:
         return "2026-11-20T00:00:00Z"
 
 
-def test_v15r3_m1_no_round_for_a_deadline_that_is_not_one():
+def test_no_round_for_a_deadline_that_is_not_one():
     for bad in (_LooksLikeADeadline(), None, 1795132800, 1795132800.0, b"2026-11-20T00:00:00Z", "", "2026-11-20", "2026-11-20T00:00:00",
                 "2026-11-20T00:00:00+00:00", "2026-11-20 00:00:00Z", " 2026-11-20T00:00:00Z", "2026-11-20T00:00:00Z\n",
                 "2026-11-20T00:00:00.5Z", True):
@@ -86,7 +86,7 @@ def test_v15r3_m1_no_round_for_a_deadline_that_is_not_one():
             D.first_round_after(early)
 
 
-def test_v15r3_m1_no_round_when_the_pins_and_the_sdk_differ(monkeypatch):
+def test_no_round_when_the_pins_and_the_sdk_differ(monkeypatch):
     """Two sources, one value, or no round: fail closed."""
     for name, value in (("QUICKNET_GENESIS", GENESIS + 1), ("QUICKNET_PERIOD", 30), ("QUICKNET_GENESIS_PINNED", GENESIS - 3),
                         ("QUICKNET_PERIOD_PINNED", 1)):
@@ -97,7 +97,7 @@ def test_v15r3_m1_no_round_when_the_pins_and_the_sdk_differ(monkeypatch):
     assert D.first_round_after("2026-11-20T00:00:00Z") == 34109813
 
 
-def test_v15r3_m1_the_derivation_reads_no_environment_and_no_clock():
+def test_the_derivation_reads_no_environment_and_no_clock():
     source = inspect.getsource(D.first_round_after)
     for word in ("environ", "getenv", "time.time", "now(", "utcnow"):
         assert word not in source
@@ -105,7 +105,7 @@ def test_v15r3_m1_the_derivation_reads_no_environment_and_no_clock():
 
 # ---------------------------------------------------------------- the 615 runner's market rows
 
-def test_v15r3_m1_a_market_row_states_its_deadline(tmp_path):
+def test_a_market_row_states_its_deadline(tmp_path):
     assert "deadline_utc" in run615_mod._MARKET_JOB_KEYS
 
     def without(plan):
@@ -127,8 +127,8 @@ def test_v15r3_m1_a_market_row_states_its_deadline(tmp_path):
 
 
 @pytest.mark.parametrize("deadline", ["2023-08-23T15:59:24Z", "2023-08-23T15:59:20Z", "2026-11-20T00:00:00Z"])
-def test_v15r3_m1_a_market_row_whose_round_is_not_the_round_of_its_deadline_is_refused_before_p0(tmp_path, deadline):
-    """The verifier VOUCHES for the pulse (a real signature of round 1000): in v15r2 that was enough."""
+def test_a_market_row_whose_round_is_not_the_round_of_its_deadline_is_refused_before_p0(tmp_path, deadline):
+    """The verifier VOUCHES for the pulse (a real signature of round 1000): in that was enough."""
     r, stub = v12._runner12(tmp_path)  # the helpers' verifier vouches for the fixture pulse of round 1000
     path = v12._plan(tmp_path, lambda plan: plan["market_jobs"]["job-x"].update(deadline_utc=deadline))
     out = tmp_path / "o.jsonl"
@@ -143,7 +143,7 @@ def test_v15r3_m1_a_market_row_whose_round_is_not_the_round_of_its_deadline_is_r
     r.close()
 
 
-def test_v15r3_m1_a_market_item_is_checked_again_right_before_it_would_be_judged(tmp_path):
+def test_a_market_item_is_checked_again_right_before_it_would_be_judged(tmp_path):
     r, stub = v12._runner12(tmp_path)
     plan = Runner615.load_phases(v12._plan(tmp_path), v12._sha(v12._plan(tmp_path)))
     raw = plan["phases"][4]["items"][-1]
@@ -162,7 +162,7 @@ def test_v15r3_m1_a_market_item_is_checked_again_right_before_it_would_be_judged
     r.close()
 
 
-def test_v15r3_keep_a_plan_whose_market_row_names_the_round_of_its_deadline_runs(tmp_path):
+def test_a_plan_whose_market_row_names_the_round_of_its_deadline_runs(tmp_path):
     r, stub = v12._runner12(tmp_path)
     path = v12._plan(tmp_path)
     r.preflight(path, v12._sha(path))
@@ -170,8 +170,8 @@ def test_v15r3_keep_a_plan_whose_market_row_names_the_round_of_its_deadline_runs
     r.close()
 
 
-def test_v15r3_keep_without_a_verifier_a_market_row_is_still_refused_first(tmp_path):
-    """Nothing got easier: on a host without the BLS library the row is refused as in v15r2, whatever its deadline."""
+def test_without_a_verifier_a_market_row_is_still_refused_first(tmp_path):
+    """Nothing got easier: on a host without the BLS library the row is refused as in, whatever its deadline."""
     r, stub = v12._runner12(tmp_path, pulse_verifier="production")
     path = v12._plan(tmp_path)
     with pytest.raises(RunnerRefused, match="phase P5: market job job-x: no drand signature verifier is installed"):

@@ -1,26 +1,26 @@
-"""Judges v15r5e (fix round of audit V15R5D of review, 2026-11-24; an owner ruling an owner ruling an owner ruling
-an owner ruling an owner ruling an owner ruling an owner ruling).
+"""Judges (fix round of review, 2026-11-24;
+).
 
-MA / review-High (an owner ruling). Each network file names its Council signer (council_signer + key type): the one
+MA / review-High. Each network file names its Council signer (council_signer + key type): the one
      signer of a person's decision on a held job. A LIVE marketplace does not start without it, and neither does a
      market-wired judge gateway ('serve' with --network-config and --market-desk-file); 'serve' attaches the market's
      read-only record source. A signer is a real address with a known key type and never the Desk's own account.
-M2 / review L-2 (an owner ruling). The acceptance time of a decision stays in the Desk file after the job is paid or refunded,
+M2 /. The acceptance time of a decision stays in the Desk file after the job is paid or refunded,
      bound to the very decision record; replay REQUIRES it (journal and pending copy alike) and measures every time
      against it, never against the clock of the restart.
-L-3. A decision is never written over a signed record that still waits for its journal unit.
+- A decision is never written over a signed record that still waits for its journal unit.
 M3. A ledger-only closure of a decided job must be the closure the person signed (pay = settle, refund = refund; a
      reopened job is not closed from the ledger before its fresh verdict).
-M4 / M-B (an owner ruling). A Rail F job whose verdict refuses the delivery and a seeded task with NO passing
+M4 /. A Rail F job whose verdict refuses the delivery and a seeded task with NO passing
      result (its drawn results all failed, OR it has no drawn result) take REOPEN ONLY: no pay, no refund, no money
      moves without a fresh verdict. No result of a held seeded task is marked (live and replay).
 L5. The texts say what can be decided, and that the wait after a decision is waiting time only.
 
 Two kinds of test, told apart by name (the convention of test_judges_v15r4.py):
-- a test NOT named test_v15r5e_keep_* FAILS on the v15r5d code. Most fail on what the code DOES. The few that can only
+- regression tests verify the updated rules on behaviour. The few that can only
   fail on a missing name, a missing command-line flag or a text say so in their docstring; a parametrized test may
-  have single cases that v15r5d passes (said in its docstring);
-- test_v15r5e_keep_* guard what v15r5d already did and must keep doing. They are no must-fail evidence.
+  have single cases that passes (said in its docstring);
+- guard tests verify existing behaviour that must keep working.
 Real files and real restarts, with the helpers of test_judges_v15r5.py / _v15r4.py / _v15r3.py / _v15_s1c.py."""
 
 from __future__ import annotations
@@ -33,7 +33,7 @@ from dataclasses import replace
 from pathlib import Path
 
 import pytest
-from conftest import j6_applications_closed, payer_accepts  # FIX-B2 (J6, Q1)
+from conftest import j6_applications_closed, payer_accepts  # (J6, Q1)
 
 import test_judges_v15_s1c as s1c
 import test_judges_v15r3 as r3
@@ -57,7 +57,7 @@ ROOT = Path(__file__).resolve().parent.parent
 T1 = r4.T1
 TOO_LATE = r4.TOO_LATE                 # 2026-11-21T00:00:01Z: the recovery and the notice of every held job here
 DECIDE_AT = "2026-11-23T12:30:00Z"     # the clock the decisions are accepted at (r5.DECIDED is 12:00 that day)
-# FIX-N (an owner ruling): no mainnet signer constant; the shipped finney file names none (written at deployment)
+# no mainnet signer constant; the shipped finney file names none (written at deployment)
 NO_SIGNER_FILE = "names no Council signer"
 GATE = "the live marketplace refuses to start without the Council signer of its network"
 REOPEN_ONLY = "this hold takes reopen only"
@@ -67,7 +67,7 @@ OTHER_RECORD = "belongs to another decision record"
 AGAINST_DECISION = "no replay ends a decided job against its signed decision"
 NO_MARK = "no further result of it is marked while it is held"
 #: everything a LIVE marketplace wants besides its files (which Host.boot gives) and its Council signer
-#: FIX-M: + outbox_sink (DEFS fix9 M1: a live marketplace also names where its outbox goes; merged rule, kept)
+#: + outbox_sink (M1: a live marketplace also names where its outbox goes; merged rule, kept)
 LIVE = dict(live=True, seed_at_close=lambda job_id, close_utc: b"\x07" * 32, judge_ledger=object(),
             seeded_avg_judge_cost_microusd=1000, funding_edges_of=lambda close_utc: (), outbox_sink=lambda item: True)
 
@@ -87,10 +87,10 @@ def _network(**over):
 
 
 def _live_network_file(tmp_path, monkeypatch, signer, key_type):
-    """FIX-N (DEFS r18h/r18k/r18l, an owner ruling, merged): EVERY live marketplace is built
+    """(merged): EVERY live marketplace is built
     from its network file, read by the marketplace itself, from the repo's config/networks folder. The test never
     writes the repo's folder: it points the folder at a test folder (as test_defs_r18l does) holding a local file of
-    this subnet that names `signer` in the ONE field (an owner ruling). Returns the start settings (network + file)."""
+    this subnet that names `signer` in the ONE field. Returns the start settings (network + file)."""
     local = NW.load_config(NW.default_config_path("local", ROOT))
     config = replace(local, netuid=NETUID, held_lock_signer=signer, held_lock_signer_key_type=key_type)
     folder = tmp_path / "networks"
@@ -127,7 +127,7 @@ def _seeded_held(tmp_path, monkeypatch, co=None, mark=3000):
     for name in ("bob", "cy", "dee"):
         m.bid(w.bid(name, "s"))
     names = [w.name_of(address) for address, _share in m.seed_draw("s")]
-    j6_applications_closed(w, "s")  # FIX-B2: J6, 24 h of applications before the award
+    j6_applications_closed(w, "s")  # J6, 24 h of applications before the award
     m.award(w.award("desk", "s", names[0]))
     w.clock.now = T1
     if co is not None:
@@ -136,7 +136,7 @@ def _seeded_held(tmp_path, monkeypatch, co=None, mark=3000):
     assert m.fix_judge_round("s") == r3.ROUND
     if isinstance(co, int):
         m.seed_coverdict("s", w.addr(names[1]), co, H)
-    # FIX-F (an owner ruling, DEFS two keys an owner ruling): the customer's key (the requester's full acceptance) is
+    # (DEFS two keys): the customer's key (the requester's full acceptance) is
     # in before the judges' verdict, so the verdict is the mark that decides the task (a mark alone stays delivered
     # and there would be no recovered first verdict to hold)
     m.accept(w.acceptance("requester", "s"))
@@ -155,7 +155,7 @@ def _fee_held(tmp_path, monkeypatch, mark=3000):
     w.clock.now = T1
     s1c._deliver(w, "f")
     assert w.market.fix_judge_round("f") == r3.ROUND
-    payer_accepts(w, "f")  # FIX-F (an owner ruling): the payer's key first; the verdict is the mark that decides
+    payer_accepts(w, "f")  # the payer's key first; the verdict is the mark that decides
     r3._between_the_files(monkeypatch, lambda: w.market.verdict("f", mark, M.METHOD_JUDGES, H))
     return _hold(host, host.boot(TOO_LATE), "f")
 
@@ -183,8 +183,8 @@ def _reopen_only(host, w, job_id):
 
 # ================================================================ MA / review-High: the Council signer of each network
 
-def test_v15r5e_ma_a_live_marketplace_does_not_start_without_the_council_signer_of_its_network(tmp_path, monkeypatch):
-    """Owner ruling. v15r5d started a live marketplace with no signer at all (every decision refused for
+def test_a_live_marketplace_does_not_start_without_the_council_signer_of_its_network(tmp_path, monkeypatch):
+    """. started a live marketplace with no signer at all (every decision refused for
     good: a held job could never end). Now the start is refused before any file is read, locked or written, and the
     two settings come from the network file."""
     host = s1c.Host(tmp_path)
@@ -194,15 +194,15 @@ def test_v15r5e_ma_a_live_marketplace_does_not_start_without_the_council_signer_
         assert not isinstance(caught.value, M.MarketStopped) and "council_signer" in str(caught.value)
         assert not any(path.exists() for path in (host.ledger, host.desk, host.journal))
         assert not (tmp_path / ("journal.jsonl" + M.WRITER_LOCK_SUFFIX)).exists()
-    # FIX-N: the signer comes with its network file (DEFS r18h: a live start without its file is refused)
+    # the signer comes with its network file (a live start without its file is refused)
     w = host.boot(**LIVE, **_signer(), **_live_network_file(tmp_path, monkeypatch, r5.PERSON.ss58_address,
                                                             signer_key_type(r5.PERSON)))
     assert w.market._hold_signer == r5.PERSON.ss58_address and w.market._hold_key_type == signer_key_type(r5.PERSON)
     assert host.journal.exists()
 
 
-def test_v15r5e_ma_the_signer_is_a_real_address_with_a_known_key_type(tmp_path):
-    """Audit V15R5D review High. v15r5d took any non-empty text as the signer and any text as its key type."""
+def test_the_signer_is_a_real_address_with_a_known_key_type(tmp_path):
+    """. took any non-empty text as the signer and any text as its key type."""
     host = s1c.Host(tmp_path)
     for wrong, text in ((dict(hold_decision_signer="not-an-address", hold_decision_key_type="sr25519"),
                          "the person-decision signer is not a valid address"),
@@ -213,16 +213,16 @@ def test_v15r5e_ma_the_signer_is_a_real_address_with_a_known_key_type(tmp_path):
         assert not host.journal.exists() and not host.desk.exists()
 
 
-def test_v15r5e_keep_a_marketplace_that_is_not_live_starts_without_a_signer_and_refuses_every_decision(tmp_path):
+def test_a_marketplace_that_is_not_live_starts_without_a_signer_and_refuses_every_decision(tmp_path):
     w = s1c.Host(tmp_path).boot()
     assert w.market._hold_signer is None and w.market._hold_key_type is None and not w.market._live
 
 
-def test_v15r5e_ma_the_shipped_network_files_name_the_council_signer_or_refuse_the_start():
-    """Owner ruling (ONE field: held_lock_signer + held_lock_signer_key_type) and an owner ruling: the
+def test_the_shipped_network_files_name_the_council_signer_or_refuse_the_start():
+    """(ONE field: held_lock_signer + held_lock_signer_key_type) and: the
     mainnet file names NO signer (fail closed): the address is written at deployment, on the owner's exact word,
     after the coldkey swap; until then nothing funded starts on finney. The testnet file carries a placeholder note
-    and refuses. The local file names the public local development key (FIX-H). (On v15r5d this fails on a missing
+    and refuses. The local file names the public local development key. (On this fails on a missing
     name: a network file had no such field.)"""
     path = NW.default_config_path("finney", ROOT)
     finney, raw = NW.load_config(path), json.loads(path.read_text())
@@ -244,12 +244,12 @@ def test_v15r5e_ma_the_shipped_network_files_name_the_council_signer_or_refuse_t
                                               "hold_decision_key_type": "sr25519"}
 
 
-def test_v15r5e_ma_a_network_file_is_strict_about_its_council_signer():
-    """(On v15r5d every case fails on 'unknown names in the network configuration': the fields did not exist.)"""
+def test_a_network_file_is_strict_about_its_council_signer():
+    """(On every case fails on 'unknown names in the network configuration': the fields did not exist.)"""
     person, hotkey = r5.PERSON.ss58_address, throwaway_keypair().ss58_address
     parsed = NW.parse_config(_network(council_signer=person, council_signer_key_type="sr25519"))
     assert parsed.hold_decision_settings() == {"hold_decision_signer": person, "hold_decision_key_type": "sr25519"}
-    assert NW.parse_config(parsed.to_dict()) == parsed and parsed.to_dict()["held_lock_signer_key_type"] == "sr25519"  # FIX-N: an owner ruling one field
+    assert NW.parse_config(parsed.to_dict()) == parsed and parsed.to_dict()["held_lock_signer_key_type"] == "sr25519"  # one field
     with pytest.raises(ConfigError, match="the Desk's own account"):
         parsed.hold_decision_settings(person)  # the Desk that would start on this file IS the signer: refused
     assert parsed.hold_decision_settings(hotkey)["hold_decision_signer"] == person
@@ -269,12 +269,12 @@ def test_v15r5e_ma_a_network_file_is_strict_about_its_council_signer():
     assert NW.parse_config(_network(council_signer_placeholder="TO FILL")).council_signer is None  # a note is no address
 
 
-def test_v15r5e_ma_a_live_marketplace_starts_with_the_settings_of_its_network_file(tmp_path, monkeypatch):
+def test_a_live_marketplace_starts_with_the_settings_of_its_network_file(tmp_path, monkeypatch):
     """The path a validator takes: the network file gives the two settings, checked against the Desk's own address."""
     host = s1c.Host(tmp_path)
     desk = s1c._key("desk").ss58_address
     config = NW.parse_config(_network(council_signer=r5.PERSON.ss58_address, council_signer_key_type=signer_key_type(r5.PERSON)))
-    # FIX-N (DEFS r18h, merged): the live start reads the network file itself (the same signer, in the one field)
+    # (merged): the live start reads the network file itself (the same signer, in the one field)
     w = host.boot(**LIVE, **config.hold_decision_settings(desk),
                   **_live_network_file(tmp_path, monkeypatch, r5.PERSON.ss58_address, signer_key_type(r5.PERSON)))
     assert w.market._hold_signer == r5.PERSON.ss58_address and w.market._live
@@ -282,16 +282,16 @@ def test_v15r5e_ma_a_live_marketplace_starts_with_the_settings_of_its_network_fi
         NW.parse_config(_network()).hold_decision_settings(desk)
 
 
-def test_v15r5e_ma_serve_refuses_a_market_wired_start_on_a_network_file_without_a_council_signer(tmp_path, capsys):
-    """Owner ruling, the service side. Refused FIRST: the spend ledger file is never made. (On v15r5d this
+def test_serve_refuses_a_market_wired_start_on_a_network_file_without_a_council_signer(tmp_path, capsys):
+    """the service side. Refused FIRST: the spend ledger file is never made. (On this
     fails on the command line: 'serve' had no --network-config / --market-desk-file.)"""
     gateway, caller = throwaway_keypair().ss58_address, throwaway_keypair().ss58_address
     db = tmp_path / "spend.sqlite"
     base = ["serve", "--db", str(db), "--gateway-hotkey", gateway, "--trusted-caller", caller]
     desk = str(tmp_path / "desk.json")
-    # FIX-N: a market-wired 'serve' first needs --roa-keys-only and a pinned models file (v15r5h, merged); with them
-    # the refusal under test is reached. an owner ruling: the mainnet file names no signer, so it refuses too; the local
-    # file names the public local dev key (FIX-H) and is no longer a no-signer file
+    # a market-wired 'serve' first needs --roa-keys-only and a pinned models file (merged); with them
+    # the refusal under test is reached.: the mainnet file names no signer, so it refuses too; the local
+    # file names the public local dev key and is no longer a no-signer file
     models = tmp_path / "models.json"
     models.write_bytes(b"{}")
     keys_only = ["--roa-keys-only", "--models", str(models), "--models-sha256", hashlib.sha256(b"{}").hexdigest()]
@@ -310,20 +310,20 @@ def test_v15r5e_ma_serve_refuses_a_market_wired_start_on_a_network_file_without_
     assert "one of this gateway's own addresses" in capsys.readouterr().err and not db.exists()
 
 
-def test_v15r5e_ma_serve_attaches_the_market_record_source(tmp_path, monkeypatch, capsys):
-    """cmd_serve hands the gateway the market's read-only record source (v15r5d: always market=None). (v15r5e/f: the
-    service, the adapters, the round source and the server were stand-ins here; see the v15r5h note at the end.)
-    (On v15r5d this fails on the command line: the two flags did not exist.)
+def test_serve_attaches_the_market_record_source(tmp_path, monkeypatch, capsys):
+    """cmd_serve hands the gateway the market's read-only record source (always market=None). (f: the
+    service, the adapters, the round source and the server were stand-ins here; see the note at the end.)
+    (On this fails on the command line: the two flags did not exist.)
 
-    v15r5f (the ONE change of this test; no assertion was removed or loosened): the command line now also gives
-    --month-usd 10 --day-usd 10. As written in v15r5e the test asked for a run guard with a USD 10 hard ceiling over a
+    (the ONE change of this test; no assertion was removed or loosened): the command line now also gives
+    --month-usd 10 --day-usd 10. As written in the test asked for a run guard with a USD 10 hard ceiling over a
     spend ledger left at its default month cap (USD 300), and the run guard rightly refuses that pair at attach
     ("the attached ledgers' month caps add up to more than the run's hard ceiling", v9/v10 money rule): serve
     answered 1 on the test host in all three runs, for a reason that has nothing to do with the market source. The product
     was right; the test's command line was not one a guarded gateway can start with. A failed start now shows what
     serve printed (the assertion message). test_judges_v15r5f.py keeps the money rule itself under test.
 
-    v15r5h (audit V15R5G review High 2): the stand-ins for the service, the adapters, the key reader and create_app are
+    (2): the stand-ins for the service, the adapters, the key reader and create_app are
     GONE. With them this test passed while no real market-wired 'serve' could start: the keys-only service was built
     without a models pin and the gateway's own check refuses that. The test now runs the product path: the real
     schedule file, spend ledger, run guard, keys-only builder (with the reviewed models file and its pin) and the
@@ -347,9 +347,9 @@ def test_v15r5e_ma_serve_attaches_the_market_record_source(tmp_path, monkeypatch
     assert seen["gateway_hotkey_ss58"] == seen["gateway_key"] and seen["trusted_callers"] == {seen["caller"]: "sr25519"}
 
 
-def test_v15r5e_ma_the_record_source_reads_the_desk_file_and_nothing_else(tmp_path):
+def test_the_record_source_reads_the_desk_file_and_nothing_else(tmp_path):
     """The gateway's source gives what the marketplace itself gives after a restart, from the Desk file alone; it fails
-    closed. (On v15r5d this fails on a missing name: there was no such source.)"""
+    closed. (On this fails on a missing name: there was no such source.)"""
     host, w = r3._judged(tmp_path, "k2")
     m = w.market
     before = host.files()
@@ -376,11 +376,11 @@ def test_v15r5e_ma_the_record_source_reads_the_desk_file_and_nothing_else(tmp_pa
             M.DeskFileJudgeFields(str(host.desk), network="test", council_signer=signer, council_signer_key_type=key_type)
 
 
-# ================================================================ M2 / review L-2: the acceptance time is kept and required
+# ================================================================ M2 /: the acceptance time is kept and required
 
 @pytest.mark.parametrize("outcome", [M.HOLD_PAY, M.HOLD_REFUND])
-def test_v15r5e_m2_the_acceptance_time_stays_in_the_desk_file_after_the_job_is_paid_or_refunded(tmp_path, monkeypatch, configured, outcome):
-    """v15r5d pruned the job's judging record (and the acceptance time in it) when the job finished: from then on a
+def test_the_acceptance_time_stays_in_the_desk_file_after_the_job_is_paid_or_refunded(tmp_path, monkeypatch, configured, outcome):
+    """pruned the job's judging record (and the acceptance time in it) when the job finished: from then on a
     restart replayed the decision with no acceptance time at all. Now the record stays, names the very decision, and a
     start without it stops."""
     host, w = r5._held(tmp_path, monkeypatch, mark=3000 if outcome == M.HOLD_REFUND else 9000)
@@ -398,7 +398,7 @@ def test_v15r5e_m2_the_acceptance_time_stays_in_the_desk_file_after_the_job_is_p
     assert json.loads(host.desk.read_text())[M.JOB_LANES_KEY]["k"][M.HOLD_ACCEPTED_KEY] == DECIDE_AT
     good = host.files()
     raw = json.loads(good[1])
-    del raw[M.JOB_LANES_KEY]["k"]  # the Desk file as v15r5d left it after the job finished
+    del raw[M.JOB_LANES_KEY]["k"]  # the Desk file as left it after the job finished
     host.files(good[0], json.dumps(raw).encode(), good[2])
     text = host.refused(NO_ANCHOR, now="2026-12-30T01:00:00Z")
     assert "replay STOPPED at" in text and "a person must review" in text
@@ -406,10 +406,10 @@ def test_v15r5e_m2_the_acceptance_time_stays_in_the_desk_file_after_the_job_is_p
     assert host.boot("2026-12-30T02:00:00Z").market.status("k") == done
 
 
-def test_v15r5e_m2_a_pending_decision_without_its_acceptance_time_or_beside_another_records_stops_the_start(tmp_path, monkeypatch, configured):
+def test_a_pending_decision_without_its_acceptance_time_or_beside_another_records_stops_the_start(tmp_path, monkeypatch, configured):
     """The live call writes the decision, its flags, the acceptance time and the record's hash in ONE Desk save. A Desk
     file with the pending decision but without the time (or with the hash of another record) is not such a save.
-    v15r5d started on the first; it knew no hash (it refused that file as malformed, with another text)."""
+    started on the first; it knew no hash (it refused that file as malformed, with another text)."""
     host, w = r5._held(tmp_path, monkeypatch)
     m = w.market
     envelope = r5._decision("k", m._jobs["k"], M.HOLD_PAY)
@@ -428,8 +428,8 @@ def test_v15r5e_m2_a_pending_decision_without_its_acceptance_time_or_beside_anot
     assert host.boot("2026-11-23T13:00:00Z").market._jobs["k"].hold_outcome == M.HOLD_PAY
 
 
-def test_v15r5e_m2_a_clock_that_went_back_undoes_no_accepted_decision(tmp_path, monkeypatch, configured):
-    """The decision was signed at 12:00 and accepted at 12:30. The next start's clock reads 11:00 that day. v15r5d
+def test_a_clock_that_went_back_undoes_no_accepted_decision(tmp_path, monkeypatch, configured):
+    """The decision was signed at 12:00 and accepted at 12:30. The next start's clock reads 11:00 that day.
     measured the decision against the clock of the start and stopped ('dated in the future'). Now replay measures it
     against the acceptance time the Desk file keeps, and starts."""
     host, w = r5._held(tmp_path, monkeypatch)
@@ -441,10 +441,10 @@ def test_v15r5e_m2_a_clock_that_went_back_undoes_no_accepted_decision(tmp_path, 
     assert host.files() == before
 
 
-# ================================================================ review L-3: no second pending record
+# ================================================================: no second pending record
 
-def test_v15r5e_l3_a_decision_is_not_written_over_a_signed_record_that_still_waits_for_its_journal_unit(tmp_path, monkeypatch, configured):
-    """v15r5d replaced whatever the pending copy of the job held. Now the second record is refused and nothing changes."""
+def test_a_decision_is_not_written_over_a_signed_record_that_still_waits_for_its_journal_unit(tmp_path, monkeypatch, configured):
+    """replaced whatever the pending copy of the job held. Now the second record is refused and nothing changes."""
     host, w = r5._held(tmp_path, monkeypatch)
     m = w.market
     job = m._jobs["k"]
@@ -465,11 +465,11 @@ def test_v15r5e_l3_a_decision_is_not_written_over_a_signed_record_that_still_wai
 
 @pytest.mark.parametrize("decided, closure, adopted", [(M.HOLD_PAY, "refund", False), (M.HOLD_REFUND, "settle", False),
                                                         (M.HOLD_PAY, "settle", True), (M.HOLD_REFUND, "refund", True)])
-def test_v15r5e_m3_a_ledger_only_closure_of_a_decided_job_must_be_the_closure_the_person_signed(
+def test_a_ledger_only_closure_of_a_decided_job_must_be_the_closure_the_person_signed(
         tmp_path, monkeypatch, configured, decided, closure, adopted):
-    """The escrow ledger alone closed a decided job (no closing record anywhere), after its window. v15r5d took the
+    """The escrow ledger alone closed a decided job (no closing record anywhere), after its window. took the
     kind of the ledger entry whatever the person had signed: 'pay' could end refunded and 'refund' paid. (The two
-    matching cases are what a real crash after the ledger moved leaves: v15r5d passes them too.)"""
+    matching cases are what a real crash after the ledger moved leaves: passes them too.)"""
     host, w = r5._held(tmp_path, monkeypatch, mark=3000 if decided == M.HOLD_REFUND else 9000)
     m = w.market
     job = m._jobs["k"]
@@ -481,7 +481,7 @@ def test_v15r5e_m3_a_ledger_only_closure_of_a_decided_job_must_be_the_closure_th
         w.ledger.refund("k", note="ledger only")
     w.ledger.save(host.ledger)  # the ledger FILE took the closure; the Desk file and the journal took nothing
     if adopted:
-        # FIX-AA1-3 (RC3 audit review M1; an owner ruling; changed BY DESIGN, stricter): the right
+        # (changed BY DESIGN, stricter): the right
         # KIND is no longer enough. This ledger close was made by hand with no plan staged by settle() for the signed
         # decision (no live path closes a decided held job without one), so the start STOPS for a person instead of
         # adopting it with a note. The real crash seam (plan staged, then the cut after the ledger commit) is taken: see
@@ -494,8 +494,8 @@ def test_v15r5e_m3_a_ledger_only_closure_of_a_decided_job_must_be_the_closure_th
         assert f"with a {E.KIND_REFUND if closure == 'refund' else E.KIND_SETTLE} entry" in text
 
 
-def test_v15r5e_m3_a_reopened_job_is_not_closed_from_the_ledger_before_its_fresh_verdict(tmp_path, monkeypatch, configured):
-    """The person decided 'reopen' (the job waits for the appeal panel) and the ledger alone paid it. v15r5d closed the
+def test_a_reopened_job_is_not_closed_from_the_ledger_before_its_fresh_verdict(tmp_path, monkeypatch, configured):
+    """The person decided 'reopen' (the job waits for the appeal panel) and the ledger alone paid it. closed the
     job as settled with a note."""
     host, w = r5._held(tmp_path, monkeypatch)
     m = w.market
@@ -506,28 +506,28 @@ def test_v15r5e_m3_a_reopened_job_is_not_closed_from_the_ledger_before_its_fresh
     host.refused("the escrow ledger closed it before any fresh verdict", now="2026-11-23T13:00:00Z")
 
 
-# ================================================================ M4 / M-B (an owner ruling): reopen only
+# ================================================================ M4 /: reopen only
 
-def test_v15r5e_m4_a_seeded_task_with_no_drawn_result_and_a_refusing_verdict_takes_reopen_only(tmp_path, monkeypatch, configured):
-    """Owner ruling: 'no draws' counts too. v15r5d took a REFUND decision here (the Treasury's lock went back
+def test_a_seeded_task_with_no_drawn_result_and_a_refusing_verdict_takes_reopen_only(tmp_path, monkeypatch, configured):
+    """'no draws' counts too. took a REFUND decision here (the Treasury's lock went back
     without a fresh verdict)."""
     host, w, _names = _seeded_held(tmp_path, monkeypatch)
     assert not w.market._jobs["s"].co
     _reopen_only(host, w, "s")
     new = host.restart(w, "2026-11-23T13:00:00Z")
     assert new.market.status("s") == M.STATUS_REVIEW and new.market._jobs["s"].hold_outcome == M.HOLD_REOPEN
-    # FIX-O (an owner ruling): the reset of the requester's acceptance is replayed from the reopen record too
+    # the reset of the requester's acceptance is replayed from the reopen record too
     assert (new.market._jobs["s"].accept_bp, new.market._jobs["s"].customer_part_bp) == (None, 0)
 
 
-def test_v15r5e_m4_a_seeded_task_whose_drawn_results_all_failed_takes_reopen_only_and_pays_only_on_a_fresh_verdict(tmp_path, monkeypatch, configured):
-    """Owner ruling. (v15r5d refused pay and refund here as well; it fails this test on the two texts only:
+def test_a_seeded_task_whose_drawn_results_all_failed_takes_reopen_only_and_pays_only_on_a_fresh_verdict(tmp_path, monkeypatch, configured):
+    """. (refused pay and refund here as well; it fails this test on the two texts only:
     its pay refusal advised 'decide refund or reopen', and its refund refusal did not say reopen only.) Then the
     whole way: reopen, a fresh verdict of the appeal panel, and only then money."""
     host, w, names = _seeded_held(tmp_path, monkeypatch, co=2000)
     m = w.market
     head = _reopen_only(host, w, "s")
-    # FIX-O (an owner ruling): the reopen RESET the requester's earlier acceptance before the new verdict
+    # the reopen RESET the requester's earlier acceptance before the new verdict
     job = m._jobs["s"]
     assert (job.accept_bp, job.share_how, job.customer_part_bp, job.key_utc) == (None, None, 0, None)
     m.verdict("s", 9000, M.METHOD_JUDGES, H)  # the appeal panel's verdict: the fresh verdict
@@ -537,8 +537,8 @@ def test_v15r5e_m4_a_seeded_task_whose_drawn_results_all_failed_takes_reopen_onl
     assert host.restart(w, "2026-11-23T14:00:00Z").market.status("s") == M.STATUS_SETTLED
 
 
-def test_v15r5e_m4_no_result_of_a_held_seeded_task_is_marked_so_its_hold_cannot_change_kind(tmp_path, monkeypatch, configured):
-    """Audit V15R5D review Medium 4. A drawn result was delivered and not marked when the task was held. v15r5d took a
+def test_no_result_of_a_held_seeded_task_is_marked_so_its_hold_cannot_change_kind(tmp_path, monkeypatch, configured):
+    """4. A drawn result was delivered and not marked when the task was held. took a
     passing mark on it during the hold, and from then on a PAY decision: money on a held task without the person's
     reopen and without a fresh verdict. Now the mark is refused while the task is held, and taken after the reopen."""
     host, w, names = _seeded_held(tmp_path, monkeypatch, co="unmarked")
@@ -557,13 +557,13 @@ def test_v15r5e_m4_no_result_of_a_held_seeded_task_is_marked_so_its_hold_cannot_
     assert host.restart(w, "2026-11-23T13:00:00Z").market._jobs["s"].co[second]["quality_bp"] == 9500
 
 
-def test_v15r5e_m4_replay_refuses_a_journal_that_marks_a_result_of_a_held_task(tmp_path, monkeypatch, configured):
-    """A market WITHOUT the rule (what v15r5d was) marks a result of a held task. The start on that journal stops at
+def test_replay_refuses_a_journal_that_marks_a_result_of_a_held_task(tmp_path, monkeypatch, configured):
+    """A market WITHOUT the rule (what was) marks a result of a held task. The start on that journal stops at
     the mark."""
     host, w, names = _seeded_held(tmp_path, monkeypatch, co="unmarked")
     with monkeypatch.context() as patch:
         patch.setattr(M.Marketplace, "_held_for_person", classmethod(lambda cls, job: False))  # the market without the hold
-        # FIX-O: in the merged build the requester's key (FIX-F) is in from T1, so the live due-time rule (DEFS fix3,
+        # in the merged build the requester's key is in from T1, so the live due-time rule (
         # VERDICT_DUE_HOURS from the key) refuses this late mark FIRST - a stricter, earlier refusal. The market
         # without the hold rule is built without that live check too, so the journal still gets the mark and the
         # START is what this test checks (replay has no due-time rule for a drawn result's mark; NO_MARK is its rule)
@@ -573,11 +573,11 @@ def test_v15r5e_m4_replay_refuses_a_journal_that_marks_a_result_of_a_held_task(t
     assert "replay STOPPED at" in text and r4.HELD in text
 
 
-def test_v15r5e_m4_a_rail_f_job_whose_verdict_refuses_the_delivery_takes_reopen_only(tmp_path, monkeypatch, configured):
-    """Owner ruling, as ruled again for the merged two-key build by an owner ruling (FIX-O): on Rail F a refusing
+def test_a_rail_f_job_whose_verdict_refuses_the_delivery_takes_reopen_only(tmp_path, monkeypatch, configured):
+    """as ruled again for the merged two-key build by: on Rail F a refusing
     verdict refunds whatever the payer did NOT accept (that part's fee is not charged). Here the payer accepted the
-    WHOLE delivery before the judges' verdict (FIX-F, an owner ruling), so nothing is left for the refusal: the hold is not
-    'reopen only' - it pays (the payer's full acceptance, N-1), it is never refunded (Rail F locks nothing), and a
+    WHOLE delivery before the judges' verdict, so nothing is left for the refusal: the hold is not
+    'reopen only' - it pays (the payer's full acceptance), it is never refunded (Rail F locks nothing), and a
     reopen stays possible as on every hold. (The judges' build had no payer key: there the verdict alone refused the
     whole delivery and the hold was reopen only; that case cannot arise any more on Rail F, where a payer's refusal
     ends the job refused at once.)"""
@@ -590,12 +590,12 @@ def test_v15r5e_m4_a_rail_f_job_whose_verdict_refuses_the_delivery_takes_reopen_
         m.apply_hold_decision(r5._decision("f", job, M.HOLD_REFUND))
     assert REOPEN_ONLY not in str(caught.value)
     assert job.hold_outcome is None and len(host.units()) == units and w.ledger.head_hash() == head
-    m.apply_hold_decision(r5._decision("f", job, M.HOLD_PAY))  # N-3: nothing was left unaccepted: it pays
+    m.apply_hold_decision(r5._decision("f", job, M.HOLD_PAY))  # nothing was left unaccepted: it pays
     assert job.hold_outcome == M.HOLD_PAY and w.ledger.head_hash() == head  # Rail F: no escrow moves
     assert host.restart(w, "2026-11-23T13:00:00Z").market._jobs["f"].hold_outcome == M.HOLD_PAY
 
 
-def test_v15r5e_keep_a_rail_f_job_whose_verdict_accepts_the_delivery_can_be_decided_pay(tmp_path, monkeypatch, configured):
+def test_a_rail_f_job_whose_verdict_accepts_the_delivery_can_be_decided_pay(tmp_path, monkeypatch, configured):
     """Reopen only is for the REFUSING verdict. A passing Rail F hold still takes 'pay' (and never 'refund')."""
     host, w = _fee_held(tmp_path, monkeypatch, mark=9000)
     m = w.market
@@ -606,10 +606,10 @@ def test_v15r5e_keep_a_rail_f_job_whose_verdict_accepts_the_delivery_can_be_deci
     assert job.hold_outcome == M.HOLD_PAY
 
 
-def test_v15r5e_keep_an_escrow_job_of_a_buyer_with_a_refusing_verdict_still_takes_refund(tmp_path, monkeypatch, configured):
-    """Reopen only is NOT for an ordinary escrow job (the buyer's own money): refund stays, with the pay text of v15r5d."""
+def test_an_escrow_job_of_a_buyer_with_a_refusing_verdict_still_takes_refund(tmp_path, monkeypatch, configured):
+    """Reopen only is NOT for an ordinary escrow job (the buyer's own money): refund stays, with the pay text of."""
     host, w = r5._held(tmp_path, monkeypatch, mark=3000)
-    # FIX-I (an owner ruling NC-F4): r5._held builds this refusing verdict on the payer's REFUSAL (no full acceptance)
+    # r5._held builds this refusing verdict on the payer's REFUSAL (no full acceptance)
     m = w.market
     with pytest.raises(M.MarketError, match=PAY_REFUSED) as caught:
         m.apply_hold_decision(r5._decision("k", m._jobs["k"], M.HOLD_PAY))
@@ -620,8 +620,8 @@ def test_v15r5e_keep_an_escrow_job_of_a_buyer_with_a_refusing_verdict_still_take
 
 # ================================================================ L5: the texts
 
-def test_v15r5e_l5_the_wait_after_a_decision_is_called_waiting_time_and_never_an_open_appeal(tmp_path, monkeypatch, configured):
-    """v15r5d said 'this job's verdict can still be appealed' about a job whose appeal mark_appeal() refuses."""
+def test_the_wait_after_a_decision_is_called_waiting_time_and_never_an_open_appeal(tmp_path, monkeypatch, configured):
+    """said 'this job's verdict can still be appealed' about a job whose appeal mark_appeal() refuses."""
     host, w = r5._held(tmp_path, monkeypatch)
     m = w.market
     m.apply_hold_decision(r5._decision("k", m._jobs["k"], M.HOLD_PAY))
@@ -634,7 +634,7 @@ def test_v15r5e_l5_the_wait_after_a_decision_is_called_waiting_time_and_never_an
         m.mark_appeal("k")
 
 
-def test_v15r5e_l5_the_docstrings_say_what_the_runbook_needs():
+def test_the_docstrings_say_what_the_runbook_needs():
     """(Texts only.) The decision call names the reopen-only holds as ruled; the notice forecast names its limit."""
     decision = " ".join((M.Marketplace.apply_hold_decision.__doc__ or "").split())
     assert "take 'reopen' ONLY" in decision and "an owner question" not in decision

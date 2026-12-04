@@ -1,6 +1,6 @@
 """Seating the Verifier bench, the Council and juries from the member registry.
 
-BUILD-NOTES item 4. Before seating only P0/P1 penalties can be decided (policing.py).
+the specification. Before seating only P0/P1 penalties can be decided (policing.py).
 Seats are filled by a public draw, never by appointment:
 
     eligible    a member in good standing (no penalty in force at P2 or above), a full

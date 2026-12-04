@@ -1,11 +1,11 @@
-"""Block reader tests (R5-05/R7-04, 2026-11-15): every commitment from finalised blocks.
+"""Block reader tests (2026-11-15): every commitment from finalised blocks.
 
 Cases the first brief named: every ballot seen; an identical re-send in a later block is a
 separate entry; a same-block pair is returned twice; a failed extrinsic is ignored; a gap
 is an error. Plus: finality, cap and resume, filters, carried calls, decoder shapes, the
 backend wiring, and the tally callers switched to the reader.
 
-Fix pass 2 (an owner ruling): the reader tests use plain one-hash commitments (the reader does
+: the reader tests use plain one-hash commitments (the reader does
 not judge the ballot format); every test that goes through tally.read_commits uses MARKED
 ballots (sealed_vote.ballot_info), because only those are ballots now. New: unsigned target
 call, missing or unreadable netuid, unknown Commitments call, unproven runtime version,
@@ -14,7 +14,7 @@ any account matched by block with their inner outcome, one body fetch per block,
 between pages, empty hotkeys, short hashes and unknown field shapes, events lost to pruning,
 and the fixed end of the timelock rewritten check.
 
-Run on the test server (suite 2031 passed x3 on the test server, 2026-11-15). CR3-FIX (11): the backend
+Run on the test suite (suite 2031 passed x3 on the test suite, 2026-11-15).: the backend
 tests never open a network connection.
 """
 
@@ -68,7 +68,7 @@ def ballot(label: str) -> dict:
 
 
 def marked(label: str) -> dict:
-    """A ballot in the marked format (an owner ruling): the ballot marker, then the commit hash."""
+    """A ballot in the marked format: the ballot marker, then the commit hash."""
     return SV.ballot_info(h(label))
 
 
@@ -125,7 +125,7 @@ def test_every_ballot_seen_with_block_and_index():
     assert page.complete and page.next_block is None
     assert all(entry.hotkey == HK and entry.netuid == NET and entry.call == CALL_SET_COMMITMENT for entry in page.entries)
     assert len({entry.extrinsic_hash for entry in page.entries}) == 7
-    # the slot (kept for "latest" displays only) holds one commitment of the seven: R5-05
+    # the slot (kept for "latest" displays only) holds one commitment of the seven
     slot = chain.commitment(NET, HK)
     assert (slot.block, slot.sha256) == (1005, (h("E"),))
 
@@ -158,8 +158,8 @@ def test_same_block_pair_both_returned_in_extrinsic_order():
         (1001, 3, (marker, h("SAME"))),
         (1001, 4, (marker, h("SAME"))),
     ]
-    # an owner ruling option A (CR2 fix; was: the lower commit hash): the ballot at the earlier extrinsic index
-    # counts; the identical pair is two entries but one Commit (an owner ruling, fx15), kept at the earlier index
+    # option A (was: the lower commit hash): the ballot at the earlier extrinsic index
+    # counts; the identical pair is two entries but one Commit (fx15), kept at the earlier index
     reading = T.read_commits(chain, NET, 1001, 1001)
     assert len(reading.commits) == 4
     assert len(set(reading.commits)) == 3
@@ -174,7 +174,7 @@ def test_same_block_pair_both_returned_in_extrinsic_order():
 
 
 def test_same_block_the_earlier_extrinsic_index_counts_whatever_the_hashes():
-    """an owner ruling option A (CR2-01): C at extrinsic index 2 and D at index 3 of one block - C counts, whether
+    """option A: C at extrinsic index 2 and D at index 3 of one block - C counts, whether
     its hash is the higher or the lower one, in every input order; the weekly path (read_commits ->
     counted_commits) and the Council path (_council_commits keeps the index) alike."""
     for c_is_high in (True, False):
@@ -199,7 +199,7 @@ def test_same_block_the_earlier_extrinsic_index_counts_whatever_the_hashes():
 
 
 def test_oath_writes_are_listed_apart_and_never_old_format():
-    """CR2-02: a one-hash write holding a named Oath hash is an Oath write (CommitReading.oath_writes),
+    """a one-hash write holding a named Oath hash is an Oath write (CommitReading.oath_writes),
     never an old-format ballot; without the Oath hashes named it stays in old_format (and no reveal
     ever opens it)."""
     chain = make_chain()
@@ -239,7 +239,7 @@ def test_gap_is_an_error_never_skipped():
         read_all_commitments(chain, NET, HK, 1001, 1005, max_blocks=1)
     with pytest.raises(MissingBlockError):
         T.read_commits(chain, NET, 1001, 1005)  # no count from a partial read
-    # CR3-FIX (4): a range that ends below the finalised head is tied to it through block end+1. For
+    # a range that ends below the finalised head is tied to it through block end+1. For
     # 1001..1002 that block is the gap (1003), so that read stops too - on the gap, never skipping it.
     with pytest.raises(MissingBlockError) as caught:
         chain.commitments_in_range(NET, HK, 1001, 1002)
@@ -492,7 +492,7 @@ def test_events_lost_to_pruning_are_a_missing_block():
         scan_commitments(NoEvents({5: [INHERENT, commit_ext(HK, ballot("A"))]}), NET, HK, 5, 5)
 
 
-# ------------------------------------------------------------------ fix pass 2: never skip silently
+# ------------------------------------------------------------------: never skip silently
 
 
 def test_unsigned_target_call_is_an_error_even_with_a_key_filter():
@@ -680,7 +680,7 @@ def test_backend_uses_the_block_source():
 
 
 def _no_network(monkeypatch):
-    """CR3-FIX (11): any socket connection in this test is a failure (no test may reach a node)."""
+    """any socket connection in this test is a failure (no test may reach a node)."""
     import socket
 
     def refuse(*args, **kwargs):
@@ -692,7 +692,7 @@ def _no_network(monkeypatch):
 
 
 def test_backend_without_substrate_interface_says_so(monkeypatch):
-    """CR3-FIX (11): with no substrate interface on the client and none installed, the backend says so
+    """with no substrate interface on the client and none installed, the backend says so
     (ChainUnavailable) - host-independent: the interface module is made unimportable and every socket
     connection fails the test, so no node is ever reached."""
     import sys
@@ -706,7 +706,7 @@ def test_backend_without_substrate_interface_says_so(monkeypatch):
 
 
 def test_a_backend_whose_node_cannot_be_reached_is_chain_unavailable(monkeypatch):
-    """CR3-FIX (11): a failed connection when the backend opens its own interface is ChainUnavailable,
+    """a failed connection when the backend opens its own interface is ChainUnavailable,
     never a raw error; no real connection is attempted (the interface is a stand-in that refuses)."""
     import sys
     import types
@@ -734,7 +734,7 @@ def test_a_backend_whose_node_cannot_be_reached_is_chain_unavailable(monkeypatch
 
 
 class StubSubstrate:
-    """The substrate-interface calls SubstrateBlockSource makes, answered from memory. Fix pass 2:
+    """The substrate-interface calls SubstrateBlockSource makes, answered from memory.:
     chain_getBlock is never called (each body comes once, from get_block)."""
 
     def __init__(self, blocks, finalised):
@@ -916,7 +916,7 @@ def test_snapshot_refuses_a_window_that_is_not_finalised():
         T.snapshot_ballots(chain, window())
 
 
-# ------------------------------------------------------------------ fix pass 2: the fixed end (review CR-05)
+# ------------------------------------------------------------------: the fixed end
 
 
 def test_the_rewritten_check_reads_to_a_fixed_end():
@@ -962,11 +962,11 @@ def test_a_write_after_the_fixed_end_with_no_reveal_stops_the_check():
         T.observe_ballots(chain, window(), snapshots, until_block=1006)
 
 
-# ------------------------------------------------------------------ CR2 fix: LOW items (CR2-05, CR2-07)
+# ------------------------------------------------------------------: LOW items
 
 
 class _NoNumberSubstrate(StubSubstrate):
-    """A node whose header carries no block number (CR2-05)."""
+    """A node whose header carries no block number."""
 
     def get_block(self, block_hash):
         block = super().get_block(block_hash)
@@ -975,7 +975,7 @@ class _NoNumberSubstrate(StubSubstrate):
 
 
 def test_a_header_without_a_block_number_is_refused():
-    """CR2-05: a header without a readable number is refused, never passed on (the hash-to-block check
+    """a header without a readable number is refused, never passed on (the hash-to-block check
     needs it), from the substrate source and from any other block source."""
     blocks = {5: [INHERENT, commit_ext(HK, ballot("A"))]}
     with pytest.raises(BlockReadError):
@@ -992,7 +992,7 @@ def test_a_header_without_a_block_number_is_refused():
 
 
 def test_close_closes_the_readers_own_interface_and_keeps_an_injected_source(monkeypatch):
-    """CR2-07: close() closes the substrate interface block_source() opened itself (no leak), once; a
+    """close() closes the substrate interface block_source() opened itself (no leak), once; a
     block source the caller gave is the caller's and is kept."""
     import sys
     import types

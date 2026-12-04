@@ -205,7 +205,7 @@ def test_single_route_runs_the_prescans_and_round_check_before_any_call() -> Non
 
 
 def test_high_value_takes_the_large_five_tier_s_panel_and_disputes_use_the_panel_route() -> None:
-    # v9 (audit V8 review M4): the router's job value sizes the service panel (one job value):
+    # v9: the router's job value sizes the service panel (one job value):
     # a USD 900 job (above USD 500) is a large job (5 tier S), no longer a 3-seat unvalued panel.
     routed, fake, _ = build()
     result = routed.judge(item(), PULSE, value_usd_micro=900 * USD)

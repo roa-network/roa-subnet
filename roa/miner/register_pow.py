@@ -24,7 +24,7 @@ This program never signs, never holds a key and never moves a coin. It reads the
 (read-only), says what it found, and prints - or, with --live, runs - the exact btcli
 command. btcli then asks for YOUR wallet password on YOUR machine.
 
-CPU ONLY (v3.1 fix pass, audit PK-1/S8). btcli's own default backend is "auto", which
+CPU ONLY. btcli's own default backend is "auto", which
 takes a graphics card when one is found. This tool always asks for "--pow-backend cpu",
 refuses "auto", "gpu" and "--pow-device", and runs btcli with no graphics device visible
 (CUDA_VISIBLE_DEVICES, HIP_VISIBLE_DEVICES and ROCR_VISIBLE_DEVICES empty; OpenCL
@@ -52,11 +52,11 @@ POW_DOMAIN = b"subtensor-pow-register-v1"
 MAX_WORK_AGE_BLOCKS = 5
 U64_MAX = (1 << 64) - 1
 BTCLI_BACKENDS = ("auto", "gpu", "cpu")  # what btcli offers
-BACKENDS = ("cpu",)  # what this tool allows: CPU only (v3.1, PK-1)
+BACKENDS = ("cpu",)  # what this tool allows: CPU only
 DEFAULT_BACKEND = "cpu"
 NETWORKS = ("local", "test", "finney")
 POW_NICE = 19
-#: The child environment: no graphics device is visible to btcli (v3.1, PK-1).
+#: The child environment: no graphics device is visible to btcli.
 CPU_ONLY_ENV = {
     "CUDA_VISIBLE_DEVICES": "",
     "HIP_VISIBLE_DEVICES": "",

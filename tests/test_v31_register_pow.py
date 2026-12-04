@@ -74,7 +74,7 @@ def test_build_command_is_the_documented_btcli_line() -> None:
 
 @pytest.mark.parametrize("backend", ["auto", "gpu"])
 def test_pow_is_cpu_only_gpu_and_auto_are_refused(backend) -> None:
-    """v3.1 fix pass PK-1: the tool never lets btcli take a graphics card."""
+    """v3.1: the tool never lets btcli take a graphics card."""
     with pytest.raises(RP.PowError, match="CPU only"):
         RP.build_command(network="test", netuid=301, wallet="miner1", hotkey_name="hk-1", backend=backend)
     with pytest.raises(RP.PowError, match="graphics device"):
@@ -222,7 +222,7 @@ def test_start_register_pow_on_mainnet_before_the_subnet_exists_stops() -> None:
     assert result.returncode == 1
     assert "MAINNET" in result.stderr and "not registered on finney yet" in result.stdout
     shown = _start("--help")
-    assert shown.returncode == 0 and "scripts/start.sh register-pow --network test|finney" in shown.stdout
+    assert shown.returncode == 0 and "scripts/start.sh register-pow --network test|test-615|finney" in shown.stdout
 
 
 def test_register_pow_guide_names_the_command_and_the_equal_treatment() -> None:

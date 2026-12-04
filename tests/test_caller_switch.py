@@ -1,4 +1,4 @@
-"""Caller switch (chain-reader fix pass 3; an owner ruling).
+"""Caller switch (chain-reader).
 
 - The voter side builds and sends commit-reveal ballots in the MARKED format only
   (ballots.commit_reveal_ballot, ballots.require_marked_ballot_info, ballots.CommitRevealCaster);
@@ -7,13 +7,13 @@
   only, recorded void with VOID_OLD_FORMAT, audited against the auditor's own reading.
 - One rule: the weekly count and the Council path give the same records and duplicates for the same
   chain.
-- CR2-02 (CR2 fix): an old-format record keeps the line of the reveal that opened it (private, never
+-: an old-format record keeps the line of the reveal that opened it (private, never
   counted); both audits refuse it unless that reveal opens exactly that commitment, so a void record
   forged from an Oath write is refused (and the reader lists Oath writes apart when named).
 
-Tamper tests start from the original result and change one thing. Run on the test server with the whole
-suite (2031 passed x3 on the test server, 2026-11-15).
-CR10 (an owner ruling STRICT AUDITS, test contract, L110): every audit is now given the official registered set of the
+Tamper tests start from the original result and change one thing. Run on the test suite with the whole
+suite (2031 passed x3 on the test suite, 2026-11-15).
+(STRICT AUDITS, test contract, L110): every audit is now given the official registered set of the
 round. make_chain() registers every hotkey of ROLL and the counts here use ROLL, so ROLL is that set.
 """
 
@@ -208,11 +208,11 @@ def test_open_ballots_counted_follows_the_weekly_old_format_rule():
     assert [b for b in counted.opened if b.voter != "v2"] == list(plain.opened)  # the others are untouched
     refused = [b for b in counted.opened if b.voter == "v2"][0]
     assert refused.line == "b" and refused.salt == reveal_2.salt.hex() and refused.commit_sha256 == old_2.commit_sha256
-    assert not refused.valid  # CR2-02: the reveal's line is kept in the private record, never counted
-    # CR10b (an owner ruling): audit_opened requires the official set; every voter of the roll is registered here.
+    assert not refused.valid  # the reveal's line is kept in the private record, never counted
+    # CR10b: audit_opened requires the official set; every voter of the roll is registered here.
     SV.audit_opened([marked_1, marked_3], counted.opened, first_block=100, last_block=200, old_format=olds,
                     roll=window["roll"], scope=scope, registered_at_round=window["roll"])
-    with pytest.raises(SV.SealedVoteError, match="scope"):  # CR2-02: without the scope the reveal cannot be checked
+    with pytest.raises(SV.SealedVoteError, match="scope"):  # without the scope the reveal cannot be checked
         SV.audit_opened([marked_1, marked_3], counted.opened, first_block=100, last_block=200, old_format=olds,
                         roll=window["roll"])
     forged = [replace(b, salt=reveal_1.salt.hex()) if b.voter == "v2" else b for b in counted.opened]
@@ -271,9 +271,9 @@ def test_the_council_path_refuses_an_old_format_ballot_by_the_weekly_rule():
     cases = [
         tamper("cluster-a", void_reason=SV.VOID_OLD_FORMAT, line=None),  # a marked ballot relabelled old
         tamper("cluster-c", commit_sha256=h("forged")),  # not the voter's old-format commitment
-        tamper("cluster-c", line=None),  # CR2-02: an old-format record without the reveal's line
-        tamper("cluster-c", line="candidate-2"),  # CR2-02: a line the voter's reveal does not open
-        tamper("cluster-c", salt=reveals["cluster-a"].salt.hex()),  # CR2-02: a salt that does not open it
+        tamper("cluster-c", line=None),  # an old-format record without the reveal's line
+        tamper("cluster-c", line="candidate-2"),  # a line the voter's reveal does not open
+        tamper("cluster-c", salt=reveals["cluster-a"].salt.hex()),  # a salt that does not open it
         tamper("cluster-c", void_reason=SV.VOID_NOT_REVEALED),  # the old commitment under another reason
         list(original.opened) + [SV.OpenedBallot("cluster-d", commit_d.commit_sha256, commit_d.block, None,
                                                  SV.VOID_OLD_FORMAT)],  # not on the roll
@@ -287,7 +287,7 @@ def test_the_council_path_refuses_an_old_format_ballot_by_the_weekly_rule():
         T.council_audit_from_chain(chain, NET, dropped, stored, scope=scope, registered_at_round=ROLL, **window)
 
 
-# ------------------------------------------------------------------ one rule (an owner ruling)
+# ------------------------------------------------------------------ one rule
 
 
 def test_one_rule_for_the_weekly_count_and_the_council_path():
@@ -326,15 +326,15 @@ def test_one_rule_for_the_weekly_count_and_the_council_path():
     T.audit_commit_reveal_from_chain(chain, record, tally, registered_at_round=ROLL)
     T.council_audit_from_chain(chain, NET, council.counted.opened, council.counted.private_dict(), roll=list(ROLL),
                                first_block=1001, last_block=1100, scope=record.sha256, registered_at_round=ROLL)
-    assert [b.line for b in tally.ballots if b.hotkey == HK2] == [old_2.line]  # CR2-02, both paths
+    assert [b.line for b in tally.ballots if b.hotkey == HK2] == [old_2.line]  # both paths
     assert [b.line for b in council.counted.opened if b.voter == HK2] == [old_2.line]
 
 
-# ------------------------------------------------------------------ CR2-02: a void forged from an Oath write
+# ------------------------------------------------------------------: a void forged from an Oath write
 
 
 def test_a_void_record_forged_from_an_oath_write_is_refused_by_both_audits():
-    """CR2-02: an Oath write (one hash, opened by no reveal) can never be recorded as an old-format
+    """an Oath write (one hash, opened by no reveal) can never be recorded as an old-format
     ballot: the weekly audit and the Council audit refuse it, with or without the Oath hashes named.
     The forged records are derived from the honest result (L102)."""
     record = make_record()
@@ -357,7 +357,7 @@ def test_a_void_record_forged_from_an_oath_write_is_refused_by_both_audits():
     for line in (None, LINE_Y):
         void = replace(honest, hotkey=HK4, commit_block=1002, head=h("oath"), line=line, valid=False,
                        void_reason=SV.VOID_OLD_FORMAT, advisory=False, choices={}, salt=fake_salt)
-        # CR10: a consistent forgery also puts HK4 (registered at the round) in the recorded set, so the refusal
+        # a consistent forgery also puts HK4 (registered at the round) in the recorded set, so the refusal
         # tested is the old-format one, not the registered-set comparison.
         forged = replace(tally, ballots=tally.ballots + (void,),
                          registered_voters=tuple(sorted(tally.registered_voters + (HK4,))))

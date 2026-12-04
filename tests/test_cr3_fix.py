@@ -1,13 +1,13 @@
-"""CR3-FIX tests (2026-11-15): the fixes for the CR3 reviews, one group per fix item, and the two
-owner rulings pinned as they are (an owner ruling and Q2: not defects, behaviour unchanged).
+"""tests (2026-11-15): the fixes for the reviews, one group per fix item, and the two
+pinned as they are (and Q2: not defects, behaviour unchanged).
 
-Binding owner decisions: an owner ruling (the first ballot counts, one rule for weekly votes and
-Council elections), an owner ruling (an identical ballot re-sent later is a duplicate), an owner ruling (PC-17 one voting
-key per Operator; identical same-block copies count once), an owner ruling (only marked ballots count),
-an owner ruling (an old-format ballot is refused on its own, never a hard stop), an owner ruling (the Oath window and
-the recorded Oath block), an owner ruling option A (the earlier extrinsic index wins inside a block), an owner ruling.
+Binding: (the first ballot counts, one rule for weekly votes and
+Council elections), (an identical ballot re-sent later is a duplicate), (one voting
+key per Operator; identical same-block copies count once), (only marked ballots count),
+(an old-format ballot is refused on its own, never a hard stop), (the Oath window and
+the recorded Oath block), option A (the earlier extrinsic index wins inside a block),.
 
-NOT RUN by the writer (no host commands there): the test server runs the full suite.
+NOT RUN by the writer (no host commands there): the test suite runs the full suite.
 """
 
 from __future__ import annotations
@@ -51,7 +51,7 @@ KEYS = {"cluster-a": BM.HK1, "cluster-b": BM.HK2, "cluster-c": BM.HK3}
 CLUSTERS = sorted(KEYS)
 VOTER_OF = {hotkey: cluster for cluster, hotkey in KEYS.items()}
 OTHER = "5HKother-test-hotkey-0009"
-#: CR10 (an owner ruling STRICT AUDITS, test contract, L110): every audit is given the official registered set of the round.
+#: (STRICT AUDITS, test contract, L110): every audit is given the official registered set of the round.
 #: BM.make_chain() registers every hotkey of BM.ROLL and every count here uses BM.ROLL, so BM.ROLL is that set
 #: (for the Council path: the hotkeys, which council_audit_from_chain maps to cluster ids with voter_of).
 REGISTERED = BM.ROLL
@@ -100,7 +100,7 @@ def test_a_council_election_is_counted_through_the_chain_reader():
     vote_b = council_vote(chain, BM.HK2, "cluster-b", line("c1", "c2"))
     old_c = council_vote(chain, BM.HK3, "cluster-c", line("c2"), old=True)
     chain.advance(1)  # 1003
-    later_a = council_vote(chain, BM.HK1, "cluster-a", line("c2"))  # a later ballot: a duplicate (an owner ruling)
+    later_a = council_vote(chain, BM.HK1, "cluster-a", line("c2"))  # a later ballot: a duplicate
     BM.close(chain)
     reveals = {"cluster-a": [first_a, later_a], "cluster-b": vote_b, "cluster-c": old_c}
     election = elect(chain, reveals)
@@ -113,7 +113,7 @@ def test_a_council_election_is_counted_through_the_chain_reader():
     assert public["duplicates_ignored"] == 1 and public["void_ballots"] == {SV.VOID_OLD_FORMAT: 1}
     assert SV.is_aggregate_only(public, [BM.HK1, BM.HK2, BM.HK3, *CLUSTERS])
     stored = election.reading.counted.private_dict()
-    # CR9 (test contract, L110; CR8-01): with reveals the auditor gives the official deadline (here the one applied)
+    # (test contract, L110): with reveals the auditor gives the official deadline (here the one applied)
     official = stored.get("reveal_deadline_block")
     deadline = {"no_reveal_deadline": True} if official is None else {"reveal_deadline_block": official}
     T.council_audit_from_chain(
@@ -135,7 +135,7 @@ def test_a_council_line_that_is_not_readable_is_void_and_never_counts_for_quorum
 
 
 def test_only_the_clusters_one_voting_key_casts_its_ballot():
-    """PC-17 (an owner ruling item 1): a write from another hotkey is not a Council ballot, so it can never take
+    """A write from another hotkey is not a Council ballot, so it can never take
     the cluster's first-ballot place."""
     chain = BM.make_chain()
     chain.advance(2)  # 1002
@@ -171,7 +171,7 @@ def test_the_council_ballot_line_has_one_readable_form():
 
 
 def test_an_off_roll_voter_with_a_marked_ballot_is_never_listed_as_old_format():
-    """review CR3-10: the voters with a ballot kept are those of counted_commits (the weekly rule)."""
+    """the voters with a ballot kept are those of counted_commits (the weekly rule)."""
     chain = BM.make_chain()
     chain.advance(2)
     old_d = council_vote(chain, BM.HK4, "cluster-d", line("c1"), old=True)
@@ -337,7 +337,7 @@ def test_the_weekly_audit_with_reveals_sees_an_omitted_old_format_record():
     for held in (reveals, {BM.HK1: old}):  # the Clerk's reveal file, or the voter's own reveal
         with pytest.raises(SV.SealedVoteError, match="omission"):
             T.audit_commit_reveal_from_chain(chain, record, omitted, reveals=held, registered_at_round=BM.ROLL,
-                                             no_reveal_deadline=True)  # CR8: the auditor's own inputs
+                                             no_reveal_deadline=True)  # the auditor's own inputs
 
 
 def test_a_weekly_old_format_record_names_the_first_copy_and_a_reason_the_count_gives():
@@ -378,13 +378,13 @@ def test_the_council_audit_pins_the_first_copy_and_sees_an_omission():
     assert (old_record.void_reason, old_record.block) == (SV.VOID_OLD_FORMAT, 1002)
 
     def audit(opened, **kwargs):
-        # CR6 (test contract, L110): a stored record states the count's reveal deadline (null = none), as
+        # (test contract, L110): a stored record states the count's reveal deadline (null = none), as
         # OpenedCount.private_dict() does; an audit with reveals refuses a record that states none.
         stored = {"ballots_root": SV.ballots_root(opened), "void_counts": SV.void_counts(opened),
                   "reveal_deadline_block": None}
         if kwargs.get("reveals") is not None:
-            kwargs.setdefault("no_reveal_deadline", True)  # CR9 (CR8-01): the election set no deadline
-        kwargs.setdefault("registered_at_round", REGISTERED)  # CR10 (an owner ruling): the official registered set
+            kwargs.setdefault("no_reveal_deadline", True)  # the election set no deadline
+        kwargs.setdefault("registered_at_round", REGISTERED)  # the official registered set
         T.council_audit_from_chain(chain, NET, opened, stored, roll=CLUSTERS, first_block=1001, last_block=1100,
                                    voter_of=VOTER_OF.get, scope=SCOPE, **kwargs)
 
@@ -442,8 +442,8 @@ def test_an_older_oath_with_the_same_hash_never_proves_a_renewal(registry):
     assert renewed.oath_block == 8300
 
 
-def test_6682_q1_the_oath_block_is_the_signed_block_for_a_first_oath_and_a_renewal(registry):
-    """an owner ruling (owner ruling, behaviour unchanged): the recorded Oath block is the block named in the
+def test_the_oath_block_is_the_signed_block_for_a_first_oath_and_a_renewal(registry):
+    """(behaviour unchanged): the recorded Oath block is the block named in the
     signed Oath, for a FIRST Oath as for a renewal - also when the commitment comes after that block."""
     chain = OA.new_chain()
     chain.advance(5)
@@ -462,10 +462,10 @@ def test_6682_q1_the_oath_block_is_the_signed_block_for_a_first_oath_and_a_renew
     assert citizen.oath_block == 1103  # the newly signed block, not the commitment's 1105
 
 
-# ------------------------------------------------------------------ an owner ruling (owner ruling, behaviour unchanged)
+# ------------------------------------------------------------------ (behaviour unchanged)
 
 
-def test_6682_q2_a_later_marked_ballot_counts_after_a_refused_old_format_one():
+def test_a_later_marked_ballot_counts_after_a_refused_old_format_one():
     record = BM.make_record()
     chain = BM.make_chain()
     chain.advance(3)
@@ -480,7 +480,7 @@ def test_6682_q2_a_later_marked_ballot_counts_after_a_refused_old_format_one():
     T.audit_commit_reveal_from_chain(chain, record, tally, reveals=reveals, registered_at_round=BM.ROLL, no_reveal_deadline=True)
 
 
-def test_6682_q2_the_same_rule_holds_in_a_council_election():
+def test_the_same_rule_holds_in_a_council_election():
     chain = BM.make_chain()
     chain.advance(2)
     old_a = council_vote(chain, BM.HK1, "cluster-a", line("c2"), old=True)
@@ -591,7 +591,7 @@ def test_malformed_decoded_values_are_block_read_errors():
 
 
 def test_an_unreadable_field_stops_a_read_of_every_signer_and_a_key_filter_never_parses_it():
-    """Decision (12), the existing contract kept (fix pass 2: an unreadable field is an error, never a
+    """Decision (12), the existing contract kept (an unreadable field is an error, never a
     field that silently disappears): a read of every signer (read_commits) stops on it, whoever sent it;
     a read filtered to keys never parses another account's write."""
     odd = CR.commit_ext(OTHER, {"fields": [{"Sha256": CR.h("A")}, 7]})

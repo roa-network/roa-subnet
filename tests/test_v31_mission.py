@@ -2,9 +2,9 @@
 
 owner decision 2026-11-13 (A3, owner correction 2026-11-13): owner alpha may be sold/converted only for
 the subnet's vision, mission and mechanism: a published purpose code (doc 24 Annex A), inside the
-shared monthly sales cap with the Welfare Fund first (an owner ruling), after the sales gate (an owner ruling item 5),
+shared monthly sales cap with the Welfare Fund first, after the sales gate,
 in the public ledger + monthly record, never paid to the owner, a contributor or anyone linked to
-them (an owner ruling item 4). The only conversion path is MissionBudget.convert(); escrow and the
+them. The only conversion path is MissionBudget.convert(); escrow and the
 double-entry book refuse.
 """
 
@@ -91,11 +91,11 @@ def test_no_code_path_converts_or_swaps_from_the_mission_account() -> None:
 
 # ---------------------------------------------------------------- mission budget
 
-SHA_A, SHA_B, SHA_C = "a" * 64, "b" * 64, "c" * 64  # SHA_C: the mission-key testnet evidence (an owner ruling, T18a)
+SHA_A, SHA_B, SHA_C = "a" * 64, "b" * 64, "c" * 64  # SHA_C: the mission-key testnet evidence (T18a)
 V = MB.RECIPIENT_VENDOR
 
 
-POOL_ALPHA = 1_000 * TAO  # a pool holding 1,000 alpha: its 5% cap is about 25.98 alpha (v3.1 fix pass O3)
+POOL_ALPHA = 1_000 * TAO  # a pool holding 1,000 alpha: its 5% cap is about 25.98 alpha
 
 
 def _ready(book: MB.MissionBudget, month: str = "2026-12", claim: int | None = 0) -> None:
@@ -106,16 +106,16 @@ def _ready(book: MB.MissionBudget, month: str = "2026-12", claim: int | None = 0
 
 
 def _gate(book: MB.MissionBudget, day: str = "2026-12-01") -> MB.Entry:
-    """The sales gate (an owner ruling item 5) with the mission-key testnet evidence (an owner ruling): no alpha to a person before it (an owner ruling)."""
+    """The sales gate with the mission-key testnet evidence: no alpha to a person before it."""
     return book.open_sales_gate(MB.purposes_sha256(), SHA_A, SHA_B, "owner-ok-1", day, mission_key_test_sha256=SHA_C)
 
 
 def _book(*linked: str, contributors=(), cap: int = 50 * TAO, gate: bool = True) -> MB.MissionBudget:
     book = MB.MissionBudget(NETUID, owner_linked=linked, contributors=contributors, shared_monthly_cap_units=cap)
     book.receive(100 * TAO, _ref(1), "2026-12-01")
-    book.commit_owner_linked("2026-12-01")  # v3.1 fix pass (O1): the list is committed before any payment
+    book.commit_owner_linked("2026-12-01")  # the owner-linked list is committed before any payment
     if gate:
-        _gate(book)  # final pass (an owner ruling): no alpha is paid to a person before the sales gate
+        _gate(book)  # final pass: no alpha is paid to a person before the sales gate
     _ready(book)
     return book
 
@@ -131,7 +131,7 @@ def test_mission_budget_pays_only_listed_purposes_and_never_the_owner() -> None:
         book.spend(TAO, "mission:verifiers", owner, "x-1", _ref(4), "2026-12-04", recipient_class=V)
     with pytest.raises(MB.MissionError, match="no personal gain"):
         book.spend(TAO, "mission:seeding", interim, "x-2", _ref(5), "2026-12-04", recipient_class=V)
-    with pytest.raises(MB.MissionError, match="no personal gain"):  # a contributor is owner-linked (an owner ruling item 4)
+    with pytest.raises(MB.MissionError, match="no personal gain"):  # a contributor is owner-linked
         book.spend(TAO, "mission:infrastructure", giver, "x-2b", _ref(5), "2026-12-04", recipient_class=V)
     with pytest.raises(MB.MissionError, match="listed mission purpose"):
         book.spend(TAO, "infrastructure", verifier, "x-3", _ref(6), "2026-12-04", recipient_class=V)
@@ -141,7 +141,7 @@ def test_mission_budget_pays_only_listed_purposes_and_never_the_owner() -> None:
         book.spend(TAO, "mission:verifiers", verifier, "x-3c", _ref(6), "2026-12-04", recipient_class="friend")
     with pytest.raises(MB.MissionError, match="does not hold"):
         book.spend(66 * TAO, "mission:treasury", verifier, "x-4", _ref(7), "2026-12-04", recipient_class=MB.RECIPIENT_TREASURY)
-    with pytest.raises(MB.MissionError, match="counts like a sale"):  # v3.1 fix pass (O2): in kind to a person = owner side of the cap
+    with pytest.raises(MB.MissionError, match="counts like a sale"):  # in kind to a person = owner side of the cap
         book.spend(21 * TAO, "mission:verifiers", verifier, "x-4b", _ref(7), "2026-12-04", recipient_class=MB.RECIPIENT_VERIFIER)
     with pytest.raises(MB.MissionError, match="already entered"):
         book.burn(TAO, _ref(3), "2026-12-04")
@@ -207,7 +207,7 @@ def test_mission_conversion_refused_without_purpose_over_cap_or_to_owner() -> No
         book.convert(TAO // 2, "mission:seeding", owner, "TAO", 1, "x-4", _ref(5), "2026-12-03", recipient_class=V)
     with pytest.raises(MB.MissionError, match="no personal gain"):
         book.convert(TAO // 2, "mission:seeding", interim, "TAO", 1, "x-5", _ref(6), "2026-12-03", recipient_class=V)
-    assert len(book.entries) == 6 and book.balance == 91 * TAO  # + list commit and cap entry (v3.1 fix pass)
+    assert len(book.entries) == 6 and book.balance == 91 * TAO  # + list commit and cap entry
     with pytest.raises(MB.MissionError, match="remainder of the shared cap"):
         _capped(cap=0).convert(TAO, "mission:pr", payee, "TAO", 1, "x-6", _ref(7), "2026-12-02", recipient_class=V)  # default cap 0
     raw = book.to_dict()
@@ -250,7 +250,7 @@ def test_mission_budget_holds_its_own_alpha_only() -> None:
         MB.MissionBudget.from_dict(raw)
 
 
-# ---------------------------------------------------------------- v3.1 alignment: C1 Welfare first, C2/C3, an owner ruling
+# ---------------------------------------------------------------- v3.1 alignment: C1 Welfare first, C2/C3,
 
 
 def test_c1_welfare_has_the_first_claim_on_the_shared_cap() -> None:
@@ -278,7 +278,7 @@ def test_c1_welfare_has_the_first_claim_on_the_shared_cap() -> None:
     assert again.head_hash() == book.head_hash()
 
 
-def test_5968_first_owner_side_sale_waits_for_the_sales_gate() -> None:
+def test_first_owner_side_sale_waits_for_the_sales_gate() -> None:
     payee = throwaway_keypair().ss58_address
     book = _capped(gate=False)
     with pytest.raises(MB.MissionError, match="sales gate"):
@@ -289,7 +289,7 @@ def test_5968_first_owner_side_sale_waits_for_the_sales_gate() -> None:
         book.open_sales_gate(MB.purposes_sha256(), SHA_A, "not-a-hash", "owner-ok-1", "2026-12-02", mission_key_test_sha256=SHA_C)
     with pytest.raises(MB.MissionError, match="decision"):
         book.open_sales_gate(MB.purposes_sha256(), SHA_A, SHA_B, " ", "2026-12-02", mission_key_test_sha256=SHA_C)
-    # final pass (an owner ruling): a transfer in kind to a person now waits for the gate too; a transfer to the Treasury does not
+    # final pass: a transfer in kind to a person now waits for the gate too; a transfer to the Treasury does not
     with pytest.raises(MB.MissionError, match="sales gate"):
         book.spend(TAO, "mission:verifiers", payee, "stipend-1", _ref(9), "2026-12-02", recipient_class=MB.RECIPIENT_VERIFIER)
     book.spend(TAO, "mission:treasury", payee, "weekly-1", _ref(9), "2026-12-02", recipient_class=MB.RECIPIENT_TREASURY)
@@ -336,10 +336,10 @@ def test_c3_owner_linked_includes_contributors_and_the_line_reads_zero() -> None
     assert MB.MissionBudget.from_dict(json.loads(json.dumps(raw))).owner_linked == book.owner_linked
 
 
-# ---------------------------------------------------------------- v3.1 fix pass: O1 list + cap in the chain, O2 in kind, O3 pool cap
+# ---------------------------------------------------------------- Owner-linked list commit, in-kind cap accounting, and pool cap
 
 
-def test_o3_the_cap_is_read_from_the_pool_and_each_month_keeps_its_own() -> None:
+def test_the_cap_is_read_from_the_pool_and_each_month_keeps_its_own() -> None:
     from roa.economy import salescap as SC
 
     pool = 21_000 * TAO
@@ -369,7 +369,7 @@ def test_o3_the_cap_is_read_from_the_pool_and_each_month_keeps_its_own() -> None
         MB.MissionBudget.from_dict(raw)
 
 
-def test_o2_transfers_in_kind_to_persons_count_on_the_owner_side_of_the_cap() -> None:
+def test_transfers_in_kind_to_persons_count_on_the_owner_side_of_the_cap() -> None:
     verifier, supplier, payee, treasury = (throwaway_keypair().ss58_address for _ in range(4))
     book = _capped(cap=10 * TAO, claim=TAO)  # Welfare claims 1 of 10; the owner side has 9
     book.spend(5 * TAO, "mission:verifiers", verifier, "stipend-12", _ref(2), "2026-12-02", recipient_class=MB.RECIPIENT_VERIFIER)
@@ -404,7 +404,7 @@ def test_o1_the_owner_linked_list_is_committed_and_a_paper_edit_fails() -> None:
     with pytest.raises(MB.MissionError, match="commit the owner-linked list"):
         book.spend(TAO, "mission:infrastructure", vendor, "x-1", _ref(2), "2026-12-02", recipient_class=V)
     book.commit_owner_linked("2026-12-02")
-    _gate(book, "2026-12-02")  # final pass (an owner ruling): no alpha to a person before the sales gate
+    _gate(book, "2026-12-02")  # final pass: no alpha to a person before the sales gate
     book.spend(TAO, "mission:infrastructure", vendor, "x-1", _ref(2), "2026-12-02", recipient_class=V)
     book.remove_owner_linked([late])  # a removal is allowed, and it shows
     book.commit_owner_linked("2026-12-03")
@@ -421,7 +421,7 @@ def test_o1_the_owner_linked_list_is_committed_and_a_paper_edit_fails() -> None:
         MB.MissionBudget.from_dict(raw)
 
 
-def test_o3_the_shared_cap_check_covers_both_sides_welfare_first() -> None:
+def test_the_shared_cap_check_covers_both_sides_welfare_first() -> None:
     from roa.economy import salescap as SC
 
     assert SC.month_problems(cap_units=100, welfare_claim_units=40, welfare_converted_units=40, owner_side_units=60) == []
@@ -431,10 +431,10 @@ def test_o3_the_shared_cap_check_covers_both_sides_welfare_first() -> None:
     assert SC.month_problems(cap_units=100, welfare_claim_units=None, welfare_converted_units=0, owner_side_units=1)
 
 
-# ---------------------------------------------------------------- final pass: owner decisions an owner ruling a and f (2026-11-13)
+# ---------------------------------------------------------------- final pass: a and f (2026-11-13)
 
 
-def test_6039_f_no_alpha_is_paid_to_a_person_before_the_sales_gate() -> None:
+def test_no_alpha_is_paid_to_a_person_before_the_sales_gate() -> None:
     verifier, supplier, vendor, treasury = (throwaway_keypair().ss58_address for _ in range(4))
     book = _book(gate=False)
     for who, purpose, klass in ((verifier, "mission:verifiers", MB.RECIPIENT_VERIFIER), (supplier, "mission:seeding", MB.RECIPIENT_SUPPLIER),
@@ -462,7 +462,7 @@ def test_6039_f_no_alpha_is_paid_to_a_person_before_the_sales_gate() -> None:
         seeded.verify()
 
 
-def test_6039_a_the_sales_gate_names_the_mission_key_testnet_evidence() -> None:
+def test_the_sales_gate_names_the_mission_key_testnet_evidence() -> None:
     book = _book(gate=False)
     with pytest.raises(TypeError):  # keyword-only and required: no gate without the T18a evidence
         book.open_sales_gate(MB.purposes_sha256(), SHA_A, SHA_B, "owner-ok-1", "2026-12-02")
@@ -473,7 +473,7 @@ def test_6039_a_the_sales_gate_names_the_mission_key_testnet_evidence() -> None:
     raw = json.loads(json.dumps(book.to_dict()))
     assert raw["schema"] == "roa.mission-budget/4"
     assert MB.MissionBudget.from_dict(raw).sales_gate()["mission_key_test_sha256"] == SHA_C
-    assert "mission key" in MB.__doc__ and "#6039" in MB.__doc__
+    assert "mission key" in MB.__doc__ and "sales gate" in MB.__doc__
 
 
 # ---------------------------------------------------------------- the Treasury's book (v2)

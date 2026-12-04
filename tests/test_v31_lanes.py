@@ -1,7 +1,7 @@
-"""v3.1 scoring by lanes (doc 09 sections 4.2, 5.2 and 8; CN-MI5..MI13, MI24, CN-TX2, CN-JG9).
+"""v3.1 scoring by lanes (doc 09 sections 4.2, 5.2 and 8;..MI13, MI24, CN-TX2, CN-JG9).
 
 Replaces the v3 pool tests (floor/supply/demand pools, member cap, 30-day fade, tax withheld from
-the whole row): ALIGN-REPORT C6, C7, C13 and the extra differences X1 (te on credit only) and X2
+the whole row): the specification C6, C7, C13 and the extra differences X1 (te on credit only) and X2
 (q formula) found by the v3.1 code-align seat.
 """
 
@@ -128,7 +128,7 @@ def test_c12_entrant_lane_cluster_cap_and_task_size() -> None:
 
 def test_probation_penalty_and_refusal_without_a_row_value() -> None:
     probation = C.row_shares(_scores(a={"work_open": 80}), {}, P, True, ROW, probation=["addr:a"])
-    assert probation.members["a"].supply == Fraction(50, 1000) * Fraction(9, 10)  # USD 50 a day (CN-MI14)
+    assert probation.members["a"].supply == Fraction(50, 1000) * Fraction(9, 10)  # USD 50 a day
     half = C.row_shares(_scores(a={"work_open": 10}), {"a": 5000}, P, True, ROW)
     assert half.members["a"].supply == Fraction(5, 1000) * Fraction(9, 10) and half.members["a"].cut_penalty == Fraction(5, 1000)
     out = C.row_shares(_scores(a={"work_open": 10}), {"a": 0}, P, True, ROW)
@@ -138,7 +138,7 @@ def test_probation_penalty_and_refusal_without_a_row_value() -> None:
 
 
 def test_lane_b_share_schedule_from_day_s() -> None:
-    # CN-MI8 option C (an owner ruling): the calendar gives only the earliest dates; a cut waits
+    # option C: the calendar gives only the earliest dates; a cut waits
     # until Lane A has replaced it. Month 4 starts on 2027-02-11 (day 90 from S).
     s = "2026-11-13"
     # no Lane A: b never falls, whatever the calendar says
@@ -146,7 +146,7 @@ def test_lane_b_share_schedule_from_day_s() -> None:
         assert C.lane_b_share_bp(s, day, P) == 4000, day
     assert C.lane_b_share_bp(None, "2030-01-01", P) == 4000
     # Lane A replaces it step by step: 5, 10, 15 ... points of the row in the month before
-    full = {m: min(10_000, 500 * (m - 2)) for m in range(3, 40)}  # an owner ruling: a month's Lane A is at most 10000 bp
+    full = {m: min(10_000, 500 * (m - 2)) for m in range(3, 40)}  # a month's Lane A is at most 10000 bp
     days = {"2026-11-13": 4000, "2027-02-10": 4000, "2027-02-11": 3500, "2027-06-11": 1500, "2027-07-11": 1000, "2029-01-01": 1000}
     for day, bp in days.items():
         assert C.lane_b_share_bp(s, day, P, full) == bp, day
@@ -156,19 +156,19 @@ def test_lane_b_share_schedule_from_day_s() -> None:
 
 def test_lane_b_option_c_waits_never_rises_and_calls_the_council() -> None:
     s = "2026-11-13"
-    # CG3-6: the month-8 Council cut names the published replacement evidence of month 7
+    # the month-8 Council cut names the published replacement evidence of month 7
     month = lambda m: C.lane_b_state(s, C_day(s, 30 * (m - 1)), P, history, council, None, None, {7: "ab" * 32})  # noqa: E731
     history, council = {3: 500, 4: 900}, {}  # month 4 cut taken; month 5 needs 1000, has 900
     assert (month(4).b_bp, month(5).b_bp) == (3500, 3500)
     assert [month(m).waiting_months for m in (5, 6, 7)] == [1, 2, 3]
     assert not month(6).council_notice and month(7).council_notice
     assert all(month(m).b_bp >= month(m + 1).b_bp for m in range(1, 12))  # never rises
-    # an owner ruling (was: Council decision in month 7, and a bare "cut"): the Council decides only
+    # (was: Council decision in month 7, and a bare "cut"): the Council decides only
     # after 3 waiting months (5, 6, 7 -> month 8), and a cut names its evidence hash.
     council = {8: C.COUNCIL_WAIT}
     assert month(8).b_bp == 3500 and month(8).waiting_months == 0 and not month(8).council_notice
     council = {8: C.council_cut("ab" * 32)}
-    with pytest.raises(C.ScoreError, match="not replaced"):  # an owner ruling: Council cut without replacement -> refused
+    with pytest.raises(C.ScoreError, match="not replaced"):  # Council cut without replacement -> refused
         month(8)
     history = {3: 500, 4: 900, 7: 1000}  # replacement met in month 7 -> the month-8 cut with its hash is honoured
     assert month(8).b_bp == 3000 and month(8).waiting_months == 0

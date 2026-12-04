@@ -67,9 +67,9 @@ def make_vote(status: str) -> dict:
         "vote_id": "2026-W46", "status": status, "record_sha256": "bb" * 32, "week_of": "2026-11-09", "netuid": 7, "reveal_round": 28_000_000,
         "ballots": ballots, "ballots_root": "aa" * 32, "results": results, "ballots_sent": 3, "ballots_not_opened": 0, "rerun": False,
         "tally_sha256": "cc" * 32, "anchor_block": 9_600_000,
-        # Fix pass 3 (CG3-1): a counted vote is served only in its aggregate-only form.
+        # a counted vote is served only in its aggregate-only form.
         **({"aggregate_only": True} if status == "counted" else {}),
-        # Fix pass 4 (CG4-1): the aggregate form always carries void_counts; without it a counted vote is refused.
+        # the aggregate form always carries void_counts; without it a counted vote is refused.
         **({"void_counts": {}} if status == "counted" else {}),
     }
 
@@ -186,7 +186,7 @@ def test_checks_say_unknown_rather_than_guess():
 
 
 def test_ballots_are_sealed_until_the_count_and_only_the_aggregate_after(world):
-    # an owner ruling (was ..._and_public_after): no ballot row is served after the count.
+    # (was..._and_public_after): no ballot row is served after the count.
     client, _, root, _ = world
     sealed = client.get("/v1/ballots", params={"vote_id": "2026-W47"})
     data = sealed.json()["data"]
@@ -209,7 +209,7 @@ def test_ballots_are_sealed_until_the_count_and_only_the_aggregate_after(world):
 
 
 def test_the_core_seats_real_tally_is_served_as_its_aggregate_after_the_count(tmp_path):
-    # an owner ruling (was ..._served_whole_after_the_count): the Clerk publishes Tally.public_dict().
+    # (was..._served_whole_after_the_count): the Clerk publishes Tally.public_dict().
     try:
         from roa.governance import sealed_vote as SV
         from roa.governance.tally import BallotRecord, ProposalResult, Tally
@@ -223,7 +223,7 @@ def test_the_core_seats_real_tally_is_served_as_its_aggregate_after_the_count(tm
                                 advisory_abstain=0, threshold_met=True, turnout_met=True, outcome="passed")
         tally = Tally(record_sha256="bb" * 32, week_of="2026-11-09", netuid=7, reveal_round=28_000_000, ballots=(ballot,), results=(result,),
                       ballots_sent=1, ballots_not_opened=0, rerun=False, ballot_format=SV.BALLOT_FORMAT)
-        # CR3-FIX (2) (an owner ruling): this hand-built tally stands for one counted from the chain in the marked
+        # this hand-built tally stands for one counted from the chain in the marked
         # format; publishing needs that stamp (only the chain path gives it in production).
         record = tally.public_dict()
         tally_sha256 = hash_canonical(record)
@@ -232,7 +232,7 @@ def test_the_core_seats_real_tally_is_served_as_its_aggregate_after_the_count(tm
         pytest.skip(f"the core seat's tally interface differs from the one read on 2026-11-12: {exc}")
     import dataclasses
 
-    with pytest.raises(SV.OldBallotFormatError):  # an owner ruling: without the marked stamp it is never published
+    with pytest.raises(SV.OldBallotFormatError):  # without the marked stamp it is never published
         dataclasses.replace(tally, ballot_format=None).public_dict()
     publisher = Publisher(tmp_path)
     publisher.vote("2026-W46", {"vote_id": "2026-W46", "status": "counted", "tally_sha256": tally_sha256, **record})
@@ -291,7 +291,7 @@ def test_headers_mark_the_content_as_plain_public_data(world):
 def test_api_description_lists_read_routes_only(world):
     client, *_ = world
     spec = client.get("/openapi.json").json()
-    # /v1/anchors and /v1/evidence were added at integration (R97): the day's frozen
+    # /v1/anchors and /v1/evidence expose the day's frozen
     # evidence file and the list of anchors on the chain. So were /v1/treasury (the
     # Treasury's daily statement) and the six display views the website reads.
     assert sorted(spec["paths"]) == sorted([

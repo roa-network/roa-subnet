@@ -1,18 +1,16 @@
-"""FIX-AA part 1, finding AA1-3 (RC3 audit review M1; an owner ruling 'only the signed decision ends the hold',
-an owner ruling; the rule FIX-Z2-2 gave PART decisions): a ledger-only close (no closing record anywhere) of a HELD-JUDGES
+"""part 1, finding AA1-3 ('only the signed decision ends the hold',
+the rule -2 gave PART decisions): a ledger-only close (no closing record anywhere) of a HELD-JUDGES
 job a person decided (HOLD_PAY / HOLD_REFUND) is taken ONLY as the crash seam the live settle() can leave: the plan
 settle() staged for THAT signed decision is in the Desk file, bound to it (with its proof), named by the close, and a
 payment is exactly the pay plan kept with the decision. Anything else STOPS the start (no file changes).
 
-On CANDIDATE-RELEASE-3 (an earlier candidate tree roa/economy/market.py _replay_reconcile, the `wanted = {HOLD_PAY: ...}`
+On an earlier release (an earlier candidate tree roa/economy/market.py _replay_reconcile, the `wanted = {HOLD_PAY...}`
 check, then _ledger_only_plan) only the entry KIND and time were checked: a close with no plan, a close naming the plan but
-paying other units, and a close whose kept plan is gone from the Desk file were adopted with a note. Those tests FAIL on
-fixZ. The two real cuts (plan staged, ledger committed, cut before the marker / outbox save) are finished once from the
+paying other units, and a close whose kept plan is gone from the Desk file were adopted with a note. Those tests FAIL on an earlier release. The two real cuts (plan staged, ledger committed, cut before the marker / outbox save) are finished once from the
 kept plan (keep guards: they pass on both trees).
 
 Set-up copied from tests/test_judges_v15r5e.py (M3: job k held for a person, the ledger closes it alone) and
-tests/test_merge_fixZ2_part_ledger_only_signed.py (staged-then-cut and real-cut seams). Written on a host without pytest:
-NOT run here; the test server decides. Throwaway keys only.
+NOT run here; the test suite decides. Throwaway keys only.
 """
 
 from __future__ import annotations
@@ -29,7 +27,7 @@ from roa.economy import signed as S
 
 V15R3_RULES = True   # conftest: the real appeal hold and the real derived round (as test_judges_v15r5e)
 V15R5E_RULES = True  # conftest: the real start gate of the marketplace (the Council signer)
-ROA_JUDGES_OPEN_CATEGORIES = True  # conftest (FIX-M): the judges' Host (s1c) with category code/1 open
+ROA_JUDGES_OPEN_CATEGORIES = True  # conftest: the judges' Host (s1c) with category code/1 open
 end_every_process = s1c.end_every_process
 configured = r5.configured
 
@@ -51,7 +49,7 @@ def _tax_bp(w, job):
 
 
 @pytest.mark.parametrize("outcome, closure", [(M.HOLD_PAY, "settle"), (M.HOLD_REFUND, "refund")])
-def test_fixAA1_3_a_ledger_only_close_of_a_decided_held_job_with_no_plan_stops_the_start(
+def test_a_ledger_only_close_of_a_decided_held_job_with_no_plan_stops_the_start(
         tmp_path, monkeypatch, configured, outcome, closure):
     host, w = _decided(tmp_path, monkeypatch, outcome)
     job = w.market._jobs["k"]
@@ -60,11 +58,11 @@ def test_fixAA1_3_a_ledger_only_close_of_a_decided_held_job_with_no_plan_stops_t
     else:
         w.ledger.refund("k", note="ledger only")
     w.ledger.save(host.ledger)  # the ledger FILE took the closure; the Desk file and the journal took nothing
-    text = host.refused(UNPLANNED, now=BOOT)  # fixZ: adopted with a note
+    text = host.refused(UNPLANNED, now=BOOT)  # earlier release: adopted with a note
     assert "a person must review" in text
 
 
-def test_fixAA1_3_a_close_naming_the_plan_but_paying_other_units_stops_the_start(tmp_path, monkeypatch, configured):
+def test_a_close_naming_the_plan_but_paying_other_units_stops_the_start(tmp_path, monkeypatch, configured):
     host, w = _decided(tmp_path, monkeypatch, M.HOLD_PAY)
     m = w.market
     job = m._jobs["k"]
@@ -80,12 +78,12 @@ def test_fixAA1_3_a_close_naming_the_plan_but_paying_other_units_stops_the_start
     w.ledger.settle("k", supplier, tax_bp=_tax_bp(w, job), gross_units=units - 1,
                     note=f"job k plan={entry['plan_sha256']}")  # names the plan, pays one unit less than signed
     w.ledger.save(host.ledger)
-    text = host.refused(NOT_SIGNED, now=BOOT)  # fixZ: adopted (only the kind and the time were checked)
+    text = host.refused(NOT_SIGNED, now=BOOT)  # earlier release: adopted (only the kind and the time were checked)
     assert f"'gross_units': {units - 1}" in text and f"'gross_units': {units}" in text
 
 
 @pytest.mark.parametrize("outcome", [M.HOLD_PAY, M.HOLD_REFUND])
-def test_fixAA1_3_a_real_cut_whose_kept_plan_is_gone_from_the_desk_file_stops_the_start(
+def test_a_real_cut_whose_kept_plan_is_gone_from_the_desk_file_stops_the_start(
         tmp_path, monkeypatch, configured, outcome):
     host, w = _decided(tmp_path, monkeypatch, outcome)
     m = w.market
@@ -98,11 +96,11 @@ def test_fixAA1_3_a_real_cut_whose_kept_plan_is_gone_from_the_desk_file_stops_th
     raw = json.loads(host.desk.read_text())
     del raw[M.REVIEW_DUE_KEY]["k"]  # the plan the close names is not in the Desk file any more
     host.desk.write_text(json.dumps(raw, sort_keys=True))
-    host.refused(UNPLANNED, now=BOOT)  # fixZ: _ledger_only_plan returned silently: adopted
+    host.refused(UNPLANNED, now=BOOT)  # earlier release: _ledger_only_plan returned silently: adopted
 
 
 @pytest.mark.parametrize("outcome", [M.HOLD_PAY, M.HOLD_REFUND])
-def test_fixAA1_3_keep_guard_a_real_cut_right_after_the_ledger_commit_is_finished_once_from_the_kept_plan(
+def test_a_real_cut_right_after_the_ledger_commit_is_finished_once_from_the_kept_plan(
         tmp_path, monkeypatch, configured, outcome):
     host, w = _decided(tmp_path, monkeypatch, outcome)
     m = w.market

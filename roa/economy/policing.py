@@ -1,6 +1,6 @@
 """Validator policing, the penalty ladder P0-P4 and the three-stage appeal.
 
-CANONICAL-V3 rows 7, 8, 9 (memory/r99/CANONICAL-V3.md):
+CANONICAL-V3 rows 7, 8, 9:
 
     ladder   P0 Notice, P1 Void, P2 weight factor 0.5 for 14 days, P3 suspension 30
              days, P4 exclusion. NOTHING is seized on-chain. Role bonds (Demand
@@ -20,13 +20,13 @@ CANONICAL-V3 rows 7, 8, 9 (memory/r99/CANONICAL-V3.md):
              listed by overdue_appeals() for the monthly record; the credit stays in
              suspense meanwhile.
              An appeal is NEVER decided by the owner key.
-             N20 (#6817): while fewer than 21 clusters exist, a P1 Review is decided by
+             N20: while fewer than 21 clusters exist, a P1 Review is decided by
              the majority of the blind panel of 5 tier-S judges inside 7 days; a P2 or
              heavier whose Review cannot be staffed WAITS (not applied, reason
              published: waiting()). bounty(): CN-VA10 20% of the voided credit, cap
              USD 500, after the appeal windows; flat USD 25 for a leaver [proposed].
              Paid ONCE per decision; the signed bounty record is kept in records().
-             HOLD (an owner ruling): while a P2+ Review waits, the sanction is OFF (no weight
+             HOLD: while a P2+ Review waits, the sanction is OFF (no weight
              cut), the member's earnings in question are HELD in reserve (not paid:
              held(day) -> the pipeline's EpochInputs.held), and the role bond stays
              frozen. When enough Verifiers are seated (set_bench) the case resumes
@@ -112,7 +112,7 @@ STATUS_UPHELD = "upheld"
 STATUS_OVERTURNED = "overturned"
 STATUS_WAITING = "waiting"  # N20: a P2 or heavier whose Review cannot be staffed; not applied meanwhile
 
-# N20 (an owner ruling; CN-PN8, Law 9.2, Constitution 13.7): while the roll holds fewer than 21
+# N20 (CN-PN8, Law 9.2, Constitution 13.7): while the roll holds fewer than 21
 # clusters a P1 appeal at stage 2 is decided by the majority of the blind panel of 5 tier-S
 # judges, inside 7 days. A P2 or heavier waits, with its reason published, until its Review
 # can be staffed.
@@ -126,11 +126,11 @@ BOUNTY_CAP_USD_MICRO = 500 * 10**6
 # recovered because the offender has left pays a flat USD 25 from the judge-fee surplus.
 BOUNTY_FLAT_LEAVER_USD_MICRO = 25 * 10**6
 BOUNTY_SCHEMA = "roa.verifier-bounty/1"
-RESUME_SCHEMA = "roa.review-resume/1"  # an owner ruling: a waiting Review resumed once the bench is seated
-HOLD_RELEASE_SCHEMA = "roa.hold-release/1"  # an owner ruling: what happens to the held earnings
+RESUME_SCHEMA = "roa.review-resume/1"  # a waiting Review resumed once the bench is seated
+HOLD_RELEASE_SCHEMA = "roa.hold-release/1"  # what happens to the held earnings
 HOLD_PAY_IN_FULL = "pay-in-full"  # the member won: the held earnings are paid in full
 HOLD_SANCTION = "sanction-applies"  # the member lost: the sanction applies to the held earnings
-# GFIX2 (review GF-02/GF-03, review GF-05; an owner ruling option A): the signed start of a hold (the
+# (option A): the signed start of a hold (the
 # pipeline's held list is built from these records, never from an operator file) and the signed
 # payout of a decided hold. The payout unit is the SAME ALPHA that was held (alpha units, 10**9
 # = 1 alpha), never a USD value re-priced on the payout day.
@@ -138,12 +138,12 @@ HOLD_START_SCHEMA = "roa.hold-start/1"
 HOLD_PAYOUT_SCHEMA = "roa.hold-payout/1"
 HOLD_UNIT = "alpha-units"
 ALPHA_UNITS = 10**9
-# GFIX3 (GF2-01, an owner ruling): the reserve a held day sits in (the same text as
+# the reserve a held day sits in (the same text as
 # pipeline.HELD_ON_TREASURY / pipeline.HELD_OWED). "owed-reserve" = the held share went to the
 # burn UID (no Treasury UID yet) and the Treasury REPAYS it from its own alpha on a win.
 RESERVE_TREASURY = "treasury-uid"
 RESERVE_OWED = "owed-reserve"
-# GFIX3 (an owner ruling, review GF2-05/GF2-08, review GF2-07): the signed Final window of a P3/P4 hold
+# the signed Final window of a P3/P4 hold
 # kept after an upheld Review. Events: window-open, paused (no jury can form), resumed, filed.
 HOLD_FINAL_SCHEMA = "roa.hold-final/1"
 FINAL_OPEN = "window-open"
@@ -218,10 +218,10 @@ class Decision:
     decide_by_utc: str | None = None  # the date a filed Review/Final stage must be decided by
     review_route: str | None = None  # N20: reviewers or judge-panel (stage 2 only)
     wait_reason: str | None = None  # N20: why a stage-2 appeal waits (status waiting)
-    # an owner ruling HOLD: UTC time the Review began to wait. While set (waiting, then the resumed
+    # HOLD: UTC time the Review began to wait. While set (waiting, then the resumed
     # Review) the sanction is off, the earnings are held and the bond is frozen.
     held_since: str | None = None
-    # GFIX3 (an owner ruling): the 7-day Final filing clock of a P3/P4 kept held after an upheld Review is
+    # the 7-day Final filing clock of a P3/P4 kept held after an upheld Review is
     # PAUSED while no jury can form (the member stays held and the bond stays frozen); the paused
     # time is added to the window when a jury can form again.
     final_paused_since: str | None = None
@@ -239,13 +239,13 @@ class Decision:
         if self.status in (STATUS_OVERTURNED, STATUS_PROPOSED, STATUS_WAITING) or day < self.start_day:
             return False
         if self.held_since is not None:
-            return False  # an owner ruling: sanction off while the held Review is undecided
+            return False  # sanction off while the held Review is undecided
         return self.end_day is None or day < self.end_day
 
     def bond_frozen_on(self, day: str) -> bool:
         """The role bond is frozen (never seized) while the sanction or an appeal runs."""
         if self.held_since is not None:
-            return True  # GFIX3 (review GF2-02): frozen for the whole hold, the P3/P4 Final window included
+            return True  # frozen for the whole hold, the P3/P4 Final window included
         return self.status in (STATUS_UNDER_APPEAL, STATUS_WAITING) or (self.step >= P2 and self.active_on(day))
 
     def to_dict(self) -> dict[str, Any]:
@@ -314,7 +314,7 @@ class PenaltyBook:
         self._judges = tuple(sorted(set(tier_s_judges)))
         self._clusters = clusters
         self._bench_key_type = bench_key_type
-        # G10 (externals G8 review G-01, review): on "finney" a hold payout must be BOUND to the
+        # G10 (externals G8, review): on "finney" a hold payout must be BOUND to the
         # published evidence hashes and the chain's row read (pay_hold(published_sha256_by_day=,
         # row_reader=)); caller-typed row amounts are refused there.
         self._network = network
@@ -322,17 +322,17 @@ class PenaltyBook:
         self._records: list[dict[str, Any]] = []
         self._endorse: dict[str, dict[str, set[str]]] = {}
         self._bounties: dict[str, dict[str, Any]] = {}  # decision_id -> the bounty record (paid once)
-        self._holds: dict[str, dict[str, Any]] = {}  # decision_id -> the hold-release record (an owner ruling)
+        self._holds: dict[str, dict[str, Any]] = {}  # decision_id -> the hold-release record
         self._hold_payouts: dict[str, dict[str, Any]] = {}  # decision_id -> the signed payout (paid ONCE)
-        # GFIX2 review GF-07: a book built with a full bench resumes its waiting cases at once
+        # a book built with a full bench resumes its waiting cases at once
         self.resume_waiting()
 
     def restore(self, decisions: Iterable[Decision], records: Sequence[Any] = ()) -> list[Decision]:
-        """GFIX2 review GF-07: put back the decisions of a book rebuilt after a restart (from the
+        """: put back the decisions of a book rebuilt after a restart (from the
         published records; persistence itself is outside this module, NOT-SHOWN). Waiting cases
         are resumed at once when the bench is already seated. Returns the resumed cases.
 
-        GFIX3 (review GF2-03): records = the book's PUBLISHED signed records (the same list
+        : records = the book's PUBLISHED signed records (the same list
         penalty-records.json carries). The hold releases, the hold payouts and the bounties are
         rebuilt from them, so after a restart a decided hold can still be paid, a hold is never
         paid twice (paid once per decision across restarts) and a lapsed hold never gets a
@@ -384,7 +384,7 @@ class PenaltyBook:
         tier_s_judges: Sequence[str] | None = None,
         clusters: int | None = None,
     ) -> list[Decision]:
-        """Seat a new bench (same checks as at construction). #6836: every waiting Review is
+        """Seat a new bench (same checks as at construction).: every waiting Review is
         resumed automatically once enough Verifiers are seated. Returns the resumed cases."""
         new_v = self._verifiers if verifiers is None else tuple(sorted(set(verifiers)))
         new_c = self._council if council is None else tuple(sorted(set(council)))
@@ -397,7 +397,7 @@ class PenaltyBook:
         return self.resume_waiting()
 
     def resume_waiting(self) -> list[Decision]:
-        """#6836: move every waiting Review to the Verifiers once review_verifiers are seated.
+        """move every waiting Review to the Verifiers once review_verifiers are seated.
         Signed by the record key; the 7-day decision clock starts now; the hold stays until the
         outcome."""
         self.release_lapsed_holds()
@@ -456,7 +456,7 @@ class PenaltyBook:
     def records(self) -> list[dict[str, Any]]:
         """Every signed record (decisions, endorsements, appeals, reviews), in order. Public.
 
-        GFIX3 (review GF2-07): a lapsed Final window is released before the export, so the
+        : a lapsed Final window is released before the export, so the
         published penalty-records.json never shows a lapsed hold as open."""
         self.release_lapsed_holds()
         return [dict(item) for item in self._records]
@@ -464,7 +464,7 @@ class PenaltyBook:
     def standing(self, day: str) -> dict[str, int]:
         """Weight factor in basis points for every member under a weight cut on this day.
 
-        G9 (review G-02): a lapsed P3/P4 Final window is released first (as held() and records()
+        G9: a lapsed P3/P4 Final window is released first (as held() and records()
         do), so standing() read before records() on the first day after the deadline shows the
         sanction, never "no cut and not held"."""
         self.release_lapsed_holds()
@@ -475,7 +475,7 @@ class PenaltyBook:
         return dict(sorted(out.items()))
 
     def held(self, day: str) -> dict[str, str]:
-        """#6836: member -> decision id for every member whose earnings are held in reserve on
+        """member -> decision id for every member whose earnings are held in reserve on
         this day (a P2+ Review waiting, or resumed and not yet decided). The pipeline holds
         these members' shares (EpochInputs.held): not paid, not burned."""
         self.release_lapsed_holds()
@@ -486,7 +486,7 @@ class PenaltyBook:
         return dict(sorted(out.items()))
 
     def held_all(self, day: str) -> dict[str, tuple[str, ...]]:
-        """GFIX3 (review GF2-04): member -> EVERY decision id holding the member on this day (a
+        """: member -> EVERY decision id holding the member on this day (a
         member can have a second hold). held(day) gives the earliest one."""
         self.release_lapsed_holds()
         out: dict[str, list[str]] = {}
@@ -496,13 +496,13 @@ class PenaltyBook:
         return {member: tuple(ids) for member, ids in sorted(out.items())}
 
     def _jury_can_form(self) -> bool:
-        """#6866: a Final jury can form when the roll holds jury_min_clusters Operator clusters and
+        """a Final jury can form when the roll holds jury_min_clusters Operator clusters and
         jury_size Verifiers are seated."""
         return self._clusters >= self._params.jury_min_clusters and len(self._verifiers) >= self._params.jury_size
 
     def _final_deadline(self, decision: Decision) -> str:
         """The last moment of the Final filing window: the notice + final_file_days, plus every
-        span the clock was paused because no jury could form (#6866)."""
+        span the clock was paused because no jury could form."""
         paused = decision.final_paused_seconds
         if decision.final_paused_since is not None:
             paused += _seconds_between(decision.final_paused_since, self._clock())
@@ -514,13 +514,13 @@ class PenaltyBook:
         self._records.append(S.seal(record, S.DOMAIN_PENALTY, self._desk).to_dict())
 
     def hold_release(self, decision_id: str) -> dict[str, Any]:
-        """#6836: the signed record of what happens to a decided hold's earnings."""
+        """the signed record of what happens to a decided hold's earnings."""
         _need(decision_id in self._holds, "this decision has no decided hold")
         return dict(self._holds[decision_id])
 
     def frozen_bonds(self, day: str) -> list[str]:
         """Members whose role bond is frozen on this day. Bonds are never seized.
-        G9 (review G-02): lapsed holds are released first, like standing()."""
+        G9: lapsed holds are released first, like standing()."""
         self.release_lapsed_holds()
         return sorted({d.member for d in self._decisions.values() if d.bond_frozen_on(day)})
 
@@ -711,14 +711,14 @@ class PenaltyBook:
             elif decision.step >= P2:
                 seated = f"{len(self._verifiers)} of {self._params.review_verifiers} Verifiers"
                 reason = (f"N20: the Review cannot be staffed ({seated}); the sanction is off, the earnings in question "
-                          "are held in reserve and the bond stays frozen until the Review is decided (#6836). The days "
+                          "are held in reserve and the bond stays frozen until the Review is decided. The days "
                           "between the decision and this filing were cut and are not held or restored (as for any appeal)")
                 self._decisions[decision.decision_id] = replace(
                     decision, status=STATUS_WAITING, stage=stage, decide_by_utc=None, review_route=None, wait_reason=reason,
                     held_since=now,
                 )
                 self._records.append(signed.to_dict())
-                # GFIX2 (review GF-05, review GF-02): the signed start of the hold; the day's held list is
+                # the signed start of the hold; the day's held list is
                 # built from these records (held_from_records), never typed by the operator
                 start = {"schema": HOLD_START_SCHEMA, "netuid": self._netuid, "decision_id": decision.decision_id,
                          "member": decision.member, "step": decision.step, "held_since": now}
@@ -732,7 +732,7 @@ class PenaltyBook:
             _need(decision.step >= P3, "a Final appeal is open for P3/P4 only")
             _need(decision.stage == STAGE_REVIEW and decision.status == STATUS_UPHELD, "a Final appeal follows an upheld Review")
             _need(self._clusters >= self._params.jury_min_clusters, f"no jury until {self._params.jury_min_clusters} Operator clusters exist")
-            _need(now <= self._final_deadline(decision), "the final-appeal window has closed")  # GFIX3: paused time added (an owner ruling)
+            _need(now <= self._final_deadline(decision), "the final-appeal window has closed")  # paused time added
             decide_by = add_hours(now, 24 * self._params.final_decide_days)
         if stage == STAGE_RECOMPUTE:
             decide_by = None  # stage 1: fixed in the next row; no separate clock
@@ -741,7 +741,7 @@ class PenaltyBook:
         )
         self._records.append(signed.to_dict())
         if stage == STAGE_FINAL and decision.held_since is not None:
-            # GFIX3: the records show the Final was filed, so the daily run keeps the member held
+            # the records show the Final was filed, so the daily run keeps the member held
             self._final_record(decision, FINAL_FILED, now)
 
     def waiting(self) -> list[dict[str, Any]]:
@@ -756,7 +756,7 @@ class PenaltyBook:
         """N20 / CN-VA10: the Verifier bounty of a decision that stands, once every appeal window
         has closed. 20% of the voided or recovered credit, at most USD 500; the other 80% goes to
         the Treasury. An upheld P1 or P2 with nothing recoverable because the offender has left
-        pays the flat USD 25 [proposed] and no more (owner answer #6826 item 3). Every bounty is
+        pays the flat USD 25 [proposed] and no more (owner answer). Every bounty is
         paid only after the LATER of the 30-day Recompute window and the 72 h Review window."""
         whole = isinstance(voided_credit_usd_micro, int) and not isinstance(voided_credit_usd_micro, bool)
         _need(whole and voided_credit_usd_micro >= 0, "the voided credit is a whole number, 0 or more")
@@ -768,7 +768,7 @@ class PenaltyBook:
         closes = max(decision.appeal_until_utc, add_hours(decision.notice, self._params.review_file_hours))
         if decision.step >= P3 and decision.stage == STAGE_REVIEW and decision.status == STATUS_UPHELD:
             # a P3/P4 upheld at Review can still go to a Final appeal: wait for that window too
-            closes = max(closes, self._final_deadline(decision))  # GFIX3: a paused window (an owner ruling) is not closed
+            closes = max(closes, self._final_deadline(decision))  # a paused window is not closed
         _need(now > closes, "no bounty before the appeal window closes")
         if voided_credit_usd_micro > 0:
             bounty = min(voided_credit_usd_micro * BOUNTY_BP // BP, BOUNTY_CAP_USD_MICRO)
@@ -779,7 +779,7 @@ class PenaltyBook:
         else:
             bounty, treasury, basis = 0, 0, "nothing-voided"
         if bounty == 0 and treasury == 0:
-            # GFIX2 review GF-04: a call that pays nothing does not use up the decision's one bounty
+            # a call that pays nothing does not use up the decision's one bounty
             # (the voided credit may not be known yet); nothing is signed or stored
             return {"schema": BOUNTY_SCHEMA, "decision_id": decision_id, "basis": basis, "bounty_usd_micro": 0,
                     "treasury_usd_micro": 0, "recorded": False}
@@ -839,7 +839,7 @@ class PenaltyBook:
         status = STATUS_OVERTURNED if overturn * 2 > len(votes) else STATUS_UPHELD
         # the outcome is the new notice: the next stage's filing window counts from it
         now = self._clock()
-        # GFIX2 (review GF-06, review GF-01): a P3/P4 upheld at Review can still be overturned by a Final
+        # a P3/P4 upheld at Review can still be overturned by a Final
         # appeal. Its earnings stay HELD (sanction off, nothing burned) until the Final is decided or
         # its filing window closes unused (release_lapsed_holds). P2 is released at Review as before.
         keep_for_final = (decision.held_since is not None and status == STATUS_UPHELD
@@ -848,7 +848,7 @@ class PenaltyBook:
                           held_since=decision.held_since if keep_for_final else None)
         paused = keep_for_final and not self._jury_can_form()
         if keep_for_final:
-            # GFIX3 (an owner ruling): no jury can form -> the Final filing clock does not run (held + frozen)
+            # no jury can form -> the Final filing clock does not run (held + frozen)
             updated = replace(updated, final_paused_since=now if paused else None, final_paused_seconds=0)
         self._decisions[decision.decision_id] = updated
         for signed in parsed:
@@ -858,14 +858,14 @@ class PenaltyBook:
             if paused:
                 self._final_record(updated, FINAL_PAUSED, now)
         if decision.held_since is not None and not keep_for_final:
-            # an owner ruling: the held earnings follow the outcome
+            # the held earnings follow the outcome
             self._write_release(decision, HOLD_PAY_IN_FULL if status == STATUS_OVERTURNED else HOLD_SANCTION, now)
         return updated
 
     def _write_release(self, decision: Decision, outcome: str, now: str) -> None:
         assert decision.held_since is not None
         if decision.decision_id in self._holds:
-            return  # GFIX3 (review GF2-03): one release per decision, also after a restore
+            return  # one release per decision, also after a restore
         release = {
             "schema": HOLD_RELEASE_SCHEMA,
             "netuid": self._netuid,
@@ -884,10 +884,10 @@ class PenaltyBook:
         self._records.append(signed_release.to_dict())
 
     def release_lapsed_holds(self) -> list[str]:
-        """GFIX2: a P3/P4 upheld at Review whose Final filing window has closed with no Final
+        """a P3/P4 upheld at Review whose Final filing window has closed with no Final
         appeal: the hold ends and the sanction applies (signed release). Returns the ids.
 
-        GFIX3 (an owner ruling): while no jury can form (_jury_can_form) the window's clock is
+        : while no jury can form (_jury_can_form) the window's clock is
         PAUSED: the member stays held, the bond stays frozen, and a signed "paused" record is
         written; when a jury can form again the clock resumes ("resumed" record, the paused
         time is added to the window). A window that ran out while a jury could form lapses.
@@ -902,7 +902,7 @@ class PenaltyBook:
             paused = decision.final_paused_since is not None
             if not paused and now > self._final_deadline(decision):
                 self._decisions[decision.decision_id] = replace(decision, held_since=None)
-                if decision.decision_id not in self._holds:  # GFIX3 (review GF2-03): never a second release
+                if decision.decision_id not in self._holds:  # never a second release
                     self._write_release(decision, HOLD_SANCTION, now)
                     out.append(decision.decision_id)
                 continue
@@ -919,8 +919,8 @@ class PenaltyBook:
         return out
 
     def open_holds(self, now_utc: str) -> list[dict[str, Any]]:
-        """review GF-11: every hold still open with its age in whole days (monthly record).
-        #6836 sets no time limit; the age is published."""
+        """every hold still open with its age in whole days (monthly record).
+        sets no time limit; the age is published."""
         out = []
         for d in sorted(self._decisions.values(), key=lambda item: item.decision_id):
             if d.held_since is None:
@@ -938,7 +938,7 @@ class PenaltyBook:
         published_sha256_by_day: Mapping[str, str] | None = None,
         row_reader: Callable[[str], int] | None = None,
     ) -> dict[str, Any]:
-        """GFIX2 (review GF-03; an owner ruling option A): pay out a decided hold ONCE, in the SAME
+        """(option A): pay out a decided hold ONCE, in the SAME
         ALPHA that was held. For every held day the published evidence file is read: its netuid
         and day must match; the alpha held that day is the listed share of the day's miner row
         (row_alpha_units_by_day, the chain's emission read [A], 10**9 units = 1 alpha). Every day
@@ -948,19 +948,19 @@ class PenaltyBook:
         restart: restore(records=)). The transfer and the burn are owner/Entity key steps: this
         method only signs the record of what is due (unsigned instructions).
 
-        GFIX3 (review+review GF2-01, an owner ruling): every day carries its reserve. treasury-uid: the
+        : every day carries its reserve. treasury-uid: the
         held alpha sits on the Treasury UID; the kept part is paid from it and the cut part is
         still TO BE BURNED (burn_units). owed-reserve: the held alpha was already burned on chain
         (no Treasury UID yet); NOTHING is burned again (already_burned_units) and the kept part
         is REPAID by the Treasury from its own alpha, same alpha units (repay_from_treasury_units).
-        GFIX3 (review GF2-04): a day whose evidence lists no entry for this hold (zero share,
+        : a day whose evidence lists no entry for this hold (zero share,
         burn-all day, the run before the filing or after the release) counts 0 units and is
         written as not-listed; a day with no run is given as None (no-run, 0 units, no row read).
         A day listed under two holds of the member (decision_ids) is paid ONCE, by the payout of
         the hold released last, with the strictest sanction of all of them; the other payout
         writes it as deferred (the other hold is still open) or paid-by-other.
 
-        G10 (externals G8: review G-01, review): BOUND inputs. published_sha256_by_day = the
+        G10 (externals G8:, review): BOUND inputs. published_sha256_by_day = the
         sha256 of each day's PUBLISHED evidence file (read from the archive / chain of days, never
         typed); each given evidence must hash to it. row_reader(day) = the chain's emission read of
         the day's miner row (alpha units); it replaces the typed row_alpha_units_by_day. Give both
@@ -970,7 +970,7 @@ class PenaltyBook:
         _need(decision_id not in self._hold_payouts, "this hold is already paid out (once per decision)")
         _need(isinstance(evidence_by_day, Mapping), "give the evidence by day")
         start, end = _day(release["held_from_day"]), _day(release["held_to_day"])
-        # G9 (review G-06): the release day itself is REQUIRED too (its evidence file, or None for a
+        # G9: the release day itself is REQUIRED too (its evidence file, or None for a
         # day with no run): a run before the release that day lists the member as held, and that
         # day's alpha must not stay on the Treasury UID because the day was left out.
         needed = {(start + _dt.timedelta(days=i)).isoformat() for i in range((end - start).days + 1)}
@@ -986,7 +986,7 @@ class PenaltyBook:
             _need(row_alpha_units_by_day is None, "bound payout: the row is read from the chain (row_reader), never typed")
             _need(isinstance(published_sha256_by_day, Mapping) and set(published_sha256_by_day) >= ran,
                   "bound payout: every day with an evidence file needs its published sha256")
-            # G11 (review G10-01, review G10-05): in bound mode the published map is AUTHORITATIVE. A held
+            # in bound mode the published map is AUTHORITATIVE. A held
             # day for which an evidence file was published may not be given as None ("no run"): that
             # would write the day as 0 held / 0 paid and leave its alpha on the Treasury UID. The
             # archive reader may answer None for a day with no published file (an explicit no-run).
@@ -1055,7 +1055,7 @@ class PenaltyBook:
             cut = held_units - keep
             if reserve == RESERVE_TREASURY:
                 part = {"paid_from_reserve_units": keep, "repay_from_treasury_units": 0, "burn_units": cut, "already_burned_units": 0}
-            else:  # an owner ruling: burned at emission; never burned twice; the kept part is repaid by the Treasury
+            else:  # burned at emission; never burned twice; the kept part is repaid by the Treasury
                 part = {"paid_from_reserve_units": 0, "repay_from_treasury_units": keep, "burn_units": 0, "already_burned_units": cut}
             for name, value in part.items():
                 totals[name] += value
@@ -1076,7 +1076,7 @@ class PenaltyBook:
             "transfer": "owner/Entity Treasury key step (unsigned instruction; this program never signs a transfer)",
         }
         if totals["repay_from_treasury_units"]:
-            record["repay"] = ("#6852: the Treasury repays repay_from_treasury_units from its own alpha, in the same alpha units, "
+            record["repay"] = ("the Treasury repays repay_from_treasury_units from its own alpha, in the same alpha units, "
                                "for the owed-reserve days (their held alpha was burned at emission and is not burned again)")
         signed = S.seal(record, S.DOMAIN_PENALTY, self._desk)
         self._hold_payouts[decision_id] = dict(record)
@@ -1097,7 +1097,7 @@ class PenaltyBook:
             _need(decision.step == 1, "N20: the AI judge panel decides P1 appeals only")
             allowed = set(self._judges)  # N20: the blind judge panel decides a P1 appeal while the roll is small
         else:
-            # N20 (an owner ruling item 2): AI judges sign review votes on P1 appeals only
+            # N20: AI judges sign review votes on P1 appeals only
             judges_ok = stage == STAGE_REVIEW and decision.step == 1
             allowed = set(self._verifiers) | (set(self._judges) if judges_ok else set())
         _need(signed.signer in allowed, "the signer is not seated for this stage")
@@ -1109,19 +1109,19 @@ def _check_bench(owner: str, desk: str, verifiers: Sequence[str], council: Seque
     bench = set(verifiers) | set(council) | set(tier_s_judges)
     _need(owner not in bench, "the owner key may not sit on the bench, the Council or the judges")
     _need(len(set(council)) <= COUNCIL_SIZE, "the Council has at most 5 seats")
-    # N20 (owner answer an owner ruling item 2): AI judges decide P1 appeals only (signed review votes);
+    # N20 (owner answer): AI judges decide P1 appeals only (signed review votes);
     # never a Council seat, never a signer key (the validator's record key or the owner key).
     _need(not (set(tier_s_judges) & set(council)), "N20: an AI judge never holds a Council seat")
     _need(desk not in set(tier_s_judges), "N20: an AI judge never holds a signer key")
 
 
 def held_payout(release: Mapping[str, Any], held_by_day: Mapping[str, int]) -> dict[str, int]:
-    """#6836: what the reserve pays out of the held earnings (USD micro per day) once the
+    """what the reserve pays out of the held earnings (USD micro per day) once the
     Review is decided. Won: everything. Lost: the sanction applies on the days it covers (the
     weight factor of the rung: P2 0.5, P3/P4 0); the rest of a lost day goes to the burn, as
-    any sanction cut does (CN-MI10). Days outside the sanction are paid.
+    any sanction cut does. Days outside the sanction are paid.
 
-    GFIX2: a PREVIEW only (nothing is recorded). The payout itself is PenaltyBook.pay_hold:
+    a PREVIEW only (nothing is recorded). The payout itself is PenaltyBook.pay_hold:
     once per decision, signed, read from the evidence files, in the same alpha that was held."""
     _need(isinstance(release, Mapping) and release.get("schema") == HOLD_RELEASE_SCHEMA, "a hold-release record is needed")
     paid = burned = 0
@@ -1194,7 +1194,7 @@ def _hold_ids_on_day(records: Sequence[Any], day: str, netuid: int, record_key: 
             continue
         state = finals.get(decision_id)
         if state is not None and state["notice"] and not state["filed"] and state["paused_since"] is None:
-            # GFIX3 (review GF2-07, review GF2-08): the daily run ends a lapsed Final window itself,
+            # the daily run ends a lapsed Final window itself,
             # from the signed records, without waiting for the book to write the release
             deadline = _plus_seconds(add_hours(state["notice"], 24 * state["days"]), state["paused"])
             if day_start > deadline:
@@ -1204,23 +1204,23 @@ def _hold_ids_on_day(records: Sequence[Any], day: str, netuid: int, record_key: 
 
 
 def held_from_records(records: Sequence[Any], day: str, netuid: int, record_key: str) -> dict[str, str]:
-    """GFIX2 (review GF-05, review GF-02): the day's held list (member -> decision id) built from
+    """: the day's held list (member -> decision id) built from
     the book's PUBLISHED signed records, never typed by the operator. A hold starts with a
     roa.hold-start/1 record and ends with the roa.hold-release/1 record of the same decision;
     a member is held on day when start day <= day < release day. Only records signed by the
     validator's record key (record_key) count; a record that does not verify is refused.
 
-    GFIX3: record_key is the key CONFIGURED for the validator (networks penalty_record_key),
-    never the key a records file names for itself (review GF2-02 / review GF2-06). A P3/P4 hold
+    record_key is the key CONFIGURED for the validator (networks penalty_record_key),
+    never the key a records file names for itself. A P3/P4 hold
     kept for the Final window (roa.hold-final/1) also ends on the first day that begins after
-    the window closed with no Final filed; while the window is paused (#6866, no jury) it
+    the window closed with no Final filed; while the window is paused (no jury) it
     never ends this way. A member with two holds is listed under the earliest decision id
     (held_all_from_records lists them all)."""
     return {member: ids[0] for member, ids in _hold_ids_on_day(records, day, netuid, record_key).items()}
 
 
 def held_all_from_records(records: Sequence[Any], day: str, netuid: int, record_key: str) -> dict[str, tuple[str, ...]]:
-    """GFIX3 (review GF2-04): member -> every decision id holding the member on day."""
+    """: member -> every decision id holding the member on day."""
     return {member: tuple(ids) for member, ids in _hold_ids_on_day(records, day, netuid, record_key).items()}
 
 
@@ -1266,13 +1266,13 @@ REPAYMENT_CARRY_MONTHS = 6  # CN-VA21: a shortfall is carried forward for at mos
 
 @dataclass(frozen=True)
 class RepaymentStatement:
-    """The Validator Operator's monthly repayment statement (CN-VA21; #5947 Q3; #5968 items 2-3).
+    """The Validator Operator's monthly repayment statement (CN-VA21; -3).
 
     The list the Operator repays: the infrastructure the Owner carried for the validator role
     (two servers) plus the judges' model calls, NET of the judge fees already collected for the
-    same calls (#5968 item 2). What is due is capped at the Operator's fee for the month: the
+    same calls. What is due is capped at the Operator's fee for the month: the
     Operator's repayment is the ONLY repayment of a contributor's costs, and never more than its
-    fee (#5968 item 3). A shortfall is carried forward for at most six months, oldest first;
+    fee. A shortfall is carried forward for at most six months, oldest first;
     what is still unpaid then lapses and is recorded in the contributor cost ledger as a
     contribution, never repaid from any ROA source (owner alpha, Treasury, Welfare).
     """

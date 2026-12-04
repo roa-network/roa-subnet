@@ -1,4 +1,4 @@
-"""judges v11 (audit V10, six seats): billed-spend hard cap, crash safety, single writer, P0 metering,
+"""(six seats): billed-spend hard cap, crash safety, single writer, P0 metering,
 market dispute/appeal persistence, glm-5.3 fallback pricing/classifier, the one paid entry point."""
 
 from __future__ import annotations
@@ -45,12 +45,12 @@ def _fill_settled(g, target):
 
 # ---------------------------------------------------------------- (1) USD 10 hard on BILLED spend
 
-def test_v11_reproduce_the_v10_10_09_overshoot_then_v11_stops_at_or_below_10():
+def test_reproduce_the_v10_10_09_overshoot_then_v11_stops_at_or_below_10():
     old = v10_guard()
     _fill_settled(old, 7_990_000)
     old.reserve("big", 150_000)
     old.settle("big", 2_100_000)  # a provider bills 2.10 for a 0.15 reservation
-    assert old.billed() == 10_090_000  # v10: USD 10.09 (audit V10 review H1 / review H1)
+    assert old.billed() == 10_090_000  # v10: USD 10.09
 
     new = v11_guard()
     _fill_settled(new, 7_990_000)
@@ -59,7 +59,7 @@ def test_v11_reproduce_the_v10_10_09_overshoot_then_v11_stops_at_or_below_10():
     assert new.billed() == 7_990_000 <= HARD
 
 
-def test_v11_one_large_overbill_inside_the_band_stays_under_10_and_blocks_further_sends():
+def test_one_large_overbill_inside_the_band_stays_under_10_and_blocks_further_sends():
     g = v11_guard()
     _fill_settled(g, 7_000_000)
     g.reserve("big", 150_000)
@@ -69,7 +69,7 @@ def test_v11_one_large_overbill_inside_the_band_stays_under_10_and_blocks_furthe
         g.reserve("next", 1)
 
 
-def test_v11_reproduce_the_v10_16_20_aggregate_overshoot_then_v11_stops_at_or_below_10():
+def test_reproduce_the_v10_16_20_aggregate_overshoot_then_v11_stops_at_or_below_10():
     old = v10_guard()
     admitted = []
     for n in range(200):
@@ -80,7 +80,7 @@ def test_v11_reproduce_the_v10_16_20_aggregate_overshoot_then_v11_stops_at_or_be
             break
     for cid in admitted:
         old.settle(cid, 300_000)
-    assert len(admitted) == 54 and old.billed() == 16_200_000  # v10: USD 16.20 (review H1)
+    assert len(admitted) == 54 and old.billed() == 16_200_000  # v10: USD 16.20
 
     new = v11_guard()
     admitted = []
@@ -96,7 +96,7 @@ def test_v11_reproduce_the_v10_16_20_aggregate_overshoot_then_v11_stops_at_or_be
 
 
 @pytest.mark.parametrize("seed", range(40))
-def test_v11_random_concurrent_overbills_never_pass_the_hard_line(seed):
+def test_random_concurrent_overbills_never_pass_the_hard_line(seed):
     rnd = random.Random(seed)
     g = v11_guard()
     open_ids, n = [], 0
@@ -123,14 +123,14 @@ def test_v11_random_concurrent_overbills_never_pass_the_hard_line(seed):
     assert g.billed() <= HARD
 
 
-def test_v11_runner_refuses_a_headroom_that_does_not_cover_the_band(tmp_path):
+def test_runner_refuses_a_headroom_that_does_not_cover_the_band(tmp_path):
     with pytest.raises(RunnerRefused, match="hard - abort"):
         v10._runner(tmp_path, headroom_microusd=150_000)
     with pytest.raises(RunnerRefused, match="overbill_pct"):
         v10._runner(tmp_path, overbill_pct=100)
 
 
-def test_v11_p0_metered_floor_actual_usage_zero_refused():
+def test_metered_floor_actual_usage_zero_refused():
     g = v11_guard()
     with pytest.raises(ValueError):
         g.metered(lambda f, p: "x", 0)
@@ -144,7 +144,7 @@ def test_v11_p0_metered_floor_actual_usage_zero_refused():
     assert g.billed() == 540 and g.aborted  # actual above its reservation: abort
 
 
-def test_v11_runner_p0_is_typed_and_metered_at_actual_usage(tmp_path):
+def test_runner_p0_is_typed_and_metered_at_actual_usage(tmp_path):
     r, stub = v10._runner(tmp_path)
     bad = r.canary(["kimi", "zai"])
     assert set(bad) == {"kimi", "zai"}  # the stub does not echo: dropped from the run
@@ -161,7 +161,7 @@ def _ledger_call(led, worst=10_000):
                        max_out_tokens=1, reserve_ok=True)
 
 
-def test_v11_crash_between_guard_and_ledger_keeps_actual_charge_and_abort(tmp_path):
+def test_crash_between_guard_and_ledger_keeps_actual_charge_and_abort(tmp_path):
     gp, lp = str(tmp_path / "g.db"), str(tmp_path / "l.db")
     g = v11_guard(gp)
     led = SpendLedger(lp, caps=Caps(month_microusd=9 * MICRO, day_microusd=9 * MICRO))
@@ -181,13 +181,13 @@ def test_v11_crash_between_guard_and_ledger_keeps_actual_charge_and_abort(tmp_pa
     g2 = v11_guard(gp)
     led2 = SpendLedger(lp, caps=Caps(month_microusd=9 * MICRO, day_microusd=9 * MICRO))
     g2.attach(led2, "MAIN")
-    assert g2.billed() == 20_000 and led2.spent_total() == 20_000  # review H2: was ledger 20,000 vs guard 10,000
+    assert g2.billed() == 20_000 and led2.spent_total() == 20_000  # was ledger 20,000 vs guard 10,000
     assert g2.aborted and "kimi" in led2.paused()  # the latch and the pause survive
     with pytest.raises(Exception):
         _ledger_call(led2)
 
 
-def test_v11_guard_error_never_rolls_back_after_commit(tmp_path):
+def test_error_never_rolls_back_after_commit(tmp_path):
     g = v11_guard()
     led = SpendLedger(caps=Caps(month_microusd=9 * MICRO, day_microusd=9 * MICRO))
     g.attach(led)
@@ -202,7 +202,7 @@ def test_v11_guard_error_never_rolls_back_after_commit(tmp_path):
     assert cid in led.open_call_ids()
 
 
-def test_v11_single_writer_lease_refuses_concurrent_recovery(tmp_path):
+def test_single_writer_lease_refuses_concurrent_recovery(tmp_path):
     gp = str(tmp_path / "g.db")
     g = v11_guard(gp)
     g.reserve("live", 100_000)
@@ -214,14 +214,14 @@ def test_v11_single_writer_lease_refuses_concurrent_recovery(tmp_path):
     assert v11_guard(gp).billed() == 50_000
 
 
-def test_v11_runner_second_instance_is_refused(tmp_path):
+def test_runner_second_instance_is_refused(tmp_path):
     r, _ = v10._runner(tmp_path)
     with pytest.raises(RunStateInUse):
         v10._runner(tmp_path)
     r.close()
 
 
-def test_v11_tightened_limits_are_persisted_and_never_loosened(tmp_path):
+def test_tightened_limits_are_persisted_and_never_loosened(tmp_path):
     gp = str(tmp_path / "g.db")
     v11_guard(gp).close()
     RunGuard(HARD, 6 * MICRO, headroom_microusd=4 * MICRO, overbill_pct=300, state_path=gp).close()
@@ -230,7 +230,7 @@ def test_v11_tightened_limits_are_persisted_and_never_loosened(tmp_path):
     assert RunGuard(HARD, 6 * MICRO, headroom_microusd=4 * MICRO, overbill_pct=300, state_path=gp).report()["abort_microusd"] == 6 * MICRO
 
 
-def test_v11_crashed_open_call_counts_at_the_overbill_share_and_latch_is_kept(tmp_path):
+def test_crashed_open_call_counts_at_the_overbill_share_and_latch_is_kept(tmp_path):
     gp = str(tmp_path / "g.db")
     g = v11_guard(gp)
     g.reserve("inflight", 100_000)
@@ -262,7 +262,7 @@ def _market_world(tmp_path):
     return w, M
 
 
-def test_v11_live_dispute_and_appeal_flags(tmp_path):
+def test_live_dispute_and_appeal_flags(tmp_path):
     w, M = _market_world(tmp_path)
     assert w.market.judge_fields("job-1")["dispute"] is False
     with pytest.raises(M.MarketError, match="appealed"):
@@ -270,14 +270,14 @@ def test_v11_live_dispute_and_appeal_flags(tmp_path):
     w.market.dispute(w.dispute_record("bob", "job-1"))
     assert w.market.judge_fields("job-1")["dispute"] is True
     with pytest.raises(M.MarketError, match="verdict"):
-        w.market.mark_appeal("job-1")  # v14: a job in review has no verdict yet: its one appeal is not consumed
+        w.market.mark_appeal("job-1")  # v14: a job in no verdict yet: its one appeal is not consumed
     w.market.verdict("job-1", 8000, M.METHOD_JUDGES, "ab" * 32)
     assert w.market.judge_fields("job-1")["dispute"] is True  # sticky after the verdict
     fields = w.market.mark_appeal("job-1")
     assert fields["appeal"] is True and fields["dispute"] is True
 
 
-def test_v11_persisted_flags_survive_a_restart_and_old_records_fail_closed(tmp_path):
+def test_persisted_flags_survive_a_restart_and_old_records_fail_closed(tmp_path):
     w, M = _market_world(tmp_path)
     m = w.market
     m._job_lanes["job-1"] = {"lane": None, "posted_value_usd_micro": 30 * MICRO, "posted_day": "2026-11-13",
@@ -291,7 +291,7 @@ def test_v11_persisted_flags_survive_a_restart_and_old_records_fail_closed(tmp_p
     del m._jobs["job-1"]  # restart: only the persisted record is left
     f = m.judge_fields("job-1")
     assert f["dispute"] is True and f["appeal"] is True
-    # FIX-AC2 (option b, fail closed): FIX-AC1 H2 takes the market's panel binding (delivery, round, phase, reopen record)
+    # (option b, fail closed): H2 takes the market's panel binding (delivery, round, phase, reopen record)
     # when a dispute / appeal item is built. The Desk record does not carry those facts, so after a restart with no live
     # job the build is refused. The old expectation (an item built after restart) is wrong for this state: the flags
     # still survive the restart (asserted above); the build needs the live job. Evidence: a test-server log
@@ -303,7 +303,7 @@ def test_v11_persisted_flags_survive_a_restart_and_old_records_fail_closed(tmp_p
     m._jobs["job-1"] = job
 
 
-def test_v11_desk_file_keeps_the_flags(tmp_path):
+def test_desk_file_keeps_the_flags(tmp_path):
     w, M = _market_world(tmp_path)
     m = w.market
     m._job_lanes["job-1"] = {"lane": None, "posted_value_usd_micro": 30 * MICRO, "posted_day": "2026-11-13",
@@ -317,14 +317,14 @@ def test_v11_desk_file_keeps_the_flags(tmp_path):
 
 # ---------------------------------------------------------------- (6) keys-only: pins, no injection, local
 
-def test_v11_runner_refuses_unpinned_or_changed_config(tmp_path):
+def test_runner_refuses_unpinned_or_changed_config(tmp_path):
     with pytest.raises(RunnerRefused, match="pin"):
         v10._runner(tmp_path, schedule_sha256="0" * 64)
     with pytest.raises(RunnerRefused, match="pin is required"):
         v10._runner(tmp_path, models_sha256=None)
 
 
-def test_v11_runner_ignores_ambient_models_and_schedule_selectors(tmp_path):
+def test_runner_ignores_ambient_models_and_schedule_selectors(tmp_path):
     other = tmp_path / "evil-models.json"
     other.write_text(json.dumps({"schema": keyfiles.MODELS_SCHEMA, "values": {"ROA_JUDGE_ZAI_BASE_URL": "https://elsewhere.example/v1"}}))
     env = {keyfiles.KEYS_DIR_ENV: v10._key_dir(tmp_path, make_schedule(mutate=v10._with_key_files)),
@@ -335,7 +335,7 @@ def test_v11_runner_ignores_ambient_models_and_schedule_selectors(tmp_path):
     r.close()
 
 
-def test_v11_local_readiness_is_preflighted_and_reported(tmp_path):
+def test_local_readiness_is_preflighted_and_reported(tmp_path):
     r, _ = v10._runner(tmp_path)
     assert r.local_status == "ready" or r.local_status.startswith("absent: ")
     assert r.report()["local"] == r.local_status
@@ -363,13 +363,13 @@ ZAI_1211 = '{"error":{"code":"1211","message":"Model does not exist."}}'  # v13:
     ("model_not_found", False), ("temperature is not supported for this model", False),
     ("max_tokens too large for model", False), ("invalid parameter: model", False),
 ])
-def test_v11_fallback_only_on_an_explicit_not_offered_signal(text, falls):
+def test_fallback_only_on_an_explicit_not_offered_signal(text, falls):
     fam = make_schedule().get("zai")
     exc = ProviderError("http-status", billed_unknown=False, status=400, excerpt=text)
     assert (model_fallback(fam, "glm-5.4", exc) == "glm-5.3") is falls
 
 
-def test_v11_fallback_settles_at_glm_5_3_own_rates():
+def test_fallback_settles_at_glm_5_3_own_rates():
     def price(raw):
         v10._sign_glm53(raw)
         for fam in raw["families"]:
@@ -387,7 +387,7 @@ def test_v11_fallback_settles_at_glm_5_3_own_rates():
     assert ok.cost_microusd == 1000 * 1 + 50 * 2  # 1000 in x 1.00 + 50 out x 2.00 per Mtok, in micro-USD
 
 
-def test_v11_unsigned_fallback_row_leaves_the_seat_vacant_and_the_runner_refuses(tmp_path):
+def test_unsigned_fallback_row_leaves_the_seat_vacant_and_the_runner_refuses(tmp_path):
     schedule = make_schedule()  # fixture: no glm-5.3 row
     env = dict(fake_env(schedule), ROA_JUDGE_ZAI_S_MODEL="glm-5.4")
     svc, stub, ledger = v10.build(env=env, schedule=schedule)
@@ -397,7 +397,7 @@ def test_v11_unsigned_fallback_row_leaves_the_seat_vacant_and_the_runner_refuses
     assert unsigned_fallbacks(schedule, env) == ["zai:glm-5.3"]
 
 
-def test_v11_shipped_schedule_has_an_unsigned_glm_5_3_row():
+def test_shipped_schedule_has_an_unsigned_glm_5_3_row():
     from roa.judges.families import load_schedule
 
     zai = load_schedule(None, {}).get("zai")
@@ -424,7 +424,7 @@ def _phases(tmp_path, items_per_phase=1):
     plan = {"schema": "roa.run615-phases/1", "p0_families": ["kimi"], "phases": phases,
             "market_jobs": {"job-x": {"rubric_sha256": v10.H, "drand_round": 1000, "value_usd_micro": 30 * MICRO,
                                       "dispute": False, "appeal": False, "lane": None,
-                                      # v15r3 (audit V15R2 M1): a market row states its deadline; round 1000 is
+                                      # a market row states its deadline; round 1000 is
                                       # the first quicknet round after this one (genesis + 2994 s)
                                       "deadline_utc": "2023-08-23T15:59:21Z"}}}
     path = tmp_path / "phases.json"
@@ -436,7 +436,7 @@ def _sha(path):
     return hashlib.sha256(open(path, "rb").read()).hexdigest()
 
 
-def test_v11_run_executes_p0_to_p12_on_one_guard_and_resumes(tmp_path):
+def test_run_executes_p0_to_p12_on_one_guard_and_resumes(tmp_path):
     r, stub = v10._runner(tmp_path)
     out = str(tmp_path / "out.jsonl")
     ph = _phases(tmp_path)
@@ -456,7 +456,7 @@ def test_v11_run_executes_p0_to_p12_on_one_guard_and_resumes(tmp_path):
     r2.close()
 
 
-def test_v11_run_stops_for_good_when_the_guard_aborts(tmp_path):
+def test_run_stops_for_good_when_the_guard_aborts(tmp_path):
     r, stub = v10._runner(tmp_path)
     r.guard.abort("operator stop")
     ph = _phases(tmp_path)
@@ -465,7 +465,7 @@ def test_v11_run_stops_for_good_when_the_guard_aborts(tmp_path):
     r.close()
 
 
-def test_v11_phases_file_must_cover_p1_to_p12_and_require_public(tmp_path):
+def test_phases_file_must_cover_p1_to_p12_and_require_public(tmp_path):
     from roa.judges.run615 import Runner615
 
     p = json.loads(open(_phases(tmp_path)).read())
@@ -480,7 +480,7 @@ def test_v11_phases_file_must_cover_p1_to_p12_and_require_public(tmp_path):
         Runner615.load_phases(str(tmp_path / "bad2.json"), _sha(tmp_path / "bad2.json"))
 
 
-def test_v11_serve_refuses_paid_mode_without_the_guard(tmp_path):
+def test_serve_refuses_paid_mode_without_the_guard(tmp_path):
     from roa.judges.__main__ import main
 
     rc = main(["serve", "--db", str(tmp_path / "l.db"), "--gateway-hotkey", "x", "--trusted-caller", "y"])
@@ -490,7 +490,7 @@ def test_v11_serve_refuses_paid_mode_without_the_guard(tmp_path):
     assert rc == 1  # headroom and state must come with them
 
 
-def test_v11_cli_run615_preflight_needs_pins_and_overbill(tmp_path, capsys):
+def test_cli_run615_preflight_needs_pins_and_overbill(tmp_path, capsys):
     from roa.judges.__main__ import build_parser
 
     with pytest.raises(SystemExit):
@@ -502,7 +502,7 @@ def test_v11_cli_run615_preflight_needs_pins_and_overbill(tmp_path, capsys):
 
 # ---------------------------------------------------------------- (8) docs
 
-def test_v11_spec_09_says_a_vacancy_waits_and_never_a_local_seat():
+def test_spec_09_says_a_vacancy_waits_and_never_a_local_seat():
     from pathlib import Path
 
     text = (Path(__file__).resolve().parents[1] / "roa" / "documents" / "09-INCENTIVE-MECHANISM-SPEC.md").read_text()

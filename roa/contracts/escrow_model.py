@@ -1,8 +1,8 @@
-"""A Python model of contracts/escrow/src/RoaEscrow.sol (v3.1 fix pass 7: document 17 section 4.3;
+"""A Python model of contracts/escrow/src/RoaEscrow.sol (v3.1: document 17 section 4.3;
 document 34 Part C is out of date until its companion edit). The parity tests (tests/test_v31_contract_escrow.py) check that the two
 agree on every number, error name and rule; the Foundry tests run the contract itself.
 
-What the contract does, said plainly (doc 17 s4.3, fix passes 1 to 7):
+What the contract does, said plainly (doc 17 s4.3):
 
     fund        an invited payer (any payer once the pauser has opened the contract to all) funds a
                 job under its own reference and names the drawn Supplier. The job id is
@@ -20,23 +20,23 @@ What the contract does, said plainly (doc 17 s4.3, fix passes 1 to 7):
                 rounded down to a whole rao but at least one rao, by the deadline and before it may
                 deliver (CN-JB15).
     deliver     the Supplier posts a non-zero delivery hash by the deadline.
-    review      72 hours: the payer accepts, or rejects with its stated share (0/25/50/75%)
+    the payer accepts, or rejects with its stated share (0/25/50/75%)
                 and a bond equal to the dispute fee (5% of V rounded down to a whole rao, at
                 least the minimum, which is a non-zero whole rao of at most MAX_MIN_DISPUTE_FEE);
                 silence is acceptance.
     dispute     the Supplier may state its share (25-100%) within 48 hours (default 100%). The
                 dispute key (held by the dispute key holder) signs ONE released share (0/25/50/75/100%)
-                as an EIP-712 typed message that anyone may submit (#6537: the holder never sends a
+                as an EIP-712 typed message that anyone may submit (the holder never sends a
                 transaction and holds no TAO); it applies once (the job leaves Disputed; a job id is
                 never reused), before its deadline, within 7 days, and only after the Supplier has answered or its answer window
                 has closed; the verdict states whether the key saw an answer (answered_seen) and is
                 refused (AnswerChanged) if that is no longer true. The key cannot move money or
                 choose a recipient; anyone may call the timeouts and settle, whose outcome is fixed;
                 the key may never be a job party. The first valid verdict submitted is final (the
-                holder never signs two shares for one job, #6558). The dispute key is an account
+                holder never signs two shares for one job). The dispute key is an account
                 without code: the constructor refuses one that holds code (DisputeKeyNotEoa; the
                 model is told which addresses hold code with has_code). The signed message also
-                names the job's payer, Supplier and value (#6566), so the holder's device shows who
+                names the job's payer, Supplier and value, so the holder's device shows who
                 and how much; resolve takes them from the job, never from the caller (a job id never
                 funded reads as zero terms).
     settle      one call: the Supplier gets the released part less the Treasury fee plus its
@@ -95,8 +95,8 @@ ZERO = "0x" + "00" * 20
 ZERO_HASH = "0x" + "00" * 32
 ESCROW = "0x" + "e5" * 20  # the model's own address (address(this))
 CHAIN_ID = 31_337  # the model's default chain id (a local Foundry or anvil chain)
-# EIP-712 (an owner ruling): the dispute key signs its verdict as typed data and anyone submits it
-# an owner ruling: the payer, the Supplier and the value are part of the signed message
+# EIP-712: the dispute key signs its verdict as typed data and anyone submits it
+# the payer, the Supplier and the value are part of the signed message
 VERDICT_TYPE = ("Verdict(bytes32 jobId,address payer,address supplier,uint256 value,uint8 share,bool answeredSeen,"
                 "uint256 deadline)")
 DOMAIN_TYPE = "EIP712Domain(string name,string version,uint256 chainId,address verifyingContract)"
@@ -113,7 +113,7 @@ HALF_N = SECP_N // 2  # an s above it is the malleable twin of a valid signature
 
 NONE, FUNDED, DELIVERED, DISPUTED, RESOLVED, SETTLED, REFUNDED = range(7)
 LIVE = (FUNDED, DELIVERED, DISPUTED, RESOLVED)
-OPEN, ACCEPTED, SILENCE, VERDICT, EXPIRY, NO_SHOW = range(6)  # the contract's enum Close (R4-01)
+OPEN, ACCEPTED, SILENCE, VERDICT, EXPIRY, NO_SHOW = range(6)  # the contract's enum Close
 CLOSE = ("Open", "Accepted", "Silence", "Verdict", "Expiry", "NoShow")
 
 FUNCTIONS = (
@@ -273,7 +273,7 @@ def domain_separator(chain_id: int, verifying_contract: str) -> bytes:
 
 def verdict_digest(job_id: str, payer: str, supplier: str, value: int, share: int, answered_seen: bool, deadline: int,
                    chain_id: int, verifying_contract: str) -> bytes:  # fmt: skip
-    """The EIP-712 digest the dispute key signs: the contract's verdictDigest (#6566: the job's payer,
+    """The EIP-712 digest the dispute key signs: the contract's verdictDigest (the job's payer,
     Supplier and value are part of the signed message; each address is one 32-byte word)."""
     struct_hash = keccak256(keccak256(VERDICT_TYPE.encode()) + _hex_bytes(job_id, 32) + b"\x00" * 12 + _hex_bytes(payer, 20)
                             + b"\x00" * 12 + _hex_bytes(supplier, 20) + _word(value) + _word(share)
@@ -362,7 +362,7 @@ class EscrowModel:
         _need(supplier != sender, "SameAddress")
         roles = (self.pauser, self.treasury_key, self.dispute_key, self.treasury, self.address)
         if self.pending_treasury is not None and now <= self.pending_treasury[1] + APPLY_WINDOW:
-            roles += (self.pending_treasury[0],)  # a proposed Treasury, until its apply window ends (R5-A01)
+            roles += (self.pending_treasury[0],)  # a proposed Treasury, until its apply window ends
         _need(sender not in roles and supplier not in roles, "RoleAsParty")
         _need(now + MIN_DELIVERY <= deliver_by <= now + MAX_DELIVERY, "BadDeadline")
         job_id = job_id_of(sender, ref)
@@ -422,14 +422,14 @@ class EscrowModel:
 
     def resolve(self, sender: str, job_id: str, share: int, answered_seen: bool, deadline: int, signature: bytes,
                 now: int) -> None:  # fmt: skip
-        """The dispute key's verdict (#6537): signed as EIP-712 typed data, submitted by anyone (sender is
+        """The dispute key's verdict: signed as EIP-712 typed data, submitted by anyone (sender is
         not checked: the key holder never sends). Same check order as RoaEscrow.resolve: the deadline,
-        the signature's form, its signer (over the job's stored payer, Supplier and value, #6566: never
+        the signature's form, its signer (over the job's stored payer, Supplier and value,: never
         the caller's), then the job's state. A job id never funded reads as zero terms. One of five released shares, once, after the
         answer or its window; answered_seen is what the key saw, and an answer that landed since
         refuses the verdict."""
         _need(now <= deadline, "VerdictExpired")
-        digest = self.verdict_digest(job_id, share, answered_seen, deadline)  # the terms from the job (an owner ruling)
+        digest = self.verdict_digest(job_id, share, answered_seen, deadline)  # the terms from the job
         _need(self._signer(digest, signature) == self.dispute_key, "NotDisputeKey")
         job = self._job(job_id, DISPUTED)
         _need(now <= job.dispute_ends, "TooLate")
@@ -523,7 +523,7 @@ class EscrowModel:
         new = _norm(new)
         _need(new != ZERO, "ZeroAddress")
         _need(new not in (self.address, self.pauser, self.treasury_key, self.dispute_key, self.treasury), "SameAddress")
-        _need(self.open_jobs.get(new, 0) == 0, "RoleAsParty")  # C7: never a party of an open job (final, an owner ruling)
+        _need(self.open_jobs.get(new, 0) == 0, "RoleAsParty")  # C7: never a party of an open job (final)
         self.pending_treasury = (new, now + NOTICE)
 
     def cancel_treasury(self, sender: str) -> None:
@@ -578,13 +578,13 @@ class EscrowModel:
         _need(now >= eta, "NotYet")
         _need(now <= eta + APPLY_WINDOW, "TooLate")
         self.deposit_threshold, self.min_dispute_fee, self.max_held = threshold, min_fee, max_held
-        self.pending_amounts = None  # the pending values are cleared (ZG L-4)
+        self.pending_amounts = None  # the pending values are cleared
 
     def domain_separator(self) -> bytes:
         return domain_separator(self.chain_id, self.address)
 
     def job_terms(self, job_id: str) -> tuple[str, str, int]:
-        """#6566: (payer, Supplier, value) of a job as the contract reads them from storage; a job id
+        """(payer, Supplier, value) of a job as the contract reads them from storage; a job id
         that was never funded reads as zero terms (the zero address twice and 0)."""
         job = self.jobs.get(job_id)
         return (job.payer, job.supplier, job.value) if job is not None else (ZERO, ZERO, 0)

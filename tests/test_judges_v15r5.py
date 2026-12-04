@@ -1,6 +1,6 @@
-"""Judges v15r5 (an owner ruling, and audit V15R4 findings of review, 2026-11-24).
+"""Judges (and findings of review, 2026-11-24).
 
-JH1. A job HELD for a person ends ONLY by a SIGNED person-decision record: pay, refund or reopen, bound to that job and
+. A job HELD for a person ends ONLY by a SIGNED person-decision record: pay, refund or reopen, bound to that job and
      its hold (hold_id), one-shot, journalled and replayed across restarts. The signer is configured at start
      (hold_decision_signer + key type); with none configured every decision is refused (the default). No operator path
      moves money: a decision lifts the hold, and settle() then moves the money under its normal checks.
@@ -11,7 +11,7 @@ review-L1. A recovered verdict with no notice yet that a notice now would hold i
      and named at every start.
 review-L3. The keys-only HTTP round client ignores ambient proxy and CA environment (trust_env=False).
 
-Tests named test_v15r5_* are the must-fail evidence against v15r4b (the decision API does not exist there, the notice
+Tests here verify the decision API, notice handling, and hold rules (the notice
 gate and chronology are not there, the ledger-only stop is not there, the drand client trusts the environment).
 Real files and real restarts, with the helpers of test_judges_v15r4.py (which runs with the real rules)."""
 
@@ -68,16 +68,16 @@ def _decision(job_id, job, outcome, *, decided=DECIDED, signer=PERSON, hold_id=N
 
 def _held(tmp_path, monkeypatch, mark=9000):
     """Job k held for a person (its notice is past the cutoff). The clock is set to after the decisions' date.
-    FIX-I (an owner ruling, NC-F4): a refusing mark (below the gate) is built on the payer's REFUSAL
+    : a refusing mark (below the gate) is built on the payer's REFUSAL
     (r4._recovered), so 'the judges refused the delivery' still means no money to the supplier."""
     host, w = r4._late_notice(tmp_path, monkeypatch, mark)
     w.clock.now = "2026-11-23T12:30:00Z"
     return host, w
 
 
-# ================================================================ JH1: who may decide, on which hold
+# ================================================================: who may decide, on which hold
 
-def test_v15r5_jh1_no_signer_configured_refuses_every_decision(tmp_path, monkeypatch):
+def test_no_signer_configured_refuses_every_decision(tmp_path, monkeypatch):
     """The default (no signer configured) refuses all decisions, even one signed by the right key."""
     host, w = _held(tmp_path, monkeypatch)
     m = w.market
@@ -86,7 +86,7 @@ def test_v15r5_jh1_no_signer_configured_refuses_every_decision(tmp_path, monkeyp
     assert m.held_for_person() and m.settled_jobs() == []
 
 
-def test_v15r5_jh1_a_decision_by_another_key_is_refused(tmp_path, monkeypatch, configured):
+def test_a_decision_by_another_key_is_refused(tmp_path, monkeypatch, configured):
     host, w = _held(tmp_path, monkeypatch)
     m = w.market
     with pytest.raises(M.MarketError, match=WRONG_SIGNER):
@@ -94,7 +94,7 @@ def test_v15r5_jh1_a_decision_by_another_key_is_refused(tmp_path, monkeypatch, c
     assert m._jobs["k"].hold_outcome is None and m.held_for_person()
 
 
-def test_v15r5_jh1_the_desk_cannot_decide_a_hold(tmp_path, monkeypatch, configured):
+def test_the_desk_cannot_decide_a_hold(tmp_path, monkeypatch, configured):
     """The Desk's own key is not the person: a decision the Desk signs is refused."""
     host, w = _held(tmp_path, monkeypatch)
     m = w.market
@@ -107,7 +107,7 @@ def test_v15r5_jh1_the_desk_cannot_decide_a_hold(tmp_path, monkeypatch, configur
     assert m._jobs["k"].hold_outcome is None
 
 
-def test_v15r5_jh1_a_decision_for_another_hold_is_refused(tmp_path, monkeypatch, configured):
+def test_a_decision_for_another_hold_is_refused(tmp_path, monkeypatch, configured):
     host, w = _held(tmp_path, monkeypatch)
     m = w.market
     with pytest.raises(M.MarketError, match=OTHER_HOLD):
@@ -115,7 +115,7 @@ def test_v15r5_jh1_a_decision_for_another_hold_is_refused(tmp_path, monkeypatch,
     assert m._jobs["k"].hold_outcome is None
 
 
-def test_v15r5_jh1_a_decision_dated_in_the_future_is_refused(tmp_path, monkeypatch, configured):
+def test_a_decision_dated_in_the_future_is_refused(tmp_path, monkeypatch, configured):
     host, w = _held(tmp_path, monkeypatch)
     m = w.market
     with pytest.raises(M.MarketError, match=FUTURE):
@@ -123,14 +123,14 @@ def test_v15r5_jh1_a_decision_dated_in_the_future_is_refused(tmp_path, monkeypat
     assert m._jobs["k"].hold_outcome is None
 
 
-def test_v15r5_jh1_a_decision_before_the_notice_is_refused(tmp_path, monkeypatch, configured):
+def test_a_decision_before_the_notice_is_refused(tmp_path, monkeypatch, configured):
     host, w = _held(tmp_path, monkeypatch)
     m = w.market
     with pytest.raises(M.MarketError, match="dated before the notice"):
         m.apply_hold_decision(_decision("k", m._jobs["k"], M.HOLD_PAY, decided="2026-11-20T00:00:00Z"))
 
 
-def test_v15r5_jh1_a_decision_on_an_unheld_job_is_refused(tmp_path, monkeypatch, configured):
+def test_a_decision_on_an_unheld_job_is_refused(tmp_path, monkeypatch, configured):
     """A job that is not held (its notice is well inside the cutoff) takes no person's decision."""
     host, w = r4._recovered(tmp_path, monkeypatch, "2026-11-20T01:00:00Z")
     m = w.market
@@ -140,9 +140,9 @@ def test_v15r5_jh1_a_decision_on_an_unheld_job_is_refused(tmp_path, monkeypatch,
         m.apply_hold_decision(_decision("k", m._jobs["k"], M.HOLD_PAY, decided="2026-11-20T03:00:00Z"))
 
 
-# ================================================================ JH1: one-shot, replayed, and each outcome
+# ================================================================: one-shot, replayed, and each outcome
 
-def test_v15r5_jh1_a_decision_is_one_shot_live_and_after_a_restart(tmp_path, monkeypatch, configured):
+def test_a_decision_is_one_shot_live_and_after_a_restart(tmp_path, monkeypatch, configured):
     host, w = _held(tmp_path, monkeypatch)
     m = w.market
     record = _decision("k", m._jobs["k"], M.HOLD_PAY)
@@ -155,13 +155,13 @@ def test_v15r5_jh1_a_decision_is_one_shot_live_and_after_a_restart(tmp_path, mon
     assert new.market._jobs["k"].hold_outcome == M.HOLD_PAY
 
 
-def test_v15r5_jh1_pay_lifts_the_hold_and_settle_pays_after_the_window(tmp_path, monkeypatch, configured):
+def test_pay_lifts_the_hold_and_settle_pays_after_the_window(tmp_path, monkeypatch, configured):
     host, w = _held(tmp_path, monkeypatch)
     m = w.market
     m.apply_hold_decision(_decision("k", m._jobs["k"], M.HOLD_PAY))
     assert m.held_for_person() == []
     w.clock.now = "2026-11-23T14:00:00Z"
-    # v15r5e (audit V15R5D review Low; CHANGED by design): the text of this wait no longer says the verdict "can still be
+    # (CHANGED by design): the text of this wait no longer says the verdict "can still be
     # appealed" (no appeal of a decided job is taken): it is waiting time only
     with pytest.raises(M.MarketError, match="waiting time only"):
         m.settle("k")  # the decision moves no money: the normal window still holds
@@ -172,7 +172,7 @@ def test_v15r5_jh1_pay_lifts_the_hold_and_settle_pays_after_the_window(tmp_path,
         m.mark_appeal("k")  # a settled job takes no appeal
 
 
-def test_v15r5_jh1_refund_refunds_through_settle_with_its_own_reason(tmp_path, monkeypatch, configured):
+def test_refund_refunds_through_settle_with_its_own_reason(tmp_path, monkeypatch, configured):
     host, w = _held(tmp_path, monkeypatch, mark=3000)
     m = w.market
     m.apply_hold_decision(_decision("k", m._jobs["k"], M.HOLD_REFUND))
@@ -183,7 +183,7 @@ def test_v15r5_jh1_refund_refunds_through_settle_with_its_own_reason(tmp_path, m
     assert new.market.status("k") == M.STATUS_REFUNDED
 
 
-def test_v15r5_jh1_reopen_sends_the_job_back_to_the_appeal_panel(tmp_path, monkeypatch, configured):
+def test_reopen_sends_the_job_back_to_the_appeal_panel(tmp_path, monkeypatch, configured):
     host, w = _held(tmp_path, monkeypatch)
     m = w.market
     m.apply_hold_decision(_decision("k", m._jobs["k"], M.HOLD_REOPEN))
@@ -195,7 +195,7 @@ def test_v15r5_jh1_reopen_sends_the_job_back_to_the_appeal_panel(tmp_path, monke
 
 
 @pytest.mark.parametrize("outcome", [M.HOLD_PAY, M.HOLD_REFUND, M.HOLD_REOPEN])
-def test_v15r5_jh1_restart_replays_each_decision_from_the_journal(tmp_path, monkeypatch, configured, outcome):
+def test_restart_replays_each_decision_from_the_journal(tmp_path, monkeypatch, configured, outcome):
     host, w = _held(tmp_path, monkeypatch, mark=3000 if outcome == M.HOLD_REFUND else 9000)
     m = w.market
     m.apply_hold_decision(_decision("k", m._jobs["k"], outcome))
@@ -205,7 +205,7 @@ def test_v15r5_jh1_restart_replays_each_decision_from_the_journal(tmp_path, monk
     assert host.files() == before
 
 
-def test_v15r5_jh1_replay_stops_when_the_configured_signer_is_another_key(tmp_path, monkeypatch, configured):
+def test_replay_stops_when_the_configured_signer_is_another_key(tmp_path, monkeypatch, configured):
     """A journal holding a decision by PERSON does not replay under another configured signer: the start stops."""
     host, w = _held(tmp_path, monkeypatch)
     w.market.apply_hold_decision(_decision("k", w.market._jobs["k"], M.HOLD_PAY))
@@ -215,7 +215,7 @@ def test_v15r5_jh1_replay_stops_when_the_configured_signer_is_another_key(tmp_pa
 
 # ================================================================ review-2: notice first, and chronology
 
-def test_v15r5_gpt2_a_pre_notice_appeal_is_refused_and_not_used_up(tmp_path, monkeypatch):
+def test_a_pre_notice_appeal_is_refused_and_not_used_up(tmp_path, monkeypatch):
     host, w = r4._recovered(tmp_path, monkeypatch, "2026-11-20T01:00:00Z")
     m = w.market
     w.clock.now = "2026-11-20T02:00:00Z"
@@ -229,7 +229,7 @@ def test_v15r5_gpt2_a_pre_notice_appeal_is_refused_and_not_used_up(tmp_path, mon
     assert m.status("k") == M.STATUS_REVIEW
 
 
-def test_v15r5_gpt2_a_notice_dated_before_its_recovery_is_refused(tmp_path, monkeypatch):
+def test_a_notice_dated_before_its_recovery_is_refused(tmp_path, monkeypatch):
     host, w = r4._recovered(tmp_path, monkeypatch, "2026-11-20T01:00:00Z")
     m = w.market
     w.clock.now = "2026-11-20T00:30:00Z"  # the clock went back: earlier than the recovery
@@ -240,7 +240,7 @@ def test_v15r5_gpt2_a_notice_dated_before_its_recovery_is_refused(tmp_path, monk
 
 # ================================================================ review-3: a ledger-only closure never ends a hold
 
-def test_v15r5_gpt3_replay_stops_when_the_ledger_alone_closes_a_held_job(tmp_path, monkeypatch):
+def test_replay_stops_when_the_ledger_alone_closes_a_held_job(tmp_path, monkeypatch):
     host, w = _held(tmp_path, monkeypatch)
     job = w.market._jobs["k"]
     w.ledger.settle("k", job.supplier, tax_bp=0, gross_units=job.award_units, note="ledger only")
@@ -248,9 +248,9 @@ def test_v15r5_gpt3_replay_stops_when_the_ledger_alone_closes_a_held_job(tmp_pat
     host.refused("closed a HELD job without any closing record", now="2026-11-23T13:00:00Z")
 
 
-# ================================================================ review L1: the awaiting notice that will be held
+# ================================================================: the awaiting notice that will be held
 
-def test_v15r5_opus_l1_a_recovered_verdict_without_notice_past_cutoff_is_listed_and_named(tmp_path, monkeypatch):
+def test_a_recovered_verdict_without_notice_past_cutoff_is_listed_and_named(tmp_path, monkeypatch):
     host, w = r4._recovered(tmp_path, monkeypatch, "2026-11-23T12:00:00Z")
     m = w.market
     w.clock.now = "2026-11-23T12:00:00Z"  # now + 72 h runs past the cutoff 2026-11-24: a notice now would be held
@@ -263,8 +263,8 @@ def test_v15r5_opus_l1_a_recovered_verdict_without_notice_past_cutoff_is_listed_
     assert new.market.held_for_person() == [] and new.market.status("k") == M.STATUS_ACCEPTED
 
 
-# ================================================================ review L3: the keys-only client ignores the environment
+# ================================================================: the keys-only client ignores the environment
 
-def test_v15r5_opus_l3_the_keys_only_round_client_ignores_the_ambient_environment():
+def test_the_keys_only_round_client_ignores_the_ambient_environment():
     source = D.HttpRoundSource(D.DOCUMENTED_RELAYS)
     assert getattr(source._client, "_trust_env", True) is False

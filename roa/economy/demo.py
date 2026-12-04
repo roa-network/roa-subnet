@@ -45,9 +45,9 @@ from roa.validator.weights import SendRules
 NETUID = 7
 TAO = 10**9
 DAY = "2026-11-20"
-EPOCH_DAY = "2026-11-21"  # v3.1: the jobs settled on 2026-11-18 are credited when their 72-hour hold ends (CN-MI13)
+EPOCH_DAY = "2026-11-21"  # v3.1: the jobs settled on 2026-11-18 are credited when their 72-hour hold ends
 MONTH = "2026-11"
-#: v15r3: when the demo's seeded jobs are judged: 72 hours and one second before the demo starts its day
+#: when the demo's seeded jobs are judged: 72 hours and one second before the demo starts its day
 #: (2026-11-18T09:00:00Z), so their appeal window has closed when they are settled
 JUDGED_UTC = "2026-11-15T08:59:59Z"
 
@@ -153,7 +153,7 @@ class _Stage:
             "asset": "TAO",
             "budget_units": budget_tao * TAO,
             "check": M.CHECK_BUYER,
-            # G9 (an owner ruling): bidding stays open >= 24 h and must leave the delivery time before the
+            # G9: bidding stays open >= 24 h and must leave the delivery time before the
             # deadline for a draw, so the demo's jobs run to 11-21 (the late job keeps 11-19, below)
             "deadline_utc": "2026-11-21T12:00:00Z",
             "posted_utc": self.clock.now,
@@ -244,16 +244,16 @@ class _Stage:
         supplier = self.award(key, job_id, supplier)
         self.deliver(supplier, job_id)
         self.accept(key, job_id)
-        # FIX-H (NC-F6 demo): no judges' verdict here. These jobs are buyer-checked: the buyer's acceptance IS the
-        # mark (an owner ruling), so they settle at once. A judges' verdict would open the 72 h appeal
-        # window and the demo would then settle inside it (refused, v15r3).
+        # (demo): no judges' verdict here. These jobs are buyer-checked: the buyer's acceptance IS the
+        # mark, so they settle at once. A judges' verdict would open the 72 h appeal
+        # window and the demo would then settle inside it (refused).
         self.market.settle(job_id)
 
 
 def run_demo(params: EconomyParams | None = None) -> dict[str, Any]:
     """Run the month and return everything worth showing (plain data, JSON-ready)."""
     params = params or launch_params()
-    # FIX ROUND 2 (an owner ruling): the demo runs the real mechanism, so it runs under the real gate.
+    # the demo runs the real mechanism, so it runs under the real gate.
     # Parameters that break the 0.85 budget are refused before anything is staged
     # (pipeline.run_epoch would refuse them again at step 8).
     from roa.economy.invariant import require_combined_invariant
@@ -263,7 +263,7 @@ def run_demo(params: EconomyParams | None = None) -> dict[str, Any]:
     stage = _Stage(params, names)
     events: list[str] = []
 
-    # v15r3 (judges audit V15R2 F1): a first verdict of the judges is settled only after its 72 hour appeal
+    # a first verdict of the judges is settled only after its 72 hour appeal
     # window. The demo does not skip the wait: it starts at JUDGED_UTC (72 hours and one second before its
     # day), funds the escrow and posts, delivers and judges its three seeded jobs there, then moves the clock
     # to the day and settles them at the same time as before. (The escrow ledger takes entries in time order
@@ -283,7 +283,7 @@ def run_demo(params: EconomyParams | None = None) -> dict[str, Any]:
     events.append(f"8 members funded escrow and posted a Supplier bond of USD {usd_text(params.supplier_bond_usd_micro)} each (frozen in a sanction, never seized)")
 
     # 2. Seeded jobs: the lowest ask wins by rule; judges mark the delivery.
-    # MERGE: judges v15r3 two-pass loop (settle after the appeal window) + DEFS J2 requester and acceptance
+    # MERGE: judges two-pass loop (settle after the appeal window) + DEFS J2 requester and acceptance
     seeded = (("seed-1", ("dov", "eli"), 9000), ("seed-2", ("eli", "fay"), 8500), ("seed-3", ("gus",), 4000))
     winners = {}
     for job_id, bidders, mark in seeded:
@@ -297,7 +297,7 @@ def run_demo(params: EconomyParams | None = None) -> dict[str, Any]:
         stage.market.verdict(job_id, mark, M.METHOD_JUDGES, _h("judges " + job_id))
         stage.accept(stage.requester, job_id)  # DEFS J2: the requester accepts
         winners[job_id] = winner
-    stage.clock.now = day_utc  # v15r3: the appeal window of the three verdicts has closed
+    stage.clock.now = day_utc  # the appeal window of the three verdicts has closed
     for job_id, _bidders, mark in seeded:
         winner = winners[job_id]
         settled = stage.market.settle(job_id)
@@ -315,7 +315,7 @@ def run_demo(params: EconomyParams | None = None) -> dict[str, Any]:
     ext_supplier = stage.award(stage.outside, "ext-1", "hal")
     stage.deliver(ext_supplier, "ext-1")
     stage.accept(stage.outside, "ext-1")
-    # FIX-H (NC-F6 demo): buyer-checked: the payer's acceptance is the mark (an owner ruling); no judges' verdict, so no
+    # (demo): buyer-checked: the payer's acceptance is the mark; no judges' verdict, so no
     # settlement inside a 72 h appeal window
     stage.market.settle("ext-1")
     events.append("vet-1, open-1, open-2 and ext-1 (an outside payer, referred by fay) settled with 5% job tax withheld")
@@ -334,7 +334,7 @@ def run_demo(params: EconomyParams | None = None) -> dict[str, Any]:
     events.append("wash-1: gus pays hal USD 20,000 for a 'job'; both keys look independent, so the trade settles and is taxed")
 
     # 6. A supplier who never delivers.
-    # G9 (an owner ruling): deadline 11-19 leaves no 24 h bid window + delivery time: no draw, direct award (a = 0.5)
+    # G9: deadline 11-19 leaves no 24 h bid window + delivery time: no draw, direct award (a = 0.5)
     stage.post(stage.keys["cal"], "late-1", 1, deadline_utc="2026-11-19T12:00:00Z")
     stage.bid("gus", "late-1")
     stage.award(stage.keys["cal"], "late-1", "gus")
@@ -370,7 +370,7 @@ def run_demo(params: EconomyParams | None = None) -> dict[str, Any]:
         burn_uid=stage.burn_uid,
         miner_row_usd_micro=miner_row_usd_micro,
         snapshot_block=stage.chain.current_block(),
-        # FIX ROUND 2: all 8 members posted a full Supplier bond in step 1 (AF2). Without a bond
+        # all 8 members posted a full Supplier bond in step 1 (AF2). Without a bond
         # list the rule floorfix/2 pays no alive floor at all.
         bonded=tuple(sorted(stage.addr(name) for name in names)),
     )
@@ -493,7 +493,7 @@ def run_demo(params: EconomyParams | None = None) -> dict[str, Any]:
         "events": events,
         "shares": shares,
         "treasury_share_percent": _percent(result.shares.treasury),
-        "burned_share_percent": _percent(result.shares.burned),  # v3.1 (CN-MI10): what nobody earned is burned
+        "burned_share_percent": _percent(result.shares.burned),  # v3.1: what nobody earned is burned
         # v3.1 (CN-TX2): the Treasury allocation te is a share of the PAID credit, not of the whole row
         "treasury_tax_percent": _percent(_te_of_paid(result.shares)),
         "treasury_unplaced_percent": _percent(result.shares.treasury_unplaced),
@@ -515,8 +515,8 @@ def run_demo(params: EconomyParams | None = None) -> dict[str, Any]:
         "operator_address": stage.operator.ss58_address,
         "params_sha256": params.sha256,
         "miner_row_usd_today": usd_text(miner_row_usd_micro),
-        "market_report": stage.market.daily_report(),  # DEFS fix4 (review L4 / review L1)
-        # v15r5l (an owner ruling): the daily check prints the held-job report and its alert lines
+        "market_report": stage.market.daily_report(),  #
+        # the daily check prints the held-job report and its alert lines
         "held_jobs": stage.market.hold_daily_check(),
     }
 

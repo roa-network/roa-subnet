@@ -1,41 +1,41 @@
-"""v3.1 escrow contract, fix pass 8 (ALIGN-REPORT C4 + C17; doc 17 section 4.3, doc 34 Part C;
-contracts-audit FIX-LOG1 section 4, FIX-LOG2, FIX-LOG3, FIX-LOG4, FIX-LOG5, FIX-LOG6, FIX-LOG7 and FIX-LOG8).
+"""v3.1 escrow contract, (the specification C4 + C17; doc 17 section 4.3, doc 34 Part C;
+contracts-audit the specificationthe specification, the specification, the specification, the specification, the specification, the specification and the specification).
 
 The four differences of doc 34 Part C stay closed: (1) the Treasury address, the fee rate and the
 amounts change only through the holder of the Treasury key (CN-TR4) with 14 days of notice, and the
 pauser stops new jobs and keeps the invited-payer list only; (2) the dispute key sets one released
 share once, after the Supplier's answer or its window, and nothing else; (3) the hard fee ceiling is
 15%; (4) the delivery deposit, the dispute fee (paid by the loser after a verdict) and the five
-released shares are in. Fix pass 1 added: whole rao in and out, job ids keyed to the payer, a ceiling
+released shares are in. added: whole rao in and out, job ids keyed to the payer, a ceiling
 on the value held, a 90-day delivery limit, the Treasury recorded per job, four distinct role
-addresses. Fix pass 2 added: the verdict states whether the key saw an answer (AnswerChanged),
+addresses. added: the verdict states whether the key saw an answer (AnswerChanged),
 proposals can be withdrawn and lapse, a fee proposal of the current rate is refused, a delivery
-deadline lies at least 24 hours ahead. Fix pass 3 adds (owner decisions an owner ruling and the round-3 audits):
+deadline lies at least 24 hours ahead. adds (and the round-3 audits):
 no verdict in 7 days releases the smaller stated share (bond back, no dispute fee, DisputeExpired),
 invited payers until the pauser opens the contract to all (NotInvited), no role address, current
 Treasury or the contract itself as a party, a constant upper bound on the minimum dispute fee, a
 deposit of at least one rao above the threshold, Resolved carries the answered flag, a new Treasury
-must differ from the current one, and the 31 error names. Fix pass 4 adds (owner decisions an owner ruling and the
+must differ from the current one, and the 31 error names. adds (and the
 round-4 audits): the Treasury is never a party of an open job (open jobs counted per address; a Treasury
 change to a party of an open job and a proposed Treasury as a party are refused with RoleAsParty), and
 every job records how its outcome was fixed (closedBy: Open, Accepted, Silence, Verdict, Expiry, NoShow),
-also in Settled, so an expiry is never read as a verdict. Fix pass 5 adds (owner decision an owner ruling and the
+also in Settled, so an expiry is never read as a verdict. adds (and the
 round-5 audits): the dispute key's verdict is an EIP-712 signed message that anyone submits (the dispute
 key holder never sends a transaction and holds no TAO; deadline, low s, chain id and contract address
-in the domain, once per job), and a lapsed Treasury proposal bars no one. Fix pass 6 adds (owner
-decisions an owner ruling and the round-6 audits): the dispute key must be an account without code
+in the domain, once per job), and a lapsed Treasury proposal bars no one. adds (owner
+decisions and the round-6 audits): the dispute key must be an account without code
 (DisputeKeyNotEoa, the 34th error), and tests that random signature bytes, any other key and any changed
 term never resolve, that the first verdict submitted is final, that a party may submit the verdict
-itself, and a walk that reaches every Treasury path. Fix pass 7 adds (owner decision an owner ruling): the signed
+itself, and a walk that reaches every Treasury path. adds: the signed
 verdict names the job's payer, Supplier and value (a new Verdict type string), which resolve takes from
 the job, so a verdict signed over other terms or for a job id never funded is refused.
 
 The Solidity source is parsed for its numbers, errors and shape; the rules are run on the model.
-Status: fix pass 7's Foundry suite ran 90/90 with forge on 2026-11-15 (runtime 11,363 bytes;
+Status: 's Foundry suite ran 90/90 with forge on 2026-11-15 (runtime 11,363 bytes;
 Slither: 24 informational, 0 high or medium), and this file's pass-7 version passed (66 here; whole
-Python suite 1936 passed, three runs). Fix pass 8 is text and tests only: in this file only this
+Python suite 1936 passed, three runs). is text and tests only: in this file only this
 docstring and one comment changed (66 cases, no rule, number or type string changed); the Foundry
-file changed in comments only (90 tests). Fix pass 8 is NOT RUN [A]: the test server runs both first.
+file changed in comments only (90 tests). is NOT RUN [A]: the test suite runs both first.
 """
 
 from __future__ import annotations
@@ -111,7 +111,7 @@ def _sign(private_key: int, digest: bytes) -> bytes:
 
 def _resolve(model: M.EscrowModel, job: str, share: int, seen: bool, now: int, pk: int = DISPUTE_PK,
              deadline: int | None = None, sender: str = ANYONE) -> None:  # fmt: skip
-    """The dispute key signs the verdict; anyone (a relayer) submits it (an owner ruling)."""
+    """The dispute key signs the verdict; anyone (a relayer) submits it."""
     deadline = now + DAY if deadline is None else deadline
     model.resolve(sender, job, share, seen, deadline, _sign(pk, model.verdict_digest(job, share, seen, deadline)), now)
 
@@ -147,26 +147,26 @@ def test_contract_shape_no_owner_no_upgrade_one_send() -> None:
     assert source.count(".call{value:") == 1 and "function withdraw() external nonReentrant" in source
     assert "keccak256(abi.encode(payer, ref))" in source  # the job id derivation the model mirrors
     assert "function resolve(bytes32 jobId, uint8 share, bool answeredSeen, uint256 deadline, bytes calldata signature)" in source
-    assert "msg.sender != disputeKey" not in source and "msg.sender == disputeKey" not in source  # the key never sends (an owner ruling)
+    assert "msg.sender != disputeKey" not in source and "msg.sender == disputeKey" not in source  # the key never sends
     assert "if (!openToAll && !invited[msg.sender]) revert NotInvited();" in source  # right after the pause check
     assert "event Resolved(bytes32 indexed jobId, uint8 share, bool answered);" in source
     assert "event DisputeExpired(bytes32 indexed jobId, uint8 share, bool answered, uint256 bondReturned);" in source
     assert source.count("_settle(jobId, job);") == 2  # settle and expireDispute share one _settle
-    assert "if (job.closedBy == Close.Verdict) {" in source  # only a verdict charges the dispute fee (R4-01)
+    assert "if (job.closedBy == Close.Verdict) {" in source  # only a verdict charges the dispute fee
     closes = re.search(r"enum Close \{([^}]*)\}", source)
     assert closes is not None and tuple(name.strip() for name in closes.group(1).split(",")) == M.CLOSE
     settled = re.search(r"event Settled\((.*?)\);", source, re.S)
     assert settled is not None and re.search(r"uint8 share,\s*Close closedBy,", settled.group(1))  # Settled carries closedBy
     assert "mapping(address => uint256) public openJobs;" in source
     assert source.count("revert RoleAsParty();") == 3  # fund, proposeTreasury, applyTreasury (C7 complete)
-    assert re.search(r"\|\| \(pendingTreasury != address\(0\) && block\.timestamp <= pendingTreasuryEta \+ APPLY_WINDOW\s+&& who == pendingTreasury\)", source)  # R4-02, R5-A01
+    assert re.search(r"\|\| \(pendingTreasury != address\(0\) && block\.timestamp <= pendingTreasuryEta \+ APPLY_WINDOW\s+&& who == pendingTreasury\)", source)  # pending Treasury role check
     foundry = FOUNDRY.read_text(encoding="utf-8")
     assert foundry.startswith("// SPDX-License-Identifier: Apache-2.0")  # the licence rule covers the tests too
-    assert len(re.findall(r"function test\w*\(", foundry)) == 90  # fix passes 7 and 8 (pass 7's 90 ran 90/90 on 2026-11-15)
+    assert len(re.findall(r"function test\w*\(", foundry)) == 90  # 90 Foundry escrow tests
     assert "block.timestamp" not in foundry  # after vm.warp the tests read vm.getBlockTimestamp() (via_ir)
-    assert foundry.count("assertGt(w.hit[") == 4  # R6-06: the Treasury walk asserts that each path ran
-    assert "vm.getChainId(), // R6" in foundry and "uint256 home = vm.getChainId();" in foundry  # the digest and the chain test
-    assert "uint256 constant JOBS_SLOT = 16;" in foundry and foundry.count("vm.load(address(target)") == 3  # an owner ruling: the terms
+    assert foundry.count("assertGt(w.hit[") == 4  # the Treasury walk asserts that each path ran
+    assert "vm.getChainId(), // Never block.chainid" in foundry and "uint256 home = vm.getChainId();" in foundry  # the digest and the chain test
+    assert "uint256 constant JOBS_SLOT = 16;" in foundry and foundry.count("vm.load(address(target)") == 3  # the terms
 
 
 def test_keccak_and_the_job_id_derivation() -> None:
@@ -882,9 +882,9 @@ def test_random_walk_keeps_the_books_exact_and_never_pays_a_stranger() -> None:
         assert all(job.treasury in treasuries for job in model.jobs.values())
         assert all(v % R == 0 for v in (model.balance,))  # value moves in whole rao only
         assert model.treasury_is_no_party(), step  # C7 complete: the Treasury is never a party of a live job
-        barred = model.pending_treasury_bars(now)  # a proposal that can still be applied names no party (R5-03)
+        barred = model.pending_treasury_bars(now)  # a proposal that can still be applied names no party
         assert barred is None or model.open_jobs.get(barred, 0) == 0, step
-        for j in model.jobs.values():  # every job records how its outcome was fixed (R4-01)
+        for j in model.jobs.values():  # every job records how its outcome was fixed
             if j.state in (M.FUNDED, M.DELIVERED, M.DISPUTED):
                 assert j.closed_by == M.OPEN, step
             elif j.state == M.RESOLVED:
@@ -895,7 +895,7 @@ def test_random_walk_keeps_the_books_exact_and_never_pays_a_stranger() -> None:
                 assert j.state == M.REFUNDED and j.closed_by == M.NO_SHOW, step
 
 
-# ---------------------------------------------------------------------- fix pass 4 (owner decisions an owner ruling, round-4 audits)
+# ---------------------------------------------------------------------- (round-4 audits)
 
 
 def test_a_treasury_change_never_makes_a_party_of_an_open_job_the_treasury() -> None:
@@ -933,7 +933,7 @@ def test_a_proposed_treasury_cannot_be_named_as_a_party() -> None:
     with pytest.raises(M.Revert, match="RoleAsParty"):
         model.fund(PAYER, _ref(1), NEW_TREASURY, window_end + DAY, E, window_end)  # the last second of the window
     lapsed = window_end + 1
-    model.fund(PAYER, _ref(1), NEW_TREASURY, lapsed + DAY, E, lapsed)  # lapsed: it bars no one (R5-A01)
+    model.fund(PAYER, _ref(1), NEW_TREASURY, lapsed + DAY, E, lapsed)  # lapsed: it bars no one
     assert model.open_jobs[NEW_TREASURY] == 1 and model.pending_treasury_bars(lapsed) is None
     with pytest.raises(M.Revert, match="TooLate"):
         model.apply_treasury(ANYONE, lapsed)  # a lapsed proposal is never applied
@@ -1006,7 +1006,7 @@ def test_pauser_calls_never_touch_a_funded_job() -> None:
         assert model.settle(ANYONE, job, T0 + 2)["supplier"] == 9 * E and model.books_exact()
 
 
-# ---------------------------------------------------------------------- fix pass 5 (owner decision an owner ruling, round-5 audits)
+# ---------------------------------------------------------------------- (round-5 audits)
 
 
 def _disputed(model: M.EscrowModel, ref: int = 1) -> str:
@@ -1127,7 +1127,7 @@ def test_malformed_or_malleable_signatures_are_refused() -> None:
 
 
 def test_naming_the_intended_treasury_as_a_supplier_delays_the_change() -> None:
-    """Known and accepted (R5-01): the runbook changes the Treasury as pause, propose, unpause."""
+    """Known and accepted: the runbook changes the Treasury as pause, propose, unpause."""
     model = _model()
     blocker = model.fund(PAYER2, _ref(1), NEW_TREASURY, T0 + M.MAX_DELIVERY, R, T0)
     with pytest.raises(M.Revert, match="RoleAsParty"):
@@ -1145,7 +1145,7 @@ def test_naming_the_intended_treasury_as_a_supplier_delays_the_change() -> None:
     assert model.treasury == NEW_TREASURY and model.books_exact()
 
 
-# ---------------------------------------------------------------------- fix pass 6 (owner decisions an owner ruling, round-6 audits)
+# ---------------------------------------------------------------------- (round-6 audits)
 
 
 def test_the_dispute_key_must_be_an_account_without_code() -> None:
@@ -1183,7 +1183,7 @@ def test_random_signatures_never_resolve() -> None:
 
 
 def test_any_other_key_or_changed_term_never_resolves() -> None:
-    """R6 (review R6-07): any other key, or any one term changed after signing (job id, share, flag,
+    """R6: any other key, or any one term changed after signing (job id, share, flag,
     deadline), never resolves; every variant is derived from the original signed terms (L102)."""
     rng = random.Random(7)
     model = _model()
@@ -1210,7 +1210,7 @@ def test_any_other_key_or_changed_term_never_resolves() -> None:
 
 
 def test_a_signed_verdict_cannot_be_revoked_the_first_submitted_wins() -> None:
-    """R6 (review R6-07, an owner ruling): of two shares signed for one job, the first one submitted is final and
+    """R6: of two shares signed for one job, the first one submitted is final and
     the other is refused (BadState), in either order; the procedure never signs two shares for a job."""
     for first, second in ((25, 75), (75, 25)):
         model = _model()
@@ -1227,7 +1227,7 @@ def test_a_signed_verdict_cannot_be_revoked_the_first_submitted_wins() -> None:
 
 
 def test_the_payer_or_the_supplier_may_submit_the_verdict_itself() -> None:
-    """R6 (review R6-01, an owner ruling): the signed verdict goes to the payer, the Supplier and two relayers at
+    """R6: the signed verdict goes to the payer, the Supplier and two relayers at
     the same time; any of them may submit it, and a later copy is refused (BadState)."""
     model = _model()
     a, b = _disputed(model, ref=1), _disputed(model, ref=2)
@@ -1243,7 +1243,7 @@ def test_the_payer_or_the_supplier_may_submit_the_verdict_itself() -> None:
 
 
 def test_treasury_walk_reaches_every_path() -> None:
-    """R6-06 (both audits): the Foundry walk test_R6_06_TreasuryWalkReachesEveryPath on the model, with
+    """The Foundry walk test_R6_06_TreasuryWalkReachesEveryPath on the model, with
     its own random numbers. Every step checks the books, the exact open-job count of each address and
     C7; at the end each Treasury path must have run: a proposal applied, a live proposal refused as a
     party, a job funded with a lapsed proposal as Supplier, and a proposal replaced while live."""
@@ -1314,7 +1314,7 @@ def test_treasury_walk_reaches_every_path() -> None:
             assert model.open_jobs.get(who, 0) == count, step
     assert all(n > 0 for n in hit.values()), hit
 
-# ---------------------------------------------------------------------- fix pass 7 (owner decision an owner ruling)
+# ----------------------------------------------------------------------
 
 
 def _address_word(address: str) -> bytes:
@@ -1322,7 +1322,7 @@ def _address_word(address: str) -> bytes:
 
 
 def test_the_verdict_signs_the_payer_the_supplier_and_the_value() -> None:
-    """an owner ruling: the signed message names the job's payer, Supplier and value (so the holder's device shows
+    """the signed message names the job's payer, Supplier and value (so the holder's device shows
     who and how much); resolve takes them from the job, never from the caller."""
     assert M.VERDICT_TYPE == ("Verdict(bytes32 jobId,address payer,address supplier,uint256 value,uint8 share,"
                               "bool answeredSeen,uint256 deadline)")  # fmt: skip
@@ -1346,7 +1346,7 @@ def test_the_verdict_signs_the_payer_the_supplier_and_the_value() -> None:
 
 
 def test_a_verdict_signed_over_another_payer_supplier_or_value_is_refused() -> None:
-    """an owner ruling: a verdict signed over another payer, another Supplier or another value (the holder was
+    """a verdict signed over another payer, another Supplier or another value (the holder was
     shown the wrong job), or over the terms of another job, is refused (NotDisputeKey); every changed
     term is derived from the original (L102). The verdict over the true terms then resolves."""
     model = _model()
@@ -1377,7 +1377,7 @@ def test_a_verdict_signed_over_another_payer_supplier_or_value_is_refused() -> N
 
 
 def test_a_verdict_for_a_job_id_never_funded_is_refused() -> None:
-    """an owner ruling: resolve reads a job id that was never funded as zero terms: a verdict signed over other
+    """resolve reads a job id that was never funded as zero terms: a verdict signed over other
     terms fails the signature check (NotDisputeKey); one signed over zero terms passes it and is refused
     by the job's state (BadState). The signer is checked before the job, as in the contract."""
     model = _model()

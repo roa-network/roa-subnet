@@ -1,4 +1,4 @@
-"""FIX ROUND 6 (owner GO an owner ruling): G1 and G2, through the command line.
+""": G1 and G2, through the command line.
 
     validator   a live run that the send itself refuses (the public plan passes, the chain's own plan of
                 the row does not), or whose row is not due, writes nothing into the evidence folder; the

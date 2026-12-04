@@ -1,4 +1,4 @@
-"""FIX-Y part 3, finding 11 (rel1 audit 4 review M; an owner ruling QA, an owner ruling hold ids, an owner ruling cutoff).
+"""part 3, (QA, hold ids, cutoff).
 
 Live accept() / dispute() open a review at the MARKET's clock (review_utc = now); the frozen replay
 (merged/roa/economy/market.py _replay_one ACCEPT_SCHEMA / DISPUTE_SCHEMA) opened it at the party's SIGNED time, which
@@ -8,7 +8,6 @@ an INTAKE receipt of the answer (its own clock) in the answer's first durable sa
 never pruned) and BOTH paths take review_utc from it; the signed filing time stays the refusal filing (cutoff).
 
 The skew tests are EXPECTED to fail on the frozen tree (review_utc after a restart = the signed time; the start with a
-decision on the live hold stops). Written on a host without pytest: NOT run here; the test server decides.
 """
 
 from __future__ import annotations
@@ -49,7 +48,7 @@ def _answered(tmp_path, skew, how="part"):
 
 @pytest.mark.parametrize("skew", SKEWS)
 @pytest.mark.parametrize("how", ["part", "dispute"])
-def test_fixY3_f11_a_restart_keeps_the_desk_intake_time_as_the_review_time(tmp_path, skew, how):
+def test_a_restart_keeps_the_desk_intake_time_as_the_review_time(tmp_path, skew, how):
     """Fails on the frozen tree: after the restart review_utc is the signed time."""
     world, files, live, signed_at = _answered(tmp_path, skew, how)
     due = world.market._review_due["job-1"]["due_utc"]
@@ -61,7 +60,7 @@ def test_fixY3_f11_a_restart_keeps_the_desk_intake_time_as_the_review_time(tmp_p
 
 
 @pytest.mark.parametrize("skew", SKEWS)
-def test_fixY3_f11_a_signed_part_decision_on_the_live_hold_is_replayed_at_its_exact_deadline(tmp_path, skew):
+def test_a_signed_part_decision_on_the_live_hold_is_replayed_at_its_exact_deadline(tmp_path, skew):
     """Fails on the frozen tree: the decision names the hold_id of the live review time; the replayed job had the
     signed time, so the start stopped at the decision record ('the decision names another hold')."""
     world, files, live, _signed_at = _answered(tmp_path, skew)
@@ -79,10 +78,10 @@ def test_fixY3_f11_a_signed_part_decision_on_the_live_hold_is_replayed_at_its_ex
     assert world.market.status("job-1") == M.STATUS_REVIEW
 
 
-def test_fixY3_f11_an_intake_receipt_that_does_not_hold_stops_the_start(tmp_path):
+def test_an_intake_receipt_that_does_not_hold_stops_the_start(tmp_path):
     """The receipt re-signed by the Desk with a time 700 s from the signed answer (beyond the 600 s skew the live
     intake allows): the start STOPS; nothing is written."""
-    # FIX-Y4: skew -300, not 0. With 0 the signed time equals the market clock and _answered's own precondition
+    # skew -300, not 0. With 0 the signed time equals the market clock and _answered's own precondition
     # (review_utc == clock.now != signed_at) can never hold; -300 is the same skew the other intake tests use.
     world, files, _live, signed_at = _answered(tmp_path, -300)
     ledger, desk, journal = files.read()
@@ -96,10 +95,10 @@ def test_fixY3_f11_an_intake_receipt_that_does_not_hold_stops_the_start(tmp_path
     U.refused(world, files, M.ANSWER_INTAKE_BAD)
 
 
-def test_fixY3_f11_no_intake_receipt_is_old_history_only(tmp_path, monkeypatch):
-    """No receipt. FIX-Z1-a (an owner ruling QB, 615 inventory: no legacy journal exists): there is no old-history branch any
+def test_no_intake_receipt_is_old_history_only(tmp_path, monkeypatch):
+    """No receipt. there is no old-history branch any
     more - the start STOPS on every marketplace, whatever the answer's signed time (the name is kept for the diff trail).
-    FIX-Z4-3 (RC2 audits review M3, review L3, review L; CHANGED by design): the receipt is ALSO a journal record right after
+    -3: the receipt is ALSO a journal record right after
     the answer, so 'no receipt' now means: neither the journal nor the Desk file holds it (a Desk file without it alone
     starts from the journal: tests/test_merge_fixZ4_intake_journal.py)."""
     import _fixZ4_util as Z4

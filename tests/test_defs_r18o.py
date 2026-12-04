@@ -1,4 +1,4 @@
-"""DEFS r18o tests (r18n audit review V18N H + M). On r18n every test here FAILS; none errors at collection."""
+"""tests (audit H + M). On every test here FAILS; none errors at collection."""
 import importlib.util
 import os
 from pathlib import Path
@@ -12,7 +12,7 @@ L = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(L)
 
 
-def test_r18o_symlinked_intermediate_folder_is_refused(tmp_path):
+def test_symlinked_intermediate_folder_is_refused(tmp_path):
     real = tmp_path / "real"
     (real / "networks").mkdir(parents=True)
     src = Path(M.NETWORKS_DIR) / "local.json"
@@ -27,7 +27,7 @@ def test_r18o_symlinked_intermediate_folder_is_refused(tmp_path):
     assert str(tmp_path) not in str(e.value)
 
 
-def test_r18o_real_folder_still_opens(tmp_path):
+def test_real_folder_still_opens(tmp_path):
     real = tmp_path / "nets"; real.mkdir()
     src = Path(M.NETWORKS_DIR) / "local.json"
     f = real / "local.json"; f.write_bytes(src.read_bytes())
@@ -36,7 +36,7 @@ def test_r18o_real_folder_still_opens(tmp_path):
     assert st.st_size == f.stat().st_size
 
 
-def test_r18o_walk_helper_exists():
+def test_walk_helper_exists():
     assert getattr(N, "_walk_folder", None) is not None, "_walk_folder missing (r18n)"
 
 
@@ -49,7 +49,7 @@ class _Counting(os.PathLike):
         return self.p
 
 
-def test_r18o_pathlike_is_converted_once_per_start(tmp_path):
+def test_pathlike_is_converted_once_per_start(tmp_path):
     _world, kw = L._live615(tmp_path / "c")
     cp = _Counting(L.SHIPPED_615)
     started = M.Marketplace(**dict(kw, network_file=cp))

@@ -9,25 +9,26 @@ Testnet 615 is open for registration and practice. The parts that take in work a
 - No seeded tasks run on 615 yet. They start after our first funded run on 615.
 - The network service that receives records is not built (docs/MINING.md, "What is not built yet").
 - Until it is: attach signed bids, deliveries and result texts to a GitHub issue titled "615 record: <type> <hotkey>". The testnet Desk is run by the ROA team and reads them by hand. Records sent this way are for practice and are not scored.
-- validator_hotkey, endpoint and validation_start in config/networks/test-615.json stay null until our validator test on 615 is complete. We will publish them then.
+- `validator_hotkey`, `validator_endpoint`, `endpoint` and `validation_start` in `config/networks/test-615.json` stay `null` until our validator test on 615 (T5-T9) is complete. We will publish them then. Malformed values are refused when set.
 
 ## #2 Categories and validation_start
 - The first category decision (ROA-CATEGORIES/1) will open data/1 only. It is signed by the testnet Council key.
 - It comes after our first funded run on 615. We are not giving a date yet; we will post one here when we have it.
 
 ## #3 members.json and declarations
-- members.json lists UID, hotkey, coldkey and operator group (docs/VALIDATING.md).
-- Until a schema is published, a UID is added after its registry form is read.
-- Declarations (Constitution 3.4; Laws 1.3): the model family you run on, and every link to another UID. They are fields of the registry form (roa/registry/forms.py). Model family is free text; a list of common names will be suggested, not required.
-- A ROA-MEMBER/1 schema and a documented members.json and declaration format are coming in the next code round.
+- `members.json` lists `uid`, `hotkey`, `coldkey`, `key_type`, `operator_group` and `admitted_day` (see `docs/MEMBERS.md` and `docs/VALIDATING.md`).
+- Declarations (Constitution 3.4; Laws 1.3) use the `ROA-MEMBER/1` JSON schema in `config/schemas/roa-member-v1.schema.json` and the reader in `roa/economy/member_declarations.py`: `uid`, `hotkey`, `model_family` (fixed enum: `qwen`, `llama`, `mistral`, `gemma`, `deepseek`, `phi`, `glm`, `kimi`, `gpt-oss`, `other`, with `other_text` required when `other`), and `linked_uids` (no self-link, no duplicate UIDs).
+- See `docs/MEMBERS.md` for the full `ROA-MEMBER/1` and `members.json` format and signing steps.
 
 ## #4 Which Oath, and is it needed on 615
-- On 615 the current text is the v2 Oath in roa/registry/forms.py. The last line in Annex B of the Constitution v3 is a proposal and is not in force.
-- On 615 the Oath is optional for practice and required before any scored work. It is one set_commitment from your hotkey.
+- The current Oath is **v3** (`OATH_VERSION = "v3"` in `roa/registry/forms.py`). Line 6 now matches Annex B of Constitution v3 (`docs/05-CONSTITUTION-V3.md`) byte-for-byte. Annex B marks line 6 as a proposal; for testnet 615 it is adopted as the current Oath (v3) from this release.
+- Any hotkey on testnet 615 that previously committed the superseded **v2** Oath hash is marked `"retake needed"` (not scored) by `roa/registry/oath.py` (`read_oath_status` / `classify_oath_commitment`) and is refused as current by `verify_oath`.
+- **Retake = one `set_commitment`** from your hotkey carrying the SHA-256 hash of the v3 Oath text (`roa.registry.oath.oath_commitment_info`).
+- On 615 the Oath is optional for practice and required before any scored work. Note: `roa/economy` scoring/payout code does not read or enforce the Oath commitment yet; enforcement is not wired yet.
 - If your hotkey has 0 test TAO for the fee, claim test TAO from the public faucet: https://taoswap.org/testnet-faucet. We do not send test TAO.
 
-## Corrections coming in the next code round
-- README and scripts/start.sh show "validator --inputs DIR"; the program does not take --inputs.
-- config/networks/test.json has no subnet number; use the 615 settings in test-615.json.
+## Corrections applied in this release
+- `scripts/start.sh` now accepts `--network test-615` to select `config/networks/test-615.json` (while `--network test` keeps the generic `config/networks/test.json` template).
+- `scripts/start.sh validator` runs `python -m roa.economy validator` (which takes `--inputs DIR --day YYYY-MM-DD`); the older v2 ranking CLI (`python -m roa.validator`) takes `--publish-dir DIR` and does not take `--inputs`.
 
 We read issues every 2 hours. Test TAO has no value; nothing here concerns mainnet.

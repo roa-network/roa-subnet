@@ -53,23 +53,23 @@ DOMAIN_MISSION = "ROA-MISSION/1"
 DOMAIN_SEATING = "ROA-SEATING/1"
 DOMAIN_BALLOT = "ROA-WELFARE-BALLOT/1"
 DOMAIN_TALLY = "ROA-WELFARE-TALLY/1"
-# G11 (an owner ruling): a poster cancels its job (before bid close: full refund; after: the Treasury fee is owed)
+# G11: a poster cancels its job (before bid close: full refund; after: the Treasury fee is owed)
 DOMAIN_CANCEL = "ROA-CANCEL/1"
-# G13 (G12-02): the buyer binds one Rail F fee transfer (block + tx hash) to one of its jobs
+# the buyer binds one Rail F fee transfer (block + tx hash) to one of its jobs
 DOMAIN_FEE_CLAIM = "ROA-FEE-CLAIM/1"
 # DEFS J4 / J7: the signed category decision (which categories are open, which are enforced)
 DOMAIN_CATEGORIES = "ROA-CATEGORIES/1"
-# DEFS r16: the signed decision of a person on a HELD escrow lock (an owner ruling: the requester's eligibility
+# the signed decision of a person on a HELD escrow lock (the requester's eligibility
 # at a window end that no running process observed). Its own domain: no other signed record can pass as one
 DOMAIN_HELD_LOCK = "ROA-HELD-LOCK-DECISION/1"
-# FIX-AA2 item 1 (an owner ruling; RC3 audits review H2, review M2): ONE tier-S judge's own signed answer of one judging of a
+# item 1: ONE tier-S judge's own signed answer of one judging of a
 # dispute / appeal (roa.judges.market_verdict). Its own domain: no verdict, decision or other record passes as one
 DOMAIN_PANEL_ANSWER = "ROA-PANEL-ANSWER/1"
-# FIX-AC1 H1 (RC4 audit finding H1; an owner ruling): this Desk's own signed statement, written when settle() stages a
+# H1 (finding H1): this Desk's own signed statement, written when settle() stages a
 # person's pay/refund decision, of the exact ledger movement it makes (payee, units, tax, split rows, lock, wait) and the
 # job facts it was worked out from. A restart that has no journal checks it before moving anything. Its own domain
 DOMAIN_RECOVERY_MOVEMENT = "ROA-RECOVERY-MOVEMENT/1"
-# FIX-AD1 H1: this Desk's own signed CLASSIFICATION of a settlement plan settle() stages WITHOUT a person's decision
+# H1: this Desk's own signed CLASSIFICATION of a settlement plan settle() stages WITHOUT a person's decision
 # ("no person decision", the job, the outcome, the plan hash, the payer, the open lock). A restart recovery that has no
 # live job moves money from a staged plan only when it is classified: a person's decision by its binding, proof and
 # movement statement, an ordinary plan by this statement. Its own domain

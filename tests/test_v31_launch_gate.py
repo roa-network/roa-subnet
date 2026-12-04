@@ -1,4 +1,4 @@
-"""v3.1 fix pass (audits C4, C6, X1, X2, K3): the start call and the PoW door open only
+"""Launch-order gates: the start call and the PoW door open only
 after the burn row reads back from the chain and the hard chain tests G1.19/G1.22 pass."""
 
 from __future__ import annotations
@@ -18,7 +18,7 @@ from roa.economy.nullweights import NullView
 ROOT = Path(__file__).resolve().parents[1]
 H = "ab" * 32
 PASS = {"G1.19": {"result": "PASS", "evidence_sha256": H}, "G1.22": {"result": "PASS", "evidence_sha256": "cd" * 32}}
-# G1 (an owner ruling, N21): the start gate also needs the tax-finding and signed-acceptance hashes
+# G1 (N21): the start gate also needs the tax-finding and signed-acceptance hashes
 START = {**PASS, "tax-finding": {"sha256": "ef" * 32}, "acceptance": {"sha256": "12" * 32, "yearly_amount_alpha": 394_000, "yearly_amount_usd_micro": 1_970_000 * 10**6, "usd_value_on": "2026-11-01"}}
 
 
@@ -121,7 +121,7 @@ def _cli(argv, chain):
 
 
 def test_cli_launch_gate_refuses_then_prints_the_owner_call(tmp_path) -> None:
-    config, gates = _config(tmp_path), _gates(tmp_path, START)  # G1 (an owner ruling, N21): start needs the two hashes
+    config, gates = _config(tmp_path), _gates(tmp_path, START)  # G1 (N21): start needs the two hashes
     code, out, _ = _cli(["launch-gate", "--config", str(config), "--stage", "start-call", "--gates", str(gates)], FakeLaunchChain())
     assert code == EXIT_OK and "start-call --netuid 301" in out
     code, out, _ = _cli(["launch-gate", "--config", str(config), "--stage", "start-call", "--gates", str(gates)], FakeLaunchChain(rows={}))

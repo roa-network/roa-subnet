@@ -1,4 +1,4 @@
-"""RAIL-F (an owner ruling, #6921): the chain read of a Rail F Treasury fee.
+"""RAIL-F: the chain read of a Rail F Treasury fee.
 
 Rail F is fee only: the buyer pays the supplier off-protocol, and the protocol only requires a
 Treasury fee transfer (Balances transfer, e.g. balances.transfer_keep_alive) from the buyer's
@@ -17,12 +17,12 @@ for a job as a claim (block number + extrinsic hash). This module:
     3. returns one fee evidence row (schema roa.rail-f-fee/1). A missing, short, late,
        misdirected or reused fee = ok false = the job counts for nobody.
 
-Rail F FIX-5: the TAO/USD of a row is the price of its own payment block (the lower of the spot at the
+Rail F: the TAO/USD of a row is the price of its own payment block (the lower of the spot at the
 block time and the average of the 7 days before), read from fixed public sources (roa.economy.tao_usd)
 by the daily run, published per row, and read again by every verifier (verify_fee_row ->
 public_price_problems): more than 5% off, or too few sources answering, and the row is refused.
 
-The holder of the fee address (#6921: "interim-signer" or "entity", from the network file) is
+The holder of the fee address ("interim-signer" or "entity", from the network file) is
 recorded in every row. Nothing here holds keys or sends anything.
 """
 
@@ -44,16 +44,16 @@ from roa.economy.params import BP, RAIL_FEE, EconomyParams
 #: still runs before credit, so the read is done before the scoring day).
 FEE_GRACE_HOURS = 24
 TRANSFER_CALLS = ("transfer_keep_alive", "transfer_allow_death", "transfer")
-#: G13 (G12-01/G12-03): the networks where a fee read needs a PERSISTED tx registry and a
+#: the networks where a fee read needs a PERSISTED tx registry and a
 #: claim signed by the buyer. A local chain and library tests may run without them.
 STRICT_NETWORKS = ("test", "finney")
-#: G13 FIX-3: the only network name that may read without a registry, a claim and a spot
+#: G13: the only network name that may read without a registry, a claim and a spot
 #: price. Any other name (None, a misspelt or unknown name) is read as strict: fail closed.
 OPEN_NETWORK = "local"
 
 
 def _tx_key(tx_hash: Any) -> str:
-    """G13 FIX-3: one form of a tx hash for reuse checks (lower case, 0x); a malformed hash is
+    """G13: one form of a tx hash for reuse checks (lower case, 0x); a malformed hash is
     kept as its lower-case text so two spellings of one bad hash still meet."""
     try:
         return norm_tx(tx_hash)
@@ -144,7 +144,7 @@ def parse_block_transfer(block: int, block_utc: str, extrinsics: Sequence[Any], 
             index = i
             ex = _value(raw)
             call = ex.get("call") if isinstance(ex, Mapping) else None
-            # G13 (G12-06 review / G12-09 review): fail closed - a call that does not decode as a
+            # fail closed - a call that does not decode as a
             # mapping (batch, proxy, unknown shape) is never read as a fee transfer
             if not isinstance(call, Mapping) or (call.get("call_module") != "Balances"
                                                  or call.get("call_function") not in TRANSFER_CALLS):
@@ -165,7 +165,7 @@ def parse_block_transfer(block: int, block_utc: str, extrinsics: Sequence[Any], 
                 found = _transfer_attrs(attrs)
         if module == "System" and name == "ExtrinsicSuccess":
             success = True
-    if found is None or transfers != 1:  # G13 (G12-09): exactly one Transfer event
+    if found is None or transfers != 1:  # exactly one Transfer event
         return None
     return FeeTransfer(want, int(block), block_utc, found[0], found[1], found[2], success)
 
@@ -178,7 +178,7 @@ class SubstrateFeeSource:
         self._s = substrate
 
     def finalised_head(self) -> int | None:
-        """Rail F FIX-2 (RF-03): the finalised block number, or None when the chain object cannot say."""
+        """Rail F: the finalised block number, or None when the chain object cannot say."""
         head_hash = getattr(self._s, "get_chain_finalised_head", None)
         if not callable(head_hash):
             return None
@@ -186,7 +186,7 @@ class SubstrateFeeSource:
         return None if head is None else int(head)
 
     def transfer(self, block: int, tx_hash: str) -> FeeTransfer | None:
-        # G13 (G12-09): only a FINALISED block is read (a block above the finalised head is not yet a fee)
+        # only a FINALISED block is read (a block above the finalised head is not yet a fee)
         head_hash = getattr(self._s, "get_chain_finalised_head", None)
         if callable(head_hash):
             head = self._s.get_block_number(head_hash())
@@ -202,13 +202,13 @@ class SubstrateFeeSource:
         return parse_block_transfer(int(block), _utc(int(now)), extrinsics, events, tx_hash)
 
 
-#: Rail F FIX-2 (RF-03): a fee block more than this many blocks below the finalised head is read
+#: Rail F: a fee block more than this many blocks below the finalised head is read
 #: from the archive endpoint (a pruned node keeps the state of the last few hundred blocks only).
 FEE_ARCHIVE_AFTER_BLOCKS = 256
 
 
 class RoutedFeeSource:
-    """Rail F FIX-2 (RF-03): reads a fee transfer from the weight-setting endpoint while the block is
+    """Rail F: reads a fee transfer from the weight-setting endpoint while the block is
     recent, and from an ARCHIVE endpoint when it is more than after_blocks below the finalised head
     (the fee is read days after it was paid; a pruned node no longer holds that state). The archive
     is opened only on the first old block. Each (block, tx) is read once per run (memo), so the
@@ -219,7 +219,7 @@ class RoutedFeeSource:
         self._recent = recent
         self._archive_open = archive_open
         self._archive: Any = None
-        self._archive_failed = False  # FIX-3: a failed open is remembered for the run (fail fast)
+        self._archive_failed = False  # a failed open is remembered for the run (fail fast)
         self._after = int(after_blocks)
         self._memo: dict[tuple[int, str], Any] = {}
 
@@ -299,7 +299,7 @@ def buyer_coldkeys(job: Any, members: Any = None) -> set[str]:
 
 
 def open_fee_claim(data: Any, job: Any, members: Any = None) -> dict[str, Any]:
-    """G13 (review G12-02): a fee claim is a record signed by the buyer (the poster or a member
+    """a fee claim is a record signed by the buyer (the poster or a member
     poster's coldkey) in domain ROA-FEE-CLAIM/1 naming job_id, block and tx_hash. Only the buyer
     can bind its transfer to one of its jobs, so a third party cannot misbind it first.
     Returns the record; raises S.SignedError / FeeReadError when it does not hold."""
@@ -319,7 +319,7 @@ def open_fee_claim(data: Any, job: Any, members: Any = None) -> dict[str, Any]:
 
 
 def _as_fraction(value: Any) -> Fraction | None:
-    """G13 FIX-3: a row's USD micro field (an int or a fraction text such as "49999999/10")."""
+    """G13: a row's USD micro field (an int or a fraction text such as "49999999/10")."""
     try:
         return Fraction(str(value))
     except (TypeError, ValueError, ZeroDivisionError):
@@ -327,7 +327,7 @@ def _as_fraction(value: Any) -> Fraction | None:
 
 
 def _window_end(job: Any) -> str | None:
-    """G13 (review G12-05): settled jobs end at settled_utc, cancelled ones at cancel_utc."""
+    """settled jobs end at settled_utc, cancelled ones at cancel_utc."""
     end = getattr(job, "settled_utc", None) or getattr(job, "cancel_utc", None)
     return None if end is None else str(end)
 
@@ -339,8 +339,8 @@ def read_fee(job: Any, transfer: FeeTransfer | None, *, tx_hash: str, treasury_f
     """One fee evidence row for a Rail F job (ok true = the job may count).
 
     G13: on every network other than "local" (test, finney, and any unknown or missing name)
-    the read needs a persisted registry (review G12-01), a fee claim signed by the buyer that
-    names this job, block and tx hash (review G12-02), and a spot TAO price: the TAO received is
+    the read needs a persisted registry, a fee claim signed by the buyer that
+    names this job, block and tx hash, and a spot TAO price: the TAO received is
     valued at the LOWER of spot and the 7-day average. owed_fee=True (a fee owed after a cancel)
     reads with no end to the window: an owed fee may be paid at any time."""
     problems: list[str] = []
@@ -414,7 +414,7 @@ def read_fee(job: Any, transfer: FeeTransfer | None, *, tx_hash: str, treasury_f
         "to": transfer.receiver if transfer is not None else None,
         "amount_rao": transfer.amount_rao if transfer is not None else 0,
         "treasury_fee_address": treasury_fee_address,
-        "treasury_holder": treasury_holder,  # an owner ruling: recorded in every fee evidence row
+        "treasury_holder": treasury_holder,  # recorded in every fee evidence row
     })
     return row
 
@@ -422,7 +422,7 @@ def read_fee(job: Any, transfer: FeeTransfer | None, *, tx_hash: str, treasury_f
 def reused_tx_jobs(rows: Mapping[str, Mapping[str, Any]]) -> list[str]:
     """Rebuild-side: job ids whose OK rows share one tx hash (all of them count for nobody).
 
-    G13 (review G12-01): only rows with ok true count here. A failed row that names another
+    only rows with ok true count here. A failed row that names another
     job's public tx hash harms nobody (it is already zero), so a rival cannot zero an honest
     job by filing a bad claim with its hash."""
     seen: dict[str, list[str]] = {}
@@ -431,12 +431,12 @@ def reused_tx_jobs(rows: Mapping[str, Mapping[str, Any]]) -> list[str]:
             continue
         tx = row.get("tx_hash")
         if tx:
-            seen.setdefault(_tx_key(tx), []).append(job_id)  # G13 FIX-3: one case / 0x form
+            seen.setdefault(_tx_key(tx), []).append(job_id)  # G13: one case / 0x form
     return sorted(j for jobs in seen.values() if len(jobs) > 1 for j in jobs)
 
 
 def reused_tx_across_days(days: Mapping[str, Mapping[str, Mapping[str, Any]]]) -> list[tuple[str, str]]:
-    """G13 (review G12-01, review G12-03b): check over the published fee rows of many days
+    """check over the published fee rows of many days
     ({day: {job_id: row}}); pipeline.check_chain_of_days calls it for a chain of evidence files. A tx hash credited (ok true) in more than one job, on any days,
     is refused for every job after the first one (by day, then job id). Returns (day, job_id)
     pairs that must count for nobody."""
@@ -447,7 +447,7 @@ def reused_tx_across_days(days: Mapping[str, Mapping[str, Mapping[str, Any]]]) -
             row = days[day][job_id]
             if not isinstance(row, Mapping) or row.get("ok") is not True or not row.get("tx_hash"):
                 continue
-            tx = _tx_key(row["tx_hash"])  # G13 FIX-3: one case / 0x form
+            tx = _tx_key(row["tx_hash"])  # G13: one case / 0x form
             if tx in first and first[tx][1] != job_id:
                 out.append((day, job_id))
             else:
@@ -456,7 +456,7 @@ def reused_tx_across_days(days: Mapping[str, Mapping[str, Mapping[str, Any]]]) -
 
 
 def amount_problems(row: Mapping[str, Any], fee_due_usd_micro: Any = None) -> list[str]:
-    """G13 FIX-3 (review G13-05): recompute that the TAO received (amount_rao x price_usd_micro)
+    """recompute that the TAO received (amount_rao x price_usd_micro)
     covers the fee due (with the 2% tolerance). Rail F build (review G13R2-02): when the caller
     gives fee_due_usd_micro (the job's fee, or the saved owed fee) the amount is checked against
     the HIGHER of that and the row's own fee due, so a row that types a small fee due gains nothing."""
@@ -482,10 +482,10 @@ def amount_problems(row: Mapping[str, Any], fee_due_usd_micro: Any = None) -> li
 
 def row_problems(row: Mapping[str, Any], treasury_fee_address: str | None, fee_due_usd_micro: int | None = None,
                  window: tuple[str, str | None] | None = None, *, buyers: Any = None) -> list[str]:
-    """G13 (review G12-03c): re-check an ok row's own published fields (pure data, no chain):
+    """re-check an ok row's own published fields (pure data, no chain):
     it goes to the network file's treasury_fee_address, the row's address is that address,
     the credit is not above the fee due, and the block time is inside the job window.
-    G13 FIX-3: the credit is read as a Fraction (a fee need not be a whole micro-USD); the TAO
+    G13: the credit is read as a Fraction (a fee need not be a whole micro-USD); the TAO
     amount must cover the fee at the row's own price; when buyers is given the sender must be one
     of them; a window whose end is None has no end (an owed fee may be paid at any time)."""
     problems: list[str] = []
@@ -499,7 +499,7 @@ def row_problems(row: Mapping[str, Any], treasury_fee_address: str | None, fee_d
         problems.append("the row's credit is not a number")
     if fee_due_usd_micro is not None and credit > Fraction(str(fee_due_usd_micro)):
         problems.append("the row credits more than the job's fee")
-    # FIX ROUND 2 (an owner ruling D-F2): the credit is never above the value received (amount x the row's price)
+    #the credit is never above the value received (amount x the row's price)
     amount, price = row.get("amount_rao"), row.get("price_usd_micro")
     if (isinstance(amount, int) and not isinstance(amount, bool) and isinstance(price, int) and not isinstance(price, bool)
             and amount >= 0 and price > 0 and credit > Fraction(amount * price, 10**9)):
@@ -521,10 +521,10 @@ def row_problems(row: Mapping[str, Any], treasury_fee_address: str | None, fee_d
 
 
 def verify_row_on_chain(row: Mapping[str, Any], source: Any, *, buyers: Any, fee_due_usd_micro: Any = None) -> list[str]:
-    """G13 (review G12-02): re-read an ok row's (block, tx_hash) from the chain and compare sender,
+    """re-read an ok row's (block, tx_hash) from the chain and compare sender,
     receiver, amount, success and block time with the row. [] = it holds. Rail F build: called for
     every ok row by verify_fee_row, which pipeline.run_epoch runs (daily run and rebuild).
-    G13 FIX-3 (review G13-05): also the sender must be one of buyers (the job's buyer coldkeys;
+    also the sender must be one of buyers (the job's buyer coldkeys;
     required) and the amount must cover the fee due."""
     if row.get("ok") is not True:
         return []
@@ -536,7 +536,7 @@ def verify_row_on_chain(row: Mapping[str, Any], source: Any, *, buyers: Any, fee
         return pre
     try:
         got = source.transfer(int(row["block"]), str(row["tx_hash"]))
-    except Exception as exc:  # Rail F FIX-2 (RF-02/RF-03): any read error = the row does not hold
+    except Exception as exc:  # Rail F: any read error = the row does not hold
         return [f"the row cannot be re-read from the chain ({type(exc).__name__})"]
     if got is None:
         return ["the claimed fee transfer is not on chain"]
@@ -554,18 +554,18 @@ def verify_row_on_chain(row: Mapping[str, Any], source: Any, *, buyers: Any, fee
 # Rail F build: the full check of a published fee row (daily run AND rebuild; pipeline.run_epoch)
 # ---------------------------------------------------------------------------------------------
 
-#: Rail F FIX-5: the published TAO/USD of ONE fee row (inputs.fee_prices[job_id]), dated by the row's
+#: Rail F: the published TAO/USD of ONE fee row (inputs.fee_prices[job_id]), dated by the row's
 #: own payment block (block_utc, the chain's block time, re-read on chain):
-#:   {"asset": "tao", "readings": [{"day": YYYY-MM-DD, "usd_micro": n} x 7: the 7 UTC days before the payment
-#:    day, oldest first, each the price at the end of that day], "spot": {"utc": block_utc, "usd_micro": n}}
+#: {"asset": "tao", "readings": [{"day": YYYY-MM-DD, "usd_micro": n} x 7: the 7 UTC days before the payment
+#: day, oldest first, each the price at the end of that day], "spot": {"utc": block_utc, "usd_micro": n}}
 TAO_PRICE_FIELDS = ("asset", "readings", "spot")
-#: Rail F FIX-5: a published spot or 7-day average more than this far (5%) from the verifier's own reading
+#: Rail F: a published spot or 7-day average more than this far (5%) from the verifier's own reading
 #: of the fixed public TAO/USD sources (roa.economy.tao_usd) is refused
 PUBLISHED_PRICE_MAX_DEVIATION_BP = 500
 
 
 def tao_prices_for_payment(prices: Any, payment_utc: Any) -> tuple[list[int], int | None, list[str]]:
-    """(the 7 daily values, the spot, problems) of one fee row's published TAO/USD. Rail F FIX-5: a
+    """(the 7 daily values, the spot, problems) of one fee row's published TAO/USD. Rail F: a
     fee is priced at its OWN payment block, never at the scoring day: the readings are the 7
     consecutive UTC days ending the day before the payment day (asset "tao"), the spot is dated at
     the payment block time itself (spot.utc == the row's block_utc). Required on every network."""
@@ -596,7 +596,7 @@ def _off(published: int, own: int) -> bool:
     return abs(published - own) * BP > PUBLISHED_PRICE_MAX_DEVIATION_BP * own
 
 
-#: Rail F FIX-7 (review RAILF6 M2): the TAO paid must ALSO cover the fee at the verifier's OWN public price
+#: Rail F (review RAILF6 M2): the TAO paid must ALSO cover the fee at the verifier's OWN public price
 #: (lower of its spot and 7-day average, same 2% tolerance), so the 5% band is verification noise, never a
 #: discount a payer can aim for by publishing a price up to 5% high
 OWN_PRICE_COVERAGE_CHECK = True
@@ -604,7 +604,7 @@ OWN_PRICE_COVERAGE_CHECK = True
 
 def public_price_problems(prices: Mapping[str, Any], payment_utc: str, price_reader: Any, network: str | None, *,
                           amount_rao: Any = None, fee_due_usd_micro: Any = None) -> list[str]:
-    """Rail F FIX-5 (the self-attested price finding: the fee's price was the file's own word): the verifier reads TAO/USD ITSELF from
+    """Rail F (the self-attested price finding: the fee's price was the file's own word): the verifier reads TAO/USD ITSELF from
     the fixed public sources (price_reader: roa.economy.tao_usd.TaoUsdReader built from the reader's
     own network file) at the row's payment block, and refuses the row when the published spot or the
     published 7-day average is more than 5% from its own. When the sources cannot give a price, the
@@ -625,7 +625,7 @@ def public_price_problems(prices: Mapping[str, Any], payment_utc: str, price_rea
         own_avg = price_7d_avg([int(r["usd_micro"]) for r in own["readings"]])
     except Exception as exc:  # any failed read = too few sources: never fall back on the published number
         why = str(exc) if isinstance(exc, (TU.PriceSourcesUnavailable, TU.PriceSourceError)) else type(exc).__name__
-        if TU.OUTAGE not in why:  # FIX-6: an outage is always named as one (retry later)
+        if TU.OUTAGE not in why:  # an outage is always named as one (retry later)
             why = f"{TU.OUTAGE}: {why}"
         return [f"the TAO/USD price could not be read from enough public sources ({why}): not credited"]
     published_spot = int(prices["spot"]["usd_micro"])
@@ -659,7 +659,7 @@ _DERIVED_FIELDS = ("schema", "job_id", "declared_value_usd_micro", "rail", "fee_
 def verify_fee_row(job: Any, row: Any, *, network: str | None, treasury_fee_address: str | None, members: Any,
                    params: EconomyParams, prices: Any, source: Any = None,
                    prior_txs: Mapping[str, str] | None = None, price_reader: Any = None) -> list[str]:
-    """Rail F build (review H-2, review G13R2-02, review M-1; FIX-5: the self-attested price): the full re-check of ONE published fee row.
+    """Rail F build (review G13R2-02,;: the self-attested price): the full re-check of ONE published fee row.
     [] = the row may credit its job. A row with ok false credits nothing and needs no check.
     For an ok row every one of these must hold:
       - the network is local, test or finney (anything else is refused);
@@ -667,11 +667,11 @@ def verify_fee_row(job: Any, row: Any, *, network: str | None, treasury_fee_addr
         taken from the row), sender = the job's buyer coldkey, block time in the job window, credit
         not above the job's fee, the row's fee due not below it, TAO x price covers the job's fee;
       - the price, the fee due, the credit and the price source are RE-DERIVED here from the row's
-        amount and its OWN published TAO/USD, prices[job_id] (FIX-5: the 7 UTC days before the
+        amount and its OWN published TAO/USD, prices[job_id] (the 7 UTC days before the
         payment day and the spot at the payment block, tao_prices_for_payment;
         contribution.read_fee_transfer) and must equal the row's own (a typed price, fee due or
         credit is refused);
-      - FIX-5 (public_price_problems): that published spot and 7-day average are within 5% of the
+      - (public_price_problems): that published spot and 7-day average are within 5% of the
         verifier's OWN reading of the fixed public TAO/USD sources (price_reader, from the reader's
         own network file); no reader on test or finney, or too few sources answering = refused (the
         published number is never trusted);
@@ -717,7 +717,7 @@ def verify_fee_row(job: Any, row: Any, *, network: str | None, treasury_fee_addr
             for name in _DERIVED_FIELDS:
                 if again.get(name) != row.get(name):
                     problems.append(f"the row's {name} is not what its amount and its published TAO prices give")
-        # FIX-5 (the self-attested price): the published prices themselves must match the fixed public sources
+        # (the self-attested price): the published prices themselves must match the fixed public sources
         problems += public_price_problems(row_prices, row["block_utc"], price_reader, network,
                                           amount_rao=row.get("amount_rao"), fee_due_usd_micro=fee_due)
     if source is None:

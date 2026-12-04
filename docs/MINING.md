@@ -59,9 +59,9 @@ python3.12 -m venv .venv
 Register your hotkey on the subnet. With no TAO, by proof of work:
 
 ```
-scripts/start.sh register-pow --network test --hotkey <your hotkey address> \
+scripts/start.sh register-pow --network test-615 --hotkey <your hotkey address> \
     --wallet <wallet name> --wallet-hotkey <hotkey name>          # dry run: prints the btcli command
-scripts/start.sh register-pow --network test ... --live           # runs it
+scripts/start.sh register-pow --network test-615 ... --live       # runs it
 ```
 
 Or by burning TAO with the network's wallet tool (your key, your TAO).
@@ -79,16 +79,16 @@ scripts/start.sh demo
 Check that your hotkey is registered:
 
 ```
-scripts/start.sh miner --network test --hotkey <YOUR HOTKEY ADDRESS>
+scripts/start.sh miner --network test-615 --hotkey <YOUR HOTKEY ADDRESS>
 ```
 
 Read what you earned in a published epoch (the file is checked before it is believed):
 
 ```
-scripts/start.sh miner --network test --hotkey <YOUR HOTKEY ADDRESS> --evidence evidence-2026-11-20.json
+scripts/start.sh miner --network test-615 --hotkey <YOUR HOTKEY ADDRESS> --evidence evidence-2026-11-20.json
 ```
 
-For mainnet, replace `test` with `finney`. Both commands only read.
+For mainnet, replace `test-615` with `finney`. Both commands only read.
 
 ## 5. The job cycle
 
@@ -128,7 +128,7 @@ Good to know:
 
 **What is not built yet.** The marketplace runs as a library with signed records; the
 network service that receives your records over the internet is not built. Until it
-is, records are exchanged as files. See BUILD-NOTES for the list.
+is, records are exchanged as files.
 
 ## 6. Tax, escrow and what you are paid
 
@@ -160,8 +160,10 @@ Trade that counts for nobody:
 - that goes round in a ring (A buys from B, B buys from A);
 - beyond 25% of your counted value with a single counterparty.
 
-If you run several hotkeys, declare the same operator group for all of them. Trading
-between them without declaring it is the offence called self-dealing.
+If you run several hotkeys, declare the same operator group (and every linked UID in
+`linked_uids`) in your signed `ROA-MEMBER/1` declaration (`docs/MEMBERS.md`,
+`config/schemas/roa-member-v1.schema.json`). Trading between them without declaring it
+is the offence called self-dealing.
 
 | Step | Your weight | For | Bond forfeited |
 |---|---|---|---|
@@ -198,12 +200,20 @@ Each month there is one signed record that names every evidence file of the mont
 python -m roa.economy record-verify --bundle monthly-record-bundle.json --owner <OWNER RECORD ADDRESS>
 ```
 
-## 9. Testnet first
+## 9. Testnet first (and the Oath)
 
-- Use `--network test` for everything until your member has delivered and settled jobs
-  there.
-- Testnet TAO has no value and is given out by people, not by a faucet.
+- Use `--network test-615` (selecting `config/networks/test-615.json`) for testnet 615
+  until your member has delivered and settled jobs there.
+- Testnet TAO has no value; claim test TAO for testnet 615 from the public faucet
+  (`https://taoswap.org/testnet-faucet`). We do not send test TAO.
 - The testnet runs the same code and the same checks as mainnet.
+- **The Oath (v3).** The current Oath text is `v3` in `roa/registry/forms.py`, whose
+  line 6 matches Constitution v3 Annex B word-for-word. Swearing or retaking the Oath
+  is **one `set_commitment`** from your hotkey carrying the SHA-256 hash of the v3 Oath
+  text. Older `v2` Oath commitments on testnet 615 are marked `"retake needed"` (not
+  scored) and must be retaken with one `set_commitment` before scored work. On testnet
+  615 the Oath is optional for practice; `roa/economy` payout code does not read or
+  enforce the Oath commitment yet.
 
 ## 10. Limits said plainly
 

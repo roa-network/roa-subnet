@@ -1,9 +1,8 @@
-"""FIX-AA part 1, finding AA1-1, the HELD-JUDGES cases (RC3 audits review H1 + review H1; an owner ruling). See
+"""part 1, finding AA1-1, the HELD-JUDGES cases. See
 tests/test_merge_fixAA1_recovery_signed_binding.py for the rule. Set-up copied from
 tests/test_merge_fixZ1_recovery_held_gate.py (judges Host; job k held for a person; the person's signed decision; settle()
 stages the plan and the process dies AT the escrow ledger call; the no-journal recovery view is reached by taking the
-replayed job out of memory after the start). Both tests FAIL on fixZ (the binding-less RC2-form plan moved the lock; the
-summary's notice-wait end was trusted). Written on a host without pytest: NOT run here; the test server decides.
+replayed job out of memory after the start). Both tests FAIL on an earlier release (the binding-less earlier release-form plan moved the lock; the
 """
 
 from __future__ import annotations
@@ -24,7 +23,7 @@ PROOF_KEY = getattr(M, "PERSON_DECISION_PROOF_KEY", "person_decision_proof")
 
 V15R3_RULES = True   # conftest: the real appeal hold and the real derived round (as test_merge_fixZ1_recovery_held_gate)
 V15R5E_RULES = True  # conftest: the real start gate of the marketplace (the Council signer)
-ROA_JUDGES_OPEN_CATEGORIES = True  # conftest (FIX-M): the judges' Host (s1c) with category code/1 open
+ROA_JUDGES_OPEN_CATEGORIES = True  # conftest: the judges' Host (s1c) with category code/1 open
 end_every_process = s1c.end_every_process
 configured = r5.configured
 
@@ -62,8 +61,8 @@ def _edit_host_desk(host, change):
 
 
 @pytest.mark.parametrize("outcome", [M.HOLD_PAY, M.HOLD_REFUND])
-def test_fixAA1_1_held_an_rc2_staged_plan_with_no_binding_moves_nothing(tmp_path, monkeypatch, configured, outcome):
-    """fixZ: the RC2-form entry (no binding) took the ungated path and moved the lock."""
+def test_held_legacy_staged_plan_with_no_binding_moves_nothing(tmp_path, monkeypatch, configured, outcome):
+    """earlier release: the earlier release-form entry (no binding) took the ungated path and moved the lock."""
     host = _held_cut(tmp_path, monkeypatch, outcome)
 
     def rc2(raw):
@@ -85,9 +84,9 @@ def test_fixAA1_1_held_an_rc2_staged_plan_with_no_binding_moves_nothing(tmp_path
 
 
 @pytest.mark.parametrize("outcome", [M.HOLD_PAY, M.HOLD_REFUND])
-def test_fixAA1_1_held_a_notice_wait_end_moved_earlier_moves_nothing_inside_the_wait(tmp_path, monkeypatch, configured,
+def test_held_a_notice_wait_end_moved_earlier_moves_nothing_inside_the_wait(tmp_path, monkeypatch, configured,
                                                                                        outcome):
-    """The binding's not_before_utc moved before the real end of the notice wait: fixZ moved the money inside the wait
+    """The binding's not_before_utc moved before the real end of the notice wait: earlier release moved the money inside the wait
     (it trusted the summary); now the signed notice (in the hold id the person signed) refuses it."""
     host = _held_cut(tmp_path, monkeypatch, outcome)
     inside = "2026-11-24T00:00:00Z"  # one second before the notice + 72 hours (test_merge_fixZ1_recovery_held_gate)

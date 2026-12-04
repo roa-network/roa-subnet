@@ -1,20 +1,20 @@
-"""FIX-AC2 (RC5 + FIX-AC1 release round; finding from the test-server rerun a test-server log: x3 runs, 1 failed).
+"""(earlier release + release round; finding from the test-server rerun a test-server log: x3 runs, 1 failed).
 
-FIX-AC1 H2 takes the market's panel binding (subnet, job, delivery hash, drand round, phase, reopen record) when a
+H2 takes the market's panel binding (subnet, job, delivery hash, drand round, phase, reopen record) when a
 dispute / appeal judging item is built (JudgeItem.for_market_job -> Marketplace.panel_binding_of). After a restart
 with no live job only the persisted Desk record is left. That record carries the dispute / appeal flags, but NOT the
 binding facts (delivery hash, reopen record). So the build must fail closed, and the signing check must still refuse
 on mismatch when a live job exists.
 
-Decision (FIX-AC2, option b): fail closed by design. Persisting the binding facts would need a new durable write at the
-part-reopen site, which cannot be verified without running the suite on the test server.
+Decision (option b): fail closed by design. Persisting the binding facts would need a new durable write at the
+part-reopen site, which cannot be verified without running the suite on the test suite.
 
 Checks:
   1. after a restart with no live job, a dispute / appeal item is NOT built, and nothing is written (fail closed);
-  2. the persisted flags still survive the restart (unchanged RC5 expectation);
+  2. the persisted flags still survive the restart (unchanged earlier release expectation);
   3. a job with no dispute / appeal flag still builds after a restart (the rule is only for disputed / appealed jobs);
   4. with the live job, the item carries the market's binding, equal to panel_binding_of (keep guard);
-  5. a result judged under an older binding is refused at signing: covered by the FIX-AC1 H2 test
+  5. a result judged under an older binding is refused at signing: covered by the H2 test
      tests/test_merge_fixAC1_panel_result_binding.py (kept unchanged here, not repeated).
 
 Set-up: the same market world as tests/test_judges_v11.py (real market files; test world only).
@@ -42,7 +42,7 @@ def _disputed_world(tmp_path):
     return w, M, m
 
 
-def test_fixAC2_restart_build_for_a_disputed_job_is_refused_and_writes_nothing(tmp_path):
+def test_restart_build_for_a_disputed_job_is_refused_and_writes_nothing(tmp_path):
     w, M, m = _disputed_world(tmp_path)
     desk = tmp_path / "desk.json"
     lanes_before = json.dumps(m._job_lanes, sort_keys=True)
@@ -55,7 +55,7 @@ def test_fixAC2_restart_build_for_a_disputed_job_is_refused_and_writes_nothing(t
     assert desk.read_bytes() == bytes_before  # nothing written to the Desk file
 
 
-def test_fixAC2_restart_build_for_an_undisputed_job_still_works(tmp_path):
+def test_restart_build_for_an_undisputed_job_still_works(tmp_path):
     w, M = v11._market_world(tmp_path)
     m = w.market
     m._job_lanes["job-1"] = {"lane": None, "posted_value_usd_micro": 30 * v11.MICRO, "posted_day": "2026-11-13",
@@ -66,7 +66,7 @@ def test_fixAC2_restart_build_for_an_undisputed_job_still_works(tmp_path):
     assert it.market_binding is None
 
 
-def test_fixAC2_live_disputed_item_carries_the_market_binding(tmp_path):
+def test_live_disputed_item_carries_the_market_binding(tmp_path):
     w, M = v11._market_world(tmp_path)
     m = w.market
     m._job_lanes["job-1"] = {"lane": None, "posted_value_usd_micro": 30 * v11.MICRO, "posted_day": "2026-11-13",

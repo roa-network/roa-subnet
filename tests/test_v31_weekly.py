@@ -70,10 +70,10 @@ def test_earned_share_is_zero_in_burn_all_and_adds_up_in_earned_mode() -> None:
     world.fund("ann", 100)
     world.trade("ann", "bob", "job-1", 2)  # settled on 2026-11-13 (the test clock)
     jobs = world.market.settled_jobs()
-    # FLOORFIX round 2b (an owner ruling, rule floorfix/2): this world gives no bond list, so nobody draws an
+    # round 2b (rule floorfix/2): this world gives no bond list, so nobody draws an
     # alive floor (before the fix every member in good standing got one, and that floor was the
     # only reason the share of the settle day was above 0). On the settle day the job's 72-hour
-    # hold has not ended (CN-MI13), so nothing is earned at all.
+    # hold has not ended, so nothing is earned at all.
     held = _evidence(world, "2026-11-13", burn_all=False, jobs=jobs)
     assert W.earned_share_of(held) == 0
     assert all(Fraction(item["floor"]) == 0 for item in held["outputs"]["shares"])
@@ -120,8 +120,8 @@ def test_burn_uid_check() -> None:
 def test_cli_burn_week_after_a_burn_all_epoch(tmp_path, monkeypatch) -> None:
     from test_eco_demo_cli import EXIT_OK, EXIT_REFUSED, Net, run
 
-    net = Net(tmp_path, network="local", started=False)  # v3.1: the epoch runs on 2026-11-16, the credit day (CN-MI13)
-    # FIX ROUND 5 (F3, option A): the weekly jobs read the network's evidence folder, which holds the record of
+    net = Net(tmp_path, network="local", started=False)  # v3.1: the epoch runs on 2026-11-16, the credit day
+    # the weekly jobs read the network's evidence folder, which holds the record of
     # LIVE days only. A dry run leaves it empty, so the week has no evidence; the live run of the day gives it.
     code, out, err = run(net.validator_args(), chain_factory=net.factory)
     assert code == EXIT_OK and not (tmp_path / "data" / "evidence").exists(), err

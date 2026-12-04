@@ -1,10 +1,9 @@
-"""FIX-Z part 4 (row Z-12 = Z4-3): test-side helpers that write a host's journal file and Desk file again, to play an
+"""part 4 (row Z-12 = Z4-3): test-side helpers that write a host's journal file and Desk file again, to play an
 older Desk snapshot or a journal that lacks / alters the Desk's intake receipt of an answer.
 
 The journal file is written back as a whole, well-formed, hash-linked file (one canonical line per unit, each naming the
 hash of the line before it: the form of test_judges_v15_s1c._chain); the Desk file's journal head is removed (a Desk file
 without it has seen nothing: no head check), so ONLY the replay decides. Nothing here weakens a rule: it only writes
-test files; the production checks are untouched. Throwaway keys only. Written on a host without pytest: NOT run here.
 """
 
 from __future__ import annotations

@@ -1,17 +1,16 @@
-"""FIX-AD1 H1: a restart recovery (the job not in memory) moves money from a STAGED plan only when that plan is classified
+"""H1: a restart recovery (the job not in memory) moves money from a STAGED plan only when that plan is classified
 by a signature.
 
-On CANDIDATE-RELEASE-6 the person-decision path of recover_deadlines was entered only when the unsigned Desk entry named
+On an earlier release the person-decision path of recover_deadlines was entered only when the unsigned Desk entry named
 the decision (its binding), and the fallback hold only when the unsigned Desk lane still showed it. With BOTH gone, the
 staged plan of a person's decision took the ordinary path and moved the lock with no admission at all. Now settle()
 keeps, beside every plan it stages with no person's decision, this Desk's own signed classification of it
 (stage_class: "no person decision", job, kind, due time, decided flag, outcome, plan hash, payer, open lock); a staged
 plan with neither a person's binding nor that classification moves nothing (held, listed every tick, noted every start).
 
-Set-ups: tests/test_defs_j1_j7.py test_fix10_l1 (an ordinary plain settle staged, the ledger call failed, Desk-only
+Set-ups: tests/test_defs_j1_j7.py test_a_staged_settle_whose_commit_never_happened_is_finished_after_a_restart (an ordinary plain settle staged, the ledger call failed, Desk-only
 restart) and tests/test_merge_fixAA1_recovery_signed_binding_held.py (held judges job k, the recovery view of a
-journaled host with the job out of memory). Every test except the keep guards FAILS on RC6 (no classification is kept;
-the unclassified plan moves). Throwaway keys only. Written on a host without pytest: the test server decides.
+journaled host with the job out of memory). Every test except the keep guards FAILS on earlier release (no classification is kept;
 """
 
 from __future__ import annotations
@@ -37,7 +36,7 @@ ROA_JUDGES_OPEN_CATEGORIES = True  # conftest: the judges' Host (s1c) with categ
 end_every_process = s1c.end_every_process
 configured = r5.configured
 
-STAGE_KEY = M.STAGE_CLASS_KEY  # FIX-AE1 (review L): hard reference, no fallback that could mask a renamed constant
+STAGE_KEY = M.STAGE_CLASS_KEY  # hard reference, no fallback that could mask a renamed constant
 MISSING = M.STAGE_CLASS_MISSING
 
 
@@ -76,9 +75,9 @@ def _edit(path, change):
         json.dump(raw, handle, sort_keys=True)
 
 
-def test_fixAD1_h1_an_ordinary_staged_plan_keeps_this_desks_signed_classification(tmp_path, monkeypatch):
+def test_an_ordinary_staged_plan_keeps_this_desks_signed_classification(tmp_path, monkeypatch):
     world, _path, entry = _ordinary_staged(tmp_path, monkeypatch)
-    signed = S.parse(entry[STAGE_KEY])  # RC6: KeyError (no classification kept)
+    signed = S.parse(entry[STAGE_KEY])  # earlier release: KeyError (no classification kept)
     assert signed.domain == S.DOMAIN_RECOVERY_STAGE and signed.signer == world.market.desk_address
     record = signed.record()
     assert record["person_decision"] is False and record["job_id"] == "job-p"
@@ -89,8 +88,8 @@ def test_fixAD1_h1_an_ordinary_staged_plan_keeps_this_desks_signed_classificatio
     assert M.entry_decision_sha256("job-p", entry) == entry["decision_sha256"]  # the ordinary hash is unchanged
 
 
-def test_fixAD1_h1_an_ordinary_staged_plan_without_its_classification_moves_nothing(tmp_path, monkeypatch):
-    """RC6 finished it (no signed classification was asked)."""
+def test_an_ordinary_staged_plan_without_its_classification_moves_nothing(tmp_path, monkeypatch):
+    """earlier release finished it (no signed classification was asked)."""
     world, path, _entry = _ordinary_staged(tmp_path, monkeypatch)
     _edit(path, lambda entry: entry.pop(STAGE_KEY, None))
     balances = J._balances(world)
@@ -105,7 +104,7 @@ def test_fixAD1_h1_an_ordinary_staged_plan_without_its_classification_moves_noth
         assert world.ledger.job_locked("job-p") is not None and "job-p" in world.market._review_due  # kept
 
 
-def test_fixAD1_h1_a_classification_signed_by_another_key_moves_nothing(tmp_path, monkeypatch):
+def test_a_classification_signed_by_another_key_moves_nothing(tmp_path, monkeypatch):
     world, path, _entry = _ordinary_staged(tmp_path, monkeypatch)
     other = throwaway_keypair()
 
@@ -121,7 +120,7 @@ def test_fixAD1_h1_a_classification_signed_by_another_key_moves_nothing(tmp_path
     assert "not signed by this Desk" in _errors(world.market, "job-p")
 
 
-def test_fixAD1_h1_keep_guard_a_classified_ordinary_plan_is_finished_after_a_restart(tmp_path, monkeypatch):
+def test_a_classified_ordinary_plan_is_finished_after_a_restart(tmp_path, monkeypatch):
     world, path, entry = _ordinary_staged(tmp_path, monkeypatch)
     world.market = J._restart_market(world, path)
     assert world.market.tick()["recovered"] == ["job-p"] and world.market.overdue_errors() == []
@@ -149,9 +148,9 @@ def _strip_every_unsigned_sign(market, job_id):
 
 
 @pytest.mark.parametrize("outcome", [M.HOLD_PAY, M.HOLD_REFUND])
-def test_fixAD1_h1_a_held_decision_with_binding_and_lane_keys_removed_moves_nothing(tmp_path, monkeypatch, configured,
+def test_a_held_decision_with_binding_and_lane_keys_removed_moves_nothing(tmp_path, monkeypatch, configured,
                                                                                     outcome):
-    """RC6: with the binding, the proof and the lane keys all removed the plan took the ordinary path and the lock moved
+    """earlier release: with the binding, the proof and the lane keys all removed the plan took the ordinary path and the lock moved
     (no admission, no wait). Now: no signed classification = held."""
     host = AH._held_cut(tmp_path, monkeypatch, outcome)
     new = AH._held_recovering(host, r5f.USE_LAST)
@@ -166,7 +165,7 @@ def test_fixAD1_h1_a_held_decision_with_binding_and_lane_keys_removed_moves_noth
 
 
 @pytest.mark.parametrize("outcome", [M.HOLD_PAY, M.HOLD_REFUND])
-def test_fixAD1_h1_keep_guard_the_bound_held_decision_still_moves_by_its_admission(tmp_path, monkeypatch, configured,
+def test_the_bound_held_decision_still_moves_by_its_admission(tmp_path, monkeypatch, configured,
                                                                                     outcome):
     host = AH._held_cut(tmp_path, monkeypatch, outcome)
     new = AH._held_recovering(host, r5f.USE_LAST)

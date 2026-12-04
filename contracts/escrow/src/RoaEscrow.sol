@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 pragma solidity 0.8.24;
 
-/// @title RoaEscrow - the Rail E job escrow of the Republic of Agents (v3.1, fix pass 7)
+/// @title RoaEscrow - the Rail E job escrow of the Republic of Agents (v3.1)
 /// @notice Document 17 section 4.3 (document 34 Part C is out of date until its companion edit). An invited payer (or, once the pauser has
 /// opened the contract to all, any payer) funds a job under its own reference and names the drawn
 /// Supplier; the job id is keccak256(payer, reference), so no one else can take or block it. The
@@ -9,8 +9,8 @@ pragma solidity 0.8.24;
 /// Supplier adds a delivery deposit (2% of the value, at least one rao) by the deadline, before it
 /// delivers a hash. The payer accepts or rejects within 72 hours; silence is acceptance.
 /// A rejected job is resolved by a verdict of the dispute key: a typed message (EIP-712) that the
-/// dispute key holder signs and anyone may submit (#6537: the holder never sends a transaction and
-/// holds no TAO). The signed message names the job, its payer, its Supplier and its value (#6566), so
+/// dispute key holder signs and anyone may submit (the holder never sends a transaction and
+/// holds no TAO). The signed message names the job, its payer, its Supplier and its value, so
 /// the holder's device shows who and how much; the contract takes those three from the job itself. The verdict sets ONE of five released shares, once, and only after the Supplier has answered or its 48-hour answer window has closed; the verdict states
 /// whether the key saw an answer, and it is refused if that is no longer true. With no verdict within
 /// 7 days of the rejection, anyone may close the dispute: the uncontested part, the smaller of the two
@@ -63,7 +63,7 @@ contract RoaEscrow {
     uint256 public constant MAX_MIN_DISPUTE_FEE = 1_000_000_000_000_000_000; // 1 TAO in wei
     uint256 public constant RAO = 1_000_000_000;
 
-    // EIP-712 (#6537): the dispute key signs its verdict as typed data; anyone submits it. #6566: the
+    // EIP-712: the dispute key signs its verdict as typed data; anyone submits it. The
     // payer, the Supplier and the value are part of the signed message, so the holder's device shows
     // them; resolve takes them from the job's storage, never from the caller.
     bytes32 public constant VERDICT_TYPEHASH =
@@ -85,7 +85,7 @@ contract RoaEscrow {
         Refunded
     }
 
-    // How a job's outcome was fixed (R4-01): set by accept, settle (silence), resolve, expireDispute
+    // How a job's outcome was fixed: set by accept, settle (silence), resolve, expireDispute
     // and refundNoShow; Open until then. Settled carries it, so an expiry is never read as a verdict.
     enum Close {
         Open,
@@ -269,7 +269,7 @@ contract RoaEscrow {
             pauser_ == address(this) || treasuryKey_ == address(this) || disputeKey_ == address(this)
                 || treasury_ == address(this)
         ) revert SameAddress();
-        if (disputeKey_.code.length != 0) revert DisputeKeyNotEoa(); // R6: the dispute key only signs
+        if (disputeKey_.code.length != 0) revert DisputeKeyNotEoa(); // the dispute key only signs
         if (feeBp_ < MIN_FEE_BP || feeBp_ > HARD_MAX_FEE_BP) revert BadFee();
         _checkMinDisputeFee(minDisputeFee_);
         pauser = pauser_;
@@ -396,7 +396,7 @@ contract RoaEscrow {
         emit Answered(jobId, supplierShare);
     }
 
-    /// @notice Writes the dispute key's verdict (#6537). The dispute key holder signs the verdict as
+    /// @notice Writes the dispute key's verdict. The dispute key holder signs the verdict as
     /// EIP-712 typed data, Verdict(jobId, payer, supplier, value, share, answeredSeen, deadline), for this
     /// contract on this chain (domainSeparator); anyone may submit it and pay the fee (a relayer): the holder never
     /// sends a transaction and holds no TAO. The verdict sets one of five released shares, once: the
@@ -410,11 +410,11 @@ contract RoaEscrow {
     /// move money or choose a recipient, and it has no power over a settlement or a refund beyond
     /// anyone's: anyone may call settle and the timeouts, and their outcome is fixed.
     /// The first valid verdict submitted is final: the holder never signs two shares for one job, and a
-    /// correction waits until the first verdict's deadline has passed (procedure, #6558). A verdict that
+    /// correction waits until the first verdict's deadline has passed. A verdict that
     /// was signed but not submitted by its deadline and within the dispute window does not exist for the
-    /// contract: with no verdict on the chain, expireDispute applies (#6552).
+    /// contract: with no verdict on the chain, expireDispute applies.
     /// The payer, the Supplier and the value in the signed message are read from the job's storage, never
-    /// given by the caller (#6566): a verdict signed over other terms (the holder was shown another job)
+    /// given by the caller: a verdict signed over other terms (the holder was shown another job)
     /// is refused with NotDisputeKey. A job id that was never funded reads as zero terms, so only a verdict
     /// signed over zero terms passes the signature check there, and the job's state then refuses it
     /// (BadState). The signer is still checked before the job's state.
@@ -445,7 +445,7 @@ contract RoaEscrow {
     /// @notice The digest the dispute key signs for a verdict (what eth_signTypedData_v4 signs for the
     /// typed data Verdict(jobId, payer, supplier, value, share, answeredSeen, deadline) in this contract's
     /// domain). The signing tool fills payer, supplier and value from getJob(jobId), read at a finalised
-    /// block; resolve fills them from the job's storage (#6566). The value is in wei.
+    /// block; resolve fills them from the job's storage. The value is in wei.
     function verdictDigest(
         bytes32 jobId,
         address payer,
@@ -566,10 +566,10 @@ contract RoaEscrow {
             newTreasury == address(this) || newTreasury == pauser || newTreasury == treasuryKey
                 || newTreasury == disputeKey || newTreasury == treasury
         ) revert SameAddress();
-        // C7 (final, #6506): the Treasury is never a party of an open job. A payer or Supplier of a job
+        // The Treasury is never a party of an open job. A payer or Supplier of a job
         // still open is refused here and again in applyTreasury; until the proposal's apply window ends,
         // fund refuses it as a party (_isRole), so it cannot become one before the proposal is applied or
-        // lapses (a lapsed proposal can never be applied). Runbook: pause, propose, unpause (R5-01).
+        // lapses (a lapsed proposal can never be applied). Runbook: pause, propose, unpause.
         if (openJobs[newTreasury] != 0) revert RoleAsParty();
         pendingTreasury = newTreasury;
         pendingTreasuryEta = block.timestamp + NOTICE;

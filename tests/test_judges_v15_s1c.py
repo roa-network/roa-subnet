@@ -1,4 +1,4 @@
-"""Judges v15 S1c (audit V14 C1): the market's OWN journal file and its start from files.
+"""(C1): the market's OWN journal file and its start from files.
 
 One _keep() call is one unit: one line of a hash-linked file, written in one write and made durable (fsync of the
 file and of its folder), after the escrow ledger file and the Desk file. A marketplace with a journal file replays
@@ -17,7 +17,7 @@ import json
 import os
 
 import pytest
-from conftest import j6_applications_closed, payer_accepts  # FIX-B2 (J6, Q1)
+from conftest import j6_applications_closed, payer_accepts  # (J6, Q1)
 from bittensor import sp_core
 
 from _eco_util import H, NETUID, TAO, Clock, World
@@ -125,7 +125,7 @@ class Host:
         else:
             ledger = E.EscrowLedger.load(self.ledger, oracle, clock) if self.ledger.exists() else E.EscrowLedger(oracle, clock)
         keys = {name: _key(name) for name in NAMES}
-        keys["requester"] = _key("requester")  # FIX-B (27 Nov): DEFS J2 seeded tasks name a requester (not a member), as make_world does
+        keys["requester"] = _key("requester")  # (27 Nov): DEFS J2 seeded tasks name a requester (not a member), as make_world does
         members = Members(Member(uid=uid, hotkey=keys[name].ss58_address, coldkey=_key("cold " + name).ss58_address,
                                  admitted_day="2026-11-01") for uid, name in enumerate(NAMES, start=1))
         desk = _key("desk")
@@ -237,7 +237,7 @@ def _fd_name(fd):
 
 # ---------------------------------------------------------------- (1) one _keep call = one unit = one line
 
-def test_v15_s1c_one_keep_call_is_one_unit_one_line_of_a_hash_linked_file(tmp_path):
+def test_s1c_one_keep_call_is_one_unit_one_line_of_a_hash_linked_file(tmp_path):
     host, w = _first(tmp_path)
     m = w.market
     assert host.journal.read_bytes() == b"" and m.journal_file() == {
@@ -270,14 +270,14 @@ def test_v15_s1c_one_keep_call_is_one_unit_one_line_of_a_hash_linked_file(tmp_pa
     assert plain.journal_file() is None
 
 
-def test_v15_s1c_a_seeded_split_is_one_unit_and_restarts_from_the_file(tmp_path):
+def test_s1c_a_seeded_split_is_one_unit_and_restarts_from_the_file(tmp_path):
     host, w = _first(tmp_path)
     m = w.market
     m.post_job(w.seed_job("s", 2))
     for name in ("bob", "cy", "dee"):
         m.bid(w.bid(name, "s"))
     names = [w.name_of(address) for address, _share in m.seed_draw("s")]
-    j6_applications_closed(w, "s")  # FIX-B2: J6, 24 h of applications before the award
+    j6_applications_closed(w, "s")  # J6, 24 h of applications before the award
     m.award(w.award("desk", "s", names[0]))
     for name in names[1:]:
         m.seed_codeliver(w.delivery(name, "s"))
@@ -285,7 +285,7 @@ def test_v15_s1c_a_seeded_split_is_one_unit_and_restarts_from_the_file(tmp_path)
     m.verdict("s", 8000, M.METHOD_JUDGES, H)
     m.seed_coverdict("s", w.addr(names[1]), 9500, H)
     m.seed_coverdict("s", w.addr(names[2]), 7000, H)
-    m.accept(w.acceptance("requester", "s"))  # FIX-N: DEFS two keys / an owner ruling: the requester's key
+    m.accept(w.acceptance("requester", "s"))  # DEFS two keys /: the requester's key
     before = len(host.units())
     assert m.settle("s") is not None
     units = host.units()
@@ -300,7 +300,7 @@ def test_v15_s1c_a_seeded_split_is_one_unit_and_restarts_from_the_file(tmp_path)
 
 # ---------------------------------------------------------------- (1) one write, fsync file + folder, order of the files
 
-def test_v15_s1c_a_unit_is_one_write_made_durable_after_the_ledger_file_and_the_desk_file(tmp_path, monkeypatch):
+def test_s1c_a_unit_is_one_write_made_durable_after_the_ledger_file_and_the_desk_file(tmp_path, monkeypatch):
     host, w = _accepted(tmp_path)
     m = w.market
     events = []
@@ -340,8 +340,8 @@ def test_v15_s1c_a_unit_is_one_write_made_durable_after_the_ledger_file_and_the_
     # a payment: the escrow ledger file, THEN the Desk file (the finished-job marker), THEN the journal file
     size = host.journal.stat().st_size
     names, writes = run(lambda: m.settle("j"))
-    # FIX-R: merged DEFS fix9 L3 saves the staged plan in the Desk file BEFORE the ledger moves, and the outbox save
-    # (DEFS fix9 M1) follows the marker (FIX-N M-2): extra WHOLE Desk-file saves. The v15 S1c order is kept and
+    # merged L3 saves the staged plan in the Desk file BEFORE the ledger moves, and the outbox save
+    # follows the marker: extra WHOLE Desk-file saves. The order is kept and
     # checked: the ledger file, THEN a Desk file save (the marker) after it, and the journal unit LAST, after both
     def at(block, start=0):
         for i in range(start, len(names) - len(block) + 1):
@@ -360,8 +360,8 @@ def test_v15_s1c_a_unit_is_one_write_made_durable_after_the_ledger_file_and_the_
     # a post: the lock goes to the ledger file before the job and its receipt go to the journal file (one write)
     w.clock.now = "2026-11-17T00:00:00Z"
     names, writes = run(lambda: m.post_job(w.job("ann", "k", 1, deadline_utc="2026-11-25T00:00:00Z")))
-    # FIX-T: merged DEFS r14 (H1) saves the lock's recovery record in the Desk file BEFORE the lock (every open lock has
-    # a record; the one Desk write older than the v15 S1c order, as the market's own _keep text says). Kept: the lock
+    # merged saves the lock's recovery record in the Desk file BEFORE the lock (every open lock has
+    # a record; the one Desk write older than the order, as the market's own _keep text says). Kept: the lock
     # reaches the ledger file before the job reaches the journal file, ONE journal write, nothing else
     assert names == desk_file + ledger_file + journal_file and len(writes) == 1
     assert [_schema_of(item) for item in json.loads(writes[0])["records"]] == [M.JOB_SCHEMA, M.JOB_RECEIPT_SCHEMA]
@@ -380,7 +380,7 @@ def test_v15_s1c_a_unit_is_one_write_made_durable_after_the_ledger_file_and_the_
 
 # ---------------------------------------------------------------- (2) real restarts from the market's own files
 
-def test_v15_s1c_a_market_with_every_kind_of_job_survives_real_restarts_from_its_own_files(tmp_path):
+def test_s1c_a_market_with_every_kind_of_job_survives_real_restarts_from_its_own_files(tmp_path):
     host, w = _first(tmp_path)
     m = w.market
     three = ("bob", "cy", "dee")
@@ -404,7 +404,7 @@ def test_v15_s1c_a_market_with_every_kind_of_job_survives_real_restarts_from_its
         for name in three:
             m.bid(w.bid(name, job_id))
         order[job_id] = [w.name_of(address) for address, _share in m.seed_draw(job_id)]
-    w.clock.now = "2026-11-14T00:00:00Z"  # FIX-B2: J6, the awards wait 24 h of applications (posted at T0)
+    w.clock.now = "2026-11-14T00:00:00Z"  # J6, the awards wait 24 h of applications (posted at T0)
     for job_id in ("seed-1", "seed-2"):
         m.award(w.award("desk", job_id, order[job_id][0]))
     lead, second, third = order["seed-1"]
@@ -421,7 +421,7 @@ def test_v15_s1c_a_market_with_every_kind_of_job_survives_real_restarts_from_its
     m.verdict("seed-1", 8000, M.METHOD_JUDGES, H)
     m.seed_coverdict("seed-1", w.addr(second), 9500, H)
     m.seed_coverdict("seed-1", w.addr(third), 6000, H)
-    # FIX-N (DEFS two keys an owner ruling; an owner ruling): a seeded task is paid only when its requester's
+    # (DEFS two keys): a seeded task is paid only when its requester's
     # key is in too (the judges' marks alone never credit it, as DEFS J2); every result is delivered BEFORE the
     # acceptance (it freezes the result set)
     m.accept(w.acceptance("requester", "seed-1"))
@@ -429,7 +429,7 @@ def test_v15_s1c_a_market_with_every_kind_of_job_survives_real_restarts_from_its
     assert paid is not None and paid.job_id == "seed-1" and len(m.settled_jobs()) == 3
     m.verdict("seed-2", 3000, M.METHOD_JUDGES, H)
     m.seed_coverdict("seed-2", w.addr(order["seed-2"][1]), 2000, H)
-    m.accept(w.acceptance("requester", "seed-2"))  # FIX-N: the requester's key (as seed-1)
+    m.accept(w.acceptance("requester", "seed-2"))  # the requester's key (as seed-1)
     assert m.settle("seed-2") is None and m.status("seed-2") == M.STATUS_REFUNDED
     w.clock.now = CLOSE
     assert len(m.close_bidding()) == 8
@@ -439,32 +439,32 @@ def test_v15_s1c_a_market_with_every_kind_of_job_survives_real_restarts_from_its
         m.award(w.award("ann", job_id, "bob"))
     w.clock.now = "2026-11-17T00:00:00Z"
     for job_id in ("direct", "drawn", "judged", "refused", "disputed", "fee", "fee-refused"):
-        _deliver(w, job_id, delivered_utc="2026-11-16T23:51:00Z")  # FIX-O: inside the DEFS fix4 skew (600 s)
+        _deliver(w, job_id, delivered_utc="2026-11-16T23:51:00Z")  # inside the skew (600 s)
     m.accept(w.acceptance("ann", "direct"))
     assert m.settle("direct").award_factor_bp == 5000
     m.accept(w.acceptance("ann", "disputed", 5000))
-    payer_accepts(w, "judged")  # FIX-R (an owner ruling, as FIX-B2 v14 _appealed): the payer's key, then the mark
+    payer_accepts(w, "judged")  # (as v14 _appealed): the payer's key, then the mark
     m.fix_judge_round("judged", 1000)
     m.verdict("judged", 3000, M.METHOD_JUDGES, H)
     m.mark_appeal("judged")
     m.verdict("refused", 2000, M.METHOD_PROGRAM, H)
-    # FIX-T (an owner ruling, two keys an owner ruling; as FIX-O s1b every_refund): a program's mark alone moves no
+    # (two keys; as s1b every_refund): a program's mark alone moves no
     # money; the refund comes from the poster's refusal and the judges' refusal of that rest, after the 72-hour appeal
     # window of that first verdict (settled below, at 2026-11-20T00:00:00Z)
     payer_accepts(w, "refused", accept_bp=0)
     m.verdict("refused", 1000, M.METHOD_JUDGES, H)
     m.accept(w.acceptance("ann", "fee"))
     assert m.settle("fee").rail == "fee"
-    # FIX-T (an owner ruling): on Rail F the payer's refusal ends the job at once (no escrow, no panel)
+    # on Rail F the payer's refusal ends the job at once (no escrow, no panel)
     payer_accepts(w, "fee-refused", accept_bp=0)
     assert m.status("fee-refused") == M.STATUS_REFUNDED
-    # FIX-V (an owner ruling): ... WITH the Desk refund record (rail fee, no escrow entry) and its finished-job
+    # ... WITH the Desk refund record (rail fee, no escrow entry) and its finished-job
     # marker in the Desk file
     assert _schemas(m, "fee-refused")[-2:] == [M.ACCEPT_SCHEMA, M.REFUND_SCHEMA]
     assert json.loads(host.desk.read_text())[M.TERMINAL_KEY]["fee-refused"]["status"] == M.STATUS_REFUNDED
 
     # ---- restart 2: an open appeal, a dispute in review and a delivery waiting for its buyer are carried over
-    # FIX-V (an owner ruling, MERGE FIX-G): the disputed part acceptance entered review at 2026-11-17T00:00:00Z; at
+    # (MERGE): the disputed part acceptance entered review at 2026-11-17T00:00:00Z; at
     # review + REVIEW_DUE_HOURS (24 h) it is HELD for a person and a judges' verdict is evidence only. The restart and the
     # verdict below therefore come before that deadline (the rule is unchanged; the test's clock was at the deadline)
     w = host.restart(w, "2026-11-17T23:00:00Z")
@@ -480,13 +480,13 @@ def test_v15_s1c_a_market_with_every_kind_of_job_survives_real_restarts_from_its
     w.clock.now = "2026-11-20T00:00:00Z"  # 72 h after the market's own time of the delivery
     assert m.auto_accept() == ["drawn"] and m._jobs["drawn"].method == M.METHOD_SILENCE
     assert m.settle("drawn") is not None
-    assert m.settle("refused") is None  # FIX-T: the 72 hours of the judges' refusal (2026-11-17) have run
+    assert m.settle("refused") is None  # the 72 hours of the judges' refusal (2026-11-17) have run
     w.clock.now = "2026-11-20T00:00:01Z"
     assert sorted(m.expire()) == ["lapsed", "no-show"]
 
     # ---- restart 3: every job is finished, and stays finished
     balances = {name: w.ledger.balance(E.party(w.addr(name)), "TAO") for name in NAMES}
-    incidents_live = list(w.market.incidents())  # FIX-W: no sink ever confirmed the incident batches, so the outbox re-emits them
+    incidents_live = list(w.market.incidents())  # no sink ever confirmed the incident batches, so the outbox re-emits them
     w = host.restart(w, "2026-11-21T00:00:00Z")
     m = w.market
     done = {job_id: m.status(job_id) for job_id in m._jobs}
@@ -503,9 +503,9 @@ def test_v15_s1c_a_market_with_every_kind_of_job_survives_real_restarts_from_its
     assert m.expire() == [] and m.auto_accept() == [] and m.close_bidding() == []
     assert {name: w.ledger.balance(E.party(w.addr(name)), "TAO") for name in NAMES} == balances
     w.ledger.verify()
-    assert m.replay_notes() == [] and m.incidents() == incidents_live  # FIX-W: the same incidents as the live process held
+    assert m.replay_notes() == [] and m.incidents() == incidents_live  # the same incidents as the live process held
     # the file itself: every job record and every delivery record shares its unit with the Desk's receipt
-    # FIX-Z6 (FIX-Z4-3, owner-approved fix round an owner ruling / row Z-12): an answer that opens a review (here the part
+    # (-3, owner-approved fix round / row Z-12): an answer that opens a review (here the part
     # acceptance of 'disputed') now shares its unit with the Desk's signed intake receipt of THAT answer, right after it
     # (schema of the answer's domain, answer_sha256 = the answer's hash); any other answer stays alone in its unit. The
     # property is the same as for jobs and deliveries: a record and the Desk's receipt of it are one unit, nothing else
@@ -525,11 +525,11 @@ def test_v15_s1c_a_market_with_every_kind_of_job_survives_real_restarts_from_its
             assert len(names) in (1, 3) and set(names) == {M.SETTLEMENT_SCHEMA}
         else:
             assert len(names) == 1
-    assert "disputed" in intake_jobs  # FIX-Z6: the review-opening part acceptance carries its intake receipt
+    assert "disputed" in intake_jobs  # the review-opening part acceptance carries its intake receipt
     assert _schemas(m).count(M.REFUND_SCHEMA) == 5 and _schemas(m).count(M.ACCEPT_SILENCE_SCHEMA) == 1
 
 
-def test_v15_s1c_the_start_replays_first_also_an_empty_journal_and_takes_no_other_journal(tmp_path):
+def test_s1c_the_start_replays_first_also_an_empty_journal_and_takes_no_other_journal(tmp_path):
     host, w = _accepted(tmp_path)
     m = w.market
     lines = m.journal()
@@ -561,7 +561,7 @@ def test_v15_s1c_the_start_replays_first_also_an_empty_journal_and_takes_no_othe
 
 # ---------------------------------------------------------------- (2) crashes between the three files
 
-def test_v15_s1c_a_crash_between_the_files_of_a_payment_never_loses_it_and_never_pays_twice(tmp_path, monkeypatch):
+def test_s1c_a_crash_between_the_files_of_a_payment_never_loses_it_and_never_pays_twice(tmp_path, monkeypatch):
     host, _ = _accepted(tmp_path)
     before = host.files()  # the three files right before the payment
     units_before = len(host.units())
@@ -591,8 +591,8 @@ def test_v15_s1c_a_crash_between_the_files_of_a_payment_never_loses_it_and_never
         new.ledger.verify()
 
     # (a) dead before the escrow ledger file was written: nothing happened; the payment is made once, now
-    a = crash(E.EscrowLedger, "_write")  # FIX-Y (an owner ruling): the ledger is the one writer of its file
-    # FIX-R: merged DEFS fix9 L3 saves the staged plan in the Desk file BEFORE the ledger moves (by design: a crash
+    a = crash(E.EscrowLedger, "_write")  # the ledger is the one writer of its file
+    # merged L3 saves the staged plan in the Desk file BEFORE the ledger moves (by design: a crash
     # after the ledger is then finished from the plan). Kept: the ledger file and the journal file took nothing, the
     # Desk file holds no finished-job marker, the job is still accepted with no note
     after = host.files()
@@ -602,9 +602,9 @@ def test_v15_s1c_a_crash_between_the_files_of_a_payment_never_loses_it_and_never
     assert a.market.settle("j") == paid
     paid_once(a)
 
-    # (b) the ledger file took the payment; the Desk file and the journal file took nothing (an owner ruling: the
+    # (b) the ledger file took the payment; the Desk file and the journal file took nothing (the
     #     job is closed with NO SettledJob - no credit is guessed - the supplier is paid, a person must review)
-    # FIX-T: merged DEFS fix9 L3 saves the staged plan in the Desk file BEFORE the ledger moves, so the first Desk save
+    # merged L3 saves the staged plan in the Desk file BEFORE the ledger moves, so the first Desk save
     # of settle() comes before the ledger file. The state of the ruling (ledger file moved, Desk file and journal file
     # as before) is made the way it can arise now: the process dies at the first Desk save AFTER the ledger file took
     # the payment, and the Desk file is the one from before the payment (the staged plan lost with it)
@@ -676,7 +676,7 @@ def test_v15_s1c_a_crash_between_the_files_of_a_payment_never_loses_it_and_never
     paid_once(e)
 
 
-def test_v15_s1c_a_crash_between_the_desk_file_and_the_journal_of_a_verdict_or_an_appeal_is_made_whole(tmp_path, monkeypatch):
+def test_s1c_a_crash_between_the_desk_file_and_the_journal_of_a_verdict_or_an_appeal_is_made_whole(tmp_path, monkeypatch):
     host, w = _first(tmp_path)
     m = w.market
     _post(w, "k", ("bob", "cy", "dee"), check=M.CHECK_JUDGES)
@@ -684,9 +684,9 @@ def test_v15_s1c_a_crash_between_the_desk_file_and_the_journal_of_a_verdict_or_a
     assert m.close_bidding() == ["k"]
     w.clock.now = "2026-11-17T00:00:00Z"
     _deliver(w, "k")
-    # FIX-T (an owner ruling; two keys an owner ruling b / an owner ruling): a judges' verdict with no payer key is a
+    # (two keys b): a judges' verdict with no payer key is a
     # mark only (the job waits: test_merge_fixT_rulings), and after a FULL acceptance the payer's key pays whatever the
-    # mark. The refunding verdict this test recovers is a verdict on the payer's REFUSAL (as FIX-I NC-F4 refuse=)
+    # mark. The refunding verdict this test recovers is a verdict on the payer's REFUSAL (as refuse=)
     m.accept(w.acceptance("ann", "k", 0))
     m.fix_judge_round("k", 1000)
 
@@ -699,19 +699,19 @@ def test_v15_s1c_a_crash_between_the_desk_file_and_the_journal_of_a_verdict_or_a
     # the judges' verdict reaches the Desk file (its time, in the judging record) and never the journal file
     units = len(host.units())
     dies(lambda: m.verdict("k", 3000, M.METHOD_JUDGES, H))
-    # v15r3 (audit V15R2 N1; CHANGED by design): the judging record no longer holds the verdict's time (a dead
-    # write since v15r2); the signed verdict in the Desk file's pending copy does
+    # (N1; CHANGED by design): the judging record no longer holds the verdict's time (a dead
+    # write since); the signed verdict in the Desk file's pending copy does
     saved = json.loads(host.desk.read_text())
     assert "verdict_utc" not in saved[M.JOB_LANES_KEY]["k"]
     assert S.parse(saved[M.PENDING_KEY]["k"]).record()["verdict_utc"] == "2026-11-17T00:00:00Z"
     w = host.boot("2026-11-17T01:00:00Z")
     m = w.market
-    # v15r2 (audit V15 review L5; this block CHANGED by design): the Desk save that wrote the verdict's time carried
-    # the signed verdict itself, and the start takes it from there. Until v15r2 the Desk file held the time alone,
+    # (this block CHANGED by design): the Desk save that wrote the verdict's time carried
+    # the signed verdict itself, and the start takes it from there. Until the Desk file held the time alone,
     # the job came back "delivered" (with that time copied onto it) and the verdict had to be recorded again.
     # Still true: no verdict is assumed without its record. The record is the Desk's own signed one, checked again.
     assert m.status("k") == M.STATUS_ACCEPTED and m._jobs["k"].accept_bp == 0 and m._jobs["k"].verdict_utc == "2026-11-17T00:00:00Z"
-    # v15r3 (audit V15R2 F1; CHANGED by design): a FIRST judges' verdict recovered at a start also gets the Desk's
+    # a FIRST judges' verdict recovered at a start also gets the Desk's
     # signed "recovered" record (same unit) and a note that both parties must be told. The Desk then records the
     # notice: with RECOVERED_VERDICT_APPEAL_BASE "notice" the 72 hours run from it (tests/test_judges_v15r3.py).
     assert m.replay_notes() == ["job k: its ROA-VERDICT/1 record was taken from the Desk file (the journal did not hold it)",
@@ -765,7 +765,7 @@ def test_v15_s1c_a_crash_between_the_desk_file_and_the_journal_of_a_verdict_or_a
     host.refused("the reopen record of job k, written again from the Desk file \\(ROA-APPEAL/1\\): appeal_utc must be UTC time")
 
 
-def test_v15_s1c_a_crash_after_the_lock_is_a_note_and_a_loud_incident_not_a_stop(tmp_path, monkeypatch):
+def test_s1c_a_crash_after_the_lock_is_a_note_and_a_loud_incident_not_a_stop(tmp_path, monkeypatch):
     host, w = _first(tmp_path)
     _post(w, "j")
     with monkeypatch.context() as patch:  # the lock reaches the ledger file; the journal file never takes the job
@@ -774,7 +774,7 @@ def test_v15_s1c_a_crash_after_the_lock_is_a_note_and_a_loud_incident_not_a_stop
             w.market.post_job(w.job("ann", "lost"))
         with pytest.raises(PowerCut):
             w.market.post_job(w.seed_job("lost-seed", 1))
-    new = host.boot("2026-11-13T06:00:00Z")  # an owner ruling: a NOTE and a loud incident, never a STOP
+    new = host.boot("2026-11-13T06:00:00Z")  # a NOTE and a loud incident, never a STOP
     assert new.market.replay_notes() == [f"job {name}: {ORPHAN} (a person must review)" for name in ("lost", "lost-seed")]
     locks = {entry.ref["job_id"]: entry.hash for entry in new.ledger.entries if entry.kind == E.KIND_LOCK}
     assert new.market.incidents() == [
@@ -784,7 +784,7 @@ def test_v15_s1c_a_crash_after_the_lock_is_a_note_and_a_loud_incident_not_a_stop
     assert sorted(new.market._jobs) == ["j"] and new.ledger.job_locked("lost") == ("TAO", TAO)  # the money stays locked
     # the marketplace works on; the lost id cannot be taken again behind the reviewer's back
     new.market.bid(new.bid("cy", "j"))
-    # FIX-R: merged DEFS r14 refuses the id one check EARLIER (the ledger still holds it), same refusal, nothing written
+    # merged refuses the id one check EARLIER (the ledger still holds it), same refusal, nothing written
     with pytest.raises(M.MarketError, match="this job id is already used: the Desk file or the escrow ledger still holds it"):
         new.market.post_job(new.job("ann", "lost"))
     again = host.boot("2026-11-13T07:00:00Z")  # every start says it again, until a person has dealt with the lock
@@ -794,7 +794,7 @@ def test_v15_s1c_a_crash_after_the_lock_is_a_note_and_a_loud_incident_not_a_stop
 
 # ---------------------------------------------------------------- (2) a cut last unit
 
-def test_v15_s1c_a_cut_last_unit_is_removed_only_after_a_good_replay_and_only_if_it_is_the_start_of_a_unit(tmp_path):
+def test_s1c_a_cut_last_unit_is_removed_only_after_a_good_replay_and_only_if_it_is_the_start_of_a_unit(tmp_path):
     host, w = _accepted(tmp_path)
     ledger, desk, journal = host.files()
     lines = journal.split(b"\n")[:-1]
@@ -803,7 +803,7 @@ def test_v15_s1c_a_cut_last_unit_is_removed_only_after_a_good_replay_and_only_if
         cut = lines[-1][:keep]
         host.files(ledger, desk, whole + cut)
         new = host.boot(CLOSE)
-        # FIX-T (FIX-J H-3, an owner ruling): the full acceptance keeps its signed copy in the Desk file (saved before
+        # the full acceptance keeps its signed copy in the Desk file (saved before
         # its unit), so the cut unit is removed (after a good replay) AND the acceptance is taken from the Desk copy and
         # written again as a whole unit; the step is not lost and is never taken twice
         assert new.market.replay_notes() == [
@@ -843,7 +843,7 @@ def test_v15_s1c_a_cut_last_unit_is_removed_only_after_a_good_replay_and_only_if
     host.refused("ends before the Desk receipt of the last job record")
 
 
-def test_v15_s1c_a_cut_at_a_line_end_is_caught_through_the_desk_file_and_the_ledger(tmp_path):
+def test_s1c_a_cut_at_a_line_end_is_caught_through_the_desk_file_and_the_ledger(tmp_path):
     host, w = _accepted(tmp_path)
     assert w.market.settle("j") is not None
     ledger, desk, journal = host.files()
@@ -858,21 +858,21 @@ def test_v15_s1c_a_cut_at_a_line_end_is_caught_through_the_desk_file_and_the_led
     del bare[M.TERMINAL_KEY]["j"]["records"]
     host.files(ledger, json.dumps(bare).encode(), b"".join(line + b"\n" for line in lines[:-1]))
     new = host.boot(CLOSE)
-    # FIX-Y5 (FIX-Y3 finding 8, rel1 audit 4; v15 S1b, an owner ruling): this Desk
+    # (rel1): this Desk
     # file (saved right after the payment) still keeps the settlement plan the ledger close names (with a journal file no
-    # Desk save follows the closing unit: FIX-O _clear_deadline). A ledger-only close is now checked against that plan in
+    # Desk save follows the closing unit: _clear_deadline). A ledger-only close is now checked against that plan in
     # full (a mismatch STOPS) and the start says so in its OWN note, next to the unchanged ledger note: two notes, both
     # loud, none silent
     notes = new.market.replay_notes()
     (note,) = [text for text in notes if "closed as settled from the escrow ledger" in text]
     (plan_note,) = [text for text in notes if "its kept settlement plan matches the escrow ledger's close" in text]
     assert len(notes) == 2 and notes.index(plan_note) < notes.index(note)  # the plan is checked first, then adopted
-    # FIX-V (merged DEFS fix9 M1 durable outbox; FIX-H NC-F2 start-up re-send): the Desk file's outbox still holds the
+    # (merged M1 durable outbox; start-up re-send): the Desk file's outbox still holds the
     # settlement it has not seen confirmed. That SAME signed envelope (never signed again) is sent once more after the
     # replay: the journal and the scoring rows are exactly those of the live payment, nothing new, nothing twice
     assert new.market.settled_jobs() == w.market.settled_jobs() and new.market.journal() == w.market.journal()
     assert any(item["job_id"] == "j" for item in bare.get(M.OUTBOX_KEY, []))
-    # FIX-Y5: and the recovery sweep that finishes the close from the kept plan (finding 8) finds every closing record
+    # and the recovery sweep that finishes the close from the kept plan finds every closing record
     # already written: still nothing new, nothing twice, the ledger never moves again
     head = new.ledger.head_hash()
     new.market.tick()
@@ -942,7 +942,7 @@ TAMPER_NAMES = ("a unit removed from the middle", "two units swapped", "a unit d
 
 
 @pytest.mark.parametrize("name", TAMPER_NAMES)
-def test_v15_s1c_a_journal_file_that_was_changed_does_not_start(tmp_path, name):
+def test_s1c_a_journal_file_that_was_changed_does_not_start(tmp_path, name):
     host, w = _accepted(tmp_path)
     ledger, desk, journal = host.files()
     lines = journal.split(b"\n")[:-1]
@@ -957,7 +957,7 @@ def test_v15_s1c_a_journal_file_that_was_changed_does_not_start(tmp_path, name):
     host.restart(w, CLOSE)  # the good file starts
 
 
-def test_v15_s1c_a_well_formed_file_still_passes_every_replay_check(tmp_path):
+def test_s1c_a_well_formed_file_still_passes_every_replay_check(tmp_path):
     host, w = _accepted(tmp_path)
     ledger, desk, journal = host.files()
     sets = [unit["records"] for unit in host.units()]
@@ -989,7 +989,7 @@ def test_v15_s1c_a_well_formed_file_still_passes_every_replay_check(tmp_path):
     assert host.boot(CLOSE).market.settle("j") is not None
     paid = host.files()
     host.files(ledger, paid[1], paid[2])
-    # FIX-R: merged DEFS fix9 M1 reads the Desk file's outbox first: the ledger that lacks the close is refused one
+    # merged M1 reads the Desk file's outbox first: the ledger that lacks the close is refused one
     # check EARLIER (no start, no file changed), by either text
     older = "|the outbox holds an output of a ledger close that the ledger does not have"
     host.refused("the journal closes this job but the escrow ledger still holds its lock" + older, M.MarketError)
@@ -999,7 +999,7 @@ def test_v15_s1c_a_well_formed_file_still_passes_every_replay_check(tmp_path):
 
 # ---------------------------------------------------------------- (3) a journal from before v15
 
-def test_v15_s1c_a_journal_from_before_v15_is_refused_with_a_clear_text(tmp_path):
+def test_s1c_a_journal_from_before_v15_is_refused_with_a_clear_text(tmp_path):
     host, w = _accepted(tmp_path)
     ledger, desk, journal = host.files()
     records = w.market.journal()
@@ -1030,7 +1030,7 @@ def test_v15_s1c_a_journal_from_before_v15_is_refused_with_a_clear_text(tmp_path
     assert say in host.refused("the Desk receipt of the job record of job j must be the next record")
     host.files(ledger, desk, _chain([v14[:1]]))
     assert say in host.refused("the journal ends before the Desk receipt of the last job record \\(job j\\)")
-    # FIX-R: DEFS r18 (review V17 M1) - a second marketplace with no Desk path may not take the ledger the host's market
+    # - a second marketplace with no Desk path may not take the ledger the host's market
     # holds; the plain (no files) marketplace gets its own copy of the book (same entries, not bound)
     plain = M.Marketplace(netuid=NETUID, params=launch_params(), members=w.members,
                           ledger=E.EscrowLedger.load(host.ledger, w.oracle, w.clock), oracle=w.oracle,
@@ -1070,7 +1070,7 @@ def _stopped(host, w, reason):
     assert w.market.status("j") and w.market.replay_notes() == [] and w.market.journal_file()["path"] == str(host.journal)
 
 
-def test_v15_s1c_a_journal_write_that_fails_stops_the_marketplace_until_a_new_start(tmp_path, monkeypatch):
+def test_s1c_a_journal_write_that_fails_stops_the_marketplace_until_a_new_start(tmp_path, monkeypatch):
     host, w = _accepted(tmp_path)
     m = w.market
     real_write = os.write
@@ -1136,19 +1136,19 @@ def test_v15_s1c_a_journal_write_that_fails_stops_the_marketplace_until_a_new_st
     host.refused("it is not a journal unit")  # and the changed file does not start either
 
 
-def test_v15_s1c_a_ledger_write_that_fails_stops_before_the_desk_file_and_the_journal(tmp_path, monkeypatch):
+def test_s1c_a_ledger_write_that_fails_stops_before_the_desk_file_and_the_journal(tmp_path, monkeypatch):
     host, w = _accepted(tmp_path)
     m = w.market
     files = host.files()
 
-    def no_disk(self, target):  # FIX-Y (an owner ruling): the escrow ledger writes its own file (EscrowLedger._write)
+    def no_disk(self, target):  # the escrow ledger writes its own file (EscrowLedger._write)
         raise OSError(30, "Read-only file system")
 
     with monkeypatch.context() as patch:
         patch.setattr(E.EscrowLedger, "_write", no_disk)
         with pytest.raises(M.MarketError, match="could not be settled: the ledger entry could not be written durably"):
             m.settle("j")
-    # FIX-R: the Desk file may hold the DEFS fix9 L3 staged plan (saved before the ledger moves); kept: no marker in
+    # the Desk file may hold the L3 staged plan (saved before the ledger moves); kept: no marker in
     # the Desk file, no settlement in the journal file, the ledger file unchanged. A failed entry is taken back by the
     # ledger itself (a definite refusal: nothing moved), so the marketplace is not stopped by it
     now_files = host.files()
@@ -1165,7 +1165,7 @@ def test_v15_s1c_a_ledger_write_that_fails_stops_before_the_desk_file_and_the_jo
         patch.setattr(E.EscrowLedger, "_write", no_disk)
         with pytest.raises(M.MarketError, match="the budget could not be locked: the ledger entry could not be written durably"):
             new.market.post_job(new.job("ann", "k", 1, deadline_utc="2026-11-25T00:00:00Z"))
-    # FIX-T: merged DEFS r14 (H1) saved k's lock recovery record in the Desk file before the lock; the ledger file and
+    # merged saved k's lock recovery record in the Desk file before the lock; the ledger file and
     # the journal file took nothing, and the next start holds no job k and no lock for it (checked below)
     after_post = host.files()
     assert (after_post[0], after_post[2]) == (files[0], files[2])
@@ -1174,10 +1174,10 @@ def test_v15_s1c_a_ledger_write_that_fails_stops_before_the_desk_file_and_the_jo
     assert sorted(last.market._jobs) == ["j"] and last.market.replay_notes() == [] and last.market.incidents() == []
 
 
-def test_v15_s1c_a_failed_replay_stops_the_desks_own_calls_too(tmp_path):
+def test_s1c_a_failed_replay_stops_the_desks_own_calls_too(tmp_path):
     host, w = _accepted(tmp_path)
     lines = w.market.journal()
-    # FIX-R: DEFS r18 (review V17 M1) - a second marketplace with no Desk path may not take the ledger the host's market
+    # - a second marketplace with no Desk path may not take the ledger the host's market
     # holds; the plain (no files) marketplace gets its own copy of the book (same entries, not bound)
     plain = M.Marketplace(netuid=NETUID, params=launch_params(), members=w.members,
                           ledger=E.EscrowLedger.load(host.ledger, w.oracle, w.clock), oracle=w.oracle,
@@ -1193,7 +1193,7 @@ def test_v15_s1c_a_failed_replay_stops_the_desks_own_calls_too(tmp_path):
 
 # ---------------------------------------------------------------- the three stores go together
 
-def test_v15_s1c_the_three_files_go_together_and_the_ledger_file_is_the_ledger_handed_in(tmp_path):
+def test_s1c_the_three_files_go_together_and_the_ledger_file_is_the_ledger_handed_in(tmp_path):
     host, w = _accepted(tmp_path)
     files = host.files()
     for over in ({"journal_path": None}, {"ledger_path": None}):

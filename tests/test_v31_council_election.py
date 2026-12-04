@@ -1,4 +1,4 @@
-"""Council election + appeal rule engine (an owner ruling, an owner ruling item 6): T-CE1..T-CE9 and E/N12/N20 rules."""
+"""Council election + appeal rule engine: T-CE1..T-CE9 and E/N12/N20 rules."""
 
 from __future__ import annotations
 
@@ -47,8 +47,8 @@ def test_e1_an_ai_never_stands_never_sits_and_never_signs():
 
 # T-CE2 two counts + sybil split ---------------------------------------------------------------
 def _election(approvals, contribution, candidates, **kw):
-    # an owner ruling: the active roll is now required; these tests put every contributing cluster on it.
-    # Fix pass 3 (CG3-7): active_roll_clusters must equal len(active_roll), so the roll is
+    # the active roll is now required; these tests put every contributing cluster on it.
+    # active_roll_clusters must equal len(active_roll), so the roll is
     # filled up to the stated size with clusters that do not vote.
     active = kw.pop("active", 16)
     roll = list(kw.pop("roll", list(contribution)))
@@ -95,7 +95,7 @@ def test_tce3_a_second_owner_linked_winner_is_passed_over():
 def test_tce4_recall_needs_two_thirds_on_both_counts_and_quorum():
     yes = {f"y{i}": 100 for i in range(8)}
     no = {f"n{i}": 100 for i in range(4)}
-    roll = list(yes) + list(no) + ["n9", "z1", "z2", "z3"]  # CG3-7: the active roll itself, 16 clusters
+    roll = list(yes) + list(no) + ["n9", "z1", "z2", "z3"]  # the active roll itself, 16 clusters
     assert CE.recall_passes(yes, no, full_roll_clusters=16, active_roll=roll)
     assert not CE.recall_passes(dict(list(yes.items())[:7]), no | {"n9": 100}, full_roll_clusters=16, active_roll=roll)
     whale_no = no | {"n9": 10_000_000}
@@ -118,7 +118,7 @@ def test_tce6_appeals_interim_then_council_then_bench_panel():
     route = CE.appeal_route(appeal, seated=False, interim_holder="interim", council=[], council_votes=None, bench=bench(6), seed=SEED)
     assert route.decided_by == "interim-holder" and "interim act" in route.published_as
     council = [CE.Member(f"m{i}", CE.SEAT_OVERSIGHT, True) for i in range(5)]
-    votes = {"m0": True, "m2": True, "m3": True, "m1": False, "m4": False}  # an owner ruling: votes by member, the party's set aside
+    votes = {"m0": True, "m2": True, "m3": True, "m1": False, "m4": False}  # votes by member, the party's set aside
     route = CE.appeal_route(appeal, seated=True, interim_holder=None, council=council, council_votes=votes, bench=bench(6), seed=SEED)
     assert route.decided_by == "council" and "m1" not in route.deciders
     route = CE.appeal_route(appeal, seated=True, interim_holder=None, council=council, council_votes=None, bench=bench(8), seed=SEED,
@@ -128,7 +128,7 @@ def test_tce6_appeals_interim_then_council_then_bench_panel():
     again = CE.appeal_route(appeal, seated=True, interim_holder=None, council=council, council_votes=None, bench=bench(8), seed=SEED,
                             appointees={"b2": "m1"})
     assert again == route  # reproducible from the published seed
-    # an owner ruling (was: raises): an owner-linked case while interim goes to a bench panel, never to the interim holder
+    # (was: raises): an owner-linked case while interim goes to a bench panel, never to the interim holder
     route = CE.appeal_route(CE.Appeal("a2", ("x",), owner_linked_case=True), seated=False, interim_holder="interim", council=[],
                             council_votes=None, bench=bench(6), seed=SEED)
     assert route.decided_by == "bench-panel" and "interim" not in route.deciders and len(route.deciders) == 3
@@ -212,7 +212,7 @@ def test_draws_are_reproducible_and_one_per_cluster():
         CE.draw_one_per_cluster(SEED, "verifier", b, 4)
 
 def _published(result):
-    """CR3-FIX (2) (an owner ruling): these results are counted from hand-built lists that stand for MARKED
+    """: these results are counted from hand-built lists that stand for MARKED
     ballots read from the chain. Publishing needs the marked format stamp, which in production only
     the chain path gives (tally.count_commit_reveal_from_chain, council.count_election_from_chain);
     a list count is stamped sealed_vote.LIST_BALLOT_FORMAT and is never published, so the test

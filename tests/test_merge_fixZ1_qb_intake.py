@@ -1,10 +1,9 @@
-"""FIX-Z part 1, finding Z1-a (an owner ruling QB; 615 inventory: no legacy journal exists): a review-opening answer
+"""a review-opening answer
 with NO Desk intake receipt STOPS every start - no "pre-release history" branch (TWO_KEY_RELEASE_UTC removed).
 
-FAILS on CANDIDATE-RELEASE-2 (an earlier candidate tree): there the test marketplace (not live, no network) took an answer
+FAILS on an earlier release (an earlier candidate tree): there the test marketplace (not live, no network) took an answer
 signed in mid-Nov 2026 (before the placeholder 2026-11-27T00:00:00Z) with no receipt and used its signed time as the
 review time. Same set-up as tests/test_merge_fixY3_intake_time.py (defs durable world; no judges category flag there).
-Written on a host without pytest: NOT run here; the test server decides.
 """
 
 from __future__ import annotations
@@ -20,9 +19,9 @@ from roa.economy import market as M
 
 @pytest.mark.parametrize("how", ["part", "dispute"])
 @pytest.mark.parametrize("skew", [-300, 0, 300])
-def test_fixZ1_qb_an_answer_with_no_intake_receipt_stops_every_start(tmp_path, how, skew):
+def test_an_answer_with_no_intake_receipt_stops_every_start(tmp_path, how, skew):
     world, files, _live, _signed_at = IT._answered(tmp_path, skew, how) if skew else _answered_now(tmp_path, how)
-    # FIX-Z4-3 (RC2 audits review M3, review L3, review L; CHANGED by design): the receipt is ALSO a journal record right after
+    # the receipt is ALSO a journal record right after
     # the answer; 'no receipt' = neither file holds it (the Desk file without it alone starts from the journal)
     import _fixZ4_util as Z4
 

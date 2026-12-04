@@ -354,7 +354,7 @@ def test_day_cap_and_month_one_cap():
 
 
 # ----------------------------------------------------------------- disputes
-# R13: the outcome-by-name call of 23 November (resolve_dispute) is gone.  A refusal ends
+# R13: the outcome-by-name call of 23 November (resolve_dispute) is gone. A refusal ends
 # by a verdict (record_verdict, then close_dispute after the 72 h appeal window, or an
 # appeal) or by the 24 h timeout (timeout_dispute).  Times are whole seconds.
 H = 3600

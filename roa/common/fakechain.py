@@ -27,7 +27,7 @@ FakeChain cannot open a real timelock (that needs the drand network). A test
 tells it the plaintext with note_plaintext(); a payload it was not told about
 fails to open, as a corrupt ballot would on the chain.
 
-Blocks (block reader, R5-05/R7-04, added 2026-11-15): every call that reaches the chain
+Blocks (block reader, added 2026-11-15): every call that reaches the chain
 is also kept as an extrinsic of the current block (index 0 is a timestamp inherent, as on
 a real block), with its success or failure. A refused commitment is kept as a failed
 extrinsic, as a dispatch error is on the chain. commitments_in_range() runs the SAME
@@ -37,7 +37,7 @@ include_commit_weights, include_wrapped_commitment, include_extrinsic (calls sen
 a permit), finality_lag (the finalised head trails the head) and prune_block (a block the
 node no longer has).
 
-Fix pass 2 (#6604/#6616): one read_block per block (header with parent hash + body), the
+: one read_block per block (header with parent hash + body), the
 runtime spec version of each block (spec_version, upgrade_runtime; the reader accepts
 proven_spec_versions), fork_block (the node serves a block of another fork, so the parent-hash
 check must stop the read), and the events a carried call's outcome is read from: every slot
@@ -129,14 +129,14 @@ class FakeChain:
     finality_lag: int = 0
     #: Blocks the node no longer has (pruned): the block reader must stop on them.
     missing_blocks: set = field(default_factory=set)
-    #: Fix pass 2: the runtime spec version of every block (spec_changes: block -> the version
+    #: the runtime spec version of every block (spec_changes: block -> the version
     #: from that block on) and the versions the reader accepts.
     spec_version: int = 490
     spec_changes: dict = field(default_factory=dict)
     proven_spec_versions: frozenset = PROVEN_SPEC_VERSIONS
     #: Blocks the node serves from another fork (the parent-hash continuity check must stop).
     forked_blocks: set = field(default_factory=set)
-    #: CR3-FIX (3): None = an archive node. A number N = a pruning node that keeps the state
+    #: None = an archive node. A number N = a pruning node that keeps the state
     #: (runtime version, events) of the last N blocks below the head only.
     pruning_keep: Optional[int] = None
 
@@ -314,11 +314,11 @@ class FakeChain:
         return self.block - self.finality_lag
 
     def finalised_anchor(self) -> tuple:
-        """CR6: the finalised head as (number, hash), one reading - as BittensorBackend.finalised_anchor."""
+        """the finalised head as (number, hash), one reading - as BittensorBackend.finalised_anchor."""
         return check_anchor(read_finalised_head(_FakeBlockSource(self)))
 
     def require_archive_node(self) -> None:
-        """CR3-FIX (3): the same archive probe as BittensorBackend (chain.require_archive_node)."""
+        """the same archive probe as BittensorBackend (chain.require_archive_node)."""
         _require_archive_node(_FakeBlockSource(self))
 
     def note_plaintext(self, encrypted: bytes, plaintext: bytes) -> None:
@@ -627,7 +627,7 @@ _FORK_BIT = 1 << 200
 
 class _FakeBlockSource:
     """FakeChain's blocks in the shapes the substrate decoder gives (plain dicts), so the
-    tests run the same scanner (chain.scan_commitments) as BittensorBackend. Fix pass 2: one
+    tests run the same scanner (chain.scan_commitments) as BittensorBackend.: one
     read_block per block (header + body), parent hashes, each block's runtime spec version, and
     the events from which a carried call's outcome is read."""
 
@@ -649,7 +649,7 @@ class _FakeBlockSource:
         return self._hash(self._chain.finalised_head())
 
     def finalised_head_pair(self) -> tuple:
-        """CR6: (number, hash) of the finalised head as one reading (chain.read_finalised_head)."""
+        """(number, hash) of the finalised head as one reading (chain.read_finalised_head)."""
         number = self._chain.finalised_head()
         return number, self._hash(number)
 
@@ -682,7 +682,7 @@ class _FakeBlockSource:
         )
 
     def _state_kept(self, block_hash: str) -> None:
-        """CR3-FIX (3): a pruning node no longer has the state of an old block."""
+        """a pruning node no longer has the state of an old block."""
         keep = self._chain.pruning_keep
         if keep is not None and self._number(block_hash) < self._chain.block - keep:
             raise RuntimeError("State already discarded for this block (pruning node)")

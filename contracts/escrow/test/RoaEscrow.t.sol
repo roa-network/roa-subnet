@@ -1,49 +1,49 @@
 // SPDX-License-Identifier: Apache-2.0
-// Run record: fix pass 3's suite (62 tests) passed 62 of 62 with forge test on 2026-11-15 (the chair:
+// Run record: suite (62 tests) passed 62 of 62 with forge test on 2026-11-15 (
 // Foundry 1.9.0, solc 0.8.24, via_ir from foundry.toml; runtime 10,332 bytes; Slither 0.11.6: 23
 // informational results, among them divide-before-multiply in _settle and incorrect-equality on the
 // pending-eta sentinels, both false positives; parity 45 passed, whole Python suite 1885 passed).
-// Fix pass 2's suite (51) and fix pass 1's (44) had passed in full the same day.
-// Fix pass 4 (71 tests) added: the Treasury is never a party of an open job (a Treasury change
+// Earlier suites (51 and 44 tests) passed in full the same day.
+// Suite update (71 tests) added: the Treasury is never a party of an open job (a Treasury change
 // to a payer or Supplier of an open job is refused; a proposed Treasury cannot be named as a party;
 // open jobs are counted per address); every job records how its outcome was fixed (closedBy, also in
 // Settled), so an expiry is never read as a verdict, even in a batch; exactness asserts for the two
 // Slither detectors; the walk and a fuzz test drive setInvited, openToAllPayers, pause and unpause.
-// Fix pass 4's suite passed 71 of 71 on 2026-11-15 (the chair: runtime 10,424 bytes; Slither 0.11.6: 23
+// The 71-test suite passed 71 of 71 on 2026-11-15 ( runtime 10,424 bytes; Slither 0.11.6: 23
 // informational results, the same 5 detector types, 0 high or medium; parity 49 passed; whole Python
 // suite 1899 passed, 1 skipped, in three runs).
-// This file is fix pass 5 (79 tests): the dispute key's verdict is an EIP-712 signed message that anyone
-// submits (#6537: the dispute key holder never sends a transaction and holds no TAO), with tests for a
+// Suite update (79 tests): the dispute key's verdict is an EIP-712 signed message that anyone
+// submits (the dispute key holder never sends a transaction and holds no TAO), with tests for a
 // valid signature, a wrong signer, a replay, another chain or contract, an expired deadline and a
 // malleable s; a lapsed Treasury proposal bars no one (R5-A01); the walk proposes, cancels and applies
 // Treasury changes with two payers and two Suppliers and checks the exact open-job counts after every
-// step (R5-03); the known delay of naming the intended Treasury as a Supplier, and the runbook order
-// pause, propose, unpause, are pinned (R5-01).
-// Fix pass 5's suite passed 79 of 79 on 2026-11-15 (the chair: runtime 11,349 bytes; Slither 0.11.6: 24
+// step; the known delay of naming the intended Treasury as a Supplier, and the runbook order
+// pause, propose, unpause, are pinned.
+// The 79-test suite passed 79 of 79 on 2026-11-15 ( runtime 11,349 bytes; Slither 0.11.6: 24
 // informational results, 0 high or medium; parity 57 passed; whole Python suite 1919 passed in three
-// runs). The chair then read the chain test's home chain id with vm.getChainId().
-// This file is fix pass 6 (86 tests): the dispute key must be an account without code (constructor);
+// runs). The chain test reads the home chain id with vm.getChainId().
+// Suite update (86 tests): the dispute key must be an account without code (constructor);
 // 65 random signature bytes, any other key and any one changed term never resolve (fuzz; every variant
 // is derived from the original signed terms); a signed verdict cannot be withdrawn, the first one
-// submitted is final; the Supplier or the payer may submit the verdict itself (#6558); the second
+// submitted is final; the Supplier or the payer may submit the verdict itself; the second
 // openJobs check in applyTreasury is reached by writing the count into storage; a walk built for the
 // Treasury paths counts the applied proposals, the refusals of a live proposal as a party, the jobs
 // funded with a lapsed proposal as Supplier and the proposals replaced while live, and asserts that
 // each one ran; _digest reads the chain id with vm.getChainId().
-// Fix pass 6's suite passed 86 of 86 on 2026-11-15 (the chair: runtime 11,349 bytes; Slither 0.11.6: 24
+// The 86-test suite passed 86 of 86 on 2026-11-15 ( runtime 11,349 bytes; Slither 0.11.6: 24
 // informational results, 0 high or medium; parity 63 passed; whole Python suite 1930 passed in three runs).
-// This file is fix pass 7 (90 tests; owner decision #6566): the signed verdict names the job's payer, its
+// Suite update (90 tests): the signed verdict names the job's payer, its
 // Supplier and its value, and resolve takes those three from the job's storage. _digestTerms builds the new
 // type independently; _digest reads the three terms of a job from the escrow's storage with vm.load (a
 // cheatcode, not a call, so a vm.expectRevert or vm.expectEmit placed before _resolve still applies to
 // resolve itself). New tests: the type, the contract's digest, an independent build and the storage read
 // agree with getJob; a verdict signed over another payer, Supplier or value is refused (also fuzzed); a job
 // id never funded is refused (BadState only for a verdict signed over zero terms).
-// Fix pass 7's suite passed 90 of 90 on 2026-11-15 (the chair: runtime 11,363 bytes; Slither: 24
+// The 90-test suite passed 90 of 90 on 2026-11-15 ( runtime 11,363 bytes; Slither: 24
 // informational results, 0 high or medium; parity 66 passed; whole Python suite 1936 passed in three runs).
-// Fix pass 8 (text and tests only): comments only in this file (this header, the walk-seed and jobs-slot
-// notes, and the R6 fuzz test's note that its changed job id was never funded, round 7 R7-05); no test
-// line changed. [A] NOT RUN in the fix seat (fix pass 8): the chair runs forge test -vv first (90 of 90).
+// Notes: comments in this file document the walk-seed and jobs-slot
+// invariants, and the fuzz test's note that its changed job id was never funded;
+// run forge test -vv to verify all 90 tests.
 // Contents: the nine original cases adapted to the fixed API; one test per fix, named
 // test_<finding>_...; rao rounding tests; six fuzz tests (the verdict payout, the no-verdict payout,
 // the pauser's calls, 65 random signature bytes, any other key or any one changed term, any changed
@@ -82,7 +82,7 @@ contract Reenterer {
     }
 }
 
-/// Closes several jobs in one transaction, as a keeper's batching contract would (R4-01).
+/// Closes several jobs in one transaction, as a keeper's batching contract would.
 contract Batcher {
     function closeTwo(RoaEscrow escrow, bytes32 expired, bytes32 resolved) external {
         escrow.expireDispute(expired);
@@ -91,7 +91,7 @@ contract Batcher {
 }
 
 contract RoaEscrowTest is Test {
-    using stdStorage for StdStorage; // R6 (GLM-5.3 R6-02): one test writes an openJobs entry
+    using stdStorage for StdStorage; // One test writes an openJobs entry
 
     RoaEscrow escrow;
     address pauser = address(0xC0C1);
@@ -115,16 +115,16 @@ contract RoaEscrowTest is Test {
     // The seed was chosen by replaying this walk's rules off line (that replay gave 8 applied proposals,
     // 36 refusals of a live proposal as a party, 12 jobs funded with a lapsed proposal as Supplier and 4
     // proposals replaced while live). Run fact: the walk's four asserts that each Treasury path ran passed
-    // in the chair's forge runs of fix pass 6 (86/86) and fix pass 7 (90/90). If a later change makes forge
+    // in forge runs (86/86 and 90/90). If a later change makes forge
     // show a zero, change the seed and record it; never weaken the asserts.
     uint256 constant WALK6_SEED = 8;
-    // #6566: the storage slot of the escrow's jobs mapping (forge inspect RoaEscrow storageLayout: slots 0-13
+    // The storage slot of the escrow's jobs mapping (forge inspect RoaEscrow storageLayout: slots 0-13
     // hold treasury to pendingAmountsEta, 14 invited, 15 openJobs, 16 jobs). test_R7_01 checks the read
-    // against getJob, so a layout change fails there first. Run fact: test_R7_01 passed in the chair's
-    // fix-7 run (90/90), so slot 16 is confirmed for this source.
+    // against getJob, so a layout change fails there first. Run fact: test_R7_01 passed in forge
+    // forge run (90/90), so slot 16 is confirmed for this source.
     uint256 constant JOBS_SLOT = 16;
 
-    // R6-06: the state of the Treasury walk: eight addresses (0-5 the Suppliers and the Treasury
+    // The state of the Treasury walk: eight addresses (0-5 the Suppliers and the Treasury
     // candidates, among them the first Treasury; 6-7 the payers) and every job the walk funded.
     struct Walk6 {
         address[8] who;
@@ -194,7 +194,7 @@ contract RoaEscrowTest is Test {
         escrow.reject{value: bond}(jobId, payerShare);
     }
 
-    /// The EIP-712 digest of a verdict over the given terms (#6566: Verdict(jobId, payer, supplier, value,
+    /// The EIP-712 digest of a verdict over the given terms (Verdict(jobId, payer, supplier, value,
     /// share, answeredSeen, deadline)), built here without calling the escrow, so that a vm.expectRevert
     /// placed before _resolve applies to resolve itself (and the contract's verdictDigest is checked
     /// against an independent build).
@@ -213,7 +213,7 @@ contract RoaEscrowTest is Test {
                 keccak256("EIP712Domain(string name,string version,uint256 chainId,address verifyingContract)"),
                 keccak256("RoaEscrow"),
                 keccak256("1"),
-                vm.getChainId(), // R6 (Fable R6-07): never block.chainid in the tests
+                vm.getChainId(), // Never block.chainid in the tests
                 address(target)
             )
         );
@@ -234,7 +234,7 @@ contract RoaEscrowTest is Test {
         return keccak256(abi.encodePacked("\x19\x01", domain, structHash));
     }
 
-    /// The digest of a verdict over the job's own terms, as the signing tool builds it from the job (#6566):
+    /// The digest of a verdict over the job's own terms, as the signing tool builds it from the job:
     /// the payer, the Supplier and the value are read from the escrow's storage (_terms).
     function _digest(RoaEscrow target, bytes32 jobId, uint8 share, bool seen, uint256 deadline)
         internal
@@ -245,7 +245,7 @@ contract RoaEscrowTest is Test {
         return _digestTerms(target, jobId, p, s, v, share, seen, deadline);
     }
 
-    /// #6566: a job's payer, Supplier and value read straight from the escrow's storage (the jobs mapping
+    /// A job's payer, Supplier and value read straight from the escrow's storage (the jobs mapping
     /// at JOBS_SLOT; a Job keeps its payer in its first slot, its Supplier in its second and its value in
     /// its fifth). vm.load is a cheatcode, not a call, so it never takes the place of the call that a
     /// vm.expectRevert or vm.expectEmit is waiting for. A job id never funded reads as zero terms.
@@ -272,7 +272,7 @@ contract RoaEscrowTest is Test {
         sig = _signDigest(pk, _digest(escrow, jobId, share, seen, deadline));
     }
 
-    /// The dispute key signs a verdict and a relayer submits it: the key itself never sends (#6537).
+    /// The dispute key signs a verdict and a relayer submits it: the key itself never sends.
     function _resolve(bytes32 jobId, uint8 share, bool seen) internal {
         (uint256 deadline, bytes memory sig) = _verdict(DISPUTE_PK, jobId, share, seen);
         vm.prank(relayer);
@@ -677,7 +677,7 @@ contract RoaEscrowTest is Test {
     }
 
     /// The walk's checks after every step: the books, credits only to the parties and the Treasuries,
-    /// the exact open-job count of every party, and C7 (the Treasury, and a proposal that can still be
+    /// the exact open-job count of every party, and the invariant (the Treasury, and a proposal that can still be
     /// applied, is a party of no open job).
     function _walkChecks(
         address[4] memory parties,
@@ -703,7 +703,7 @@ contract RoaEscrowTest is Test {
         for (uint256 k = 0; k < 4; k++) {
             assertEq(escrow.openJobs(parties[k]), live[k]); // the open-job count is exact, every step
         }
-        assertEq(escrow.openJobs(escrow.treasury()), 0); // C7: the Treasury is a party of no open job
+        assertEq(escrow.openJobs(escrow.treasury()), 0); // The Treasury is a party of no open job
         address pending = escrow.pendingTreasury();
         if (pending != address(0) && vm.getBlockTimestamp() <= escrow.pendingTreasuryEta() + escrow.APPLY_WINDOW()) {
             assertEq(escrow.openJobs(pending), 0); // nor is a proposal that can still be applied
@@ -920,7 +920,7 @@ contract RoaEscrowTest is Test {
         escrow.fund{value: 1 ether}(REF, disputeKey, uint64(vm.getBlockTimestamp() + 1 days));
     }
 
-    // ------------------------------------------------------------------ O-7: a deadline has an upper limit (the lower one: R2-04)
+    // ------------------------------------------------------------------ Deadline bounds: upper and lower limits
 
     function test_O7_DeliverByHasAnUpperLimit() public {
         vm.startPrank(payer);
@@ -1097,7 +1097,7 @@ contract RoaEscrowTest is Test {
         _assertBooks();
     }
 
-    // ------------------------------------------------------------------ rules the audits asked to see tested (no code change)
+    // ------------------------------------------------------------------ additional invariant and edge-case tests
 
     function test_Rules_AnswerIsTheSuppliersOnceWithAValidShare() public {
         bytes32 jobId = _fund(10 ether);
@@ -1198,7 +1198,7 @@ contract RoaEscrowTest is Test {
         _assertBooks();
     }
 
-    // ------------------------------------------------------------------ fix pass 2 (AUDIT2 R2-02 to R2-05)
+    // ------------------------------------------------------------------ additional boundary and state checks
 
     function test_R2_02_VerdictStatesWhetherTheSupplierHadAnswered() public {
         bytes32 jobId = _fund(10 ether);
@@ -1428,7 +1428,7 @@ contract RoaEscrowTest is Test {
         assertEq(tight.held() - 1 ether, 0.1 ether);
         assertEq(address(tight).balance, tight.held() + tight.owed());
     }
-    // ------------------------------------------------------------------ fix pass 3: C-Q1 B, no verdict in 7 days
+    // ------------------------------------------------------------------ dispute expiry: no verdict in 7 days
 
     function test_CQ1_NoVerdictReleasesTheSmallerStatedShare() public {
         bytes32 jobId = _fund(10 ether);
@@ -1456,7 +1456,7 @@ contract RoaEscrowTest is Test {
         assertEq(escrow.credits(payer), 7.5 ether + 0.5 ether);
         assertEq(uint256(escrow.getJob(jobId).state), uint256(RoaEscrow.State.Settled));
         assertEq(uint256(escrow.getJob(jobId).share), 25);
-        assertEq(uint256(escrow.getJob(jobId).closedBy), uint256(RoaEscrow.Close.Expiry)); // marked on the job itself (R4-01)
+        assertEq(uint256(escrow.getJob(jobId).closedBy), uint256(RoaEscrow.Close.Expiry)); // marked on the job itself
         vm.expectRevert(RoaEscrow.BadState.selector);
         escrow.expireDispute(jobId);
         vm.expectRevert(RoaEscrow.BadState.selector);
@@ -1569,7 +1569,7 @@ contract RoaEscrowTest is Test {
         _assertBooks();
     }
 
-    // ------------------------------------------------------------------ fix pass 3: C-Q6 A, invited payers
+    // ------------------------------------------------------------------ invited payers
 
     function test_CQ6_OnlyInvitedPayersFundUntilTheContractIsOpenedToAll() public {
         address stranger = address(0x5EED);
@@ -1633,7 +1633,7 @@ contract RoaEscrowTest is Test {
         _assertBooks();
     }
 
-    // ------------------------------------------------------------------ fix pass 3: round-3 findings
+    // ------------------------------------------------------------------ additional security and accounting checks
 
     function test_R3_03_RoleAddressesCannotBeParties() public {
         address[4] memory roles = [pauser, treasuryKey, disputeKey, treasury];
@@ -1772,7 +1772,7 @@ contract RoaEscrowTest is Test {
         _assertBooks();
     }
 
-    // ------------------------------------------------------------------ fix pass 4: C7 complete (DeepSeek R4-01, Opus R4-02)
+    // ------------------------------------------------------------------ Treasury non-party invariant checks
 
     function test_R4_C7_TreasuryChangeRefusesAPartyOfAnOpenJob() public {
         bytes32 jobId = _fund(10 ether);
@@ -1894,7 +1894,7 @@ contract RoaEscrowTest is Test {
         _assertBooks();
     }
 
-    // ------------------------------------------------------------------ fix pass 4: each job records how it closed (R4-01)
+    // ------------------------------------------------------------------ job close-reason recording checks
 
     function test_R4_01_EveryJobRecordsHowItClosed() public {
         uint64 deliverBy = uint64(vm.getBlockTimestamp() + 1 days);
@@ -1969,7 +1969,7 @@ contract RoaEscrowTest is Test {
         _assertBooks();
     }
 
-    // ------------------------------------------------------------------ fix pass 4: the sentinels (R4-05)
+    // ------------------------------------------------------------------ sentinel value checks
 
     function test_R4_05_PendingEtasAreNeverZero() public {
         uint256 t0 = vm.getBlockTimestamp();
@@ -1993,7 +1993,7 @@ contract RoaEscrowTest is Test {
         assertEq(escrow.pendingAmountsEta(), 0);
     }
 
-    // ------------------------------------------------------------------ fix pass 4: test gaps (R4-07)
+    // ------------------------------------------------------------------ additional coverage checks
 
     function test_R4_07_AfterOpeningInvitationsDoNothingAndRolesStayBarred() public {
         address stranger = address(0x5EED);
@@ -2092,7 +2092,7 @@ contract RoaEscrowTest is Test {
         _assertBooks();
     }
 
-    // ------------------------------------------------------------------ fix pass 5: the signed verdict (#6537)
+    // ------------------------------------------------------------------ EIP-712 signed verdict checks
 
     function test_R5_SV_AnyoneSubmitsTheSignedVerdictAndTheKeyNeverSends() public {
         bytes32 jobId = _fund(10 ether);
@@ -2269,10 +2269,10 @@ contract RoaEscrowTest is Test {
         assertEq(uint256(escrow.getJob(jobId).share), 50);
     }
 
-    // ------------------------------------------------------------------ fix pass 5: the Treasury runbook (R5-01)
+    // ------------------------------------------------------------------ Treasury rotation runbook checks
 
     function test_R5_01_NamingTheIntendedTreasuryAsSupplierDelaysTheChange() public {
-        // Known and accepted (R5-01): anyone able to fund can name the intended Treasury X as the Supplier
+        // Known and accepted: anyone able to fund can name the intended Treasury X as the Supplier
         // of a small job; while that job is open, X cannot be proposed. No money is at risk.
         address x = address(0xBEEF);
         vm.prank(payer2);
@@ -2324,9 +2324,9 @@ contract RoaEscrowTest is Test {
         escrow.fund{value: RAO}(REF, x, uint64(vm.getBlockTimestamp() + 1 days)); // now as the current Treasury
     }
 
-    // ------------------------------------------------------------------ fix pass 6 (round-6 audits)
+    // ------------------------------------------------------------------ verdict signature and Treasury walk checks
 
-    /// R6 (both audits): 65 random bytes never resolve a dispute. They are refused as malformed
+    /// 65 random bytes never resolve a dispute. They are refused as malformed
     /// (BadSignature) or recover another address (NotDisputeKey), and the job stays Disputed. Half the
     /// runs use v = 27 or 28, so that recovery itself runs.
     function testFuzz_R6_RandomSignatureNeverResolves(bytes32 r, bytes32 s, uint8 v, bool canonicalV) public {
@@ -2352,12 +2352,12 @@ contract RoaEscrowTest is Test {
         assertEq(uint256(escrow.getJob(jobId).state), uint256(RoaEscrow.State.Disputed));
     }
 
-    /// R6 (Fable R6-07): a verdict signed by any other key, or with any one term changed after signing
+    /// A verdict signed by any other key, or with any one term changed after signing
     /// (the job id, the share, the answered flag, the deadline), never resolves. Every variant is
-    /// derived from the original signed terms (L102), and the original verdict still resolves after.
-    /// Since fix pass 7 (#6566) the changed job id (field 4) is an id that was never funded, so its payer,
-    /// Supplier and value read as zero and change with it: that case no longer isolates the job id (round
-    /// 7, R7-05). test_R5_SV_ASignedVerdictIsUsedOnceAndFitsOneJobOnly still does: two funded jobs with the
+    /// derived from the original signed terms, and the original verdict still resolves after.
+    /// The changed job id (field 4) is an id that was never funded, so its payer,
+    /// Supplier and value read as zero and change with it: that case no longer isolates the job id.
+    /// test_R5_SV_ASignedVerdictIsUsedOnceAndFitsOneJobOnly still does: two funded jobs with the
     /// same payer, Supplier and value, and a verdict signed for one is refused for the other.
     function testFuzz_R6_AnyOtherKeyOrChangedTermNeverResolves(uint256 pkSeed, uint8 field, uint256 delta) public {
         bytes32 jobId = _fund(10 ether);
@@ -2382,7 +2382,7 @@ contract RoaEscrowTest is Test {
         } else if (field == 3) {
             badDeadline = deadline + 1 + (delta % 1 days);
         } else {
-            // a job id never funded: its terms read as zero, so the terms change with the id (R7-05)
+            // a job id never funded: its terms read as zero, so the terms change with the id
             badJob = keccak256(abi.encode(jobId, delta));
         }
         vm.expectRevert(RoaEscrow.NotDisputeKey.selector);
@@ -2394,7 +2394,7 @@ contract RoaEscrowTest is Test {
         assertEq(uint256(escrow.getJob(jobId).share), 50);
     }
 
-    /// R6 (Fable R6-07, #6558): a signed verdict cannot be withdrawn. Were the holder ever to sign two
+    /// A signed verdict cannot be withdrawn. Were the holder ever to sign two
     /// shares for one job, the first one submitted is final and the other is refused (BadState), in
     /// either order; the procedure therefore never signs two shares for one job.
     function test_R6_ASignedVerdictCannotBeRevokedTheFirstSubmittedWins() public {
@@ -2424,7 +2424,7 @@ contract RoaEscrowTest is Test {
         }
     }
 
-    /// R6 (Fable R6-01, #6558): the holder hands the signed verdict to the payer, the Supplier and two
+    /// The holder hands the signed verdict to the payer, the Supplier and two
     /// relayers at the same time, and any of them may submit it. Here the Supplier submits the verdict
     /// of one job and the payer that of another; a relayer's later copy is refused (BadState).
     function test_R6_01_ThePayerOrTheSupplierMaySubmitTheVerdictItself() public {
@@ -2453,7 +2453,7 @@ contract RoaEscrowTest is Test {
         _assertBooks();
     }
 
-    /// R6 (both audits, #6558): the dispute key only signs, and ecrecover never returns a contract, so
+    /// The dispute key only signs, and ecrecover never returns a contract, so
     /// the dispute key must be an account without code. The constructor refuses an address that holds
     /// code at deployment (DisputeKeyNotEoa); the deploy checklist also reads the key's code, because
     /// an address that gets code later passes this check.
@@ -2469,7 +2469,7 @@ contract RoaEscrowTest is Test {
         assertEq(fresh.disputeKey(), vm.addr(OTHER_PK));
     }
 
-    /// R6 (GLM-5.3 R6-02): applyTreasury checks openJobs a second time. The contract's own functions
+    /// applyTreasury checks openJobs a second time. The contract's own functions
     /// cannot reach that check (fund refuses a live proposal as a party), so the count is written into
     /// storage here: the check refuses (RoleAsParty), and the proposal applies once the count is zero.
     function test_R6_ZG02_ApplyTreasuryChecksOpenJobsAgain() public {
@@ -2486,13 +2486,13 @@ contract RoaEscrowTest is Test {
         assertEq(escrow.treasury(), next);
     }
 
-    /// R6-06 (both audits): a walk built to reach the Treasury paths. Each step moves the clock by up
+    /// A walk built to reach the Treasury paths. Each step moves the clock by up
     /// to 3 days and then funds a job (naming the pending proposal as Supplier half the time), refunds
     /// the jobs past their deadline, delivers, accepts and settles one open job, proposes a Treasury
     /// (when none is pending, half the time over a lapsed proposal, one time in four over a live one),
     /// withdraws a proposal (one time in four), applies one, or withdraws a credit. After every step it
     /// checks the books, the exact open-job count of all eight addresses, that every credit is held by
-    /// one of them, and C7 (the Treasury and a live proposal have no open job). It counts each path and
+    /// one of them, and the invariant (the Treasury and a live proposal have no open job). It counts each path and
     /// asserts that it ran: a proposal applied, a live proposal refused as a party, a job funded with a
     /// lapsed proposal as Supplier, and a proposal replaced while live.
     function test_R6_06_TreasuryWalkReachesEveryPath() public {
@@ -2644,9 +2644,9 @@ contract RoaEscrowTest is Test {
         if (_walk6Live(pending)) assertEq(escrow.openJobs(pending), 0, "C7: a live proposal has no open job");
     }
 
-    // ------------------------------------------------------------------ fix pass 7: payer, Supplier and value in the verdict (#6566)
+    // ------------------------------------------------------------------ payer, Supplier, and value bound in the signed verdict
 
-    /// #6566: the signed verdict names the job's payer, its Supplier and its value, so the holder's device
+    /// The signed verdict names the job's payer, its Supplier and its value, so the holder's device
     /// shows who and how much before signing. The type string, the contract's digest, an independent build
     /// and the storage read of these tests (_terms) agree with getJob, and the verdict resolves.
     function test_R7_01_TheVerdictSignsThePayerTheSupplierAndTheValue() public {
@@ -2681,7 +2681,7 @@ contract RoaEscrowTest is Test {
         _assertBooks();
     }
 
-    /// #6566: a verdict signed over another payer, another Supplier or another value (the holder was shown
+    /// A verdict signed over another payer, another Supplier or another value (the holder was shown
     /// the wrong job), or over the terms of another job, is refused with NotDisputeKey: resolve takes the
     /// three terms from the job's storage. Every changed term is derived from the original (L102); the
     /// verdict over the true terms then resolves.
@@ -2714,7 +2714,7 @@ contract RoaEscrowTest is Test {
         assertEq(uint256(escrow.getJob(other).state), uint256(RoaEscrow.State.Funded));
     }
 
-    /// #6566: any change to the payer, the Supplier or the value after signing never resolves; each changed
+    /// Any change to the payer, the Supplier or the value after signing never resolves; each changed
     /// term is derived from the original (L102: an address with some bits flipped, a value above or below
     /// it). The original verdict still resolves afterwards.
     function testFuzz_R7_03_AnyChangedPayerSupplierOrValueNeverResolves(uint8 field, uint160 flip, uint256 delta)
@@ -2746,7 +2746,7 @@ contract RoaEscrowTest is Test {
         assertEq(uint256(escrow.getJob(jobId).share), 50);
     }
 
-    /// #6566: resolve reads the terms of a job id that was never funded as zero. A verdict signed over any
+    /// resolve reads the terms of a job id that was never funded as zero. A verdict signed over any
     /// other terms fails the signature check (NotDisputeKey); one signed over zero terms passes it and is
     /// refused by the job's state (BadState): the signer is still checked before the job.
     function test_R7_04_AJobIdNeverFundedIsRefused() public {

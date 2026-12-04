@@ -276,7 +276,7 @@ class JudgeRouter:
         families answering means the item waits; no mark is invented.
         """
         decision = decide_route(value_usd_micro=value_usd_micro, purpose=purpose, single_max_usd_micro=self._single_max)
-        # v9 (audit V8 review M4): ONE job value. The value the route is chosen on is the value the service
+        # v9: ONE job value. The value the route is chosen on is the value the service
         # sizes the panel and the day reserve on; a value-less item takes it, a different value is refused.
         bound = item.market_bound
         binding = getattr(item, "market_binding", None)
@@ -285,17 +285,17 @@ class JudgeRouter:
             if bound:
                 object.__setattr__(item, "market_bound", True)  # v13: market_bound is not an init field
             if binding is not None:
-                object.__setattr__(item, "market_binding", binding)  # FIX-AC1 H2: nor is the panel binding
+                object.__setattr__(item, "market_binding", binding)  # H2: nor is the panel binding
         elif int(item.value_usd_micro) != int(value_usd_micro):
             raise ValueError("value_usd_micro differs from the item's own value: one job value is used")
         left_out = self.over_cap()
         if purpose == PURPOSE_DISPUTE and not item.dispute:
             if item.market_bound:
-                # v12 (audit V11 review H2 / review H2): bound market metadata is never rewritten by a route
+                # v12: bound market metadata is never rewritten by a route
                 raise ValueError("a market-bound item's dispute flag comes from the market record: refused")
             item = replace(item, dispute=True)  # a dispute takes the service's five tier S dispute panel
-            # FIX-AC1 H2: not market-bound here, so it carries no panel binding (its result is never signed as one)
-        # v13 (audit V12 review L1 / review M5 / review M5 / review M3): the caller's exclusions (the 615 run's
+            # H2: not market-bound here, so it carries no panel binding (its result is never signed as one)
+        # v13: the caller's exclusions (the 615 run's
         # P0-dropped families and an item's own exclude list) are kept on the router path too
         result = self._service.judge(item, pulse, exclude=tuple(left_out) + tuple(sorted(set(exclude))))
         routed = self._from_panel(item, purpose, decision, left_out, result)
@@ -306,7 +306,7 @@ class JudgeRouter:
 
     def _local_extra_check(self, routed: RoutedResult, result: ItemResult) -> None:
         if not result.public:
-            # v9 (audit V8 review M1, review INFO-2): the service already ran its own local check (25 points,
+            # v9 (review INFO-2): the service already ran its own local check (25 points,
             # against the FINAL median) on a non-public item. Its disposition and why stand unchanged
             # (judged or held): no second local call, no second threshold, no second suffix; the mark is
             # only copied into the route record.

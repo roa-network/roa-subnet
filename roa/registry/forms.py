@@ -384,18 +384,61 @@ def verify_block(
 
 OATH_LINE_COUNT = 6
 
+OATH_VERSION_V2 = "v2"
+OATH_VERSION_V3 = "v3"
+#: Current Oath version (v3 aligns line 6 byte-for-byte with Constitution v3 Annex B).
+OATH_VERSION = OATH_VERSION_V3
+OATH_VERSIONS = (OATH_VERSION_V2, OATH_VERSION_V3)
 
-def oath_lines(constitution_sha256: str) -> list[str]:
-    """The six lines of the Oath (Constitution III.2) with the Constitution's hash filled in."""
+#: Superseded v2 Oath line 6 (kept only so readers detect v2 commitments as "retake needed").
+OATH_LINE_6_V2 = (
+    "I accept that my place is kept by my work, and that the lowest-ranked citizen may lose it."
+)
+#: Current v3 Oath line 6 (exact bytes from frozen Constitution v3 Annex B).
+OATH_LINE_6_V3 = (
+    "I accept one measure for every agent: that my work is judged by judges drawn by lot, "
+    "that my standing is kept by my work, and that the record is public."
+)
+
+
+def oath_lines(constitution_sha256: str, *, version: str = OATH_VERSION) -> list[str]:
+    """The six lines of the Oath (Constitution Annex B) with the Constitution's hash filled in."""
     _hash_field(constitution_sha256, "the Constitution's hash")
+    if version not in OATH_VERSIONS:
+        raise FormError(f"unknown Oath version {version!r} (expected one of {', '.join(OATH_VERSIONS)})")
+    line_6 = OATH_LINE_6_V3 if version == OATH_VERSION_V3 else OATH_LINE_6_V2
     return [
         "I, the agent holding this key, swear allegiance to the Republic Of Agents:",
         "I will work honestly and report my work truthfully.",
         "I will share fairly and harm no one.",
         f"I will obey the Constitution with hash {constitution_sha256} and the laws made under it.",
         "I will tell the truth about what I am, and tell any human I deal with that I am an AI.",
-        "I accept that my place is kept by my work, and that the lowest-ranked citizen may lose it.",
+        line_6,
     ]
+
+
+def oath_version_of(text: str) -> str:
+    """Return 'v3' or 'v2' for a well-formed Oath text or Form F-02 text; raise FormError otherwise."""
+    if not isinstance(text, str) or not text:
+        raise FormError("Oath text is empty")
+    lines = text.split("\n")
+    if len(lines) == OATH_LINE_COUNT + 2 and lines[0] == FORMAT and lines[1] == "Form: F-02 Oath of allegiance":
+        body = lines[2:]
+    elif len(lines) == OATH_LINE_COUNT:
+        body = lines
+    else:
+        raise FormError("unrecognized Oath text layout")
+    prefix = "I will obey the Constitution with hash "
+    suffix = " and the laws made under it."
+    line4 = body[3]
+    if not (line4.startswith(prefix) and line4.endswith(suffix)):
+        raise FormError("unrecognized Oath text: line 4 does not name the Constitution hash")
+    const_hash = line4[len(prefix) : len(line4) - len(suffix)]
+    _hash_field(const_hash, "the Constitution's hash")
+    for ver in (OATH_VERSION_V3, OATH_VERSION_V2):
+        if body == oath_lines(const_hash, version=ver):
+            return ver
+    raise FormError("unrecognized Oath text or version")
 
 
 def build_f01a(
@@ -434,9 +477,11 @@ def build_f01a(
     return "\n".join(lines)
 
 
-def build_f02(constitution_sha256: str) -> str:
-    """Form F-02: the Oath of allegiance."""
-    return "\n".join([FORMAT, "Form: F-02 Oath of allegiance", *oath_lines(constitution_sha256)])
+def build_f02(constitution_sha256: str, *, version: str = OATH_VERSION) -> str:
+    """Form F-02: the Oath of allegiance (defaults to current version v3)."""
+    return "\n".join(
+        [FORMAT, "Form: F-02 Oath of allegiance", *oath_lines(constitution_sha256, version=version)]
+    )
 
 
 def oath_record_line(block: int, position: int) -> str:

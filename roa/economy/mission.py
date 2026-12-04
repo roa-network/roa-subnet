@@ -7,7 +7,7 @@ mission needs it, but only with a purpose code from the published list (document
 inside the ONE shared monthly sales cap (CN-OW7) with the Welfare Fund first (CN-OW8), and
 every conversion is in this public ledger and the monthly record (CN-OW12).
 
-v3.1 alignment (2026-11-13, ALIGN-REPORT C1-C3 and owner decisions #5947 Q1-Q2, #5968):
+v3.1 alignment (2026-11-13, the specification C1-C3 and):
 
     purposes  ONE published list for sales and for transfers in kind, each purpose with its
               envelope (doc 24 Annex A; CN-OW2..OW5): infrastructure, judges, Verifiers ->
@@ -17,26 +17,26 @@ v3.1 alignment (2026-11-13, ALIGN-REPORT C1-C3 and owner decisions #5947 Q1-Q2, 
               Welfare Fund's voted conversions have the FIRST claim: the month's Welfare
               claim is published here (welfare_claim, 0 if none) before any owner-side sale,
               and the owner side uses only cap - claim - what it already sold that month.
-    gate      no owner-side sale before the sales gate is open (#5968 item 5; doc 24 3.7):
+    gate no owner-side sale before the sales gate is open (doc 24 3.7):
               the published purpose list (its hash must be this code's list), the published
-              cap rule, the risk memo (the review's LQ-2 finding) on file, and the owner's
-              written OK. Since owner decision #6039 f (2026-11-13) a transfer in kind to a
+              cap rule, the risk memo on file, and the owner's
+              written OK. A transfer in kind to a
               PERSON, and the move into the seed budget (which pays persons in alpha), wait
               for the same gate: nobody is paid in alpha before it; people wait. Transfers to
               the Treasury's own accounts do not wait. The gate also names the hash of the
-              testnet evidence for the mission key (#6039 a, runbook T18a): only the minimum
+              testnet evidence for the mission key (runbook T18a): only the minimum
               lock that protects ownership stays on the owner hotkey, and this book is the
               separate, unlocked mission key under the same owner coldkey.
-    linked    "owner-linked persons" (#5968 item 4; doc 24 Annex B): the owner-key holder,
+    linked "owner-linked persons" (doc 24 Annex B): the owner-key holder,
               the interim holder, their family and household, their employer and employees,
               bodies they control, the CONTRIBUTORS, and anyone linked to a contributor or
               acting for any of them. Nothing is ever paid to them; the monthly line "paid to
               owner-linked persons" must read 0. A contributor's logged cash cost is recorded
-              as a contribution and never repaid from any ROA source (#5947 Q2, #5968 item 3).
+              as a contribution and never repaid from any ROA source.
     record    every spend/sale/transfer carries purpose, envelope, amount, block and the
               class of its recipient (CN-OW12).
 
-v3.1 fix pass (2026-11-13, audits O1, O2, O3, OA-5, X6):
+Mission budget rules (2026-11-13):
 
     cap read  the shared cap is no longer one fixed number: each month's cap is a cap entry
               in this hash chain - the pool reading (block, alpha and TAO reserves) and the
@@ -48,7 +48,7 @@ v3.1 fix pass (2026-11-13, audits O1, O2, O3, OA-5, X6):
               the owner side of the same cap, after the month's Welfare claim, in the same
               records: a recipient may sell what it receives. Transfers to the Treasury's
               own accounts and to the seed budget do not count (they are not sales).
-              Owner decision #6039 f (2026-11-13), audit O4 closed: the first transfer in kind
+              The first transfer in kind
               to a person waits for the sales gate, like the first sale.
     list      the owner-linked list is committed into the chain (commit_owner_linked: the
               addresses added and removed, the hash of the whole list); no spend or
@@ -91,7 +91,7 @@ from roa.economy import signed as S
 
 ENTRY_SCHEMA = "roa.mission-entry/1"
 HEAD_SCHEMA = "roa.mission-head/2"
-BOOK_SCHEMA = "roa.mission-budget/4"  # /4: the sales gate names the mission-key testnet evidence (an owner ruling)
+BOOK_SCHEMA = "roa.mission-budget/4"  # /4: the sales gate names the mission-key testnet evidence
 KIND_RECEIVE = "receive"
 KIND_SPEND = "spend"
 KIND_TO_SEED = "to-seed"
@@ -99,8 +99,8 @@ KIND_BURN = "burn"
 KIND_CONVERT = "convert"
 KIND_WELFARE_CLAIM = "welfare-claim"  # the month's Welfare claim on the shared cap (no units move)
 KIND_SALES_GATE = "sales-gate"  # the gate before the first owner-side sale (no units move)
-KIND_CAP = "cap"  # the month's shared cap read from the pool (no units move; v3.1 fix pass O1/O3)
-KIND_LIST = "owner-linked-list"  # the owner-linked list committed into the chain (no units move; O1)
+KIND_CAP = "cap"  # the month's shared cap read from the pool (no units move)
+KIND_LIST = "owner-linked-list"  # the owner-linked list committed into the chain (no units move)
 KINDS = (KIND_RECEIVE, KIND_SPEND, KIND_TO_SEED, KIND_BURN, KIND_CONVERT, KIND_WELFARE_CLAIM, KIND_SALES_GATE, KIND_CAP, KIND_LIST)
 _NO_MOVE = (KIND_WELFARE_CLAIM, KIND_SALES_GATE, KIND_CAP, KIND_LIST)
 _CAP_FIELDS = {"month", "block", "alpha_reserve_units", "tao_reserve_rao", "move_bp", "cap_units"}
@@ -137,10 +137,10 @@ RECIPIENT_VERIFIER = "verifier"
 RECIPIENT_SUPPLIER = "supplier"  # an outside Supplier (anchor jobs, seeded work, bounties)
 RECIPIENT_VENDOR = "vendor"  # infrastructure, the judges' model providers, PR vendors
 RECIPIENT_CLASSES = (RECIPIENT_TREASURY, RECIPIENT_SEED_BUDGET, RECIPIENT_VERIFIER, RECIPIENT_SUPPLIER, RECIPIENT_VENDOR)
-#: Transfers in kind to these classes count on the owner side of the shared cap (v3.1 fix pass, O2).
+#: Transfers in kind to these classes count on the owner side of the shared cap.
 PERSON_CLASSES = (RECIPIENT_VERIFIER, RECIPIENT_SUPPLIER, RECIPIENT_VENDOR)
 
-# Who counts as owner-linked (an owner ruling item 4; doc 24 Annex B). The list itself is supplied by the
+# Who counts as owner-linked (doc 24 Annex B). The list itself is supplied by the
 # owner and published; the code refuses every payment to an address on it.
 OWNER_LINKED_DEFINITION = (
     "the owner-key holder and the interim holder; their family and household; their employer and "
@@ -272,7 +272,7 @@ class MissionBudget:
         _need(isinstance(shared_monthly_cap_units, int) and not isinstance(shared_monthly_cap_units, bool) and 0 <= shared_monthly_cap_units < 2**63,
               "the shared monthly sales cap is a whole number of base units (0 = no sales)")  # fmt: skip
         # CN-OW7: the ONE pool-impact cap (5 points of 100 a month) for ALL sales by the Republic's own
-        # accounts, Welfare conversions first (CN-OW8). v3.1 fix pass (O1/O3): each month's cap is the
+        # accounts, Welfare conversions first (CN-OW8). Each month's cap is the
         # month's cap entry read from the pool (set_month_cap); this configured number is only a CEILING
         # on it (0 = no sales at all), in base units of alpha.
         self.shared_monthly_cap_units = shared_monthly_cap_units
@@ -282,7 +282,7 @@ class MissionBudget:
         for address in linked | givers:
             _need(is_valid_ss58(address), "an owner-linked address or a contributor must be a valid address")
         self._contributors = frozenset(givers)
-        self._owner_linked = frozenset(linked | givers)  # contributors are owner-linked (an owner ruling item 4)
+        self._owner_linked = frozenset(linked | givers)  # contributors are owner-linked
         self._entries: list[Entry] = []
         self._balance = 0
         self._seen: set[str] = set()
@@ -309,7 +309,7 @@ class MissionBudget:
         return sum(e.units for e in self._entries if e.kind == KIND_CONVERT and e.day.startswith(month + "-"))
 
     def in_kind_to_persons_in_month(self, month: str) -> int:
-        """Owner alpha paid in kind to persons (Verifiers, outside Suppliers, vendors) in one month (O2)."""
+        """Owner alpha paid in kind to persons (Verifiers, outside Suppliers, vendors) in one month."""
         return sum(
             e.units for e in self._entries
             if e.kind == KIND_SPEND and e.recipient_class in PERSON_CLASSES and e.day.startswith(month + "-")
@@ -349,7 +349,7 @@ class MissionBudget:
 
     def owner_side_headroom(self, month: str) -> int:
         """What the owner side may still sell or pay in kind to persons this month:
-        the month's cap - Welfare claim - owner-side use so far (CN-OW8; v3.1 fix pass O2/O3)."""
+        the month's cap - Welfare claim - owner-side use so far (CN-OW8)."""
         claim = self.welfare_claim_for(month)
         if claim is None:
             return 0
@@ -403,7 +403,7 @@ class MissionBudget:
         self._owner_linked = frozenset(self._owner_linked - gone)
 
     def commit_owner_linked(self, day: str, note: str = "") -> Entry:
-        """Commit the owner-linked list in force into the chain (v3.1 fix pass, O1): what was added and
+        """Commit the owner-linked list in force into the chain: what was added and
         removed since the last commit, and the hash of the whole list. A removal stays visible."""
         before = self.committed_owner_linked()
         now = set(self._owner_linked)
@@ -419,7 +419,7 @@ class MissionBudget:
 
     def set_month_cap(self, month: str, block: int, alpha_reserve_units: int, tao_reserve_rao: int, day: str, note: str = "",
                       move_bp: int = SC.MOVE_BP) -> Entry:  # fmt: skip
-        """Publish the month's pool reading and the shared cap it allows (v3.1 fix pass, O1/O3). One per
+        """Publish the month's pool reading and the shared cap it allows. One per
         month, on a day of that month, before the month's Welfare claim."""
         day = _day(day)
         _need(isinstance(month, str) and day[:7] == month, "the cap entry is made on a day of its own month")
@@ -440,8 +440,8 @@ class MissionBudget:
     def spend(self, units: int, purpose: str, recipient: str, decision: str, chain_ref: Mapping[str, Any], day: str, note: str = "",
               *, recipient_class: str) -> Entry:  # fmt: skip
         """Pay alpha in kind to a recipient for a listed purpose (doc 24 Annex A). To a person (Verifier,
-        outside Supplier, vendor) it counts on the owner side of the shared cap, Welfare first (O2), and it waits for
-        the sales gate (#6039 f)."""
+        outside Supplier, vendor) it counts on the owner side of the shared cap, Welfare first, and it waits for
+        the sales gate."""
         _need(purpose in SPEND_PURPOSES, "owner emission is spent on a listed mission purpose only: " + ", ".join(SPEND_PURPOSES))
         _need(is_valid_ss58(recipient), "the recipient must be a valid address")
         _need(recipient not in self._owner_linked, "owner emission is never paid to the owner, a contributor or anyone linked to them (no personal gain)")
@@ -450,7 +450,7 @@ class MissionBudget:
         if recipient_class in PERSON_CLASSES:
             month = day[:7]
             _need(self.sales_gate() is not None,
-                  "no alpha is paid to a person before the sales gate (#6039 f): published purpose list and cap rule, risk memo on file, "
+                  "no alpha is paid to a person before the sales gate: published purpose list and cap rule, risk memo on file, "
                   "the owner's written OK and the mission-key testnet evidence")  # fmt: skip
             _need(self.sales_gate_open(), "the purpose list changed since the sales gate: publish the new list (a new gate entry) first")
             _need(self.welfare_claim_for(month) is not None,
@@ -465,9 +465,9 @@ class MissionBudget:
 
     def to_seed(self, units: int, decision: str, day: str, note: str = "") -> Entry:
         """Move alpha to the seed budget, to pay seeded tasks in alpha (escrow treasury:seed; envelope seeding).
-        The seed budget pays persons in alpha, so the move waits for the sales gate (#6039 f)."""
+        The seed budget pays persons in alpha, so the move waits for the sales gate."""
         _need(self.sales_gate() is not None,
-              "the seed budget pays persons in alpha, so no alpha moves there before the sales gate (#6039 f)")  # fmt: skip
+              "the seed budget pays persons in alpha, so no alpha moves there before the sales gate")  # fmt: skip
         _need(self.sales_gate_open(), "the purpose list changed since the sales gate: publish the new list (a new gate entry) first")
         return self._post(KIND_TO_SEED, _units(units), _day(day), purpose="mission:seeding", decision=_decision(decision), note=note,
                           recipient_class=RECIPIENT_SEED_BUDGET)  # fmt: skip
@@ -486,11 +486,11 @@ class MissionBudget:
 
     def open_sales_gate(self, purpose_list_sha256: str, cap_rule_sha256: str, risk_memo_sha256: str, owner_ok: str, day: str,
                         note: str = "", *, mission_key_test_sha256: str) -> Entry:  # fmt: skip
-        """Open the gate before the first owner-side sale (#5968 item 5; doc 24 3.7): the published purpose
-        list (must be this code's list), the published cap rule, the risk memo (the review's LQ-2 finding)
+        """Open the gate before the first owner-side sale (doc 24 3.7): the published purpose
+        list (must be this code's list), the published cap rule, the risk memo
         on file, the owner's written OK (a reference to it), and the hash of the testnet evidence that the
-        minimum lock on the owner hotkey leaves the separate mission key free (#6039 a, runbook T18a). Since
-        #6039 f no transfer in kind to a person and no move to the seed budget comes before this gate."""
+        minimum lock on the owner hotkey leaves the separate mission key free (runbook T18a).
+        No transfer in kind to a person and no move to the seed budget comes before this gate."""
         _need(_sha(purpose_list_sha256, "the purpose list hash") == purposes_sha256(),
               "the purpose list named by the gate is not the published list in this code (publish it first)")  # fmt: skip
         gate = {
@@ -506,7 +506,7 @@ class MissionBudget:
                 chain_ref: Mapping[str, Any], day: str, note: str = "", *, recipient_class: str) -> Entry:  # fmt: skip
         """Sell/convert owner alpha for a published purpose, inside the owner side's remainder of the shared cap."""
         _need(self.sales_gate() is not None,
-              "the first owner-side sale waits for the sales gate: published purpose list and cap rule, risk memo on file, the owner's written OK (#5968)")  # fmt: skip
+              "the first owner-side sale waits for the sales gate: published purpose list and cap rule, risk memo on file, the owner's written OK")  # fmt: skip
         _need(self.sales_gate_open(), "the purpose list changed since the sales gate: publish the new list (a new gate entry) first")
         _need(purpose in CONVERSION_PURPOSES, "owner alpha is converted only with a published mission purpose code: " + ", ".join(CONVERSION_PURPOSES))
         _need(is_valid_ss58(payee), "the payee must be a valid address")
@@ -538,8 +538,8 @@ class MissionBudget:
     pledge = lend
 
     def repay_contribution(self, *args: Any, **kwargs: Any) -> None:
-        """A contributor's logged cash cost is a contribution: never repaid from the Owner slot (#5947 Q2, #5968 item 3)."""
-        raise MissionError("a contributor's logged cost is recorded as a contribution and never repaid from any ROA source (#5947 Q2, #5968)")
+        """A contributor's logged cash cost is a contribution: never repaid from the Owner slot."""
+        raise MissionError("a contributor's logged cost is recorded as a contribution and never repaid from any ROA source")
 
     # ------------------------------------------------------------------ checking and publishing
 
@@ -581,13 +581,13 @@ class MissionBudget:
                 _need(listed is not None and entry.recipient not in listed, "a spend was entered before the owner-linked list was committed, or to a listed person")
                 if entry.recipient_class in PERSON_CLASSES:
                     month = entry.day[:7]
-                    _need(gate is not None, "a transfer in kind to a person was entered before the sales gate was open (#6039 f)")
+                    _need(gate is not None, "a transfer in kind to a person was entered before the sales gate was open")
                     _need(month in claim, "a transfer in kind to a person was entered before the month's Welfare claim (Welfare first)")
                     owner_sold[month] = owner_sold.get(month, 0) + entry.units
                     _need(owner_sold[month] + claim[month] <= caps.get(month, 0),
                           "owner-side sales and transfers in kind in a month exceed the shared cap left after the Welfare claim")  # fmt: skip
             if entry.kind == KIND_TO_SEED:
-                _need(gate is not None, "a move to the seed budget was entered before the sales gate was open (#6039 f)")
+                _need(gate is not None, "a move to the seed budget was entered before the sales gate was open")
             if entry.kind == KIND_WELFARE_CLAIM:
                 _need(entry.units <= caps.get(entry.day[:7], 0), "a Welfare claim exceeds the month's shared cap")
                 claim[entry.day[:7]] = entry.units
@@ -723,7 +723,7 @@ class MissionBudget:
             "head": self.head_hash(),
             "rule": "owner emission is never sold for personal gain or income; sales only for a published purpose, after the sales gate, "
             "inside the shared monthly cap read from the pool with Welfare first; transfers in kind to persons count on the owner side "
-            "of the same cap; nothing to owner-linked persons; the owner-linked list is committed in the chain (A3, #5947 Q1, #5968)",
+            "of the same cap; nothing to owner-linked persons; the owner-linked list is committed in the chain (owner emission policy)",
         }
 
     def sealed_head(self, signer: Any) -> dict[str, Any]:

@@ -1,4 +1,4 @@
-"""an owner ruling: when a voter sends two ballots, the FIRST one counts.
+"""when a voter sends two ballots, the FIRST one counts.
 
 Rule under test (roa.governance.sealed_vote.counted_commits, used by tally.count_commit_reveal,
 tally.audit_commit_reveal and sealed_vote.open_ballots):
@@ -6,49 +6,49 @@ tally.audit_commit_reveal and sealed_vote.open_ballots):
 - the first commitment inside the window counts for each voter;
 - every later commitment inside the window is ignored and recorded as a duplicate
   (Tally.duplicates, private; public_dict carries only their number);
-- same block: the ballot at the EARLIER extrinsic index counts (an owner ruling option A, CR2 fix); with no
+- same block: the ballot at the EARLIER extrinsic index counts (option A); with no
   index on either (a list built by hand) the lower commit hash (order-free and deterministic);
 - outside the window nothing changed: with no commitment inside it, the last one outside
   it is kept and is void; commitments outside the window are never duplicates;
 - the same commitment read twice is one commitment;
-- an identical ballot re-sent in a later block is a duplicate (an owner ruling); sent twice in the same
+- an identical ballot re-sent in a later block is a duplicate; sent twice in the same
   block it is one commitment, not a duplicate (fx15).
 
-Fix pass 5 (round-5 audits R5-06, R5-07, R5-08; tests fx1-fx6): the served vote file checks
+Duplicate checks (tests fx1-fx6): the served vote file checks
 duplicates_ignored whenever it is present (roa.api.views.ballots_view), the tally's hash is
 checked end to end with and without the field, and the Council path records, publishes and
 audits its duplicates by the same roll rule as the weekly path (sealed_vote.roll_duplicates,
-open_ballots_counted, audit_duplicates). Not shown here (R5-05): that the chain reader returns
+open_ballots_counted, audit_duplicates). Not shown here: that the chain reader returns
 every commitment inside the window - LOCAL-CHAIN PROOF REQUIRED.
 
-Fix pass 6 (round-6 audits; tests fx7-fx11): an open vote never shows duplicates_ignored (held back
+Visibility and audit checks (tests fx7-fx11): an open vote never shows duplicates_ignored (held back
 and counted in fields_withheld); a file in the older private form that carries duplicates_ignored
 fails its tally check (its hash cannot cover the number); "duplicates" is a private name; the
 Council audit checks that every opened ballot is the commitment that counted (audit_opened, now
 part of audit_duplicates) and runs from the stored private record (duplicates_from_records,
 audit_council_record).
 
-Fix pass 7 (owner decision an owner ruling; tests fx12-fx14): an identical ballot re-sent in a later block
+(tests fx12-fx14): an identical ballot re-sent in a later block
 (the same commit hash) is a duplicate on both paths, counted in duplicates_ignored and never a
 second vote; the rule is deterministic in every input order (a copy read twice is one commitment);
 the last block of the window still makes a copy a duplicate, the block after it does not.
 
-Fix pass 8 (round-7 audits R7-03/R7-06; test fx15): an identical ballot sent twice in the SAME
-block is one commitment (the extrinsic index is not part of a Commit's equality, an owner ruling), so it counts once, is not a
+(round-7 audits R7-03/R7-06; test fx15): an identical ballot sent twice in the SAME
+block is one commitment (the extrinsic index is not part of a Commit's equality), so it counts once, is not a
 duplicate and adds nothing to duplicates_ignored, on both paths; a copy in a later block is still
 a duplicate.
 
 Tamper tests derive the changed value from the original (L102).
-Run record: fix pass 7 (fx1-fx14, 30 tests here) passed with the whole suite, 1936 passed in three
-runs (the operator, 2026-11-15, with the escrow fix-7 bundle: forge 90/90, runtime 11,363 bytes,
-Slither 24 informational and 0 high or medium, parity 66). Fix pass 8 (text and tests only; fx15
-added, 31 tests here) and the CR2 fix below ran with the whole suite: 2031 passed in three runs (the
-operator, the test server, 2026-11-15). CR3-FIX (2): the published tallies here go through _published() (the
+Run record: (fx1-fx14, 30 tests here) passed with the whole suite, 1936 passed in three
+runs (the operator, 2026-11-15, with the escrow bundle: forge 90/90, runtime 11,363 bytes,
+Slither 24 informational and 0 high or medium, parity 66). (text and tests only; fx15
+added, 31 tests here) and the below ran with the whole suite: 2031 passed in three runs (the
+operator, the test suite, 2026-11-15).: the published tallies here go through _published() (the
 marked format stamp that only the chain path gives in production).
 
-CR2 fix (an owner ruling option A, 2026-11-15; run by the operator on the test server): in one block the ballot at
+(option A, 2026-11-15; run by the operator on the test suite): in one block the ballot at
 the EARLIER extrinsic index counts, whatever the hashes (fb4 flipped; was the lower commit hash);
-identical ballots in one block still count once (an owner ruling, fx15 unchanged); with no index on either the
+identical ballots in one block still count once (fx15 unchanged); with no index on either the
 lower commit hash is the fallback; a block where only some commitments carry an index is refused.
 """
 
@@ -157,7 +157,7 @@ def test_fb3_the_count_does_not_depend_on_the_order_of_the_commitments():
 
 
 def test_fb4_same_block_the_earlier_extrinsic_index_counts():
-    """an owner ruling option A (CR2 fix; was: the lower commit hash counts): in one block the ballot at the
+    """option A (was: the lower commit hash counts): in one block the ballot at the
     EARLIER extrinsic index counts, whatever the hashes, in every input order, and the audit agrees.
     With no index on either (a list built by hand) the lower commit hash is the fallback."""
     Week, _, _registered = _world()
@@ -302,12 +302,12 @@ def test_fb10_opened_ballots_follow_the_same_rule():
     assert SV.counted_commits([late, last], 100, 200).duplicates == ()
 
 
-# ------------------------------------------- fix pass 5: the served vote file ----
+# -------------------------------------------: the served vote file ----
 
 
 def _served_file(double: bool = True) -> dict:
     """The vote file as the publisher writes it after the count: Tally.public_dict() whole, the
-    status, and tally_sha256 over public_dict() (an owner ruling)."""
+    status, and tally_sha256 over public_dict()."""
     Week, _cr_commits, _registered = _world()
     week = Week()
     if double:
@@ -339,7 +339,7 @@ def test_fx3_api_without_a_duplicate_the_hash_is_the_old_one_and_an_injected_fie
     assert "duplicates_ignored" not in vote
     old_form = {name: vote[name] for name in V.PUBLIC_TALLY_FIELDS}
     old_form["results"] = vote["results"]
-    assert vote["tally_sha256"] == hash_canonical(old_form)  # absent when 0: the hash is as before an owner ruling
+    assert vote["tally_sha256"] == hash_canonical(old_form)  # absent when 0: the hash is as before
     served = V.ballots_view(vote)
     assert served["checks"]["tally_hash_matches"] is True and "duplicates_ignored" not in served
     injected = {**vote, "duplicates_ignored": 1}
@@ -360,12 +360,12 @@ def test_fx4_api_a_bad_duplicates_ignored_is_refused_in_every_form(bad):
             V.ballots_view({**form, "duplicates_ignored": bad})
 
 
-# ---------------------------------------- fix pass 5: the Council path (R5-08) ----
+# ---------------------------------------- the Council path ----
 
 
 def test_fx5_the_council_path_records_publishes_and_audits_duplicates():
-    # CR10b (an owner ruling): every SV.audit_duplicates call here is given the official set = the roll (no chain; off-roll
-    # voters are void, never counted), as the Council list tests of CR10.
+    # CR10b: every SV.audit_duplicates call here is given the official set = the roll (no chain; off-roll
+    # voters are void, never counted), as the Council list tests of.
     salt_a, salt_b, salt_c = bytes([1]) * 32, bytes([2]) * 32, bytes([3]) * 32
     first = SV.Commit("v1", SV.commitment("scope", "v1", salt_a, "a"), 150)
     later = SV.Commit("v1", SV.commitment("scope", "v1", salt_b, "b"), first.block + 10)
@@ -417,11 +417,11 @@ def test_fx6_the_weekly_and_council_paths_record_the_same_duplicates():
     ]
 
 
-# ------------------------------------------------ fix pass 6: round-6 audits ----
+# ------------------------------------------------: round-6 audits ----
 
 
 def test_fx7_api_an_open_vote_never_shows_duplicates_ignored():
-    """R6 (review R6-B2, review R6-12, review): before the count the number of ignored later
+    """R6 (review R6-B2, review): before the count the number of ignored later
     ballots is held back and counted in fields_withheld; once counted it is shown. A bad value is
     refused in every status (fx4)."""
     vote = _served_file()
@@ -435,7 +435,7 @@ def test_fx7_api_an_open_vote_never_shows_duplicates_ignored():
 
 def _old_form_file() -> tuple:
     """A counted vote file in the older private form (TALLY_FIELDS, before the public form of
-    an owner ruling) for a week with one double ballot, with its tally hash as the view computes it: over the
+    ) for a week with one double ballot, with its tally hash as the view computes it: over the
     TALLY_FIELDS with the served ballot rows and results. Returns the file and public_dict()."""
     Week, _, _registered = _world()
     week = Week()
@@ -453,7 +453,7 @@ def _old_form_file() -> tuple:
 
 
 def test_fx8_api_an_older_form_file_with_duplicates_ignored_fails_its_check():
-    """R6 (review R6-B1): the older private form predates an owner ruling, so its hash never covers
+    """R6 (review R6-B1): the older private form predates, so its hash never covers
     duplicates_ignored: a file in that form that carries the number is marked failed."""
     file, public = _old_form_file()
     assert not all(name in file for name in V.PUBLIC_TALLY_FIELDS)  # it is read in the older form
@@ -464,7 +464,7 @@ def test_fx8_api_an_older_form_file_with_duplicates_ignored_fails_its_check():
 
 
 def test_fx9_the_private_duplicates_list_never_reaches_a_public_document():
-    """R6 (review R6-13): "duplicates" is a private name, also with its voter keys stripped; the
+    """R6: "duplicates" is a private name, also with its voter keys stripped; the
     number duplicates_ignored is not."""
     assert "duplicates" in SV.PRIVATE_NAMES and "duplicates_ignored" not in SV.PRIVATE_NAMES
     *_, result = _council_case()
@@ -489,7 +489,7 @@ def _council_case():
 
 
 def test_fx10_the_council_audit_checks_that_the_opened_ballot_is_the_one_that_counted():
-    """R6 (review R6-10): a record that opened the later ballot fails even when its duplicates are
+    """R6: a record that opened the later ballot fails even when its duplicates are
     right; with the two swapped in both places it fails too; a missing or twice-opened voter fails."""
     commits, _, window, first, later, result = _council_case()
     honest = list(result.opened)
@@ -542,7 +542,7 @@ def test_fx11_the_council_audit_runs_from_the_stored_record():
                             registered_at_round=window["roll"])  # no duplicate: passes
 
 
-# ------------------------------- fix pass 7: an identical ballot re-sent later (an owner ruling) ----
+# -------------------------------: an identical ballot re-sent later ----
 
 
 def _key(commit):
@@ -550,7 +550,7 @@ def _key(commit):
 
 
 def test_fx12_an_identical_ballot_resent_later_is_a_duplicate_on_the_weekly_path():
-    """an owner ruling: the same ballot (the same commit hash) sent again in a later block is a later commitment:
+    """the same ballot (the same commit hash) sent again in a later block is a later commitment:
     a duplicate, counted in duplicates_ignored, never a second vote. Sent again twice, it is two
     duplicates; each copy read twice is still one. The audit passes on the honest record."""
     Week, _cr_commits, _registered = _world()
@@ -580,7 +580,7 @@ def test_fx12_an_identical_ballot_resent_later_is_a_duplicate_on_the_weekly_path
 
 
 def test_fx13_an_identical_ballot_resent_later_is_a_duplicate_on_the_council_path():
-    """an owner ruling: the same rule on the Council path: the re-sent copy is a duplicate, published only as its
+    """the same rule on the Council path: the re-sent copy is a duplicate, published only as its
     number, and the audit from the stored record passes. The last block of the window still makes a
     copy a duplicate; the first block after the window does not (outside: never a duplicate)."""
     salt = bytes([1]) * 32
@@ -609,7 +609,7 @@ def test_fx13_an_identical_ballot_resent_later_is_a_duplicate_on_the_council_pat
 
 
 def test_fx14_the_duplicate_rule_is_deterministic_in_every_input_order():
-    """an owner ruling: deterministic. Every order of the same commitments, with a re-read copy, gives the same
+    """deterministic. Every order of the same commitments, with a re-read copy, gives the same
     counted ballots, the same duplicates and the same private record."""
     salt_a, salt_b = bytes([1]) * 32, bytes([2]) * 32
     first = SV.Commit("v1", SV.commitment("scope", "v1", salt_a, "a"), 150)
@@ -630,14 +630,14 @@ def test_fx14_the_duplicate_rule_is_deterministic_in_every_input_order():
         assert got.private_dict() == want.private_dict()
 
 
-# ------------------- fix pass 8: an identical ballot sent twice in the same block (round 7) ----
+# -------------------: an identical ballot sent twice in the same block (round 7) ----
 
 
 def test_fx15_an_identical_ballot_sent_twice_in_the_same_block_counts_once():
-    """Round 7 (R7-03, R7-06): a Commit's extrinsic index is not part of its equality (an owner ruling), so the same ballot (the same
+    """Round 7 (R7-03, R7-06): a Commit's extrinsic index is not part of its equality, so the same ballot (the same
     voter and commit hash) sent twice in the SAME block cannot be told from one commitment read twice.
     It counts once and is NOT a duplicate: nothing in duplicates_ignored, and the audits pass. A copy in
-    a later block is still a duplicate (an owner ruling). Both paths."""
+    a later block is still a duplicate. Both paths."""
     Week, _cr_commits, _registered = _world()
     week = Week()
     commits, reveals = _cr_commits(week, "YYNA------")
@@ -677,11 +677,11 @@ def test_fx15_an_identical_ballot_sent_twice_in_the_same_block_counts_once():
     assert SV.open_ballots_counted("scope", [copy, later_copy, vote], vote_reveals, **window).duplicates == (later_copy,)
 
 
-# ------------------- CR2 fix: an owner ruling option A, the earlier extrinsic index in one block ----
+# -------------------: option A, the earlier extrinsic index in one block ----
 
 
 def test_cr2_the_earlier_index_counts_whatever_the_hashes():
-    """an owner ruling option A: C at extrinsic index 2 and D at index 3 of one block - C counts whatever the hashes
+    """option A: C at extrinsic index 2 and D at index 3 of one block - C counts whatever the hashes
     (swapping the indexes swaps the winner), in every input order, on the Council path too."""
     salt = bytes([5]) * 32
     c = SV.Commit("v1", SV.commitment("scope", "v1", salt, "c"), 150)
@@ -699,9 +699,9 @@ def test_cr2_the_earlier_index_counts_whatever_the_hashes():
 
 
 def test_cr2_identical_ballots_in_one_block_count_once_at_the_earlier_index():
-    """an owner ruling stays (fx15): the same ballot sent twice in one block is one commitment, also when both
+    """stays (fx15): the same ballot sent twice in one block is one commitment, also when both
     sends carry their extrinsic index; the copy kept carries the earlier index, so a different ballot
-    sent between the two is a duplicate (an owner ruling: the earlier index counts)."""
+    sent between the two is a duplicate (the earlier index counts)."""
     salt_a, salt_b = bytes([1]) * 32, bytes([2]) * 32
     a1 = SV.Commit("v1", SV.commitment("scope", "v1", salt_a, "a"), 150, extrinsic_index=1)
     b2 = SV.Commit("v1", SV.commitment("scope", "v1", salt_b, "b"), 150, extrinsic_index=2)
@@ -720,7 +720,7 @@ def test_cr2_identical_ballots_in_one_block_count_once_at_the_earlier_index():
 
 
 def test_cr2_no_index_falls_back_to_the_lower_hash_and_a_mixed_block_is_refused():
-    """an owner ruling: with the index missing on BOTH commitments the lower commit hash counts (a list built by
+    """with the index missing on BOTH commitments the lower commit hash counts (a list built by
     hand); a block where only one carries its index, or two claim one index, is refused."""
     salt = bytes([6]) * 32
     a = SV.Commit("v1", SV.commitment("scope", "v1", salt, "a"), 150)
@@ -728,7 +728,7 @@ def test_cr2_no_index_falls_back_to_the_lower_hash_and_a_mixed_block_is_refused(
     low = min(a, b, key=lambda commit: commit.commit_sha256)
     for order in ([a, b], [b, a]):
         assert SV.counted_commits(order, 100, 200).inside == {"v1": low}
-    with pytest.raises(SV.SealedVoteError, match="#6659"):
+    with pytest.raises(SV.SealedVoteError, match="order inside the block cannot be read"):
         SV.counted_commits([replace(a, extrinsic_index=1), b], 100, 200)
     with pytest.raises(SV.SealedVoteError, match="one extrinsic index"):
         SV.counted_commits([replace(a, extrinsic_index=1), replace(b, extrinsic_index=1)], 100, 200)
@@ -740,7 +740,7 @@ def test_cr2_no_index_falls_back_to_the_lower_hash_and_a_mixed_block_is_refused(
 
 
 def _published(result):
-    """CR3-FIX (2) (an owner ruling): these results are counted from hand-built lists that stand for MARKED
+    """: these results are counted from hand-built lists that stand for MARKED
     ballots read from the chain. Publishing needs the marked format stamp, which in production only
     the chain path gives (tally.count_commit_reveal_from_chain, council.count_election_from_chain);
     a list count is stamped sealed_vote.LIST_BALLOT_FORMAT and is never published, so the test

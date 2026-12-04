@@ -58,7 +58,7 @@ def test_enabling_an_unapproved_family_needs_the_owner_decision(family_id):
         enable(raw)
         for family in raw["families"]:
             if family["family_id"] == family_id:
-                family["approval_ref"] = "owner decision #0000 (test)"
+                family["approval_ref"] = "owner decision ref-0000 (test)"
 
     schedule = make_schedule(mutate=enable_with_ref)
     assert family_id in [f.family_id for f in schedule.draw_pool()]

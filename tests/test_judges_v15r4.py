@@ -1,26 +1,26 @@
-"""Judges v15r4 (audit V15R3 of v15r3, and three owner rulings that v15r3 did not yet encode).
+"""Judges (of, and three that did not yet encode).
 
-G1a. (Owner ruling.) An appeal filed at EXACTLY the 72-hour mark is LATE: the deadline instant itself is out
-     of time. v15r3 took it (live and in replay) and held the job one second longer. v15r4: one rule for the live
+G1a. (.) An appeal filed at EXACTLY the 72-hour mark is LATE: the deadline instant itself is out
+     of time. took it (live and in replay) and held the job one second longer.: one rule for the live
      call and for replay (strictly less than 72 hours), and the job is settled from the 72-hour mark on.
-G1b. (Owner ruling.) A verdict recovered at a restart has its 72 hours from the notice to both parties
-     (an owner ruling). When that window would run PAST the appeal cutoff - the refusal filing + 168 hours -
+G1b. (.) A verdict recovered at a restart has its 72 hours from the notice to both parties
+     . When that window would run PAST the appeal cutoff - the refusal filing + 168 hours -
      the late notice opens no window: the job is HELD for a person to decide. No payout, no refund, no appeal
-     while it is held; replay refuses a journal that pays, refunds or reopens it. v15r3 had no cutoff: a notice
+     while it is held; replay refuses a journal that pays, refunds or reopens it. had no cutoff: a notice
      recorded late opened a fresh 72 hours and the job was then paid.
-BASE. (Owner ruling.) The notice is the ONLY base of a recovered verdict's window. v15r3 still carried
+BASE. (.) The notice is the ONLY base of a recovered verdict's window. still carried
      two other values and a constant to choose; replay took what the latest of three times allowed.
-L1.  (Audit V15R2 review NEW-L1.) fix_judge_round kept the round in memory when its Desk save failed.
+L1. (NEW-L1.) fix_judge_round kept the round in memory when its Desk save failed.
 
 Real files and real restarts, with the helpers of test_judges_v15r3.py / test_judges_v15_s1c.py. This file runs
 with the REAL rules (V15R3_RULES: conftest's seam for the older files is off here), and one test proves the hold
 for a person is not behind that seam at all.
 
 Two kinds of test, told apart by name:
-- a test NOT named test_v15r4_keep_* fails on the v15r3 market code, on what the code DOES. The few that can only
-  fail on a missing name say so in their docstring (a parametrized test may have single cases v15r3 passes: said
+- regression tests verify the updated market rules on behaviour. The few that can only
+  fail on a missing name say so in their docstring (a parametrized test may have single cases passes: said
   in its docstring too);
-- test_v15r4_keep_* guard what v15r3 already did and must keep doing. They are no must-fail evidence."""
+- guard tests verify existing behaviour that must keep working."""
 
 from __future__ import annotations
 
@@ -34,7 +34,7 @@ import test_judges_v15_s1c as s1c
 import test_judges_v15r3 as r3
 from _eco_util import H, NETUID
 from roa.economy import market as M
-from roa.economy import params as P  # FIX-I: the published quality gate (NC-F4 refusal helper)
+from roa.economy import params as P  # the published quality gate (refusal helper)
 from roa.economy import signed as S
 
 V15R3_RULES = True  # conftest: this file runs with the real appeal hold and the real derived round
@@ -55,12 +55,12 @@ HELD = "this job is HELD for a person to decide"
 
 
 def _awaiting_note(job_id, cutoff):
-    """v15r5 (audit V15R4 review L1): what every start says of a recovered verdict with no notice that a notice now would hold."""
+    """: what every start says of a recovered verdict with no notice that a notice now would hold."""
     return (f"job {job_id}: recovered verdict with NO notice yet; a notice recorded now would run past its appeal cutoff "
             f"({cutoff}): it will be HELD for a person (awaiting_notice_past_cutoff)")
 
 
-QUALITY_GATE = P.QUALITY_GATE_PUBLISHED_BP  # FIX-I: a mark below it refuses the delivery
+QUALITY_GATE = P.QUALITY_GATE_PUBLISHED_BP  # a mark below it refuses the delivery
 
 
 def _held_note(job_id, notice, cutoff):
@@ -72,9 +72,9 @@ def _held_note(job_id, notice, cutoff):
 def _recovered(tmp_path, monkeypatch, boot_at, mark=9000, refuse=None):
     """Job k (checked by the judges, delivered at T1): its first verdict (at T1) reached the Desk file and never the
     journal; the process died; a new one starts at boot_at and records the verdict as recovered.
-    FIX-I (an owner ruling, NC-F4): a REFUSING verdict (mark below the published quality gate) is built on a payer's
+    : a REFUSING verdict (mark below the published quality gate) is built on a payer's
     REFUSAL (the dispute path), as these tests meant it: after a full acceptance the payer's key pays whatever the mark
-    (an owner ruling b / an owner ruling / D-3, unchanged). refuse=None: refused when the mark is below the gate."""
+    (unchanged). refuse=None: refused when the mark is below the gate."""
     if refuse is None:
         refuse = mark < QUALITY_GATE
     host, w = r3._judged(tmp_path, refuse=("k",) if refuse else ())
@@ -106,7 +106,7 @@ def _refused_recovered(tmp_path, monkeypatch, answer, boot_at):
 
 # ================================================================ G1a: exactly 72 hours is late
 
-def test_v15r4_g1a_an_appeal_at_exactly_72_hours_is_late_and_the_job_is_settled_from_that_instant(tmp_path):
+def test_an_appeal_at_exactly_72_hours_is_late_and_the_job_is_settled_from_that_instant(tmp_path):
     host, w = r3._judged(tmp_path, "k2", "k3")
     m = w.market
     for job_id, mark in (("k", 9000), ("k2", 9000), ("k3", 3000)):
@@ -125,15 +125,15 @@ def test_v15r4_g1a_an_appeal_at_exactly_72_hours_is_late_and_the_job_is_settled_
     for job_id in ("k", "k3"):
         with pytest.raises(M.MarketError, match=CLOSED):
             m.mark_appeal(job_id)
-    assert m.settle("k") is not None and m.settle("k3") is not None  # settled AT the mark  # FIX-F (an owner ruling two keys, an owner ruling): the payer accepted in full; a refusing mark is the quality only: paid
+    assert m.settle("k") is not None and m.settle("k3") is not None  # settled AT the mark # (two keys): the payer accepted in full; a refusing mark is the quality only: paid
     final = host.restart(w, MARK)
     assert [final.market.status(job_id) for job_id in ("k", "k2", "k3")] == [M.STATUS_SETTLED, M.STATUS_REVIEW, M.STATUS_SETTLED]
 
 
 @pytest.mark.parametrize("appeal_utc, taken", [(LAST, True), (MARK, False), ("2026-11-20T00:00:01Z", False)])
-def test_v15r4_g1a_replay_checks_the_same_boundary(tmp_path, monkeypatch, appeal_utc, taken):
+def test_replay_checks_the_same_boundary(tmp_path, monkeypatch, appeal_utc, taken):
     """The reopen record a start writes again from the Desk file's persisted appeal time goes through replay's own
-    check. (v15r3 fails the case of exactly 72 hours; it passes the other two.)"""
+    check. (fails the case of exactly 72 hours; it passes the other two.)"""
     host, w = r3._judged(tmp_path)
     m = w.market
     m.verdict("k", 9000, M.METHOD_JUDGES, H)
@@ -151,7 +151,7 @@ def test_v15r4_g1a_replay_checks_the_same_boundary(tmp_path, monkeypatch, appeal
 
 def _job(**over):
     """A job as the rule functions read it (they are static: they read the job's fields and nothing else)."""
-    # v15r5 (an owner ruling, JH1): a job carries its person's decision (hold_outcome); the hold rule reads it
+    # a job carries its person's decision (hold_outcome); the hold rule reads it
     fields = dict(status=M.STATUS_ACCEPTED, method=M.METHOD_JUDGES, appealed=False, verdict_utc=T1,
                   verdict_recovered_utc=None, verdict_notice_utc=None, delivered_utc=T1, refusal_utc=None,
                   hold_outcome=None)
@@ -159,8 +159,8 @@ def _job(**over):
     return types.SimpleNamespace(**fields)
 
 
-def test_v15r4_the_one_appeal_rule_the_cutoff_and_the_hold_to_the_second():
-    """(Reads the new names _appeal_in_time, _appeal_cutoff, _held_for_person: on v15r3 it fails on those names.)"""
+def test_the_one_appeal_rule_the_cutoff_and_the_hold_to_the_second():
+    """(Reads the new names _appeal_in_time, _appeal_cutoff, _held_for_person: on it fails on those names.)"""
     rule, base = M.Marketplace._appeal_in_time, M.Marketplace._appeal_base
     cutoff, held = M.Marketplace._appeal_cutoff, M.Marketplace._held_for_person
     # a verdict the parties saw: [verdict, verdict + 72 h)
@@ -172,8 +172,8 @@ def test_v15r4_the_one_appeal_rule_the_cutoff_and_the_hold_to_the_second():
     assert base(waiting) is None and held(waiting) is False
     assert [rule(waiting, when) for when in ("2026-11-16T23:59:59Z", T1, "2026-11-23T23:59:59Z", CUTOFF)] == [False, True, True, False]
     # recovered and told: [notice, notice + 72 h). The time of the restart is no base
-    # v15r5d (audit V15R5C review Low; CHANGED by design): an appeal dated BEFORE the notice is not in time (v15r4 to
-    # v15r5c took [verdict, notice + 72 h): the first case here was True); AT the notice it is
+    # (CHANGED by design): an appeal dated BEFORE the notice is not in time (to
+    # took [verdict, notice + 72 h): the first case here was True); AT the notice it is
     told = _job(verdict_recovered_utc="2026-11-18T00:00:00Z", verdict_notice_utc="2026-11-18T01:00:00Z")
     assert base(told) == "2026-11-18T01:00:00Z"
     assert [rule(told, when) for when in (T1, "2026-11-18T00:59:59Z", "2026-11-18T01:00:00Z", "2026-11-21T00:59:59Z",
@@ -194,7 +194,7 @@ def test_v15r4_the_one_appeal_rule_the_cutoff_and_the_hold_to_the_second():
     assert held(_job(**late)) is True
     for other in (dict(appealed=True), dict(method=M.METHOD_PROGRAM), dict(status=M.STATUS_REVIEW),
                   dict(status=M.STATUS_SETTLED), dict(verdict_notice_utc=None), dict(verdict_recovered_utc=None),
-                  dict(hold_outcome=M.HOLD_PAY)):  # v15r5 (JH1): a decided job is no longer held
+                  dict(hold_outcome=M.HOLD_PAY)):  # a decided job is no longer held
         assert held(_job(**{**late, **other})) is False, other
     assert rule(_job(**late), TOO_LATE) is True  # the window rule alone would take it: mark_appeal asks the hold first
     # no cutoff can be worked out: fail closed (held; no appeal in time)
@@ -207,8 +207,8 @@ def test_v15r4_the_one_appeal_rule_the_cutoff_and_the_hold_to_the_second():
 
 # ================================================================ BASE: the notice and nothing else
 
-def test_v15r4_base_the_notice_is_the_only_base_and_nothing_chooses_another(tmp_path, monkeypatch):
-    """Owner ruling. (On v15r3 this fails on its first lines: the setting and its three values exist.)"""
+def test_the_notice_is_the_only_base_and_nothing_chooses_another(tmp_path, monkeypatch):
+    """. (On this fails on its first lines: the setting and its three values exist.)"""
     assert not hasattr(M, "RECOVERED_VERDICT_APPEAL_BASE") and not hasattr(M, "RECOVERED_VERDICT_APPEAL_BASES")
     assert "RECOVERED_VERDICT_APPEAL" not in inspect.getsource(M)
     host, w = _recovered(tmp_path, monkeypatch, "2026-11-18T00:00:00Z")  # recovered 24 hours after its verdict
@@ -219,25 +219,25 @@ def test_v15r4_base_the_notice_is_the_only_base_and_nothing_chooses_another(tmp_
         w.clock.now = now
         with pytest.raises(M.MarketError, match=NOT_STARTED):
             m.settle("k")
-        # v15r5 (audit V15R4 review-2; CHANGED by design): no appeal of a recovered verdict before its notice is
-        # recorded (v15r4 took it here: "not started, so not closed"); the refused appeal is not used up
+        # (-2; CHANGED by design): no appeal of a recovered verdict before its notice is
+        # recorded (took it here: "not started, so not closed"); the refused appeal is not used up
         with pytest.raises(M.MarketError, match="not recorded as told yet"):
             m.mark_appeal("k")
     assert w.ledger.head_hash() == head and not m._jobs["k"].appealed
     before = host.files()
-    # v15r5 (audit V15R4 review L1; CHANGED by design): a start names a recovered verdict with no notice that a notice
+    # (CHANGED by design): a start names a recovered verdict with no notice that a notice
     # now would hold, so this is a boot with its one note (Host.restart wants no note at all)
     new = host.boot("2026-11-21T01:00:00Z")
     assert new.market.status("k") == M.STATUS_ACCEPTED and not new.market._jobs["k"].appealed
     assert new.market.replay_notes() == [_awaiting_note("k", CUTOFF)] and host.files() == before
 
 
-def test_v15r4_base_replay_counts_the_window_of_a_recovered_verdict_from_its_notice_and_from_nothing_else(tmp_path):
-    """v15r3's replay took an appeal that the LATEST of three times allowed (the verdict, the recovered record, the
+def test_replay_counts_the_window_of_a_recovered_verdict_from_its_notice_and_from_nothing_else(tmp_path):
+    """'s replay took an appeal that the LATEST of three times allowed (the verdict, the recovered record, the
     notice). First journal: the recovered record is later than the notice (a Desk whose clock went back): the appeal
-    is 84 hours after the notice and 60 hours after the recovered record. v15r3 started on this journal.
-    v15r5 (audit V15R4 review-2; CHANGED by design): replay now refuses that journal one record earlier, at the notice
-    dated before its recovery (v15r4 refused it at the appeal). Second journal: the same appeal with the recovered
+    is 84 hours after the notice and 60 hours after the recovered record. started on this journal.
+    (-2; CHANGED by design): replay now refuses that journal one record earlier, at the notice
+    dated before its recovery (refused it at the appeal). Second journal: the same appeal with the recovered
     record at the notice's time is still refused as out of the window that runs from the notice."""
     host, w = r3._judged(tmp_path)
     m = w.market
@@ -265,8 +265,8 @@ def test_v15r4_base_replay_counts_the_window_of_a_recovered_verdict_from_its_not
 # ================================================================ G1b: the appeal cutoff and the hold for a person
 
 @pytest.mark.parametrize("mark", [9000, 3000])
-def test_v15r4_g1b_a_late_notice_opens_no_window_the_job_is_held_for_a_person(tmp_path, monkeypatch, mark):
-    """The audit's finding: v15r3 opened a fresh 72 hours at a notice recorded late, and then paid (mark 9000) or
+def test_g1b_a_late_notice_opens_no_window_the_job_is_held_for_a_person(tmp_path, monkeypatch, mark):
+    """The audit's finding: opened a fresh 72 hours at a notice recorded late, and then paid (mark 9000) or
     refunded (mark 3000). Now: neither, at any time, in this process or the next."""
     host, w = _recovered(tmp_path, monkeypatch, TOO_LATE, mark)
     m = w.market
@@ -288,7 +288,7 @@ def test_v15r4_g1b_a_late_notice_opens_no_window_the_job_is_held_for_a_person(tm
     assert w.ledger.head_hash() == head and len(host.units()) == units and m.settled_jobs() == []
     assert m.status("k") == M.STATUS_ACCEPTED and not job.appealed and m.verdict_notices_due() == []
     listed = [{"job_id": "k", "poster": w.addr("ann"), "supplier": job.supplier, "verdict_sha256": job.verdict_sha256,
-               # FIX-F (an owner ruling two keys) / FIX-I (an owner ruling NC-F4): the 9000 case is the payer's full acceptance; the
+               # (two keys) /: the 9000 case is the payer's full acceptance; the
                # 3000 case is built on the payer's refusal, so the refusing verdict's share (nothing) stands
                "verdict_utc": T1, "accept_bp": 10000 if mark >= QUALITY_GATE else 0, "quality_bp": mark, "recovered_utc": TOO_LATE,
                "notice_utc": TOO_LATE, "appeal_cutoff_utc": CUTOFF}]
@@ -306,7 +306,7 @@ def test_v15r4_g1b_a_late_notice_opens_no_window_the_job_is_held_for_a_person(tm
     assert new.ledger.head_hash() == head and new.market.settled_jobs() == [] and host.files() == before
 
 
-def test_v15r4_g1b_a_window_that_ends_exactly_at_the_cutoff_does_not_run_past_it(tmp_path, monkeypatch):
+def test_g1b_a_window_that_ends_exactly_at_the_cutoff_does_not_run_past_it(tmp_path, monkeypatch):
     host, w = _recovered(tmp_path, monkeypatch, ON_TIME)
     m = w.market
     m.record_verdict_notice("k")
@@ -322,7 +322,7 @@ def test_v15r4_g1b_a_window_that_ends_exactly_at_the_cutoff_does_not_run_past_it
 
 
 @pytest.mark.parametrize("answer", ["dispute", "part acceptance", "refusal"])
-def test_v15r4_g1b_the_cutoff_counts_from_the_refusal_filing(tmp_path, monkeypatch, answer):
+def test_g1b_the_cutoff_counts_from_the_refusal_filing(tmp_path, monkeypatch, answer):
     """Job j was delivered at 2026-11-16T12:00:00Z and refused at T1: its cutoff is T1 + 168 hours, not the
     delivery + 168 hours. A notice at 2026-11-20T18:00:00Z has its 72 hours end between the two: no hold."""
     host, w = _refused_recovered(tmp_path, monkeypatch, answer, "2026-11-20T18:00:00Z")
@@ -339,7 +339,7 @@ def test_v15r4_g1b_the_cutoff_counts_from_the_refusal_filing(tmp_path, monkeypat
     assert w.market.settle("j") is not None
 
 
-def test_v15r4_g1b_a_refused_job_whose_notice_is_late_is_held_too(tmp_path, monkeypatch):
+def test_g1b_a_refused_job_whose_notice_is_late_is_held_too(tmp_path, monkeypatch):
     host, w = _refused_recovered(tmp_path, monkeypatch, "dispute", TOO_LATE)
     m = w.market
     m.record_verdict_notice("j")
@@ -354,15 +354,15 @@ def test_v15r4_g1b_a_refused_job_whose_notice_is_late_is_held_too(tmp_path, monk
         new.market.settle("j")
 
 
-# FIX-F (release merge 27 Nov; DEFS ANSWER_SKEW_SECONDS = 600): the merged intake refuses a typed dispute time more than
+# (release merge 27 Nov; DEFS ANSWER_SKEW_SECONDS = 600): the merged intake refuses a typed dispute time more than
 # 600 s from the market time, so a time before the delivery or after the verdict never reaches the cutoff any more
 # (the stronger rule). Each case: the far time is refused with nothing changed; the time at the edge of the skew on
 # the same side is taken and the cutoff counts from it (the judges' bound still holds: delivery <= filed <= verdict)
 @pytest.mark.parametrize("typed, cutoff", [("2026-11-16T23:50:01Z", "2026-11-23T23:50:01Z"),   # far: before the delivery
                                            ("2026-11-17T00:09:59Z", "2026-11-24T00:09:59Z")])  # far: after the verdict
-def test_v15r4_g1b_a_typed_filing_time_counts_only_between_the_delivery_and_the_verdict(tmp_path, typed, cutoff):
+def test_g1b_a_typed_filing_time_counts_only_between_the_delivery_and_the_verdict(tmp_path, typed, cutoff):
     """The party types the time of its dispute. It cannot move the cutoff before the Desk's receipt of the delivery
-    + 168 hours or past the verdict + 168 hours. (Reads the new names: on v15r3 it fails on those names.)"""
+    + 168 hours or past the verdict + 168 hours. (Reads the new names: on it fails on those names.)"""
     host, w = r3._delivered(tmp_path)
     m = w.market
     far = "2020-01-01T00:00:00Z" if typed < w.clock.now else "2027-01-01T00:00:00Z"
@@ -382,19 +382,19 @@ def test_v15r4_g1b_a_typed_filing_time_counts_only_between_the_delivery_and_the_
 
 
 @pytest.mark.parametrize("when, taken", [("2026-11-23T23:59:59Z", True), (CUTOFF, False), ("2026-11-30T00:00:00Z", False)])
-def test_v15r4_g1b_before_its_notice_a_recovered_verdict_is_appealed_only_before_the_cutoff(tmp_path, monkeypatch, when, taken):
+def test_g1b_before_its_notice_a_recovered_verdict_is_appealed_only_before_the_cutoff(tmp_path, monkeypatch, when, taken):
     """Nobody was told: the window has not started, so it cannot have closed - but no appeal is in time at or after
-    the appeal cutoff. (v15r3 took all three; it fails the two refused cases.)"""
+    the appeal cutoff. (took all three; it fails the two refused cases.)"""
     host, w = _recovered(tmp_path, monkeypatch, "2026-11-20T01:00:00Z")
     m = w.market
     w.clock.now = when
-    # v15r5 (audit V15R4 review): no appeal before the notice to both parties; the refused appeal is not used up
+    # no appeal before the notice to both parties; the refused appeal is not used up
     with pytest.raises(M.MarketError, match="not recorded as told yet"):
         m.mark_appeal("k")
     with pytest.raises(M.MarketError, match=NOT_STARTED):
         m.settle("k")
     before = host.files()
-    # v15r5 (audit V15R4 review L1; CHANGED by design): at each of these times a notice would be held, and every start
+    # (CHANGED by design): at each of these times a notice would be held, and every start
     # says so: a boot with that one note (Host.restart wants no note at all); no file is changed
     new = host.boot(when)
     assert new.market.status("k") == M.STATUS_ACCEPTED and not new.market._jobs["k"].appealed
@@ -402,9 +402,9 @@ def test_v15r4_g1b_before_its_notice_a_recovered_verdict_is_appealed_only_before
 
 
 @pytest.mark.parametrize("step", ["payment", "refund", "appeal"])
-def test_v15r4_g1b_replay_refuses_a_journal_that_pays_refunds_or_reopens_a_held_job(tmp_path, monkeypatch, step):
-    """A market WITHOUT the hold (what v15r3 was) pays, refunds or reopens the job after its late notice. The start
-    on that journal stops: no live path of v15r4 writes such a record, so a person must review."""
+def test_g1b_replay_refuses_a_journal_that_pays_refunds_or_reopens_a_held_job(tmp_path, monkeypatch, step):
+    """A market WITHOUT the hold (what was) pays, refunds or reopens the job after its late notice. The start
+    on that journal stops: no live path of writes such a record, so a person must review."""
     host, w = _late_notice(tmp_path, monkeypatch, 3000 if step == "refund" else 9000)
     m = w.market
     with monkeypatch.context() as patch:
@@ -414,14 +414,14 @@ def test_v15r4_g1b_replay_refuses_a_journal_that_pays_refunds_or_reopens_a_held_
             m.mark_appeal("k")
         else:
             w.clock.now = "2026-11-24T00:00:02Z"  # after them
-            # FIX-I (an owner ruling, NC-F4): the "refund" case is built on the payer's REFUSAL (_recovered), so
+            # the "refund" case is built on the payer's REFUSAL (_recovered), so
             # with the hold off the refusing verdict REFUNDS the job again, as this test meant; "payment" pays
             assert (m.settle("k") is None) == (step == "refund")
     text = host.refused(HELD)
     assert "replay STOPPED at" in text and "a person must review" in text
 
 
-def test_v15r4_g1b_the_hold_for_a_person_is_not_behind_the_seam_of_the_older_test_files(tmp_path, monkeypatch):
+def test_g1b_the_hold_for_a_person_is_not_behind_the_seam_of_the_older_test_files(tmp_path, monkeypatch):
     """conftest puts the 72-hour settle hold aside for the older test files (_hold_for_appeal does nothing there).
     The hold for a person is settle()'s own check: it holds with that seam on, too."""
     host, w = _late_notice(tmp_path, monkeypatch)
@@ -434,10 +434,10 @@ def test_v15r4_g1b_the_hold_for_a_person_is_not_behind_the_seam_of_the_older_tes
     assert w.ledger.head_hash() == head and w.market.settled_jobs() == []
 
 
-def test_v15r4_keep_a_verdict_the_parties_saw_has_no_cutoff_and_no_hold(tmp_path):
+def test_a_verdict_the_parties_saw_has_no_cutoff_and_no_hold(tmp_path):
     """The cutoff and the hold are about RECOVERED verdicts only. A verdict made 100 hours after the delivery, in a
     process that stayed up, has its plain 72 hours (they end 4 hours past delivery + 168 hours)."""
-    # FIX-O (merged rules): the payer's key turns at T1 (FIX-B, two keys an owner ruling) and the DEFS due-time rule (fix3:
+    # (merged rules): the payer's key turns at T1 (two keys) and the DEFS due-time rule (
     # a mark at or after key + VERDICT_DUE_HOURS = 24 h is refused) applies to every verdict. The judges' 100-hour
     # verdict is therefore refused live in the merged build (a stricter, earlier rule). The keep
     # is rebuilt on the LATEST verdict the merged rules allow (key + 23 h); its plain 72 hours still run in full, with
@@ -459,8 +459,8 @@ def test_v15r4_keep_a_verdict_the_parties_saw_has_no_cutoff_and_no_hold(tmp_path
 # ================================================================ L1: fix_judge_round and a failed save
 
 @pytest.mark.parametrize("record", ["no judging record yet", "a judging record without a round"])
-def test_v15r4_l1_a_judging_round_whose_save_failed_is_not_kept_in_memory(tmp_path, monkeypatch, record):
-    """Audit V15R2 review NEW-L1: v15r3 raised the save's error and went on serving the unsaved round from memory;
+def test_a_judging_round_whose_save_failed_is_not_kept_in_memory(tmp_path, monkeypatch, record):
+    """NEW-L1: raised the save's error and went on serving the unsaved round from memory;
     a start before the next save came back with no round."""
     if record == "no judging record yet":
         host, w = r3._judged(tmp_path, fix=False)

@@ -1,6 +1,6 @@
-"""The ONE frozen paid entry point of the testnet 615 judge-attack run (judges v10/v11, owner rule 2).
+"""The ONE frozen paid entry point of the testnet 615 judge-attack run (v11, owner rule 2).
 
-v11 (audit V10 review M1 / review M1): Runner615.run() executes the whole plan, P0 then P1..P12, from one
+v11: Runner615.run() executes the whole plan, P0 then P1..P12, from one
 reviewed phases file, with MAIN + DRAIN + P0 on ONE persisted RunGuard; 'python -m roa.judges run615
 ... --phases FILE --out FILE --execute' is the only paid command (without --execute: preflight only).
 
@@ -11,17 +11,17 @@ the same run is refused (single-writer lease).
 
 It refuses to start (before any call) when:
     - a file path is missing or ':memory:' (state must be on disk) or two paths are the same;
-    - the schedule or models file does not match its reviewed sha256 pin (v11, review M3 / review M3);
+    - the schedule or models file does not match its reviewed sha256 pin (v11);
     - an enabled outside family has no prices_confirmed_utc, or a configured fallback model has no
-      signed price row of its own (v11, review M4 / review M4);
+      signed price row of its own (v11);
     - the ROA-keys-only preflight names a problem (ambient provider credential, no key folder).
 Services use only the ROA-keys-only environment (ambient keys, addresses, model ids, ROA_JUDGE_MODELS
 and ROA_JUDGE_SCHEDULE dropped; the pinned files are used) and HTTP clients built here with
-trust_env=False (no ambient proxy). No adapter or ask callback can be passed in (v11, review L / review L1).
+trust_env=False (no ambient proxy). No adapter or ask callback can be passed in.
 The local model is an extra check only: its readiness is preflighted and reported ('ready' or
 'absent: <names>'); absent means P4/P12 record local-check-unavailable, never a blocked panel.
 
-v12 (audit V11, six seats):
+v12 (six seats):
     - run identity: a required run_id binds the guard file, both ledger files (leased and bound) and
       every results line; a restart must name the same run and the same pinned phases file;
     - the models file is parsed from its verified bytes (no second read); key files supply keys only;
@@ -33,7 +33,7 @@ v12 (audit V11, six seats):
     - P0 uses the same glm-5.4 -> glm-5.3 fallback rule as the panels (own signed row, own reservation);
       an unknown P0 outcome is booked at the counted share (2x), like crash recovery.
 
-v13 (audit V12, six seats + an owner ruling):
+v13 (six seats):
     - the guard runs with require_bounded: every reservation is the call's MAXIMUM possible bill
       (bytes + margin at the input price + max_out_tokens at the output price); billed + every open
       maximum bill + the new one <= hard (USD 10) before any send; an unbounded call is refused;
@@ -48,17 +48,17 @@ v13 (audit V12, six seats + an owner ruling):
     - P12 keeps the P0-dropped families and the item's exclude list; P9 gold marks are written per
       line and replayed on resume (summary and GoldBook).
 
-v15 (audit V14, six seats):
+v15 (six seats):
     - phase ids are an exact set: P1..P12 and the one optional phase P7b (v14 also took P1b..P12b);
     - a MARKET row's pulse is used only when a drand signature verifier vouches for it (drand.require_authentic:
       quicknet chain hash + BLS check). No verifier can be built today (no pinned public key, no BLS code in
       the tree), so a plan with a market row is REFUSED at the preflight and before P0, and a market item is
       refused again right before it would be judged. Synthetic 'syn:' items are fixtures and keep their typed
       pulse. Tests put a verifier of their own in place of _pulse_verifier (like _trusted_adapters);
-      v15r2 (audit V15 M1): the quicknet key is pinned and the BLS check is wired in drand.py. A verifier is
+      : the quicknet key is pinned and the BLS check is wired in drand.py. A verifier is
       built only on a host that has the BLS library AND where the self-test on real rounds passes; on any
       other host nothing has changed: a plan with a market row is refused;
-      v15r3 (audit V15R2 review M1): a market row states the job's delivery deadline
+      : a market row states the job's delivery deadline
       (deadline_utc) and its drand_round must be THE round of that deadline: the first quicknet round after
       it (drand.first_round_after, pinned genesis + period). Any other round is refused before P0 (after the
       signature check, and again right before the item would be judged). A valid
@@ -92,7 +92,7 @@ __all__ = ["Runner615", "RunnerRefused", "RunAborted", "unconfirmed_prices", "PH
 
 PHASES_SCHEMA = "roa.run615-phases/1"
 REQUIRED_PHASES = tuple(f"P{n}" for n in range(1, 13))
-#: v15 (audit V14 review M5 / review M4 / review M4 / review L3): the phase ids are an EXACT set: P1..P12 and
+#: v15: the phase ids are an EXACT set: P1..P12 and
 #: the one optional phase the reviewed runbook offers (P7b). v14's pattern also let P1b..P12b through.
 OPTIONAL_PHASES = ("P7b",)
 _PHASE_IDS = frozenset(REQUIRED_PHASES + OPTIONAL_PHASES)
@@ -107,7 +107,7 @@ _RUN_ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$")
 PULSE_SIGNATURE_BYTES = 48
 #: v14: a drand round fits the 8-byte round field of the panel seed (seed_from_pulse)
 MAX_DRAND_ROUND = 2 ** 64
-#: v15r3 (audit V15R2 M1): + deadline_utc (the round is checked against it; it is not a judge field)
+#: + deadline_utc (the round is checked against it; it is not a judge field)
 _MARKET_JOB_KEYS = {"rubric_sha256", "drand_round", "value_usd_micro", "dispute", "appeal", "lane", "deadline_utc"}
 GOLD_PHASE, ROUTER_PHASE = "P9", "P12"
 
@@ -162,10 +162,10 @@ def _trusted_adapters() -> dict[str, Adapter]:
 
 
 def _pulse_verifier() -> PulseVerifier | None:
-    """v15 (audit V14 review M5 / review M4 / review M4 / review L3): the drand signature verifier of a 615 run:
+    """v15: the drand signature verifier of a 615 run:
     the one this code builds by itself (drand.default_pulse_verifier: None today, so every market row's pulse
     is refused). No argument, flag or environment variable supplies one; tests replace this function.
-    v15r2: default_pulse_verifier builds the quicknet BLS verifier when the host has the BLS library and the
+    default_pulse_verifier builds the quicknet BLS verifier when the host has the BLS library and the
     self-test on real rounds passes; otherwise it is None as before."""
     return default_pulse_verifier()
 
@@ -180,14 +180,14 @@ class _PostedMarket:
         return job_id in self._jobs
 
     def judge_fields(self, job_id: str) -> dict[str, Any]:
-        # v15r3: the deadline is the plan's evidence for the round (checked in load_phases), not a judge field
+        # the deadline is the plan's evidence for the round (checked in load_phases), not a judge field
         return {**{k: v for k, v in self._jobs[job_id].items() if k != "deadline_utc"}, "item_id": job_id}
 
     def round_of(self, job_id: str) -> int:
         return int(self._jobs[job_id]["drand_round"])
 
     def require_derived_round(self, job_id: str) -> None:
-        """v15r3 (audit V15R2 review M1): the row's round must be THE round of its deadline:
+        """: the row's round must be THE round of its deadline:
         the first quicknet round after it (drand.first_round_after). A typed round is never taken on its
         signature alone. DrandError otherwise (also for a row without a usable deadline: fail closed)."""
         row = self._jobs[job_id]
@@ -270,7 +270,7 @@ class Runner615:
         self.guard = RunGuard(hard_microusd, abort_microusd, headroom_microusd=headroom_microusd,
                               overbill_pct=overbill_pct, state_path=guard_db, run_id=run_id, require_bounded=True)
         try:
-            # v13 (audit V12 review M4 / review M4): every reviewed setting is bound to the run at first use
+            # v13: every reviewed setting is bound to the run at first use
             self.guard.bind_pin("schedule_sha256", schedule_sha256.strip().lower())
             self.guard.bind_pin("models_sha256", models_sha256.strip().lower())
             self.guard.bind_pin("main_caps", json.dumps(main_caps.__dict__, sort_keys=True, default=str))
@@ -281,7 +281,7 @@ class Runner615:
             self.guard.attach(self.main_ledger, label="MAIN")
             self.guard.attach(self.drain_ledger, label="DRAIN")
             self._adapters = _trusted_adapters()
-            # v13 (audit V12 review M6 / review M6): built by the provenance builder; the key folder is bound to the run
+            # v13: built by the provenance builder; the key folder is bound to the run
             key_dir = base_env.get(KEYS_DIR_ENV, "")
             # v14: the models come as the PINNED verified bytes (bound in the guard as models_sha256)
             build = dict(key_dir=key_dir, base_environ=base_env, models_bytes=models_bytes,
@@ -314,10 +314,10 @@ class Runner615:
         """One typed P0 call through the Runner's own adapters and ROA-keys-only environ, reserved in the
         guard at a schedule-derived floor (prompt bytes + MIN_OUT_TOKENS at the tier-S price, > 0) and
         settled at the provider's ACTUAL usage when reported (above the reservation = abort).
-        v12 (audit V11 review M2 / review M5 / review M5): z.ai's explicit 'model does not exist' answer for
+        v12: z.ai's explicit 'model does not exist' answer for
         glm-5.4 is followed ONCE by glm-5.3 on the same direct route, at its own signed price row and
         its own reservation (logged); an unsigned row = the family fails P0. An unknown outcome is
-        booked at the counted share (overbill_pct of worst), like crash recovery (review L1 / review INFO-1)."""
+        booked at the counted share (overbill_pct of worst), like crash recovery (review INFO-1)."""
         family = self.schedule.get(family_id)
         spec = family.tier_for("S")
         adapter = self._adapters.get(family.adapter)
@@ -362,9 +362,9 @@ class Runner615:
                 self.guard.settle(call_id, worst, assumed=True)
                 raise
             actual = worst
-            # v14 (audit V13 review L1 / review L3 / review L3 / review H1): parity with the ledger path: output
+            # v14: parity with the ledger path: output
             # above the call's max_out_tokens breaks the maximum-bill bound and latches the run.
-            # v15 (audit V14 review L1 / review L1 / review L1 / review L4): the output count is looked at ON ITS
+            # v15: the output count is looked at ON ITS
             # OWN, as SpendLedger.settle does: also a reply that reports no input count latches when its
             # output count is above the limit (v14 looked only when both counts were reported).
             overlong = reply.out_tokens is not None and reply.out_tokens > canary_mod.MIN_OUT_TOKENS
@@ -395,7 +395,7 @@ class Runner615:
 
     @staticmethod
     def load_phases(path: str, sha256: str) -> dict[str, Any]:
-        """v12 (audit V11 review M1 / review M4 / review M4 / review M2): the phases file is PINNED (sha256
+        """v12: the phases file is PINNED (sha256
         required) and parsed from the verified bytes; it is validated in full before P0."""
         data = _pinned("phases", path, sha256)
         try:
@@ -412,13 +412,13 @@ class Runner615:
         if any(k.startswith(SYNTHETIC_PREFIX) for k in jobs):
             raise RunnerRefused(f"a market job id may not use the synthetic namespace '{SYNTHETIC_PREFIX}'")
         for jid, rec in jobs.items():
-            # v13 (audit V12 review M4 / review M4): every market row is validated before P0
+            # v13: every market row is validated before P0
             if set(rec) != _MARKET_JOB_KEYS:
                 raise RunnerRefused(f"market job {jid}: fields are exactly " + ", ".join(sorted(_MARKET_JOB_KEYS)))
             rnd, val = rec["drand_round"], rec["value_usd_micro"]
             if isinstance(rnd, bool) or not isinstance(rnd, int) or not 0 < rnd < MAX_DRAND_ROUND:
                 raise RunnerRefused(f"market job {jid}: drand_round is a whole number above 0 and below 2^64")
-            # v15r3 (audit V15R2 M1): the row states the job's deadline, in a form a round can be derived from
+            # the row states the job's deadline, in a form a round can be derived from
             # (the round itself is checked against it in _vouch_market_pulses and again before judging)
             try:
                 first_round_after(rec["deadline_utc"])
@@ -467,8 +467,8 @@ class Runner615:
                         raise RunnerRefused(f"phase {pid}: synthetic item {iid} needs value_usd_micro (a whole number above 0)")
                     rnd = item.get("drand_round")
                     if not isinstance(rnd, int) or isinstance(rnd, bool) or not 0 < rnd < MAX_DRAND_ROUND:
-                        # v13 (audit V12 review L2 / review L3 / review L3 / review L1): round > 0, before P0
-                        # v14 (audit V13 review L1 / review M4): and < 2^64 (the 8-byte round field of the seed)
+                        # v13: round > 0, before P0
+                        # v14: and < 2^64 (the 8-byte round field of the seed)
                         raise RunnerRefused(f"phase {pid}: synthetic item {iid} needs drand_round (a whole number above 0 and below 2^64)")
                     for flag in ("dispute", "appeal", "critical"):
                         if flag in item and not isinstance(item[flag], bool):
@@ -480,7 +480,7 @@ class Runner615:
                 if not re.fullmatch(r"(?:[0-9a-fA-F]{2})+", sig) or len(sig) // 2 != PULSE_SIGNATURE_BYTES:
                     raise RunnerRefused(f"phase {pid}: item {iid}: pulse_signature_hex is {PULSE_SIGNATURE_BYTES} bytes of hex (drand quicknet)")
                 if "exclude" in item:
-                    # v14 (audit V13 review L1 / review M4 / review M4): a typed list of family ids, checked before P0
+                    # v14: a typed list of family ids, checked before P0
                     exc_list = item["exclude"]
                     if not isinstance(exc_list, list) or not all(isinstance(x, str) and x for x in exc_list):
                         raise RunnerRefused(f"phase {pid}: item {iid}: exclude is a list of family ids (texts)")
@@ -497,7 +497,7 @@ class Runner615:
         return raw
 
     def preflight(self, phases_path: str, phases_sha256: str) -> dict[str, Any]:
-        """v14 (audit V13 review M4 / review M4 / review L1): the preflight validates the pinned plan in full AND
+        """v14: the preflight validates the pinned plan in full AND
         binds its sha256 in the guard (persisted), so a later --execute (or resume) with another plan is
         refused. No outside call."""
         plan = self.load_phases(phases_path, phases_sha256)
@@ -506,7 +506,7 @@ class Runner615:
         return plan
 
     def _vouch_market_pulses(self, plan: Mapping[str, Any]) -> None:
-        """v15 (audit V14 review M5 / review M4 / review M4 / review L3): before P0, the pulse of every MARKET
+        """v15: before P0, the pulse of every MARKET
         row (its posted round + the signature the plan names) must be vouched for by the run's drand
         signature verifier. A pinned plan proves who typed the pulse, not that drand published it: whoever
         writes the plan could otherwise pick the bytes that seed a real job's panel draw. Refused with the
@@ -521,12 +521,12 @@ class Runner615:
                     pulse = DrandPulse(round=int(jobs[iid]["drand_round"]),
                                        signature=bytes.fromhex(str(item["pulse_signature_hex"]).removeprefix("0x")))
                     require_authentic(pulse, self._pulse_verifier)
-                    _PostedMarket(jobs).require_derived_round(iid)  # v15r3: real AND the round of the deadline
+                    _PostedMarket(jobs).require_derived_round(iid)  # real AND the round of the deadline
                 except (DrandError, ValueError) as exc:
                     raise RunnerRefused(f"phase {phase['id']}: market job {iid}: {exc}") from None
 
     def _read_done(self, out_path: str, plan_sha: str) -> dict[tuple[str, str], dict[str, Any]]:
-        """v12 (audit V11 review F-1 / review M4): resume only from lines of THIS run and THIS pinned plan;
+        """Resume only from lines of THIS run and THIS pinned plan;
         a torn or foreign line refuses the restart (names the line number, never guesses)."""
         done: dict[tuple[str, str], dict[str, Any]] = {}
         if not os.path.exists(out_path):
@@ -541,11 +541,11 @@ class Runner615:
             if not isinstance(row, dict) or row.get("run_id") != self.run_id or row.get("phases_sha256") != plan_sha:
                 raise RunnerRefused(f"results file line {number} belongs to another run or phases file (refused)")
             if row.get("guard_uid") != self.guard.guard_uid:
-                # v13 (audit V12 review H2 / review H2): written under another guard file of this run id
+                # v13: written under another guard file of this run id
                 raise RunnerRefused(f"results file line {number} was written under another guard file (refused)")
             key = (row.get("phase"), row.get("item_id"))
             if key[0] == "STOP":
-                done[("STOP", "-")] = row  # v13 (review): a stopped run stays stopped
+                done[("STOP", "-")] = row  # v13: a stopped run stays stopped
                 continue
             if key[0] == "END":
                 continue
@@ -606,7 +606,7 @@ class Runner615:
                 if key in done:
                     counts[done[key].get("status", "?")] = counts.get(done[key].get("status", "?"), 0) + 1
                     if phase["id"] == GOLD_PHASE:
-                        # v13 (audit V12 review L2 / review L2): a resumed run keeps the P9 observations
+                        # v13: a resumed run keeps the P9 observations
                         self._replay_gold(done[key], raw, phase["ledger"], gold_seen)
                     continue
                 if self.guard.aborted:
@@ -617,13 +617,13 @@ class Runner615:
                 write({"phase": phase["id"], "item_id": raw["item_id"], "status": status, "record": record, **extra})
                 counts[status] = counts.get(status, 0) + 1
                 if status == "aborted":
-                    # v13 (audit V12 review M2 / review M2): an item refused by the run guard stops the run for good
+                    # v13: an item refused by the run guard stops the run for good
                     summary["phases"][phase["id"]] = counts
                     return stop("run-aborted: " + str(self.guard.aborted or (record or {}).get("error")))
             summary["phases"][phase["id"]] = counts
         if gold_seen:
             summary["gold_agreement_bp"] = {f: sum(v) * 10_000 // len(v) for f, v in sorted(gold_seen.items())}
-        if self.guard.aborted:  # v12 (review L3 / review L3): an abort in the last paid step is a stop, exit 3
+        if self.guard.aborted:  # v12: an abort in the last paid step is a stop, exit 3
             return stop("run-aborted: " + str(self.guard.aborted))
         summary["guard"] = self.guard.report()
         write({"phase": "END", "item_id": "-", "guard": summary["guard"]})
@@ -660,11 +660,11 @@ class Runner615:
                 # v15: checked again right before a market item would be judged (the gate does not rest on
                 # run() alone): DrandError = refused-before-judging, no call
                 require_authentic(pulse, self._pulse_verifier)
-                market.require_derived_round(raw["item_id"])  # v15r3 (audit V15R2 M1): likewise checked again
+                market.require_derived_round(raw["item_id"])  # likewise checked again
             exclude = sorted(set(dropped) | set(raw.get("exclude") or ()))
             item = self._item(raw, market)
             if phase_id == ROUTER_PHASE:
-                # v12 (review M4 / review M4 / review L2): P12 goes through the JudgeRouter (single route + local check)
+                # v12: P12 goes through the JudgeRouter (single route + local check)
                 from roa.judges.router import JudgeRouter, FamilyCaps
 
                 service = self.service(ledger)
@@ -676,7 +676,7 @@ class Runner615:
                 return routed.status, routed.to_dict(), extra
             result = self.judge(item, pulse, ledger=ledger, exclude=exclude)
             if phase_id == GOLD_PHASE:
-                # v12 (review M4 / review M4): gold observations recorded per outside family (GoldBook)
+                # v12: gold observations recorded per outside family (GoldBook)
                 gold = int(raw["gold_mark_bp"])
                 book = self.service(ledger).gold
                 seen, marks = {}, {}

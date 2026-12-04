@@ -83,7 +83,7 @@ def test_burn_all_row_is_one_entry_the_burn_uid() -> None:
 def test_earned_mode_is_unchanged_and_names_its_start_record() -> None:
     world = _world_with_work()
     burn = PL.run_epoch(_inputs(world, burn_all=True))
-    # v3.1: the jobs settled on 2026-11-13 are credited when their 72-hour hold ends (CN-MI13)
+    # v3.1: the jobs settled on 2026-11-13 are credited when their 72-hour hold ends
     earned = PL.run_epoch(_inputs(world, validation_start_sha256="cd" * 32, day="2026-11-16"))
     assert earned.evidence["outputs"]["mode"] == VS.MODE_EARNED
     assert earned.evidence["inputs"]["validation_start_sha256"] == "cd" * 32
@@ -248,7 +248,7 @@ def test_cli_validator_without_a_start_record_burns_the_whole_row(tmp_path, monk
     code, out, err = run(net.validator_args(), chain_factory=net.factory)
     assert code == EXIT_OK, err
     assert "PRE-VALIDATION BURN-ALL" in out
-    # FIX ROUND 5 (F3, option A): the dry run writes to data_dir/dry-run; the evidence folder is written by the live run
+    # the dry run writes to data_dir/dry-run; the evidence folder is written by the live run
     assert not (tmp_path / "data" / "evidence").exists()
     evidence = json.loads((tmp_path / "data" / "dry-run" / "evidence-2026-11-16.json").read_text())
     assert evidence["outputs"]["mode"] == VS.MODE_BURN_ALL and evidence["outputs"]["shares"] == []
@@ -288,6 +288,6 @@ def test_cli_validator_earned_mode_after_the_start_day(tmp_path) -> None:
     code, out, err = run(net.validator_args(), chain_factory=net.factory)
     assert code == EXIT_OK, err
     assert "mode: earned" in out
-    evidence = json.loads((tmp_path / "data" / "dry-run" / "evidence-2026-11-16.json").read_text())  # FIX ROUND 5 (F3): a dry run
+    evidence = json.loads((tmp_path / "data" / "dry-run" / "evidence-2026-11-16.json").read_text())  # a dry run
     assert evidence["outputs"]["mode"] == VS.MODE_EARNED
     assert evidence["inputs"]["validation_start_sha256"] == net.start_bundle["record_sha256"]

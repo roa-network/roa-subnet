@@ -10,10 +10,10 @@
     python -m roa.judges serve ...                run the spend gateway (internal service)
                                                   with --network-config FILE --market-desk-file FILE the gateway is
                                                   wired to the market's records; it refuses to start when the network
-                                                  file names no Council signer. v15r5f: --network-config is REQUIRED
+                                                  file names no Council signer.: --network-config is REQUIRED
                                                   (no start without a network file); only a LOCAL network file may
                                                   come without --market-desk-file (local testing: nothing is judged).
-                                                  v15r5h: a market-wired serve also needs --roa-keys-only, --models FILE
+                                                  a market-wired serve also needs --roa-keys-only, --models FILE
                                                   and --models-sha256 PIN (the reviewed models file: the gateway takes
                                                   only a service with pinned models)
 
@@ -100,17 +100,17 @@ def cmd_pause_resume(args: argparse.Namespace) -> int:
     return 0
 
 
-#: v15r5f (an owner ruling): how 'serve' refuses a start that names no network file
+#: how 'serve' refuses a start that names no network file
 SERVE_NEEDS_NETWORK = ("REFUSED: 'serve' does not start without --network-config (the network file) and "
                        "--market-desk-file: the Council signer settings are required on every network except local "
-                       "testing, and without a network file the network is not known (owner ruling #10916). Local "
+                       "testing, and without a network file the network is not known. Local "
                        "testing: give the LOCAL network file alone")
-#: v15r5f: what 'serve' says on stderr when it starts for local testing (no market wired)
+#: what 'serve' says on stderr when it starts for local testing (no market wired)
 SERVE_LOCAL_TESTING = ("LOCAL TESTING ONLY: the network file is the local one and no market is wired; every POST "
                        "/v1/judge is refused (nothing is judged, nothing is spent)")
 
 
-#: v15r5h (audit V15R5G review High 2): how 'serve' refuses a market-wired start that could never pass the gateway's own
+#: (2): how 'serve' refuses a market-wired start that could never pass the gateway's own
 #: check of its service (gateway.verify_service: built ROA-keys-only, models PINNED and bound in the run guard)
 SERVE_NEEDS_MODELS = ("REFUSED: a market-wired 'serve' (--network-config with --market-desk-file) needs --roa-keys-only, "
                       "--models (the reviewed models file) and --models-sha256 (its pin): the gateway takes only a "
@@ -119,10 +119,10 @@ SERVE_NEEDS_MODELS = ("REFUSED: a market-wired 'serve' (--network-config with --
 
 def serve_models(models: str | None, models_sha256: str | None, *, market_wired: bool,
                  roa_keys_only: bool) -> tuple[bytes | None, str | None]:
-    """v15r5h (audit V15R5G review High 2): the reviewed models file of 'serve' and its pin, read and checked BEFORE the
+    """(2): the reviewed models file of 'serve' and its pin, read and checked BEFORE the
     spend ledger, the run guard or any other store is opened. Returns (the file's bytes, the pin) or (None, None).
 
-    v15r5g built the keys-only service of 'serve' without any models pin, so its provenance said models_sha256=None,
+    built the keys-only service of 'serve' without any models pin, so its provenance said models_sha256=None,
     and gateway.verify_service refuses exactly that for a market-wired gateway ('models-not-pinned'): no real
     market-wired 'serve' could start (the one test that showed a start had replaced the service and create_app).
     Now the two flags feed the ONE builder (JudgeService.roa_keys_only_service checks the bytes against the pin
@@ -140,7 +140,7 @@ def serve_models(models: str | None, models_sha256: str | None, *, market_wired:
                          "provenance); without --roa-keys-only they are refused, never ignored")
     import hashlib
 
-    # v15r5i (audit V15R5H review L-4): the pin has the FORM of a sha256 (64 hex characters) before any file is read. A
+    # the pin has the FORM of a sha256 (64 hex characters) before any file is read. A
     # mistyped or cut pin was refused before too, but as 'does not match', which sent the reader to the models file
     pin = models_sha256.strip().lower()
     if len(pin) != 64 or any(char not in "0123456789abcdef" for char in pin):
@@ -156,7 +156,7 @@ def serve_models(models: str | None, models_sha256: str | None, *, market_wired:
 
 
 def _need_network_file(network_config: str | None) -> None:
-    """v15r5f (an owner ruling): the judge gateway does not start without its network file. v15r5e started a
+    """: the judge gateway does not start without its network file. started a
     bare 'serve' (no --network-config, no --market-desk-file) and refused each request (503); now the START is refused
     outright, before the schedule, the spend ledger or the run guard is opened. The one exception is local testing,
     and it is read from the network file itself (network "local"), never claimed by a flag: serve_market_source."""
@@ -165,7 +165,7 @@ def _need_network_file(network_config: str | None) -> None:
 
 
 def serve_market_source(network_config: str | None, market_desk_file: str | None, callers: Sequence[str] = ()) -> object | None:
-    """v15r5e (an owner ruling; audit V15R5D review M-A / review High): the market record source of 'serve'.
+    """: the market record source of 'serve'.
 
     Neither flag: None - the gateway starts without a market and refuses every POST /v1/judge (503): nothing is
     judged and nothing is spent (not a funded mode). Both flags: the network file is read FIRST, and a file that
@@ -175,7 +175,7 @@ def serve_market_source(network_config: str | None, market_desk_file: str | None
     decides a hold). The source itself only READS the Desk file's judging records (it holds no key, takes no lock,
     writes nothing): roa.economy.market.DeskFileJudgeFields. Every refusal is a ValueError (main() prints it, exit 1).
 
-    v15r5f (an owner ruling): cmd_serve refuses a start without --network-config BEFORE this call
+    : cmd_serve refuses a start without --network-config BEFORE this call
     (_need_network_file), so the 'neither flag' answer below is no longer reachable from the command line. A network
     file WITHOUT --market-desk-file is taken for ONE network only: the local one (local testing: None, no market,
     every POST /v1/judge refused). On testnet and mainnet the two flags still go together, and the Council signer is
@@ -213,14 +213,14 @@ def serve_market_source(network_config: str | None, market_desk_file: str | None
 def cmd_serve(args: argparse.Namespace) -> int:
     from roa.judges.service import JudgeService
 
-    # v15r5e (an owner ruling): FIRST, before the schedule, the spend ledger or the run guard: a market-wired
+    # FIRST, before the schedule, the spend ledger or the run guard: a market-wired
     # gateway does not start on a network whose file names no Council signer
-    # v15r5f (an owner ruling): and no gateway starts without a network file at all (v15r5e started a bare
+    # and no gateway starts without a network file at all (started a bare
     # 'serve' and refused each request). Local testing is the local network file given alone.
     _need_network_file(args.network_config)
     market = serve_market_source(args.network_config, args.market_desk_file,
                                  [args.gateway_hotkey] + [entry.partition(":")[0] for entry in args.trusted_caller])
-    # v15r5h (audit V15R5G review High 2): the reviewed models file and its pin, also before any store is opened. A
+    # (2): the reviewed models file and its pin, also before any store is opened. A
     # market-wired start needs them and --roa-keys-only (the gateway refuses every other service: verify_service).
     models_bytes, models_pin = serve_models(getattr(args, "models", None), getattr(args, "models_sha256", None),
                                             market_wired=market is not None,
@@ -238,13 +238,13 @@ def cmd_serve(args: argparse.Namespace) -> int:
         # v10/v11: no default ever moves the abort line or drops the persisted state
         raise ValueError("--run-hard-usd, --run-abort-usd, --run-headroom-usd and --run-state are given together")
     if args.run_state is not None and (not args.run_state.strip() or args.run_state.strip() == ":memory:"):
-        # v12 (audit V11 review M6 / review M6 / review INFO-3): the guard state is a file on disk
+        # v12 (review INFO-3): the guard state is a file on disk
         raise ValueError("--run-state must be a file on disk (':memory:' is not a persisted run)")
     if args.run_headroom_usd is not None and args.run_headroom_usd <= 0:
         raise ValueError("--run-headroom-usd must be above 0")
     paid = any(f.enabled and not f.is_local for f in schedule.families)
     if paid and args.run_hard_usd is None:
-        # v11 (audit V10 review M1 / review L3 / review L2): 'serve' never runs paid families without a persisted guard
+        # v11: 'serve' never runs paid families without a persisted guard
         raise ValueError("serve with paid (outside) families needs the run guard: --run-hard-usd --run-abort-usd "
                          "--run-headroom-usd --run-state (the 615 run uses 'run615', never 'serve')")
     ledger = SpendLedger(args.db, caps=caps)
@@ -259,21 +259,21 @@ def cmd_serve(args: argparse.Namespace) -> int:
         problems = roa_keys_only_preflight(schedule, os.environ)
         if problems:
             raise ValueError("ROA-keys-only preflight failed (names only): " + ", ".join(problems))
-    # v15r4 (audit V15R2 review NEW-L2): the gateway's round source is built here, before the services and the
+    # (NEW-L2): the gateway's round source is built here, before the services and the
     # server stack: every pulse it hands on is vouched for (the pinned quicknet key + the BLS check), and a
     # keys-only gateway uses the pinned relays only - a start with ROA_DRAND_RELAYS set is refused (a
     # DrandError: main() prints it and returns 1).
     rounds = serve_round_source(os.environ, roa_keys_only=bool(args.roa_keys_only))
     from roa.judges.adapters import default_adapters
 
-    # v11 (audit V10 review M3 / review M3 / review L2): a keys-only gateway also ignores ambient proxies
+    # v11: a keys-only gateway also ignores ambient proxies
     if args.roa_keys_only:
-        # v13 (audit V12 review M6 / review M6): provenance builder; the key folder is bound to the run guard
+        # v13: provenance builder; the key folder is bound to the run guard
         from roa.judges.keyfiles import KEYS_DIR_ENV
 
         if args.run_state is None:
             raise ValueError("--roa-keys-only needs the persisted run guard (--run-* flags): the key folder is bound to it")
-        # v15r5h: with --models / --models-sha256 the builder verifies the bytes against the pin, binds the pin in the
+        # with --models / --models-sha256 the builder verifies the bytes against the pin, binds the pin in the
         # run guard and records it in the service's provenance (what a market-wired gateway requires)
         pinned = {} if models_bytes is None else {"models_bytes": models_bytes, "models_sha256": models_pin}
         service = JudgeService.roa_keys_only_service(schedule, ledger, key_dir=os.environ.get(KEYS_DIR_ENV, ""),
@@ -289,7 +289,7 @@ def cmd_serve(args: argparse.Namespace) -> int:
     for entry in args.trusted_caller:
         address, _, key_type = entry.partition(":")
         trusted[address] = key_type or "sr25519"
-    # v11: without a market source POST /v1/judge refuses (503). v15r5e: 'serve' attaches the market's read-only record
+    # v11: without a market source POST /v1/judge refuses (503).: 'serve' attaches the market's read-only record
     # source when --network-config and --market-desk-file are given (serve_market_source, checked at the top); with a
     # market create_app takes a verified ROA-keys-only service only (gateway.verify_service), else the start is refused
     app = create_app(service, gateway_hotkey_ss58=args.gateway_hotkey, trusted_callers=trusted, rounds=rounds, market=market)
@@ -381,9 +381,9 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--run-state", default=None, help="RunGuard state file (persisted run total and abort latch)")
     p.add_argument("--run-headroom-usd", type=float, default=None, help="run-wide headroom in USD (RunGuard; with the other --run-* flags)")
     p.add_argument("--models", default=None,
-                   help="v15r5h: the reviewed models file of a --roa-keys-only gateway (the form 'run615 --models' takes); with "
+                   help="the reviewed models file of a --roa-keys-only gateway (the form 'run615 --models' takes); with "
                         "--models-sha256. REQUIRED for a market-wired start (--market-desk-file)")
-    p.add_argument("--models-sha256", default=None, help="v15r5h: the sha256 pin of --models (bound to the run guard)")
+    p.add_argument("--models-sha256", default=None, help="the sha256 pin of --models (bound to the run guard)")
     p.add_argument("--network-config", default=None,
                    help="the market's network file (config/networks/<network>.json); with --market-desk-file. REQUIRED: "
                         "no start without it. The start is refused when the file names no Council signer; only the "

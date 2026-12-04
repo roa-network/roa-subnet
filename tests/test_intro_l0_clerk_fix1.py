@@ -1,4 +1,4 @@
-"""CLERK FIX ROUND 1 (GO an owner ruling): check under the lock, incomplete history refused,
+"""CLERK (GO): check under the lock, incomplete history refused,
 post-rename retries re-prove durability, mainnet = projection only, low items, clean refusals.
 Synthetic keys + fakes only; no network."""
 

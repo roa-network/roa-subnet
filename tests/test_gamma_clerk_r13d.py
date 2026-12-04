@@ -1,6 +1,6 @@
-"""R13d rules of the Gamma Clerk (an owner ruling).
+"""rules of the Gamma Clerk.
 
-Every test here must FAIL on the R13c Clerk and pass on the R13d Clerk.
+Every test here must FAIL on the Clerk and pass on the Clerk.
 Fake read-only chain, no network, no keys.  Time is in seconds.
 """
 
@@ -57,7 +57,7 @@ def quarantined_payer_with_credit():
 
 
 # ---------------------------------------------------- (1) rebuild is atomic
-def test_r13d_rebuild_gap_before_the_quarantine_block_commits_nothing():
+def test_rebuild_gap_before_the_quarantine_block_commits_nothing():
     ch, ck, m, n = quarantined_payer_with_credit()
     before = ck.state()
     ch.missing.add(m)  # the replay meets a gap before the quarantine block
@@ -68,7 +68,7 @@ def test_r13d_rebuild_gap_before_the_quarantine_block_commits_nothing():
     raises(ClerkError, ck.reserve, T.intent(v=U), 0)
 
 
-def test_r13d_rebuild_reader_exception_inside_a_block_commits_nothing():
+def test_rebuild_reader_exception_inside_a_block_commits_nothing():
     ch, ck, m, n = quarantined_payer_with_credit()
     before = ck.state()
     torn = {"name": GC.EV_SPENT, "fields": {"netuid": 57}, "index": 1}
@@ -78,7 +78,7 @@ def test_r13d_rebuild_reader_exception_inside_a_block_commits_nothing():
     raises(ClerkError, ck.reserve, T.intent(v=U), 0)
 
 
-def test_r13d_rebuild_checkpoint_mismatch_commits_nothing():
+def test_rebuild_checkpoint_mismatch_commits_nothing():
     ch, ck, m, n = quarantined_payer_with_credit()
     before = ck.state()
     ch.override_balance["p1"] = 7  # the chain disagrees with the full replay
@@ -88,7 +88,7 @@ def test_r13d_rebuild_checkpoint_mismatch_commits_nothing():
     raises(ClerkError, ck.reserve, T.intent(v=U), 0)
 
 
-def test_r13d_rebuild_that_reconciles_keeps_every_quarantined_payer_frozen():
+def test_rebuild_that_reconciles_keeps_every_quarantined_payer_frozen():
     ch, ck, m, n = quarantined_payer_with_credit()
     rb = ck.rebuild()
     assert rb["committed"] and rb["checkpoint"]["ok"]
@@ -98,11 +98,11 @@ def test_r13d_rebuild_that_reconciles_keeps_every_quarantined_payer_frozen():
     assert ck.balance("p1")["credit"] == 2000 * U
 
 
-def test_r13d_q_close_freeze_survives_rebuild():
+def test_quarantine_close_freeze_survives_rebuild():
     ch, ck = T.setup()
     ch.add(T.mint("p1", 500 * U, 1000 * U))
     ch.finalize(); ck.sync()
-    # the live index is wrong (R13e: at the chain's own alpha per gamma, so the spend below
+    # the live index is wrong (at the chain's own alpha per gamma, so the spend below
     # is credited with the clean replay's backing and rebuild() reconciles it)
     ck.s["deposits"]["p1"] = {"g": 1500 * U, "a": 750 * U}
     ch.add(T.spend("p1", T.PUB, 1000 * U))
@@ -125,9 +125,9 @@ def test_r13d_q_close_freeze_survives_rebuild():
     assert s["frozen_hotkeys"]["p1"].startswith("quarantined-close")
 
 
-# ------------------------------------- (2) an owner ruling whole-job freeze
-def test_r13d_held_job_freezes_whole_job_then_resumes_after_the_decision():
-    # R13e: written at 10 h, so the co-result's hold closes (84 h) and its payout is
+# ------------------------------------- (2) whole-job freeze
+def test_held_job_freezes_whole_job_then_resumes_after_the_decision():
+    # written at 10 h, so the co-result's hold closes (84 h) and its payout is
     # released before the missing notice forces the job's hold (96 h)
     ch, ck = recovered_job(written=10, signed=5, accepted=10 * U, co=(30 * U, 20 * U))
     c0 = ck.settle_co_result("j1", 0, hours(12), mark=80, mark_at=hours(12), policy_alpha=BIG)
@@ -145,7 +145,7 @@ def test_r13d_held_job_freezes_whole_job_then_resumes_after_the_decision():
     raises(ClerkError, ck.release_payout, "j1", "accepted", hours(500))
     assert ck.release_payout("j1", "co1", hours(500))["replay"]  # the record stands
     d = ck.payout_due("j1", "co1", 15)
-    # R13e: the instalments due AT the hold: (96 h + 1 s - 84 h) // 72 min = 10
+    # the instalments due AT the hold: (96 h + 1 s - 84 h) // 72 min = 10
     assert d["due"] == 10 * per and d["held_for_person"]
     assert ck.state() == before and ck.balance("p1")["credit"] == credit
     # a person decides (a signed, verified record): the job resumes as ruled
@@ -160,7 +160,7 @@ def test_r13d_held_job_freezes_whole_job_then_resumes_after_the_decision():
 
 
 # ------------------------------- (3) hold dated at the Clerk's transition time
-def test_r13d_hold_time_is_the_transition_time_in_both_notice_orders():
+def test_hold_time_is_the_transition_time_in_both_notice_orders():
     for late, early in (("payer", "supplier"), ("supplier", "payer")):
         ch, ck = recovered_job()
         ck.notify_verdict("j1", late, hours(110))  # the late one is RECEIVED first here
@@ -187,7 +187,7 @@ def test_r13d_hold_time_is_the_transition_time_in_both_notice_orders():
 
 
 # ------------------------------------------------ (4) persisted state version
-def test_r13d_pre_quarantine_snapshot_is_refused_at_startup():
+def test_pre_quarantine_snapshot_is_refused_at_startup():
     ch, ck = T.funded()
     st = ck.state()
     assert st["state_version"] == GC.STATE_VERSION
@@ -200,7 +200,7 @@ def test_r13d_pre_quarantine_snapshot_is_refused_at_startup():
 
 
 # ---------------------------------- (5) release reconciles per-event backing
-def test_r13d_release_refused_as_incident_when_credited_backing_differs():
+def test_release_refused_as_incident_when_credited_backing_differs():
     ch, ck = T.setup()
     ch.add(T.mint("p1", 100 * U, 1000 * U))  # cheap mint
     ch.finalize(); ck.sync()
@@ -217,7 +217,7 @@ def test_r13d_release_refused_as_incident_when_credited_backing_differs():
     assert ck.quarantine_journal()[0]["state"] == "QUARANTINED"
 
 
-def test_r13d_two_over_index_spends_of_one_payer_release_to_exact_replay_backing():
+def test_two_over_index_spends_of_one_payer_release_to_exact_replay_backing():
     ch, ck = T.setup()
     ch.add(T.mint("p1", 600 * U, 1200 * U))
     ch.finalize(); ck.sync()
@@ -237,7 +237,7 @@ def test_r13d_two_over_index_spends_of_one_payer_release_to_exact_replay_backing
 
 
 # ---------------------------------------------- (6) missing second notice
-def test_r13d_missing_second_notice_holds_once_the_window_cannot_fit():
+def test_missing_second_notice_holds_once_the_window_cannot_fit():
     ch, ck = recovered_job()
     edge = hours(168) - hours(72)
     assert not ck.notify_verdict("j1", "payer", hours(40))["held_for_person"]
@@ -262,7 +262,7 @@ def test_r13d_missing_second_notice_holds_once_the_window_cannot_fit():
 
 
 # ---------------------------------------------------- (7) checkpoint and replay
-def test_r13d_checkpoint_none_hash_is_a_gap():
+def test_checkpoint_none_hash_is_a_gap():
     ch, ck = T.funded()
     n = ck.s["next_block"] - 1
     before = ck.state()
@@ -271,7 +271,7 @@ def test_r13d_checkpoint_none_hash_is_a_gap():
     assert cp == {"ok": False, "block": n, "bad": ["gap"]} and ck.state() == before
 
 
-def test_r13d_genesis_change_freezes_and_refuses_release_and_rebuild():
+def test_genesis_change_freezes_and_refuses_release_and_rebuild():
     ch, ck = T.setup()
     ch.add(T.mint("p1", 500 * U, 1000 * U))
     ch.finalize(); ck.sync()
@@ -289,7 +289,7 @@ def test_r13d_genesis_change_freezes_and_refuses_release_and_rebuild():
     assert not ck.rebuild()["committed"] and ck.state() == before
 
 
-def test_r13d_over_index_replay_of_a_credited_spend_is_journaled():
+def test_over_index_replay_of_a_credited_spend_is_journaled():
     ch, ck = T.setup()
     ch.add(T.mint("p1", 500 * U, 1000 * U))
     n = ch.add(T.spend("p1", T.PUB, 500 * U))
@@ -303,7 +303,7 @@ def test_r13d_over_index_replay_of_a_credited_spend_is_journaled():
     assert "p1" in s["frozen_hotkeys"] and s["accounts"]["p1"]["c"] == 500 * U  # never twice
 
 
-def test_r13d_record_verdict_replay_reports_the_hold():
+def test_record_verdict_replay_reports_the_hold():
     ch, ck = recovered_job()
     assert not ck.record_verdict("j1", 50, hours(31))["held_for_person"]
     ck.notify_verdict("j1", "payer", hours(40))
@@ -314,7 +314,7 @@ def test_r13d_record_verdict_replay_reports_the_hold():
 
 if __name__ == "__main__":
     fails = 0
-    tests = [(n, f) for n, f in sorted(globals().items()) if n.startswith("test_r13d_") and callable(f)]
+    tests = [(n, f) for n, f in sorted(globals().items()) if n.startswith("test_") and callable(f)]
     for n, f in tests:
         try:
             f(); print("PASS", n)

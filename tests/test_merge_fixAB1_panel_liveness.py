@@ -1,23 +1,22 @@
-"""FIX-AB part 1, item 4 (RC4 audits review M4 (a)(b)(c), review M1 + L, review M; owner job 'the five-judge step can never get
+"""((a)(b)(c), + L,; owner job 'the five-judge step can never get
 stuck'): roa/judges/market_verdict.py and Marketplace.panel_settings_problem.
 
 (a) a verdict the market refused AFTER the five answers were published is given again from the stored answers
     (resume_panel_verdict), across a restart; a FRESH panel result for that judging is refused before anything is
     signed (one answer per judging: the marks are never drawn twice);
-(b) a judge identity rotated or removed no longer breaks later publications (RC4 re-opened every stored line against the
+(b) a judge identity rotated or removed no longer breaks later publications (earlier release re-opened every stored line against the
     CURRENT judge list); a retired identity is read-only (its answers verify, it signs nothing new); an identity listed
     nowhere is never taken;
 (c) one damaged line refuses only the job it belongs to, with a clear text; other jobs are read and published; an
-    unfinished last line is never sealed by another append: a new line is refused while it exists (owner #12209);
+    unfinished last line is never sealed by another append: a new line is refused while it exists;
 (e) the marketplace's settings are checked BEFORE any answer is written: another panel reader, a signing judge outside
     the authorised list, the store at one of the market's own files, and a Q2 appeal's appeal_answers are all refused
     with nothing signed or written; with panel_answer_of set apart from appeal_answer_of the dispute verdict goes through.
 The Q2 seeded-appeal side of (d) is in tests/test_merge_fixAB1_q2_panel_reader.py.
 
-Every test FAILS on an earlier candidate tree (RC4): no resume_panel_verdict, no PanelJudges(retired=...), the whole store
+Every test Regression test: no resume_panel_verdict, no PanelJudges(retired=...), the whole store
 refused on one damaged line, answers written before the settings refuse, no panel_answer_of. Real gate (FIXZ3_RULES).
 Set-up: tests/test_merge_fixAA2_panel_verdict_e2e.py (Rig: real JudgeService with stub providers, the three market files,
-the answer store file). Written on a host without pytest: NOT run here; the test server decides. Throwaway keys only.
 """
 
 from __future__ import annotations
@@ -39,7 +38,7 @@ from roa.economy import market as M
 from roa.economy import signed as S
 from roa.judges import market_verdict as mv
 
-FIXZ3_RULES = True  # the real gate (tests/conftest.py _roa_market_before_fixZ3 does NOT put it aside here)
+FIXZ3_RULES = True  # the real gate (tests/conftest.py _roa_market_legacy_panel_evidence_seam does NOT put it aside here)
 BINDING = "e" * 64
 
 
@@ -86,7 +85,7 @@ def _batch(keys, job_id):
 # ---------------------------------------------------------------- (a) resume after a refused verdict
 
 
-def test_fixAB1_4a_a_refused_verdict_is_given_again_from_the_stored_answers_after_a_restart(tmp_path, monkeypatch):
+def test_a_refused_verdict_is_given_again_from_the_stored_answers_after_a_restart(tmp_path, monkeypatch):
     rig = E2E.Rig(tmp_path)
     m = rig.disputed()
     result = rig.judge()
@@ -123,7 +122,7 @@ def test_fixAB1_4a_a_refused_verdict_is_given_again_from_the_stored_answers_afte
     rig.restart()
 
 
-def test_fixAB1_4a_resume_with_fewer_than_five_stored_answers_is_refused_and_writes_nothing(tmp_path):
+def test_resume_with_fewer_than_five_stored_answers_is_refused_and_writes_nothing(tmp_path):
     rig = E2E.Rig(tmp_path)
     m = rig.disputed()
     result = rig.judge()
@@ -141,7 +140,7 @@ def test_fixAB1_4a_resume_with_fewer_than_five_stored_answers_is_refused_and_wri
 # ---------------------------------------------------------------- (b) judge identity change
 
 
-def test_fixAB1_4b_a_rotated_judge_identity_never_breaks_later_publications_and_a_retired_one_is_read_only(tmp_path):
+def test_a_rotated_judge_identity_never_breaks_later_publications_and_a_retired_one_is_read_only(tmp_path):
     keys, rows = _five()
     store = mv.PanelAnswerStore(tmp_path / "answers.jsonl", mv.PanelJudges(rows))
     store.publish(_batch(keys, "job-a"))
@@ -155,7 +154,7 @@ def test_fixAB1_4b_a_rotated_judge_identity_never_breaks_later_publications_and_
     assert old.judge_id not in judges.authorised() and new_key.ss58_address in judges.authorised()
     store2 = mv.PanelAnswerStore(store.path, judges)
     later = [_answer(new_key, "fam-0", "job-b")] + [_answer(keys[f], f, "job-b") for f in keys if f != "fam-0"]
-    store2.publish(later)  # RC4: refused (job-a's line of the old identity re-opened against the current list)
+    store2.publish(later)  # earlier release: refused (job-a's line of the old identity re-opened against the current list)
     assert store2.answer_of(new_key.ss58_address, "job-b", BINDING)["job_id"] == "job-b"
     assert store2.answer_of(old.judge_id, "job-a", BINDING)["quality_bp"] == 7000  # retired: still verifies
     lines = _line_count(store2.path)
@@ -171,14 +170,14 @@ def test_fixAB1_4b_a_rotated_judge_identity_never_breaks_later_publications_and_
 # ---------------------------------------------------------------- (c) one damaged line
 
 
-def test_fixAB1_4c_one_damaged_line_refuses_its_own_job_only_and_a_torn_last_line_refuses_every_publication(tmp_path):
+def test_one_damaged_line_refuses_its_own_job_only_and_a_torn_last_line_refuses_every_publication(tmp_path):
     keys, rows = _five()
     store = mv.PanelAnswerStore(tmp_path / "answers.jsonl", mv.PanelJudges(rows))
     first = keys["fam-1"].ss58_address
     store.publish(_batch(keys, "job-a"))  # lines 1-5
     with open(store.path, "a", encoding="utf-8") as handle:
         handle.write("{not json\n")  # line 6: belongs to job-a (the answer line just before it)
-    store.publish(_batch(keys, "job-b"))  # RC4: refused (the whole store was damaged)
+    store.publish(_batch(keys, "job-b"))  # earlier release: refused (the whole store was damaged)
     assert store.answer_of(first, "job-b", BINDING)["job_id"] == "job-b"
     with pytest.raises(mv.PanelVerdictRefused, match="damaged at line 6"):
         store.answer_of(first, "job-a", BINDING)
@@ -193,7 +192,7 @@ def test_fixAB1_4c_one_damaged_line_refuses_its_own_job_only_and_a_torn_last_lin
     with pytest.raises(mv.PanelVerdictRefused, match="job-c"):
         store.publish(_batch(keys, "job-c"))  # its own job: clear refusal, nothing written
     assert open(store.path, encoding="utf-8").read().endswith(torn)
-    # owner #12209: a torn last line is never sealed by another append (AE1b): the publication is refused, nothing is written
+    # a torn last line is never sealed by another append: the publication is refused, nothing is written
     with pytest.raises(mv.PanelVerdictRefused, match="unfinished line"):
         store.publish(_batch(keys, "job-d"))  # another job: refused while the torn line exists
     data = open(store.path, encoding="utf-8").read()
@@ -207,7 +206,7 @@ def test_fixAB1_4c_one_damaged_line_refuses_its_own_job_only_and_a_torn_last_lin
 # ---------------------------------------------------------------- (e) settings before any answer is written
 
 
-def test_fixAB1_4e_the_marketplace_settings_are_checked_before_any_answer_is_signed_or_written(tmp_path):
+def test_the_marketplace_settings_are_checked_before_any_answer_is_signed_or_written(tmp_path):
     rig = E2E.Rig(tmp_path)
     m = rig.disputed()
     result = rig.judge()
@@ -220,7 +219,7 @@ def test_fixAB1_4e_the_marketplace_settings_are_checked_before_any_answer_is_sig
     short = _rebuild(rig, appeal_judges=rig.judges.authorised()[1:])
     with pytest.raises(mv.PanelVerdictRefused, match="authorised list"):
         mv.give_panel_verdict(short, "job-1", result, rig.judges, rig.store)
-    assert not os.path.exists(rig.store.path)  # RC4 had written the five answers before any of these refusals
+    assert not os.path.exists(rig.store.path)  # earlier release had written the five answers before any of these refusals
     journal = rig.files.journal.read_bytes()
     misplaced = mv.PanelAnswerStore(rig.files.journal, rig.judges)
     inside = _rebuild(rig, appeal_answer_of=misplaced.answer_of)

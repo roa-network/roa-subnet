@@ -1,4 +1,4 @@
-"""FLOORFIX fix round 3 (owner item an owner ruling), after the four re-reviews of round 2.
+"""(owner item), after the four re-reviews of round 2.
 
 What these tests pin, on exact Fractions and without any key or chain:
 a. the Welfare cap in force is ENFORCED where a proposal is built and counted;
@@ -74,7 +74,7 @@ def _job(job_id: str, buyer: str, supplier: str, usd: int, *, offset: int = 0, d
 
 
 def _earned(day: str, params) -> dict:
-    """An earned day's evidence file. FIX ROUND 5 (F1): a Welfare vote rebuilds every day file from its
+    """An earned day's evidence file. a Welfare vote rebuilds every day file from its
     own inputs, so this is a file the pipeline computed (tests/_month_util.py: a day with no member and
     no job), no longer the three keys the Welfare rules read."""
     from _month_util import earned_day
@@ -91,7 +91,7 @@ INSIDE_34 = [WF.SpendLine(66, WF.CAT_SHARED), WF.SpendLine(24, WF.CAT_ACTIVITY),
 
 
 def _whole(evidence):
-    """FIX ROUND 4 (R4): a funded month is 30 days, every one of them evidenced. Pads a short list with
+    """: a funded month is 30 days, every one of them evidenced. Pads a short list with
     neutral earned days (launch parameters: the full 40% cap) from the first day named, so each value
     check below tests the days it names. Padding never lowers the lowest cap of the month."""
     start = min(item["day"] for item in evidence)
@@ -211,7 +211,7 @@ def test_a_drifted_pipeline_rule_stops_every_earned_day(monkeypatch) -> None:
     """The gate reads the multiple the pipeline uses. The old formula gives 0.22 at te 10%: the
     total is exactly 0.85 (round 2 let it start, with a Welfare cap in force of 0)."""
     assert I.epoch_gate(P, "2026-12-01", burn_all=False) == RULE_FLOORFIX
-    start, whole = _whole([_earned("2026-12-01", LOW)])  # FIX ROUND 5: real files, computed before the drift
+    start, whole = _whole([_earned("2026-12-01", LOW)])  # real files, computed before the drift
     monkeypatch.setattr(AD, "floor_fee_multiple", AD.legacy_floor_fee_multiple)
     assert AD.floor_fee_multiple(P) == F(22, 100)
     assert I.max_credit_after_allocation(P, 1000) + F(22, 100) == LIMIT
@@ -244,7 +244,7 @@ def test_an_earned_day_of_the_old_rule_counts_at_the_full_cap() -> None:
     assert WF.month_linked_max([old_day, _earned("2026-11-14", P), _earned("2026-11-15", LOW)]) == F(37, 107)
     # the cut-over month stays spendable, at the cap the new days publish
     month = [old_day, _earned("2026-11-14", P)]
-    # FIX ROUND 4 (R2): the network's parameters name the cut-over day; the old day is checked against it
+    # the network's parameters name the cut-over day; the old day is checked against it
     cut = replace(P, invariant_rule_from_day="2026-11-14")
     assert _proposal(FULL_40, month, cut)["linked_max"] == "2/5"
     # a day of the NEW rule must publish its figure; and one day has one file

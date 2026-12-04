@@ -1,4 +1,4 @@
-"""CLERK FIX ROUND 3 (GO an owner ruling): close-day marker before the day file (UTC midnight retries),
+"""CLERK (GO): close-day marker before the day file (UTC midnight retries),
 params + history settings pinned, history cache confined to the private folder and exact 0600,
 0750 served mode, key-file parent folders, served sha recomputed from content, served_mainnet_dir
 checked, chain transport errors = chain-read-missing. Synthetic keys + fakes only; no network."""
@@ -228,7 +228,7 @@ def test_served_mainnet_dir_checked(e, capsys):
     assert e.run("status") == C.EXIT_CONFIG
 
 
-# ---- review F1: transport errors = chain-read-missing (exit 5), never exit 1 / 4 ---------------
+# ---- transport errors = chain-read-missing (exit 5), never exit 1 / 4 ---------------
 class DownSubstrate(FakeSubstrate):
     def __init__(self, exc, *a, **k):
         super().__init__(*a, **k)

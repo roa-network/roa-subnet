@@ -1,20 +1,20 @@
-"""FIX-I (release merge 27 Nov) - the signed person decision that ends a HELD Rail E part-acceptance dispute (FIX-G,
-an owner ruling with an owner ruling), held to an owner ruling:
+"""(release merge 27 Nov) - the signed person decision that ends a HELD Rail E part-acceptance dispute (
+with), held to:
 
-G-1 the part-dispute decision follows the SAME 72-hour age rule and the SAME replace-once rule as the held-judges
-    decision (an owner ruling): a decision 72 hours old or more is refused at acceptance (71:59:59 is
+- The part-dispute decision follows the SAME 72-hour age rule and the SAME replace-once rule as the held-judges
+    decision: a decision 72 hours old or more is refused at acceptance (71:59:59 is
     taken); a pay or refund decision that was not used (its settlement failed) moves no money once it is 72 hours old,
     and a lapsed decision is replaced ONCE by a fresh signed record that names it (replaces_sha256); a replacement
     while the kept decision is still valid, and a second replacement, are refused.
-G-2 REOPEN rewrites the Desk review entry: the due time a restart reads is the new one (acceptance + REVIEW_DUE_HOURS),
+- REOPEN rewrites the Desk review entry: the due time a restart reads is the new one (acceptance + REVIEW_DUE_HOURS),
     the same as the live job's.
-G-3 a judges' verdict that arrives AFTER the person's pay/refund decision and BEFORE the settlement is saved as
+- A judges' verdict that arrives AFTER the person's pay/refund decision and BEFORE the settlement is saved as
     evidence (a signed late-verdict record): it moves no money and changes neither the decision nor the key; the
     settlement follows the decision.
 
-Rules kept: only a signed decision ends a held part dispute (an owner ruling); a late verdict is evidence only; two keys
-(an owner ruling b / an owner ruling); N3 STOP. These tests were written before the FIX-H production change they test and were NOT run
-here (no pytest on the writing host): the test server decides. Throwaway keys only; no names, no secrets.
+Rules kept: only a signed decision ends a held part dispute; a late verdict is evidence only; two keys
+(b); N3 STOP. These tests were written before the production change they test and were NOT run
+here (no pytest on the writing host): the test suite decides. Throwaway keys only; no names, no secrets.
 """
 
 from __future__ import annotations
@@ -35,8 +35,8 @@ from roa.economy import signed as S
 
 TAO = 10**9
 PERSON = throwaway_keypair()  # the configured person-decision (Council) signer of these tests
-ONCE = "already has its person's decision in force"  # FIX-H G-1 text (a decision still valid)
-REPLACED_ONCE = "already replaced ONCE"  # FIX-H G-1 text (the one replacement is used)
+ONCE = "already has its person's decision in force"  # decision-still-valid refusal text
+REPLACED_ONCE = "already replaced ONCE"  # already-replaced refusal text
 TOO_OLD = "too old"
 
 
@@ -50,8 +50,8 @@ def _market(world, path=None):
 
 
 def _held(path=None):
-    """job-1: Rail E, buyer-checked, delivered; the payer accepts a PART (4000 bp: a dispute, an owner ruling); no verdict by
-    the judges' decision deadline: HELD for a person (an owner ruling QA). The clock stands AT that deadline."""
+    """job-1: Rail E, buyer-checked, delivered; the payer accepts a PART (4000 bp: a dispute); no verdict by
+    the judges' decision deadline: HELD for a person (QA). The clock stands AT that deadline."""
     world = make_world()
     world.market = _market(world, path)
     J._delivered(world)
@@ -101,9 +101,9 @@ def _unused_pay(monkeypatch, world, outcome=M.PART_PAY):
     return signed, decided
 
 
-# ================================================================ G-1: 72-hour age at acceptance
+# ================================================================ 72-hour age at acceptance
 
-def test_fixI_g1_a_part_decision_72_hours_old_at_acceptance_is_refused_and_one_second_younger_is_taken():
+def test_a_part_decision_72_hours_old_at_acceptance_is_refused_and_one_second_younger_is_taken():
     world, deadline = _held()
     m = world.market
     world.clock.now = M.add_hours(deadline, 80)
@@ -118,10 +118,10 @@ def test_fixI_g1_a_part_decision_72_hours_old_at_acceptance_is_refused_and_one_s
     assert m.status("job-1") == M.STATUS_REFUNDED and _ann(world) == ann + 2 * TAO
 
 
-# ================================================================ G-1: lapse at use (the sweep's retry)
+# ================================================================ lapse at use (the sweep's retry)
 
 @pytest.mark.parametrize("age_seconds, moves", [(72 * 3600 - 1, True), (72 * 3600, False)], ids=["71:59:59", "72:00:00"])
-def test_fixI_g1_an_unused_part_decision_moves_money_only_while_it_is_less_than_72_hours_old(monkeypatch, age_seconds, moves):
+def test_an_unused_part_decision_moves_money_only_while_it_is_less_than_72_hours_old(monkeypatch, age_seconds, moves):
     world, _deadline = _held()
     _signed, decided = _unused_pay(monkeypatch, world, M.PART_REFUND)
     world.clock.now = _plus(decided, age_seconds)
@@ -134,7 +134,7 @@ def test_fixI_g1_an_unused_part_decision_moves_money_only_while_it_is_less_than_
         assert world.market.status("job-1") != M.STATUS_REFUNDED and world.market.settled_jobs() == []
 
 
-def test_fixI_g1_a_lapsed_part_decision_is_replaced_once_by_a_record_that_names_it(monkeypatch):
+def test_a_lapsed_part_decision_is_replaced_once_by_a_record_that_names_it(monkeypatch):
     world, _deadline = _held()
     m = world.market
     first, decided = _unused_pay(monkeypatch, world, M.PART_PAY)
@@ -161,7 +161,7 @@ def test_fixI_g1_a_lapsed_part_decision_is_replaced_once_by_a_record_that_names_
     assert J._balances(world) == balances and m.settled_jobs() == []
 
 
-def test_fixI_g1_a_replacement_while_the_kept_decision_is_still_valid_is_refused(monkeypatch):
+def test_a_replacement_while_the_kept_decision_is_still_valid_is_refused(monkeypatch):
     world, _deadline = _held()
     m = world.market
     first, decided = _unused_pay(monkeypatch, world, M.PART_PAY)
@@ -174,9 +174,9 @@ def test_fixI_g1_a_replacement_while_the_kept_decision_is_still_valid_is_refused
     assert m._jobs["job-1"].part_outcome == M.PART_PAY
 
 
-# ================================================================ G-2: REOPEN rewrites the Desk review entry
+# ================================================================ REOPEN rewrites the Desk review entry
 
-def test_fixI_g2_a_restart_after_reopen_sees_the_new_review_due_time(tmp_path):
+def test_a_restart_after_reopen_sees_the_new_review_due_time(tmp_path):
     path = str(tmp_path / "desk.json")
     world, deadline = _held(path)
     m = world.market
@@ -201,10 +201,10 @@ def test_fixI_g2_a_restart_after_reopen_sees_the_new_review_due_time(tmp_path):
     assert J._balances(world) == balances and world.ledger.job_locked("job-1") is not None
 
 
-# ================================================================ G-3: a verdict after the decision, before the settlement
+# ================================================================ a verdict after the decision, before the settlement
 
 @pytest.mark.parametrize("outcome", [M.PART_PAY, M.PART_REFUND])
-def test_fixI_g3_a_late_verdict_after_the_decision_is_evidence_and_moves_no_money(monkeypatch, outcome):
+def test_a_late_verdict_after_the_decision_is_evidence_and_moves_no_money(monkeypatch, outcome):
     world, _deadline = _held()
     m = world.market
     _unused_pay(monkeypatch, world, outcome)

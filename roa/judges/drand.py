@@ -23,14 +23,14 @@ several independent relays and refuses to answer unless they agree. A stronger c
 to read the round from the chain (ChainRoundSource), where the Drand pallet has
 verified it, or to use drand's own client library.
 
-v15 (judges audit V14 review M5 / review M4 / review M4 / review L3): a pulse that somebody TYPED (the reviewed
+v15 (judges): a pulse that somebody TYPED (the reviewed
 phases file of the testnet 615 run names a round and a signature for each item) is not a drand round until its
 signature is checked. require_authentic() is that gate: the pulse counts only when a PulseVerifier says the
 signature is the drand quicknet signature of that round. This tree carries no BLS12-381 code and the quicknet
 group public key is not pinned here yet (QUICKNET_PUBLIC_KEY_HEX is None until the operator has checked it against
 the drand documentation), so default_pulse_verifier() returns None and such a pulse is REFUSED. Fail closed.
 
-v15r2 (judges audit V15 M1, all five seats): the check itself is wired, and it stays fail closed.
+(judges M1, all five seats): the check itself is wired, and it stays fail closed.
 - The quicknet group public key is PINNED (QUICKNET_PUBLIC_KEY_HEX), with the scheme it belongs to. Sources
   read on 2026-11-24 (08:34-08:51 UTC):
   https://api.drand.sh/52db9ba70e0cc0f6eaf7803dd07447a1f5477735fd3f661792ba94600c84e971/info and
@@ -130,18 +130,18 @@ def seed_from_pulse(pulse: DrandPulse) -> bytes:
 
 #: v15: the drand quicknet group public key (BLS12-381 G2, hex). While it is None nothing in this tree can
 #: check a round's signature, and default_pulse_verifier() builds no verifier.
-#: v15r2 (audit V15 M1): PINNED. 96 bytes, compressed G2, as the two official relays gave it on 2026-11-24
-#: (/info of the quicknet chain hash; URLs and the other sources in the module docstring).
+#: PINNED. 96 bytes, compressed G2, as the two official relays gave it on 2026-11-24
+#: (info of the quicknet chain hash; URLs and the other sources in the module docstring).
 QUICKNET_PUBLIC_KEY_HEX: str | None = (
     "83cf0f2896adee7eb8b5f01fcad3912212c437e0073e911fb90022d3e760183c8c4b450b6a0a6c3ac6a5776a2d1064510d1fec758c921cc22b0e17e6"
     "3aaf4bcb5ed66304de9cf809bd274ca73bab4af5a6e9c76a4bc09e76eae8991ef5ece45a")
-#: v15r2: the scheme of the quicknet chain (its /info "schemeID") and what that scheme fixes (drand
+#: the scheme of the quicknet chain (its /info "schemeID") and what that scheme fixes (drand
 #: crypto/schemes.go): the hash-to-curve tag of a signature on G1, and the sizes of key and signature.
 QUICKNET_SCHEME_ID = "bls-unchained-g1-rfc9380"
 QUICKNET_SIGNATURE_DST = b"BLS_SIG_BLS12381G1_XMD:SHA-256_SSWU_RO_NUL_"
 QUICKNET_PUBLIC_KEY_BYTES = 96
 QUICKNET_SIGNATURE_BYTES = 48
-#: v15r2: REAL quicknet rounds for the self-test: (round, signature hex, randomness hex). Each was read from
+#: REAL quicknet rounds for the self-test: (round, signature hex, randomness hex). Each was read from
 #: two relays on 2026-11-24 (api.drand.sh and api2.drand.sh, /public/<round>; both gave the same reply).
 #: "randomness" is the SHA-256 of the signature (checked by the self-test: a mistyped vector builds no verifier).
 QUICKNET_KNOWN_PULSES: tuple[tuple[int, str, str], ...] = (
@@ -150,16 +150,16 @@ QUICKNET_KNOWN_PULSES: tuple[tuple[int, str, str], ...] = (
     (20000000, "96892582a33552a7b67ba44ef09c3ccd535bbebe760c93ecf45be8958d0c0f06390c6d19d7bf492eb806af7eef6b125c",
      "f39c98df5525968e6622e0c63edb3d1f9c5607cf780db78abdded36e4b3dba95"),
 )
-#: v15r2: the library the curve arithmetic comes from, and the version whose source was read (not enforced
+#: the library the curve arithmetic comes from, and the version whose source was read (not enforced
 #: by number: what is enforced is the self-test). Shown in texts and in the runbook only.
 BLS_LIBRARY = "py_ecc 8.0.0 (PyPI py-ecc, Ethereum Foundation, MIT)"
 
-#: v15r2: a BLS check as this module needs it: (public key bytes, message bytes, signature bytes, tag) -> bool.
+#: a BLS check as this module needs it: (public key bytes, message bytes, signature bytes, tag) -> bool.
 #: True only for a signature on G1 that the key on G2 made over the message hashed to G1 with that tag.
 BlsVerify = Callable[[bytes, bytes, bytes, bytes], bool]
 
 
-#: v15r3 (audit V15R2 review M1): the quicknet chain's genesis time and period, PINNED here
+#: the quicknet chain's genesis time and period, PINNED here
 #: as numbers (the chain's /info reply: genesis_time 1692803367, period 3; read again by six seats on 2026-11-24,
 #: URLs in the module docstring). first_round_after() uses these two and refuses to answer when the SDK's own
 #: constants (QUICKNET_GENESIS / QUICKNET_PERIOD above) say anything else: two sources, one value, or no round.
@@ -169,7 +169,7 @@ _DEADLINE_UTC = re.compile(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z")  # used with
 
 
 def first_round_after(deadline_utc: str) -> int:
-    """v15r3 (audit V15R2 M1; docs/09 section 7.2, step 1): the drand quicknet round a job with this delivery
+    """(M1; docs/09 section 7.2, step 1): the drand quicknet round a job with this delivery
     deadline is judged by: the FIRST round published strictly AFTER the deadline. Round r is published at
     genesis + (r - 1) * period, so the answer is floor((deadline - genesis) / period) + 2.
 
@@ -203,7 +203,7 @@ class PulseVerifier(Protocol):
 
 
 def quicknet_message(round_number: int) -> bytes:
-    """v15r2: what the quicknet network signs for a round (unchained scheme): SHA-256 of the round number as
+    """what the quicknet network signs for a round (unchained scheme): SHA-256 of the round number as
     8 bytes, big endian. Nothing of an earlier round goes in."""
     if isinstance(round_number, bool) or not isinstance(round_number, int) or not (1 <= round_number < 2 ** 64):
         raise DrandError("a drand round is a whole number from 1")
@@ -211,7 +211,7 @@ def quicknet_message(round_number: int) -> bytes:
 
 
 def _py_ecc_backend() -> BlsVerify | None:
-    """v15r2: the BLS check built from py_ecc (BLS_LIBRARY), or None when the library is not installed or lacks
+    """the BLS check built from py_ecc (BLS_LIBRARY), or None when the library is not installed or lacks
     one of the names used here (another version). The ONE place that names the library; nothing is imported
     until this is called. The check is the standard one for a signature on G1 and a key on G2:
         e(signature, g2) == e(H(message), key)   <=>   e'(g2, signature) * e'(key, -H(message)) == 1
@@ -247,7 +247,7 @@ def _py_ecc_backend() -> BlsVerify | None:
 
 
 class QuicknetVerifier:
-    """v15r2: a PulseVerifier for drand QUICKNET over a BLS check (BlsVerify) and a group public key. It says
+    """a PulseVerifier for drand QUICKNET over a BLS check (BlsVerify) and a group public key. It says
     True only for: the quicknet chain hash, a DrandPulse, a signature of exactly 48 bytes, and the BLS check
     answering exactly True for (key, quicknet_message(round), signature, QUICKNET_SIGNATURE_DST). An error of
     the BLS check is not caught here: require_authentic() turns it into a refusal."""
@@ -271,7 +271,7 @@ class QuicknetVerifier:
 
 
 def quicknet_self_test(verifier: PulseVerifier, verify: BlsVerify | None = None) -> bool:
-    """v15r2: does this verifier tell real quicknet rounds from everything else? True only when
+    """does this verifier tell real quicknet rounds from everything else? True only when
     - every vector is what drand published (its randomness is the SHA-256 of its signature),
     - every known round (QUICKNET_KNOWN_PULSES) is accepted, and
     - each known signature is refused for the OTHER round's number (a valid point on the curve, the wrong
@@ -313,7 +313,7 @@ def quicknet_self_test(verifier: PulseVerifier, verify: BlsVerify | None = None)
 
 
 def build_pulse_verifier(backend: Callable[[], BlsVerify | None] | None = None) -> PulseVerifier | None:
-    """v15r2: build the quicknet verifier from a BLS backend (default: _py_ecc_backend), or None. None when the
+    """build the quicknet verifier from a BLS backend (default: _py_ecc_backend), or None. None when the
     key is not pinned, when the backend gives no check (library not installed / another version), when it
     fails, or when the verifier does not pass quicknet_self_test. Never raises."""
     if QUICKNET_PUBLIC_KEY_HEX is None:
@@ -330,20 +330,20 @@ def build_pulse_verifier(backend: Callable[[], BlsVerify | None] | None = None) 
 
 @functools.lru_cache(maxsize=1)
 def _default_verifier_once() -> PulseVerifier | None:
-    """v15r2: build_pulse_verifier() once per process (the self-test costs seconds in a pure-Python library)."""
+    """build_pulse_verifier() once per process (the self-test costs seconds in a pure-Python library)."""
     return build_pulse_verifier()
 
 
 def default_pulse_verifier() -> PulseVerifier | None:
     """v15: the verifier this code can build by itself, or None (then a typed pulse is refused).
-    v15r2 (audit V15 M1): the quicknet key is pinned and the BLS check is wired (build_pulse_verifier). It is
+    : the quicknet key is pinned and the BLS check is wired (build_pulse_verifier). It is
     still None on a host without the BLS library (BLS_LIBRARY), with another version of it, or where the
     self-test on real rounds fails. No argument, flag or environment variable changes that."""
     return _default_verifier_once()
 
 
 def require_authentic(pulse: DrandPulse, verifier: PulseVerifier | None, chain_hash: str = QUICKNET_CHAIN_HASH) -> None:
-    """v15 (audit V14 review M5 / review M4 / review M4 / review L3): raise DrandError unless the verifier vouches
+    """v15: raise DrandError unless the verifier vouches
     for this pulse as a round of drand QUICKNET. No verifier, another chain, a verifier that fails, or any
     answer other than True: refused. The shape of a pulse (48 bytes) proves nothing."""
     if not isinstance(pulse, DrandPulse):
@@ -408,7 +408,7 @@ class HttpRoundSource:
             raise DrandError("the chain hash is 64 hex characters")
         self._relays = cleaned
         self._chain_hash = chain_hash
-        self._client = client or httpx.Client(timeout=timeout, follow_redirects=False, trust_env=False)  # v15r5 (audit V15R4 review L3): keys-only relays ignore ambient proxy and CA environment
+        self._client = client or httpx.Client(timeout=timeout, follow_redirects=False, trust_env=False)  # keys-only relays ignore ambient proxy and CA environment
         self._min_agree = min_agree
 
     def _one(self, relay: str, round_number: int) -> bytes:
@@ -468,7 +468,7 @@ class ChainRoundSource:
 
 
 class AuthenticRoundSource:
-    """v15r4 (audit V15R2 review NEW-L2): a round source whose every pulse is vouched for. It wraps another source
+    """(NEW-L2): a round source whose every pulse is vouched for. It wraps another source
     and hands a pulse on only after require_authentic() passed with the verifier this code builds by itself
     (default_pulse_verifier(): the pinned quicknet key and the BLS check). Anything else is a DrandError: no
     verifier on this host, a signature the network did not make, an answer for another round. The spend gateway
@@ -490,7 +490,7 @@ class AuthenticRoundSource:
 
 def serve_round_source(environ: Mapping[str, str], *, roa_keys_only: bool,
                        client: httpx.Client | None = None) -> AuthenticRoundSource:
-    """v15r4 (audit V15R2 review NEW-L2): the round source of the 'serve' gateway: public relays that must agree,
+    """(NEW-L2): the round source of the 'serve' gateway: public relays that must agree,
     and every pulse vouched for (AuthenticRoundSource).
     With roa_keys_only the relays are the DOCUMENTED_RELAYS pinned in this file. The ambient ROA_DRAND_RELAYS
     is not used, and a start with that variable set (to anything) is refused, by name only - like a provider

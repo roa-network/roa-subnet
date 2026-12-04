@@ -115,14 +115,14 @@ def test_oath_stays_provable_after_the_slot_was_replaced():
     head = next_head(oath_hash(CONSTITUTION), link)
     chain.send_commitment(netuid=NETUID, info={"fields": [sha256_field(head)]}, signer=key,
                           permit=permit_for(chain, ACTION_SET_COMMITMENT))
-    # an owner ruling item 5: without links the Oath is now found in the blocks (the slot shows the ballot).
+    # without links the Oath is now found in the blocks (the slot shows the ballot).
     found = verify_oath(form, netuid=NETUID, constitution_in_force=CONSTITUTION, chain=chain)
     assert found.proven_by == "blocks"
     check = verify_oath(form, netuid=NETUID, constitution_in_force=CONSTITUTION, chain=chain,
                         links=[link])
     assert check.proven_by == "chain" and check.links == 1
     wrong = SlotLink(KIND_BALLOT, digest("another ballot"))
-    # wrong links never prove the Oath by links; the Oath itself is still in the blocks (an owner ruling item 5)
+    # wrong links never prove the Oath by links; the Oath itself is still in the blocks
     fallback = verify_oath(form, netuid=NETUID, constitution_in_force=CONSTITUTION, chain=chain,
                            links=[wrong])
     assert fallback.proven_by == "blocks"

@@ -1,4 +1,4 @@
-"""Judges v15r2, audit V15 M1 (all five seats): the drand quicknet signature check is wired and stays fail closed.
+"""Judges, M1 (all five seats): the drand quicknet signature check is wired and stays fail closed.
 
 What is pinned here: the quicknet group public key and its scheme (as the two official relays gave them on
 2026-11-24), the signed message of a round, the gate that builds a verifier only from a BLS check that passes a
@@ -6,7 +6,7 @@ self-test on REAL published rounds, and that the production default builds nothi
 
 Two groups of tests:
 - with a STAND-IN BLS check (a table of the two real rounds): everything around the curve arithmetic. These run on
-  every host. They fail on v15r1 on names that are not there (the whole path is new);
+  every host. They fail on names that are not there (the whole path is new);
 - with the REAL library (py_ecc): the curve arithmetic itself, on the two real rounds. SKIPPED where py_ecc is not
   installed - that is the build host: there these tests have NEVER RUN. They are the proof to look at on the
   judging host after the library is installed (runbook: the self-test must pass there before a market row runs)."""
@@ -65,7 +65,7 @@ class Table:
 
 # ---------------------------------------------------------------- what is pinned
 
-def test_v15r2_m1_the_quicknet_key_and_scheme_are_pinned_as_the_relays_gave_them():
+def test_the_quicknet_key_and_scheme_are_pinned_as_the_relays_gave_them():
     assert D.QUICKNET_PUBLIC_KEY_HEX == KEY and len(bytes.fromhex(KEY)) == 96 == D.QUICKNET_PUBLIC_KEY_BYTES
     assert D.QUICKNET_SCHEME_ID == "bls-unchained-g1-rfc9380" and D.QUICKNET_SIGNATURE_DST == TAG
     assert D.QUICKNET_SIGNATURE_BYTES == 48
@@ -80,7 +80,7 @@ def test_v15r2_m1_the_quicknet_key_and_scheme_are_pinned_as_the_relays_gave_them
         assert source in text  # where the values came from, and when
 
 
-def test_v15r2_m1_the_signed_message_is_the_hash_of_the_round_number_alone():
+def test_the_signed_message_is_the_hash_of_the_round_number_alone():
     assert D.quicknet_message(1000) == hashlib.sha256(b"\x00\x00\x00\x00\x00\x00\x03\xe8").digest()
     assert D.quicknet_message(1) != D.quicknet_message(256) and len(D.quicknet_message(2 ** 64 - 1)) == 32
     for bad in (0, -1, True, 2 ** 64, 1.0, "1000", None):
@@ -88,7 +88,7 @@ def test_v15r2_m1_the_signed_message_is_the_hash_of_the_round_number_alone():
             D.quicknet_message(bad)
 
 
-def test_v15r2_m1_the_library_is_named_in_one_place_and_never_loaded_at_import():
+def test_the_library_is_named_in_one_place_and_never_loaded_at_import():
     tree = ast.parse(inspect.getsource(D))
     top = [node for node in tree.body if isinstance(node, (ast.Import, ast.ImportFrom))]
     names = {alias.name for node in top if isinstance(node, ast.Import) for alias in node.names}
@@ -101,7 +101,7 @@ def test_v15r2_m1_the_library_is_named_in_one_place_and_never_loaded_at_import()
 
 # ---------------------------------------------------------------- the verifier around a BLS check
 
-def test_v15r2_m1_the_verifier_asks_the_bls_check_with_the_pinned_key_the_message_and_the_g1_tag():
+def test_the_verifier_asks_the_bls_check_with_the_pinned_key_the_message_and_the_g1_tag():
     table = Table()
     verifier = D.QuicknetVerifier(table)
     assert verifier(_pulse(R1000), QUICKNET_CHAIN_HASH) is True and verifier(_pulse(R20M), QUICKNET_CHAIN_HASH) is True
@@ -120,7 +120,7 @@ def test_v15r2_m1_the_verifier_asks_the_bls_check_with_the_pinned_key_the_messag
     assert table.calls == []
 
 
-def test_v15r2_m1_only_the_answer_true_of_the_bls_check_counts_and_an_error_is_a_refusal():
+def test_only_the_answer_true_of_the_bls_check_counts_and_an_error_is_a_refusal():
     for answer in (1, "yes", [True], object(), None, 0, False):
         verifier = D.QuicknetVerifier(lambda key, message, signature, dst, a=answer: a)
         assert verifier(_pulse(R1000), QUICKNET_CHAIN_HASH) is False
@@ -136,7 +136,7 @@ def test_v15r2_m1_only_the_answer_true_of_the_bls_check_counts_and_an_error_is_a
 
 
 @pytest.mark.parametrize("key", [None, "", KEY[:-2], KEY + "00", KEY.upper(), "zz" + KEY[2:], bytes.fromhex(KEY), 5])
-def test_v15r2_m1_a_verifier_takes_only_a_96_byte_key_and_a_function(monkeypatch, key):
+def test_a_verifier_takes_only_a_96_byte_key_and_a_function(monkeypatch, key):
     if key is None:
         monkeypatch.setattr(D, "QUICKNET_PUBLIC_KEY_HEX", None)  # no key given and none pinned
     with pytest.raises(DrandError, match="96 bytes of lower-case hex"):
@@ -147,7 +147,7 @@ def test_v15r2_m1_a_verifier_takes_only_a_96_byte_key_and_a_function(monkeypatch
 
 # ---------------------------------------------------------------- the gate: a verifier is built only after the self-test
 
-def test_v15r2_m1_a_bls_check_that_knows_the_real_rounds_builds_a_verifier():
+def test_a_bls_check_that_knows_the_real_rounds_builds_a_verifier():
     table = Table()
     verifier = D.build_pulse_verifier(lambda: table)
     assert isinstance(verifier, D.QuicknetVerifier) and verifier._verify is table
@@ -163,12 +163,12 @@ def test_v15r2_m1_a_bls_check_that_knows_the_real_rounds_builds_a_verifier():
     ("ignores the message (a real signature passes for any round)", Table(any_message=True)),
     ("ignores the key", Table(any_key=True)),
 ])
-def test_v15r2_m1_a_bls_check_that_fails_the_self_test_builds_nothing(name, check):
+def test_a_bls_check_that_fails_the_self_test_builds_nothing(name, check):
     assert D.build_pulse_verifier(lambda: check) is None
     assert D.quicknet_self_test(D.QuicknetVerifier(check), check) is False
 
 
-def test_v15r2_m1_the_self_test_refuses_each_thing_it_names():
+def test_the_self_test_refuses_each_thing_it_names():
     table = Table()
     good = D.QuicknetVerifier(table)
 
@@ -193,7 +193,7 @@ def test_v15r2_m1_the_self_test_refuses_each_thing_it_names():
     assert D.quicknet_self_test(flawed(lambda pulse, chain, answer: answer or None)) is False
 
 
-def test_v15r2_m1_a_mistyped_vector_or_too_few_vectors_build_nothing(monkeypatch):
+def test_a_mistyped_vector_or_too_few_vectors_build_nothing(monkeypatch):
     table = Table()
     first, second = D.QUICKNET_KNOWN_PULSES
     monkeypatch.setattr(D, "QUICKNET_KNOWN_PULSES", (first, (second[0], second[1], first[2])))  # randomness of another round
@@ -204,7 +204,7 @@ def test_v15r2_m1_a_mistyped_vector_or_too_few_vectors_build_nothing(monkeypatch
     assert D.build_pulse_verifier(lambda: table) is not None
 
 
-def test_v15r2_m1_no_library_no_key_or_a_backend_that_fails_build_nothing(monkeypatch):
+def test_no_library_no_key_or_a_backend_that_fails_build_nothing(monkeypatch):
     asked = []
 
     def none():
@@ -223,7 +223,7 @@ def test_v15r2_m1_no_library_no_key_or_a_backend_that_fails_build_nothing(monkey
     assert D.build_pulse_verifier(lambda: Table()) is None  # ... and nothing is built, whatever the library
 
 
-def test_v15r2_m1_the_production_default_is_built_once_and_only_from_the_backend(monkeypatch):
+def test_the_production_default_is_built_once_and_only_from_the_backend(monkeypatch):
     assert D.default_pulse_verifier() is None and run615_mod._pulse_verifier() is None  # a host without the library
     made = []
 
@@ -242,7 +242,7 @@ def test_v15r2_m1_the_production_default_is_built_once_and_only_from_the_backend
     assert "os." not in source and "getenv" not in source and "import os" not in inspect.getsource(D)  # no environment
 
 
-def test_v15r2_m1_with_a_verifier_a_typed_pulse_nobody_signed_is_still_refused_before_p0(tmp_path, monkeypatch):
+def test_with_a_verifier_a_typed_pulse_nobody_signed_is_still_refused_before_p0(tmp_path, monkeypatch):
     monkeypatch.setattr(D, "_py_ecc_backend", lambda: Table())
     D._default_verifier_once.cache_clear()
     r, stub = v12._runner12(tmp_path, pulse_verifier="production")
@@ -262,7 +262,7 @@ def _real():
     return verify
 
 
-def test_v15r2_m1_real_library_the_two_published_rounds_verify_and_nothing_near_them_does():
+def test_real_library_the_two_published_rounds_verify_and_nothing_near_them_does():
     verify = _real()
     key = bytes.fromhex(KEY)
     for number, signature in (R1000, R20M):
@@ -276,7 +276,7 @@ def test_v15r2_m1_real_library_the_two_published_rounds_verify_and_nothing_near_
     assert verify(key, _message(1000), b"\xc0" + b"\x00" * 47, TAG) is False  # the point at infinity signs nothing
 
 
-def test_v15r2_m1_real_library_the_production_default_builds_the_verifier_and_it_vouches_only_for_real_rounds(monkeypatch):
+def test_real_library_the_production_default_builds_the_verifier_and_it_vouches_only_for_real_rounds(monkeypatch):
     _real()
     monkeypatch.setattr(D, "_py_ecc_backend", REAL_BACKEND)
     D._default_verifier_once.cache_clear()

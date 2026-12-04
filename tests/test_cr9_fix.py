@@ -1,12 +1,12 @@
-"""CR9 fix tests (2026-11-16): the CR8 audits (two CR8 audits). One group per item of
-CHANGE-LOG-CR9.md, plus every test either auditor listed as missing.
+"""tests (2026-11-16): the audits (two audits). One group per item of
+CHANGE-LOG-.md, plus every test either auditor listed as missing.
 
-Binding owner decisions (unchanged by CR9): commit-reveal stays ON; the first marked ballot counts (an owner ruling);
-in one block the earlier extrinsic index wins (an owner ruling option A); an identical copy counts once (an owner ruling);
-old-format ballots are refused on their own (an owner ruling); the Oath rules (an owner ruling); the Council
-ballot line (an owner ruling); public output is aggregate-only.
+Binding (unchanged by): commit-reveal stays ON; the first marked ballot counts;
+in one block the earlier extrinsic index wins (option A); an identical copy counts once;
+old-format ballots are refused on their own; the Oath rules; the Council
+ballot line; public output is aggregate-only.
 
-NOT RUN by the writer (no host commands there): the test server runs the full suite.
+NOT RUN by the writer (no host commands there): the test suite runs the full suite.
 """
 
 from __future__ import annotations
@@ -30,7 +30,7 @@ NET = 7
 WINDOW = dict(first_block=1001, last_block=1100)
 
 
-# ------------------------------------------------------------------ (1) Council audit: official deadline (CR8-01)
+# ------------------------------------------------------------------ (1) Council audit: official deadline
 
 
 def _council_counted(deadline):
@@ -46,7 +46,7 @@ def _council_counted(deadline):
 
 def _council_direct(chain, counted, stored, **kwargs):
     # direct call, never the C5 helper (which passes the stored deadline as the official one)
-    # CR10 (an owner ruling, L110): the official registered set; BM.make_chain() registers every hotkey of BM.ROLL
+    # (L110): the official registered set; BM.make_chain() registers every hotkey of BM.ROLL
     kwargs.setdefault("registered_at_round", BM.ROLL)
     return T.council_audit_from_chain(chain, NET, counted.opened, stored, roll=C3.CLUSTERS, voter_of=C3.VOTER_OF.get,
                                       scope=C3.SCOPE, **WINDOW, **kwargs)
@@ -76,7 +76,7 @@ def test_council_audit_with_reveals_and_an_election_with_no_deadline():
     _council_direct(chain, counted, stored, reveals=reveals, no_reveal_deadline=True)
 
 
-# ------------------------------------------------------------------ (2) no_reveal_deadline is exactly a bool (CR8-07)
+# ------------------------------------------------------------------ (2) no_reveal_deadline is exactly a bool
 
 
 @pytest.mark.parametrize("flag", ["False", "True", 1, 0, None])
@@ -98,14 +98,14 @@ def test_weekly_no_reveal_deadline_and_a_deadline_together_are_refused():
                                          no_reveal_deadline=True, registered_at_round=BM.ROLL)
 
 
-# ------------------------------------------------------------------ (3) the registered set (review CR8-02, review CR8-03)
+# ------------------------------------------------------------------ (3) the registered set
 
 
 def test_an_unregistered_voter_counted_is_caught_only_with_the_auditors_set():
     record, chain, reveals, tally, _r = C7._week((BM.HK1, "Y", 1200), deadline=1500, registered=BM.ROLL)
     assert {b.hotkey: b.void_reason for b in tally.ballots} == {BM.HK1: None}
     not_hk1 = [key for key in BM.ROLL if key != BM.HK1]  # HK1 was NOT registered at round R
-    # CR10 (an owner ruling STRICT AUDITS; was the CR9 documented limit): without registered_at_round the audit refuses
+    # (STRICT AUDITS; was the documented limit): without registered_at_round the audit refuses
     with pytest.raises(SV.SealedVoteError, match="own registered_at_round"):
         T.audit_commit_reveal_from_chain(chain, record, tally)
     with pytest.raises(SV.SealedVoteError, match="not the set registered at round R"):
@@ -146,7 +146,7 @@ def test_FT7_an_old_format_record_relabelled_not_registered_is_refused():
         T.audit_commit_reveal_from_chain(chain, record, relabel)
 
 
-# ------------------------------------------------------------------ (4) observe_ballots (review CR8-04, review test list)
+# ------------------------------------------------------------------ (4) observe_ballots (review test list)
 
 
 def test_an_anchor_one_above_the_head_is_refused_at_entry():
@@ -166,7 +166,7 @@ def test_observe_ballots_with_the_head_below_the_window_end_is_refused():
         T.observe_ballots(chain, record, [])
 
 
-# ------------------------------------------------------------------ (5) paged read to the head (review CR8-02, review CR8-03)
+# ------------------------------------------------------------------ (5) paged read to the head
 
 
 class _MovingHead:
@@ -210,7 +210,7 @@ def test_a_paged_read_to_the_head_refused_later_names_an_achievable_step():
     assert "run the read again" not in str(info.value)  # an explicit end: the reader's own refusal is kept
 
 
-# ------------------------------------------------------------------ (6) plans and the caster (review CR8-05, review test 7)
+# ------------------------------------------------------------------ (6) plans and the caster (review test 7)
 
 
 def test_ok_false_wins_over_composed_true():

@@ -145,7 +145,7 @@ class World:
         }
         return S.seal(record, S.DOMAIN_DISPUTE, self.keys[name]).to_dict()
 
-    # ---- open-job bid close (WIRE2, an owner ruling) -----------------------------
+    # ---- open-job bid close (WIRE2) -----------------------------
     # Production (market.py) closes bidding on an open job half way from posting to the
     # deadline and refuses award()/open_draw() before that. These helpers move ONLY the
     # test clock; they never loosen a market rule (L110).
@@ -180,7 +180,7 @@ class World:
         with self.at_bid_close(job_id):
             name = supplier
             if job.record["demand_class"] == M.CLASS_OPEN and not job.short_window:
-                # G9 (an owner ruling): a short-window open job has no draw; it is awarded direct (a = 0.5)
+                # G9: a short-window open job has no draw; it is awarded direct (a = 0.5)
                 draw = self.market.open_draw(job_id)
                 if not draw["direct"]:
                     name = self.name_of(draw["drawn"])
@@ -196,7 +196,7 @@ class World:
         supplier = self.award_to(buyer, job_id, supplier)  # WIRE2: open jobs at bid close
         self.market.deliver(self.delivery(supplier, job_id))
         self.market.accept(self.acceptance(buyer, job_id))
-        # FIX-F (an owner ruling): on a BUYER-checked job the buyer's full acceptance IS the mark (no judges
+        # on a BUYER-checked job the buyer's full acceptance IS the mark (no judges
         # mark, no appeal window, settled at once): the job is accepted already and verdict() refuses it. A job the
         # judges check still needs their mark (DEFS two keys: the mark is the judges' own)
         if self.market.status(job_id) != M.STATUS_ACCEPTED:
@@ -212,9 +212,9 @@ class World:
         return self.job("desk", job_id, budget_tao, **base)
 
 
-#: DEFS fix4 (review H1): the authorised tier-S, non-local appeal judges of the test network
+#: the authorised tier-S, non-local appeal judges of the test network
 APPEAL_JUDGES = tuple(f"judge-{i}" for i in range(7))
-#: DEFS fix5 (review H1): the judges' own published appeal answers (TEST stand-in for the producer,
+#: the judges' own published appeal answers (TEST stand-in for the producer,
 #: which verifies each judge's signature before returning an answer), keyed by (judge, job, appeal)
 APPEAL_ANSWERS: dict = {}
 
@@ -273,8 +273,8 @@ def make_world(
         seed_of=lambda job_id: b"\x07" * 32,
         category_decision=S.seal(decision, S.DOMAIN_CATEGORIES, registry).to_dict(),
         category_signer=registry.ss58_address,
-        appeal_judges=APPEAL_JUDGES,  # DEFS fix4
-        appeal_answer_of=appeal_answer_of,  # DEFS fix5
+        appeal_judges=APPEAL_JUDGES,  #
+        appeal_answer_of=appeal_answer_of,  #
     )
     world = World(clock=clock, oracle=oracle, ledger=ledger, members=members, market=market, desk=desk, keys=keys, params=params)
     world.keys["desk"] = desk

@@ -1,12 +1,12 @@
-"""CR8 fix tests (2026-11-16): the CR7 audits (two CR7 audits). One group per item of
-CHANGE-LOG-CR8.md; review's CR7 test list items are marked FT1..FT10.
+"""tests (2026-11-16): the audits (two audits). One group per item of
+CHANGE-LOG-.md; review's test list items are marked FT1..FT10.
 
-Binding owner decisions (unchanged by CR8): commit-reveal stays ON; the first marked ballot counts (an owner ruling);
-in one block the earlier extrinsic index wins (an owner ruling option A); an identical copy counts once (an owner ruling);
-old-format ballots are refused on their own (an owner ruling); the Oath rules (an owner ruling); the Council
-ballot line (an owner ruling); public output is aggregate-only.
+Binding (unchanged by): commit-reveal stays ON; the first marked ballot counts;
+in one block the earlier extrinsic index wins (option A); an identical copy counts once;
+old-format ballots are refused on their own; the Oath rules; the Council
+ballot line; public output is aggregate-only.
 
-NOT RUN by the writer (no host commands there): the test server runs the full suite.
+NOT RUN by the writer (no host commands there): the test suite runs the full suite.
 """
 
 from __future__ import annotations
@@ -30,7 +30,7 @@ NET = 7
 WINDOW = dict(first_block=1001, last_block=1100)
 
 
-# ------------------------------------------------------------------ (1) the auditor's own inputs (review CR7-01)
+# ------------------------------------------------------------------ (1) the auditor's own inputs
 
 
 def test_FT1_a_clerk_who_left_a_registered_voter_out_before_publication_is_caught():
@@ -59,11 +59,11 @@ def test_an_honest_audit_with_all_inputs_passes():
     record, chain, reveals, tally, _r = C7._week((BM.HK1, "Y", 1200), (BM.HK2, "N", 1600), deadline=1500)
     T.audit_commit_reveal_from_chain(chain, record, tally, reveals=reveals, reveal_deadline_block=1500,
                                      registered_at_round=BM.ROLL)
-    # CR10 (an owner ruling STRICT AUDITS, L110): without reveals too, the official set the count used (BM.ROLL) is given
+    # (STRICT AUDITS, L110): without reveals too, the official set the count used (BM.ROLL) is given
     T.audit_commit_reveal_from_chain(chain, record, tally, registered_at_round=BM.ROLL)
 
 
-# ------------------------------------------------------------------ (2) the deadline without reveals (review CR7-02)
+# ------------------------------------------------------------------ (2) the deadline without reveals
 
 
 def test_FT2_weekly_the_official_deadline_is_compared_without_reveals():
@@ -89,7 +89,7 @@ def test_FT2_council_the_official_deadline_is_compared_without_reveals():
     C5._council_audit(chain, counted.opened, stored, reveal_deadline_block=1700)
 
 
-# ------------------------------------------------------------------ (3) observe_ballots default end (review CR7-03)
+# ------------------------------------------------------------------ (3) observe_ballots default end
 
 
 def _sealed_week():
@@ -116,7 +116,7 @@ def test_an_anchor_at_or_below_the_window_end_gives_no_shorter_observation():
         T.observe_ballots(chain, record, snapshots, anchor=(last, "0x%064x" % last))
 
 
-# ------------------------------------------------------------------ (4) the registered set is materialised once (review CR7-04)
+# ------------------------------------------------------------------ (4) the registered set is materialised once
 
 
 def test_a_generator_or_a_set_gives_the_same_registered_voters():
@@ -131,7 +131,7 @@ def test_a_generator_or_a_set_gives_the_same_registered_voters():
     assert as_gen.sha256 == as_set.sha256
 
 
-# ------------------------------------------------------------------ (5) Tally equality and the anchor (review CR7-05)
+# ------------------------------------------------------------------ (5) Tally equality and the anchor
 
 
 def test_FT4_two_counts_at_different_heads_are_equal():
@@ -141,7 +141,7 @@ def test_FT4_two_counts_at_different_heads_are_equal():
     assert other.audit_dict() != tally.audit_dict()  # still kept in the private record
 
 
-# ------------------------------------------------------------------ (6) a paged read to the head with an anchor (review CR7-06)
+# ------------------------------------------------------------------ (6) a paged read to the head with an anchor
 
 
 class _PagedReader:
@@ -171,7 +171,7 @@ def test_FT5_a_paged_read_to_the_head_passes_the_anchor_to_the_first_page_only()
     assert fixed.anchors == [anchor, anchor, anchor]
 
 
-# ------------------------------------------------------------------ (7) public output (review CR7-09, review FT8)
+# ------------------------------------------------------------------ (7) public output (review FT8)
 
 
 def test_FT8_public_dict_has_no_registered_set_deadline_or_anchor():
@@ -182,7 +182,7 @@ def test_FT8_public_dict_has_no_registered_set_deadline_or_anchor():
     assert "registered_at_round" in tally.to_dict() and "reveal_deadline_block" in tally.to_dict()
 
 
-# ------------------------------------------------------------------ (8) the Council caster (review CR7-02/05, review FT9)
+# ------------------------------------------------------------------ (8) the Council caster (05, review FT9)
 
 
 def _caster(chain, **extra):
@@ -212,7 +212,7 @@ def test_FT9_the_window_check_uses_the_landing_block_at_both_ends():
         _prepare(_caster(chain, window=(1001, 1100)))  # current = last: lands in 1101
 
 
-# ------------------------------------------------------------------ (9) a plan must say yes exactly (review CR7-08)
+# ------------------------------------------------------------------ (9) a plan must say yes exactly
 
 
 def test_a_plan_ok_must_be_true_or_the_text_ok():

@@ -1,19 +1,17 @@
-"""FIX-Z part 4, row Z-12 = Z4-3 (RC2 audits review M3, review L3, review L; FIX-Y3 finding 11; an owner ruling QA,
-an owner ruling hold ids).
+"""Journaled Desk intake receipts for review-opening answers.
 
 The Desk's signed INTAKE receipt of an answer that opens a review (a part acceptance, a Rail E refusal, a dispute) fixes
-the review time live and at replay. CANDIDATE-RELEASE-2 (an earlier candidate tree) kept it in the Desk file ONLY: replay read
+the review time live and at replay. an earlier release (an earlier candidate tree) kept it in the Desk file ONLY: replay read
 it from the Desk snapshot (_intake_time), so a start depended on that snapshot (a Desk file put back from an older copy,
 or one that lost the key, STOPPED a journal that was whole). Now the receipt is ALSO a Desk-signed JOURNAL record, in the
 answer's own unit right after it (roa.answer-intake/1 under the acceptance kind, roa.dispute-intake/1 under the dispute
 kind); replay takes review_utc from the journal's receipt; the Desk copy stays as the crash copy of the first save and,
 when present, must be that very receipt. An answer with no receipt right after it in the journal STOPS (no legacy form).
 
-FAILS on fixY: the journal holds no receipt; a Desk file without its receipts STOPS the start there; a journal without
+FAILS on an earlier release: the journal holds no receipt; a Desk file without its receipts STOPS the start there; a journal without
 receipts starts there (Desk copy). Keep guards (both trees): a Desk copy that differs / a receipt beyond the 600 s bound
-stops; the cut-before-the-unit recovery takes the answer once (fixY: one record, here two). Set-up copied from
+stops; the cut-before-the-unit recovery takes the answer once (earlier release: one record, here two). Set-up copied from
 tests/test_merge_fixY3_intake_time.py (defs durable world, all three files, real restarts).
-Written on a host without pytest: NOT run here; the test server decides.
 """
 
 from __future__ import annotations
@@ -34,10 +32,10 @@ MISSING = M.ANSWER_INTAKE_MISSING.split(" (")[0]
 
 
 class _Z4Helper:
-    """FIX-Z5: tests/_fixZ4_util (the FIX-Z4 test-only helper), imported when a test first uses it, NOT at collection.
-    The must-fail copy of the older tree (the step script copies only tests/test_merge_fixZ*.py onto fixY) has no such
+    """tests/_fixZ4_util (the test-only helper), imported when a test first uses it, NOT at collection.
+    The must-fail copy of the older tree (the step script copies only tests/test_merge_fixZ*.py onto earlier release) has no such
     helper: a module-level import made the whole file ONE collection error there, so its must-fail evidence did not
-    count per test. Now each test fails on its own there (ModuleNotFoundError at its first Z4 use); on fixZ nothing
+    count per test. Now each test fails on its own there (ModuleNotFoundError at its first Z4 use); on an earlier release nothing
     changes (the same module, the same functions)."""
 
     def __getattr__(self, name):
@@ -54,8 +52,8 @@ class Cut(Exception):
 
 
 @pytest.mark.parametrize("how", ["part", "dispute"])
-def test_fixZ4_3_the_answer_and_its_intake_receipt_are_one_journal_unit(tmp_path, how):
-    """Fails on fixY: the answer's unit holds the answer alone (the receipt is in the Desk file only)."""
+def test_the_answer_and_its_intake_receipt_are_one_journal_unit(tmp_path, how):
+    """Fails on an earlier release: the answer's unit holds the answer alone (the receipt is in the Desk file only)."""
     world, files, live, _signed_at = IT._answered(tmp_path, -300, how)
     last = Z4.units(files)[-1]["records"]
     assert len(last) == 2 and not Z4.is_intake(last[0]) and Z4.is_intake(last[1])
@@ -72,8 +70,8 @@ def test_fixZ4_3_the_answer_and_its_intake_receipt_are_one_journal_unit(tmp_path
 
 
 @pytest.mark.parametrize("how", ["part", "dispute"])
-def test_fixZ4_3_a_desk_file_without_its_receipts_still_starts_from_the_journal(tmp_path, how):
-    """An older Desk snapshot (no intake receipts): the start takes the review time from the journal. Fails on fixY: there
+def test_a_desk_file_without_its_receipts_still_starts_from_the_journal(tmp_path, how):
+    """An older Desk snapshot (no intake receipts): the start takes the review time from the journal. Fails on an earlier release: there
     the start STOPPED (ANSWER_INTAKE_MISSING: the receipt was in the Desk file only)."""
     world, files, live, signed_at = IT._answered(tmp_path, -300, how)
     due = world.market._review_due["job-1"]["due_utc"]
@@ -87,8 +85,8 @@ def test_fixZ4_3_a_desk_file_without_its_receipts_still_starts_from_the_journal(
 
 
 @pytest.mark.parametrize("how", ["part", "dispute"])
-def test_fixZ4_3_a_journal_without_the_receipt_stops_every_start(tmp_path, how):
-    """The Desk copy alone is not enough: an answer with no receipt right after it STOPS. Fails on fixY: there the journal
+def test_a_journal_without_the_receipt_stops_every_start(tmp_path, how):
+    """The Desk copy alone is not enough: an answer with no receipt right after it STOPS. Fails on an earlier release: there the journal
     never held a receipt and the start took the Desk copy."""
     world, files, _live, _signed_at = IT._answered(tmp_path, -300, how)
     U.gone(world)
@@ -100,8 +98,8 @@ def test_fixZ4_3_a_journal_without_the_receipt_stops_every_start(tmp_path, how):
     U.refused(world, files, MISSING)
 
 
-def test_fixZ4_3_a_receipt_before_its_answer_or_after_another_record_stops(tmp_path):
-    """The receipt must be the record RIGHT AFTER its answer. Fails on fixY with another text (its replay table refused the
+def test_a_receipt_before_its_answer_or_after_another_record_stops(tmp_path):
+    """The receipt must be the record RIGHT AFTER its answer. Fails on an earlier release with another text (its replay table refused the
     receipt's schema)."""
     world, files, _live, _signed_at = IT._answered(tmp_path, -300)
     U.gone(world)
@@ -109,9 +107,9 @@ def test_fixZ4_3_a_receipt_before_its_answer_or_after_another_record_stops(tmp_p
     U.refused(world, files, "this Desk receipt follows no record")
 
 
-def test_fixZ4_3_a_desk_copy_that_is_another_receipt_stops_the_start(tmp_path):
+def test_a_desk_copy_that_is_another_receipt_stops_the_start(tmp_path):
     """Both files hold a receipt of the answer, re-signed by the Desk with another time within the bound: the two files do
-    not tell one story - STOP (ANSWER_INTAKE_BAD). Keep guard on fixY (there the Desk copy alone was read: no STOP for a
+    not tell one story - STOP (ANSWER_INTAKE_BAD). Keep guard on an earlier release (there the Desk copy alone was read: no STOP for a
     time within the bound -> fails there)."""
     world, files, live, _signed_at = IT._answered(tmp_path, -300)
     U.gone(world)
@@ -123,10 +121,10 @@ def test_fixZ4_3_a_desk_copy_that_is_another_receipt_stops_the_start(tmp_path):
     U.refused(world, files, M.ANSWER_INTAKE_BAD)
 
 
-def test_fixZ4_3_a_journal_receipt_beyond_the_bound_stops_every_start(tmp_path):
+def test_a_journal_receipt_beyond_the_bound_stops_every_start(tmp_path):
     """The journal's receipt re-signed by the Desk to 601 s before the delivery (the Desk copy gone): STOP - the receipt is
-    held to the very bounds of the live intake (skew to the signed answer, FIX-Z3-3's delivery floor), now read from the
-    journal. Fails on fixY with another text (its replay table refused the receipt's schema)."""
+    held to the very bounds of the live intake (skew to the signed answer, -3's delivery floor), now read from the
+    journal. Fails on an earlier release with another text (its replay table refused the receipt's schema)."""
     world, files, _live, _signed_at = IT._answered(tmp_path, -300)
     delivered = world.market._jobs["job-1"].delivered_utc
     U.gone(world)
@@ -139,7 +137,7 @@ def test_fixZ4_3_a_journal_receipt_beyond_the_bound_stops_every_start(tmp_path):
 
 
 @pytest.mark.parametrize("how", ["part", "dispute"])
-def test_fixZ4_3_a_cut_before_the_answers_unit_takes_answer_and_receipt_from_the_desk_once(tmp_path, monkeypatch, how):
+def test_a_cut_before_the_answers_unit_takes_answer_and_receipt_from_the_desk_once(tmp_path, monkeypatch, how):
     """The first Desk save (pending answer + receipt) is on disk, the journal unit is not: the next start takes BOTH from
     the Desk file and appends them as ONE unit; the review time is the live one; two clean restarts."""
     world, files = U.durable_world(tmp_path)

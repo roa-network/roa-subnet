@@ -1,8 +1,8 @@
-"""R13e rules of the Gamma Clerk (an owner ruling,
-an owner ruling).
+"""rules of the Gamma Clerk (
+).
 
-Every test here must FAIL on the R13d Clerk and pass on the R13e Clerk; each docstring
-says why it fails on R13d.  Fake read-only chain, no network, no keys: the decision
+Every test here must FAIL on the Clerk and pass on the Clerk; each docstring
+says why it fails on. Fake read-only chain, no network, no keys: the decision
 verifier is the test-only stand-in in _gamma_decider.py.  Time is in seconds.
 """
 
@@ -49,9 +49,9 @@ def held_job(job="j1", ck=None, ch=None):
     return ch, ck
 
 
-# ---------------------------------- (1) an owner ruling signed, verified decision record
-def test_r13e_person_decision_must_be_a_signed_verified_record():
-    """R13d took free strings (decision, decided_by, record_ref) and had no decision_bytes,
+# ---------------------------------- (1) signed, verified decision record
+def test_person_decision_must_be_a_signed_verified_record():
+    """took free strings (decision, decided_by, record_ref) and had no decision_bytes,
     no verifier and no decider list: the record call and the refusals below fail there."""
     ch, ck = held_job()
     D.arm(ck)
@@ -96,8 +96,8 @@ def test_r13e_person_decision_must_be_a_signed_verified_record():
                      deciders=D.DECIDERS))
     tampered = ck.state()
     tampered["jobs"]["j1"]["held_for_person"]["decision"]["signed_at"] += 1
-    # R13g (an owner ruling): a stored record that fails at startup is structural:
-    # the Clerk does not start (the R13e behaviour, restored)
+    # a stored record that fails at startup is structural:
+    # the Clerk does not start (the behaviour, restored)
     raises(ClerkIncident, GammaClerk, ch, [], 0, state=tampered,
            decision_verifier=D.fake_verifier, deciders=D.DECIDERS)
     ck.s["jobs"]["j1"]["held_for_person"]["decision"]["signed_at"] += 1
@@ -105,8 +105,8 @@ def test_r13e_person_decision_must_be_a_signed_verified_record():
            dict(good, signed_at=good["signed_at"] + 1), hours(300))
 
 
-def test_r13e_a_record_id_is_used_once_across_jobs():
-    """R13d had no record ids: a record of one job could be presented again for another."""
+def test_a_record_id_is_used_once_across_jobs():
+    """had no record ids: a record of one job could be presented again for another."""
     ch, ck = held_job("j1")
     held_job("j2", ck=ck, ch=ch)
     D.decide(ck, "j1", hours(200), "rec-A")
@@ -117,9 +117,9 @@ def test_r13e_a_record_id_is_used_once_across_jobs():
     assert D.decide(ck, "j2", hours(200), "rec-B")["decision_record"] == "rec-B"
 
 
-# --------------------------------------------- (2) an owner ruling no score entry while held
-def test_r13e_enter_score_refused_while_held_then_works_after_the_decision():
-    """R13d had no hold check in enter_score: the score and the Treasury share were written
+# --------------------------------------------- (2) no score entry while held
+def test_enter_score_refused_while_held_then_works_after_the_decision():
+    """had no hold check in enter_score: the score and the Treasury share were written
     on a held job."""
     ch, ck = held_job()
     before = ck.state()
@@ -132,8 +132,8 @@ def test_r13e_enter_score_refused_while_held_then_works_after_the_decision():
 
 
 # ------------------------------- (3) payout cap fixed at the hold, pure payout_due
-def test_r13e_payout_due_cap_comes_from_the_hold_not_from_queries():
-    """R13d capped at the highest count ever asked (tempos_reported) and wrote it on every
+def test_payout_due_cap_comes_from_the_hold_not_from_queries():
+    """capped at the highest count ever asked (tempos_reported) and wrote it on every
     query: with no query before the hold it named 0, and payout_due changed the state."""
     ch, ck = recovered_job(written=10, signed=5)
     ck.enter_score("j1", "accepted", hours(10), BIG, BIG, basis="mark", mark_at=hours(10))
@@ -155,8 +155,8 @@ def test_r13e_payout_due_cap_comes_from_the_hold_not_from_queries():
 
 
 # ------------------------------------- (4) a hold is never re-opened by a notice
-def test_r13e_late_notice_after_the_decision_never_reholds_the_job():
-    """R13d re-held a decided job when the missing notice came after the decision and
+def test_late_notice_after_the_decision_never_reholds_the_job():
+    """re-held a decided job when the missing notice came after the decision and
     replaced the decision record with an undecided hold."""
     ch, ck = recovered_job()
     ck.notify_verdict("j1", "payer", hours(40))
@@ -165,7 +165,7 @@ def test_r13e_late_notice_after_the_decision_never_reholds_the_job():
     credit, settled = ck.balance("p1"), ck.state()["jobs"]["j1"]["settlement"]
     for t in (hours(150), hours(400)):
         ck2 = GammaClerk(ch, [], 0, state=ck.state(), decision_verifier=D.fake_verifier,
-                         deciders=D.DECIDERS)  # R13f: a decided ledger needs its verifier
+                         deciders=D.DECIDERS)  # a decided ledger needs its verifier
         n = ck2.notify_verdict("j1", "supplier", t)
         j = ck2.s["jobs"]["j1"]
         assert not n["held_for_person"] and n["appeal_until"] is None
@@ -178,8 +178,8 @@ def test_r13e_late_notice_after_the_decision_never_reholds_the_job():
                           deciders=D.DECIDERS).verify_person_records() == []
 
 
-def test_r13e_notice_while_held_sets_no_appeal_base():
-    """R13d computed the appeal base from a notice that arrived while the job was held,
+def test_notice_while_held_sets_no_appeal_base():
+    """computed the appeal base from a notice that arrived while the job was held,
     leaving the verdict and the hold record out of step."""
     ch, ck = recovered_job()
     assert ck.notify_verdict("j1", "payer", hours(110))["held_for_person"]
@@ -191,8 +191,8 @@ def test_r13e_notice_while_held_sets_no_appeal_base():
 
 
 # -------------------------------------------- (5) trusted time of the hold steps
-def test_r13e_write_time_never_goes_back_and_a_clock_wins():
-    """R13d took any caller time at or after the notice: a write dated before the job's
+def test_write_time_never_goes_back_and_a_clock_wins():
+    """took any caller time at or after the notice: a write dated before the job's
     previous write was accepted, and it had no clock to inject."""
     ch, ck = recovered_job()
     ck.notify_verdict("j1", "payer", hours(40), now=hours(90))
@@ -212,8 +212,8 @@ def test_r13e_write_time_never_goes_back_and_a_clock_wins():
 
 
 # ------------------------------- (6) the missing-notice hold cannot be outrun
-def test_r13e_moving_paths_put_a_late_missing_notice_job_on_hold():
-    """R13d only held such a job if hold_if_notice_late was called: close_dispute and
+def test_moving_paths_put_a_late_missing_notice_job_on_hold():
+    """only held such a job if hold_if_notice_late was called: close_dispute and
     settle_co_result refused or moved it while it stayed VERDICT; no sweep existed."""
     ch, ck = recovered_job(co=(30 * U, 20 * U))  # no notice at all
     raises(ClerkError, ck.close_dispute, "j1", hours(96))  # 96 h + 72 h = cutoff: still fits
@@ -236,8 +236,8 @@ def test_r13e_moving_paths_put_a_late_missing_notice_job_on_hold():
 
 
 # ------------------------------ (7) rebuild reconciles credited backing (no Q_OVER)
-def test_r13e_rebuild_with_stale_credited_backing_is_an_incident():
-    """R13d committed this rebuild: it reached the head, the checkpoint reconciled and no
+def test_rebuild_with_stale_credited_backing_is_an_incident():
+    """committed this rebuild: it reached the head, the checkpoint reconciled and no
     credit fell, while the spend kept 500 alpha of backing that the chain gives as 300."""
     ch, ck = T.setup()
     ch.add(T.mint("p1", 100 * U, 500 * U))  # cheap mint, lost by the live index
@@ -252,8 +252,8 @@ def test_r13e_rebuild_with_stale_credited_backing_is_an_incident():
     assert ck.state() == before
 
 
-def test_r13e_rebuild_does_not_overwrite_a_write_made_while_it_ran():
-    """R13d committed its copy over a publisher added while the replay ran: the write was lost."""
+def test_rebuild_does_not_overwrite_a_write_made_while_it_ran():
+    """committed its copy over a publisher added while the replay ran: the write was lost."""
     ch, ck = T.funded()
     orig, armed = ch.events, {"on": False}
 
@@ -271,9 +271,9 @@ def test_r13e_rebuild_does_not_overwrite_a_write_made_while_it_ran():
     assert ck.rebuild()["committed"] and "late_pub" in ck.s["publishers"]
 
 
-# ---------------------------------------------- (8) an owner ruling two own readers
-def test_r13e_two_readers_disagreeing_is_an_incident_and_credits_nothing():
-    """R13d had no second reader (no peer_reader argument): one reader's word was enough."""
+# ---------------------------------------------- (8) two own readers
+def test_two_readers_disagreeing_is_an_incident_and_credits_nothing():
+    """had no second reader (no peer_reader argument): one reader's word was enough."""
     a, b = T.FakeChain(), T.FakeChain()
     for ch in (a, b):
         ch.add(T.mint("p1", 1000 * U, 2000 * U))
@@ -294,9 +294,9 @@ def test_r13e_two_readers_disagreeing_is_an_incident_and_credits_nothing():
     raises(ClerkIncident, ck.sync)
 
 
-# --------------------------------- (9) an owner ruling one held job, only that job
-def test_r13e_held_job_freezes_only_that_job():
-    """R13d let enter_score run on the held job; the other job of the same payer must run
+# --------------------------------- (9) one held job, only that job
+def test_held_job_freezes_only_that_job():
+    """let enter_score run on the held job; the other job of the same payer must run
     normally (credit, score, payout) while the first is held."""
     ch, ck = held_job("j1")
     ck.reserve(JobIntent("j2", "p1", 100 * U, 0, 500_000, "v1"), 0)
@@ -311,7 +311,7 @@ def test_r13e_held_job_freezes_only_that_job():
 
 if __name__ == "__main__":
     fails = 0
-    tests = [(n, f) for n, f in sorted(globals().items()) if n.startswith("test_r13e_") and callable(f)]
+    tests = [(n, f) for n, f in sorted(globals().items()) if n.startswith("test_") and callable(f)]
     for n, f in tests:
         try:
             f(); print("PASS", n)

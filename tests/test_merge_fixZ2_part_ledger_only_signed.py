@@ -1,18 +1,16 @@
-"""FIX-Z part 2, finding Z2-2 (RC2 audit review H3; an owner ruling with an owner ruling 'only the signed decision ends the
-hold', an owner ruling): a ledger-only close (no closing record anywhere) of a Rail E part dispute a person decided is taken
+"""a ledger-only close (no closing record anywhere) of a Rail E part dispute a person decided is taken
 ONLY as the crash seam the live settle() can leave: the plan settle() staged for THAT decision is in the Desk file and is
 named by the close, and the close pays the signed decision's supplier exactly the accepted gross (award x the payer's
 4000 bp part, half up), the job tax of it and the rest of the lock back. Anything else STOPS the start (no file changes).
 
-On CANDIDATE-RELEASE-2 (an earlier candidate tree roa/economy/market.py _replay_reconcile L6829-6834 + _ledger_only_plan
-L6597-6613) a matching-KIND close was adopted: with no plan at all (FIX-Y2's own 'adopted' case), with a plan named but the
+On an earlier release (an earlier candidate tree roa/economy/market.py _replay_reconcile L6829-6834 + _ledger_only_plan
+L6597-6613) a matching-KIND close was adopted: with no plan at all ('s own 'adopted' case), with a plan named but the
 whole award paid (_check_plan compares suppliers and row counts, never the units against the decision), with the job tax
-left out, and - when the Desk entry was gone - _ledger_only_plan returned silently. Those four tests FAIL on fixY.
+left out, and - when the Desk entry was gone - _ledger_only_plan returned silently. Those four tests FAIL on an earlier release.
 The two real cuts (PAY_ACCEPTED_PART, REFUND_WHOLE: plan staged, ledger committed, cut before the marker / outbox save)
 are finished once from the kept plan and survive two restarts (keep guards: they pass on both trees).
 
 Set-up copied from tests/_fixY2_util.py (all three files, real restarts) and tests/test_merge_fixY3_ledger_commit_seam.py
-(the cut right after the ledger commit). Written on a host without pytest: NOT run here; the test server decides.
 """
 
 from __future__ import annotations
@@ -55,7 +53,7 @@ def _staged_entry(files):
     return json.loads(files.desk.read_bytes())[M.REVIEW_DUE_KEY]["job-1"]
 
 
-def test_fixZ2_2_a_named_plan_but_the_whole_award_paid_on_a_4000_bp_acceptance_stops_the_start(tmp_path, monkeypatch):
+def test_a_named_plan_but_the_whole_award_paid_on_a_4000_bp_acceptance_stops_the_start(tmp_path, monkeypatch):
     world, files, _deadline = U.held(tmp_path)
     job = _staged_then_cut_at_the_ledger(world, monkeypatch)
     entry = _staged_entry(files)
@@ -67,7 +65,7 @@ def test_fixZ2_2_a_named_plan_but_the_whole_award_paid_on_a_4000_bp_acceptance_s
     assert f"'gross_units': {job.award_units}" in text and f"'gross_units': {_gross(job)}" in text
 
 
-def test_fixZ2_2_a_named_plan_and_the_accepted_gross_but_no_job_tax_stops_the_start(tmp_path, monkeypatch):
+def test_a_named_plan_and_the_accepted_gross_but_no_job_tax_stops_the_start(tmp_path, monkeypatch):
     world, files, _deadline = U.held(tmp_path)
     job = _staged_then_cut_at_the_ledger(world, monkeypatch)
     entry = _staged_entry(files)
@@ -77,7 +75,7 @@ def test_fixZ2_2_a_named_plan_and_the_accepted_gross_but_no_job_tax_stops_the_st
     U.refused(world, files, NOT_SIGNED)
 
 
-def test_fixZ2_2_a_real_cut_whose_kept_plan_is_gone_from_the_desk_file_stops_the_start(tmp_path, monkeypatch):
+def test_a_real_cut_whose_kept_plan_is_gone_from_the_desk_file_stops_the_start(tmp_path, monkeypatch):
     world, files, _deadline = U.held(tmp_path)
     m = world.market
     with monkeypatch.context() as patch:
@@ -93,7 +91,7 @@ def test_fixZ2_2_a_real_cut_whose_kept_plan_is_gone_from_the_desk_file_stops_the
 
 
 @pytest.mark.parametrize("outcome", [M.PART_PAY, M.PART_REFUND])
-def test_fixZ2_2_keep_guard_a_real_cut_right_after_the_ledger_commit_is_finished_once_from_the_kept_plan(
+def test_a_real_cut_right_after_the_ledger_commit_is_finished_once_from_the_kept_plan(
         tmp_path, monkeypatch, outcome):
     world, files, _deadline = U.held(tmp_path)
     m = world.market

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """roa-btcli-test: btcli for the Bittensor TESTNET and ROA test wallets only.
 
-v3.1 fix pass (audits PK-2, PK-3, S2, S5). On the build host btcli is reached only through
+On the build host btcli is reached only through
 this wrapper (installed as /root/roa-btcli-venv/bin/roa-btcli-test, a copy of this file;
 standard library only). It checks the whole command line first and refuses, with exit
 code 2 and the reason, anything that could touch the main network, a wallet that is not

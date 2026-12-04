@@ -19,12 +19,15 @@ from __future__ import annotations
 
 import errno
 import hashlib
+import ipaddress
 import json
 import os
+import re
 import stat
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Mapping
+from urllib.parse import urlparse
 
 from roa.common.config import (
     KNOWN_NETWORKS,
@@ -59,11 +62,11 @@ PROFILES: dict[str, NetworkProfile] = {
 }
 
 #: The chain's weights commit-reveal setting the law expects on each network (None = either;
-#: a local chain is set up by whoever runs it). Testnet ON: owner decision an owner ruling item 1.
-#: Mainnet OFF: owner decision an owner ruling item 4 (2026-11-17), which supersedes an owner ruling item 1 for
+#: a local chain is set up by whoever runs it). Testnet ON.
+#: Mainnet OFF: (2026-11-17), which supersedes the testnet setting for
 #: mainnet only ("commit-reveal stays OFF on mainnet, C1/V3 run on testnet 615 only").
 EXPECT_COMMIT_REVEAL: dict[str, bool | None] = {NETWORK_LOCAL: None, NETWORK_TEST: True, NETWORK_FINNEY: False}
-COMMIT_REVEAL_RULE: dict[str, str] = {NETWORK_TEST: "#6387 item 1, testnet only", NETWORK_FINNEY: "#7257 item 4"}
+COMMIT_REVEAL_RULE: dict[str, str] = {NETWORK_TEST: "testnet commit-reveal policy", NETWORK_FINNEY: "mainnet commit-reveal policy"}
 
 _FIELDS = {
     "schema": str,
@@ -86,75 +89,78 @@ _FIELDS = {
 #   validation_start  null = burn-all: the whole miner row goes to the burn UID until a
 #                     signed start record names its day (owner decision 2026-11-13 item 14;
 #                     economy/validation_start.py). {day, record_sha256} once signed.
-#   clerk_ss58        fix pass 6 (F6-B-4): the public address of the Clerk whose signature a
+# clerk_ss58: the public address of the Clerk whose signature a
 #                     near-copy finding must carry. null = not named yet (a near finding
 #                     is then refused by a public rebuild). Written out only when set.
 _OPTIONAL_FIELDS: dict[str, Any] = {
     "validation_start": None,
+    # GH #1(b): public network endpoint of the subnet validator (https:// or wss:// on test/finney;
+    # http://, https://, ws:// or wss:// on local). null until validator tests (T5-T9 on 615) pass.
+    "validator_endpoint": None,
     "clerk_ss58": None,
-    # GFIX3 (review GF2-02, review GF2-06): the public address of the validator's penalty record key
+    # the public address of the validator's penalty record key
     # (the key that signs hold records). The daily run checks penalty-records.json against it.
     # null = not named yet (mainnet refuses a run with penalty records then).
     "penalty_record_key": None,
-    # RAIL-F (an owner ruling): the public address that receives Rail F Treasury fees. null = Rail F is
+    # RAIL-F: the public address that receives Rail F Treasury fees. null = Rail F is
     # refused on this network. local and test may name a test wallet here.
     "treasury_fee_address": None,
-    # RAIL-F (an owner ruling + HARD RULE an owner ruling: never gate a mechanism on the Entity): who holds
+    # RAIL-F (never gate a mechanism on the Entity): who holds
     # the Treasury fee address, published in the network file: "interim-signer" or "entity".
     # Recorded in every fee evidence row; NEVER a reason to refuse Rail F.
     "treasury_holder": None,
-    # G11 (an owner ruling): the testnet file carries a note for the operator until the test wallet's
+    # G11: the testnet file carries a note for the operator until the test wallet's
     # address is filled into treasury_fee_address. Free text, never read as an address, never a
     # gate; Rail F stays refused on that network until treasury_fee_address itself is set.
     "treasury_fee_address_placeholder": None,
-    # FIX ROUND 2 (alive-floor fix, cut-over): the first day of the rule floorfix/2 on this
+    # (alive-floor fix, cut-over): the first day of the rule floorfix/2 on this
     # network (YYYY-MM-DD). It is the reader's anchor: an earned day published under the old
     # floor rule is re-checked only when it lies before this day. null = this network has no
     # earned day under the old rule (such a file is then refused). Written out only when set.
     "invariant_rule_from_day": None,
-    # FIX ROUND 4 (R1, an owner ruling): The owner's approval of the vetted-buyer independence rule. False = every
+    # (R1): The owner's approval of the vetted-buyer independence rule. False = every
     # vetted record is refused on this network. Written out only when True.
     "vetted_record_rule_approved": False,
-    # Rail F FIX-2 (RF-03): the ARCHIVE endpoint fee transfers older than fee_archive_after_blocks
+    # Rail F: the ARCHIVE endpoint fee transfers older than fee_archive_after_blocks
     # are read from (the weight endpoint may be pruned). Absent = the network default below;
     # null = no archive (old blocks are read from the weight endpoint).
     "fee_archive_endpoint": None,
     "fee_archive_after_blocks": None,
-    # Rail F FIX-5: the fixed public TAO/USD sources a fee is priced from and checked against (names
+    # Rail F: the fixed public TAO/USD sources a fee is priced from and checked against (names
     # from roa.economy.tao_usd.SOURCE_NAMES, at least 2) and how many must answer and agree (at
     # least 2). Absent = coinbase, coingecko and kraken, 2 needed. Never a URL: the sources are fixed.
     "fee_price_sources": None,
     "fee_price_min_sources": None,
-    # DEFS r18f (an owner ruling): the public address of the Council signer of this
+    # the public address of the Council signer of this
     # network: the ONE address whose signed decision resolves a lock held for a person (Marketplace:
     # held_lock_signer). null = not named: a marketplace built from this file refuses to start, except on the
     # local test network. Written out only when set. A public address only, never a key.
     "held_lock_signer": None,
-    # FIX-H N1/N2 (an owner ruling): the key type of that ONE Council signer (sr25519 or ed25519), given with it. A
+    # N1/N2: the key type of that ONE Council signer (sr25519 or ed25519), given with it. A
     # funded start (hold_decision_settings) needs both; a file that names the signer without its key type still loads.
     "held_lock_signer_key_type": None,
-    # DEFS r18f: a note that stands in the file until the real public address is filled into held_lock_signer (the
+    # a note that stands in the file until the real public address is filled into held_lock_signer (the
     # same use as treasury_fee_address_placeholder). Free text, never read as an address, never a gate: while
     # it stands, held_lock_signer is null and the start is refused as above. Refused in the mainnet file, and
     # beside a set held_lock_signer. Written out only when set.
     "held_lock_signer_placeholder": None,
-    # FIX-H N1/N2 (an owner ruling): ONE Council-signer field. The judges' names below are LEGACY (read while files
+    # N1/N2: ONE Council-signer field. The judges' names below are LEGACY (read while files
     # migrate, never written): council_signer / council_signer_key_type / council_signer_placeholder fold into
     # held_lock_signer / held_lock_signer_key_type / held_lock_signer_placeholder. A file that gives both names must
     # give the SAME account (and the same key type, the same note): load refuses otherwise.
-    # v15r5e (an owner ruling): the Council signer of THIS network: the one public address
+    # the Council signer of THIS network: the one public address
     # (and its key type, sr25519 or ed25519) whose signature a person's decision on a HELD judges job must carry. A
     # public address only, never a key. Given together. null / absent = not named yet: a funded marketplace and a
     # market-wired judge gateway REFUSE to start on this network (NetworkConfig.hold_decision_settings). Never the
     # validator hotkey and never the penalty record key (the Desk never decides a hold). Written out only when set.
     "council_signer": None,
     "council_signer_key_type": None,
-    # v15r5e: a note for the operator until the address is filled in (testnet / local only). Free text, never read as an
+    # a note for the operator until the address is filled in (testnet / local only). Free text, never read as an
     # address, never a gate: the start stays refused on that network until council_signer itself is set.
     "council_signer_placeholder": None,
 }
 
-#: Rail F FIX-2 (RF-03): default archive endpoint per network when the file names none.
+#: Rail F: default archive endpoint per network when the file names none.
 #: test: no default (set the testnet archive endpoint in the file); local: its own chain.
 FEE_ARCHIVE_DEFAULTS: dict[str, str | None] = {
     NETWORK_LOCAL: None,
@@ -165,19 +171,19 @@ FEE_ARCHIVE_AFTER_BLOCKS_DEFAULT = 256
 
 TREASURY_HOLDERS = ("interim-signer", "entity")
 
-#: DEFS r18h (review V18G L3): the SS58 address format each network writes its addresses in (all three: generic 42)
+#: the SS58 address format each network writes its addresses in (all three: generic 42)
 SS58_FORMATS: dict[str, int] = {
     NETWORK_LOCAL: SS58_FORMAT_GENERIC,
     NETWORK_TEST: SS58_FORMAT_GENERIC,
     NETWORK_FINNEY: SS58_FORMAT_GENERIC,
 }
 
-#: v15r5e (an owner ruling): how the refusal of a funded start without the network's Council signer begins
+#: how the refusal of a funded start without the network's Council signer begins
 COUNCIL_SIGNER_MISSING = "REFUSED: this network file names no Council signer"
 
 
 def same_account(one: str | None, other: str | None) -> bool:
-    """v15r5e (audit V15R5D review): are two addresses the SAME account (the same 32-byte public key)? Two texts of one
+    """: are two addresses the SAME account (the same 32-byte public key)? Two texts of one
     key (another address format) are the same account. A text that is no address is the same only as itself."""
     if one is None or other is None:
         return False
@@ -190,15 +196,15 @@ def same_account(one: str | None, other: str | None) -> bool:
 
 def council_signer_problems(network: str | None, council_signer: str | None, council_signer_key_type: str | None,
                             desk_address: str | None = None) -> list[str]:
-    """v15r5e (owner rulings #10795 JH1, #10868 (1), #10878; audit V15R5D review M-A / review High): [] when the Council
+    """: [] when the Council
     signer of a network is fit for a funded start: a real address, its key type (sr25519 or ed25519), and not the
-    Desk's own account. The same rule on local, test and finney; nothing here waits for the Entity (#6926: the
+    Desk's own account. The same rule on local, test and finney; nothing here waits for the Entity (the
     interim signer of each network is the one the owner named)."""
     where = f" ({network})" if network else ""
     if council_signer is None or council_signer_key_type is None:
         return [f"{COUNCIL_SIGNER_MISSING}{where}: set council_signer (a public address) and council_signer_key_type "
                 "(sr25519 or ed25519) in the network file; without them no funded marketplace and no market-wired "
-                "judge gateway starts (owner ruling #10868)"]
+                "judge gateway starts"]
     problems = []
     if not is_valid_ss58(council_signer):
         problems.append(f"REFUSED: council_signer{where} is not a valid address")
@@ -210,7 +216,7 @@ def council_signer_problems(network: str | None, council_signer: str | None, cou
 
 
 def rail_f_problems(network: str | None, treasury_fee_address: str | None, treasury_holder: str | None) -> list[str]:
-    """RAIL-F (#6917, #6921, HARD RULE #6926): [] when Rail F (fee only) may take jobs. The ONLY
+    """RAIL-F (rule): [] when Rail F (fee only) may take jobs. The ONLY
     condition, the same on local, test and finney: a configured treasury_fee_address. The holder
     (interim-signer / entity) is recorded, never checked here; nothing waits for the Entity."""
     del network, treasury_holder  # same rule on every network; the holder never gates
@@ -236,25 +242,27 @@ class NetworkConfig:
     judge_schedule: str | None
     data_dir: str
     validation_start: Mapping[str, str] | None = None
-    clerk_ss58: str | None = None  # fix pass 6 (F6-B-4): the Clerk who signs near-copy audit roots
-    penalty_record_key: str | None = None  # GFIX3: the validator's penalty record key (public address)
+    validator_endpoint: str | None = None  # GH #1(b): public validator endpoint URL, or null until published
+    _validator_endpoint_explicit: bool = field(default=False, repr=False, compare=False)
+    clerk_ss58: str | None = None  # the Clerk who signs near-copy audit roots
+    penalty_record_key: str | None = None  # the validator's penalty record key (public address)
     treasury_fee_address: str | None = None  # RAIL-F: where Rail F fees go (public address)
-    treasury_holder: str | None = None  # RAIL-F an owner ruling: "interim-signer" | "entity" (published)
-    invariant_rule_from_day: str | None = None  # FIX ROUND 2: the cut-over day of the rule floorfix/2
-    vetted_record_rule_approved: bool = False  # FIX ROUND 4 (R1, an owner ruling): False = no vetted record is used
-    fee_archive_endpoint: str | None = None  # Rail F FIX-2 (RF-03): archive for old fee blocks
+    treasury_holder: str | None = None  # RAIL-F: "interim-signer" | "entity" (published)
+    invariant_rule_from_day: str | None = None  # the cut-over day of the rule floorfix/2
+    vetted_record_rule_approved: bool = False  # (R1): False = no vetted record is used
+    fee_archive_endpoint: str | None = None  # Rail F: archive for old fee blocks
     fee_archive_after_blocks: int = FEE_ARCHIVE_AFTER_BLOCKS_DEFAULT
-    fee_price_sources: tuple[str, ...] = TU.DEFAULT_SOURCES  # Rail F FIX-5: public TAO/USD sources
+    fee_price_sources: tuple[str, ...] = TU.DEFAULT_SOURCES  # Rail F: public TAO/USD sources
     fee_price_min_sources: int = TU.DEFAULT_MIN_SOURCES
-    held_lock_signer: str | None = None  # DEFS r18f (an owner ruling): the Council signer of this network (public address)
-    held_lock_signer_placeholder: str | None = None  # DEFS r18f: a note until the address is filled in; never a signer
-    held_lock_signer_key_type: str | None = None  # FIX-H N1/N2 (an owner ruling): the key type of the ONE Council signer
+    held_lock_signer: str | None = None  # the Council signer of this network (public address)
+    held_lock_signer_placeholder: str | None = None  # a note until the address is filled in; never a signer
+    held_lock_signer_key_type: str | None = None  # N1/N2: the key type of the ONE Council signer
 
     def held_lock_signer_problems(self, live: bool = False) -> list[str]:
-        """DEFS r18f (owner rulings #10868 (1), #10916 (4), #10939 (c)): [] when a marketplace may be started from this
+        """: [] when a marketplace may be started from this
         file as far as the Council signer goes: the file names it, or this is the local test network (which
         starts without one). A placeholder note is not a signer.
-        DEFS r18h (review V18G L4): the SAME rule as the marketplace constructor: the local exception holds only when
+        : the SAME rule as the marketplace constructor: the local exception holds only when
         the marketplace is not live (live=True: a live local start needs a signer too), and a named signer is
         written in the address format of its network (ss58_prefix). ADVISORY: the marketplace applies its own
         check at construction; the loader does not refuse on this list (test.json names no signer and loads)."""
@@ -266,15 +274,15 @@ class NetworkConfig:
                     "start REFUSED"]
         return []
 
-    # FIX-H N1/N2 (an owner ruling): the judges' names read the ONE field (no second store of the signer)
+    # N1/N2: the judges' names read the ONE field (no second store of the signer)
     @property
     def council_signer(self) -> str | None:
-        """v15r5e (#10868 (1)): who signs a person's decision on a held job = held_lock_signer (one field)."""
+        """: who signs a person's decision on a held job = held_lock_signer (one field)."""
         return self.held_lock_signer
 
     @property
     def council_signer_key_type(self) -> str | None:
-        """v15r5e: its key type = held_lock_signer_key_type (one field)."""
+        """its key type = held_lock_signer_key_type (one field)."""
         return self.held_lock_signer_key_type
 
     def rail_f_problems(self) -> list[str]:
@@ -282,18 +290,18 @@ class NetworkConfig:
         return rail_f_problems(self.network, self.treasury_fee_address, self.treasury_holder)
 
     def council_signer_problems(self, desk_address: str | None = None) -> list[str]:
-        """v15r5e (#10868 (1)): [] when this network's Council signer is fit for a funded start."""
+        """: [] when this network's Council signer is fit for a funded start."""
         return council_signer_problems(self.network, self.council_signer, self.council_signer_key_type, desk_address)
 
     def hold_decision_settings(self, desk_address: str | None = None) -> dict[str, str]:
-        """v15r5e (an owner ruling; audit V15R5D review M-A / review High): the two settings a funded Marketplace
+        """: the two settings a funded Marketplace
         takes from THIS network file: Marketplace(..., network=config.network, **config.hold_decision_settings(desk)).
         A file without a fit Council signer is REFUSED here (ConfigError), before any market store is opened."""
         problems = self.council_signer_problems(desk_address)
         if problems:
             raise ConfigError("; ".join(problems))
         assert self.council_signer is not None and self.council_signer_key_type is not None
-        # FIX-H N1/N2: the decision signer IS the held-lock signer (one field of the file)
+        # N1/N2: the decision signer IS the held-lock signer (one field of the file)
         return {"hold_decision_signer": self.council_signer, "hold_decision_key_type": self.council_signer_key_type}
 
     @property
@@ -340,7 +348,7 @@ class NetworkConfig:
 
     def send_rules(self, **over: Any) -> Any:
         """The weight-send rules for this network: expect_commit_reveal comes from this file,
-        never from the chain (#6400: a rule read from the chain would always match it)."""
+        never from the chain (a rule read from the chain would always match it)."""
         from roa.validator.weights import SendRules
 
         return SendRules(expect_commit_reveal=self.expect_commit_reveal, **over)
@@ -351,35 +359,91 @@ class NetworkConfig:
             if name != "schema":
                 out[name] = getattr(self, name)
         out["validation_start"] = None if self.validation_start is None else dict(self.validation_start)
+        if self.validator_endpoint is not None or self._validator_endpoint_explicit:
+            out["validator_endpoint"] = self.validator_endpoint
         if self.clerk_ss58 is not None:
-            out["clerk_ss58"] = self.clerk_ss58  # fix pass 6: written only when set (older files round-trip unchanged)
+            out["clerk_ss58"] = self.clerk_ss58  # written only when set (older files round-trip unchanged)
         if self.penalty_record_key is not None:
-            out["penalty_record_key"] = self.penalty_record_key  # GFIX3: written only when set
+            out["penalty_record_key"] = self.penalty_record_key  # written only when set
         if self.treasury_fee_address is not None:
             out["treasury_fee_address"] = self.treasury_fee_address  # RAIL-F: written only when set
         if self.treasury_holder is not None:
-            out["treasury_holder"] = self.treasury_holder  # RAIL-F an owner ruling: written only when set
+            out["treasury_holder"] = self.treasury_holder  # RAIL-F: written only when set
         if self.invariant_rule_from_day is not None:
-            out["invariant_rule_from_day"] = self.invariant_rule_from_day  # FIX ROUND 2: written only when set
+            out["invariant_rule_from_day"] = self.invariant_rule_from_day  # written only when set
         if self.vetted_record_rule_approved:
-            out["vetted_record_rule_approved"] = True  # FIX ROUND 4 (R1): written only when approved
+            out["vetted_record_rule_approved"] = True  # written only when approved
         if self.fee_archive_endpoint != FEE_ARCHIVE_DEFAULTS.get(self.network):
-            out["fee_archive_endpoint"] = self.fee_archive_endpoint  # FIX-2: written only when not the default
+            out["fee_archive_endpoint"] = self.fee_archive_endpoint  # written only when not the default
         if self.fee_archive_after_blocks != FEE_ARCHIVE_AFTER_BLOCKS_DEFAULT:
             out["fee_archive_after_blocks"] = self.fee_archive_after_blocks
         if tuple(self.fee_price_sources) != TU.DEFAULT_SOURCES:
-            out["fee_price_sources"] = list(self.fee_price_sources)  # FIX-5: written only when not the default
+            out["fee_price_sources"] = list(self.fee_price_sources)  # written only when not the default
         if self.fee_price_min_sources != TU.DEFAULT_MIN_SOURCES:
             out["fee_price_min_sources"] = self.fee_price_min_sources
         if self.held_lock_signer is not None:
-            out["held_lock_signer"] = self.held_lock_signer  # DEFS r18f: written only when set
+            out["held_lock_signer"] = self.held_lock_signer  # written only when set
         if self.held_lock_signer_key_type is not None:
-            out["held_lock_signer_key_type"] = self.held_lock_signer_key_type  # FIX-H N1/N2: written only when set
+            out["held_lock_signer_key_type"] = self.held_lock_signer_key_type  # N1/N2: written only when set
         if self.held_lock_signer_placeholder is not None:
-            out["held_lock_signer_placeholder"] = self.held_lock_signer_placeholder  # DEFS r18f: written only when set
-        # FIX-H N1/N2 (an owner ruling): the legacy council_signer* names are never written (the one field above carries them;
-        # a legacy placeholder is written back under held_lock_signer_placeholder: NC-F6 r18f)
+            out["held_lock_signer_placeholder"] = self.held_lock_signer_placeholder  # written only when set
+        # N1/N2: the legacy council_signer* names are never written (the one field above carries them;
+        # a legacy placeholder is written back under held_lock_signer_placeholder)
         return out
+
+
+_VALIDATOR_ENDPOINT_MAX_LEN = 256
+_HOSTNAME_LABEL_RE = re.compile(r"^[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?$")
+
+
+def _validate_validator_endpoint(value: Any, network: str) -> str | None:
+    """Validate optional validator_endpoint URL. None = not published yet."""
+    if value is None:
+        return None
+    if isinstance(value, bool) or not isinstance(value, str):
+        raise ConfigError("validator_endpoint must be a URL string or null")
+    if not value or len(value) > _VALIDATOR_ENDPOINT_MAX_LEN:
+        raise ConfigError(f"validator_endpoint must be non-empty and at most {_VALIDATOR_ENDPOINT_MAX_LEN} characters")
+    if any(ch.isspace() or ord(ch) < 32 or ord(ch) == 127 for ch in value):
+        raise ConfigError("validator_endpoint must not contain whitespace or control characters")
+    try:
+        parsed = urlparse(value)
+    except ValueError:
+        raise ConfigError("validator_endpoint is not a valid URL") from None
+    allowed_schemes = ("http", "https", "ws", "wss") if network == NETWORK_LOCAL else ("https", "wss")
+    if parsed.scheme not in allowed_schemes:
+        raise ConfigError(
+            f"validator_endpoint scheme must be one of {', '.join(allowed_schemes)} on {network}"
+        )
+    if parsed.username is not None or parsed.password is not None:
+        raise ConfigError("validator_endpoint must not contain embedded credentials")
+    if parsed.params or parsed.query or parsed.fragment:
+        raise ConfigError("validator_endpoint must not contain params, query or fragment")
+    host = parsed.hostname
+    if not host or not parsed.netloc:
+        raise ConfigError("validator_endpoint must include a host")
+    try:
+        port = parsed.port
+    except ValueError:
+        raise ConfigError("validator_endpoint has an invalid port") from None
+    if port is not None and not (1 <= port <= 65535):
+        raise ConfigError("validator_endpoint port must be between 1 and 65535")
+    # Accept IPv6 literals (already bracket-parsed by urlparse), valid IPv4, or valid DNS hostnames
+    if ":" in host:
+        try:
+            ipaddress.IPv6Address(host)
+        except ValueError:
+            raise ConfigError("validator_endpoint has an invalid IPv6 host") from None
+    else:
+        labels = host.split(".")
+        if any(not _HOSTNAME_LABEL_RE.match(label) for label in labels):
+            raise ConfigError("validator_endpoint has a malformed host")
+        if all(label.isdigit() for label in labels):
+            try:
+                ipaddress.ip_address(host)
+            except ValueError:
+                raise ConfigError("validator_endpoint has an invalid IPv4 host") from None
+    return value
 
 
 def parse_config(raw: Any) -> NetworkConfig:
@@ -418,8 +482,13 @@ def parse_config(raw: Any) -> NetworkConfig:
     if netuid is not None and not 0 < netuid <= 65535:
         raise ConfigError("netuid must be between 1 and 65535, or null until the subnet is registered")
     for name in ("validator_hotkey", "oversight_address"):
-        if raw[name] is not None and not is_valid_ss58(raw[name]):
+        if raw[name] is not None and (raw[name] != raw[name].strip() or not is_valid_ss58(raw[name])):
             raise ConfigError(f"{name} is not a valid address")
+    validator_endpoint_explicit = "validator_endpoint" in raw
+    validator_endpoint = _validate_validator_endpoint(
+        raw.get("validator_endpoint", _OPTIONAL_FIELDS["validator_endpoint"]),
+        network,
+    )
     if raw["validator_hotkey"] is not None and raw["validator_hotkey"] == raw["oversight_address"]:
         raise ConfigError("the validator hotkey and the owner's oversight key must be different keys")
     treasury_uid = raw["treasury_uid"]
@@ -430,15 +499,15 @@ def parse_config(raw: Any) -> NetworkConfig:
         raise ConfigError("burn_uid must be between 0 and 65535, or null")
     if burn_uid is not None and burn_uid == treasury_uid:
         raise ConfigError("burn_uid and treasury_uid must be different UIDs")
-    # Weights commit-reveal per network (EXPECT_COMMIT_REVEAL): ON for testnet 615 (an owner ruling
-    # item 1), OFF for mainnet (an owner ruling item 4, which supersedes an owner ruling item 1 for mainnet only).
-    # Fix pass 2 (an owner ruling) kept: the loader refuses the other value for test and finney, so a
+    # Weights commit-reveal per network (EXPECT_COMMIT_REVEAL): ON for testnet 615 (
+    # item 1), OFF for mainnet (which supersedes the testnet setting for mainnet only).
+    # kept: the loader refuses the other value for test and finney, so a
     # mis-edited file fails at load instead of teaching the validator to expect the wrong
     # chain state. A local chain may say either. The validator still compares the chain with
     # the law before every send (validator/weights.py check_chain), with SendRules built from
     # this file (send_rules()). This is the chain's WEIGHTS setting only: Council and weekly
     # ballots use their own commit-reveal on the commitments pallet (governance/sealed_vote.py,
-    # an owner ruling item 2) on every network, and are not switched by this field.
+    # ) on every network, and are not switched by this field.
     expected_reveal = EXPECT_COMMIT_REVEAL[network]
     if expected_reveal is not None and raw["expect_commit_reveal"] is not expected_reveal:
         raise ConfigError(
@@ -459,7 +528,7 @@ def parse_config(raw: Any) -> NetworkConfig:
         validation_start = parse_config_entry(raw.get("validation_start", _OPTIONAL_FIELDS["validation_start"]))
     except ValidationStartError as exc:
         raise ConfigError(str(exc)) from None
-    # Fix pass 6 (F6-B-4): the Clerk's public address, when named, is a real address and is
+    # the Clerk's public address, when named, is a real address and is
     # never the validator's own hotkey (a validator cannot sign its own near-copy findings).
     clerk_ss58 = raw.get("clerk_ss58", _OPTIONAL_FIELDS["clerk_ss58"])
     if clerk_ss58 is not None and (not isinstance(clerk_ss58, str) or not is_valid_ss58(clerk_ss58)):
@@ -491,7 +560,7 @@ def parse_config(raw: Any) -> NetworkConfig:
         raise ConfigError("invariant_rule_from_day is a day written YYYY-MM-DD, or null")
     approved = raw.get("vetted_record_rule_approved", _OPTIONAL_FIELDS["vetted_record_rule_approved"])
     if not isinstance(approved, bool):
-        raise ConfigError("vetted_record_rule_approved is true or false")  # FIX ROUND 4 (R1)
+        raise ConfigError("vetted_record_rule_approved is true or false")  #
     archive = raw.get("fee_archive_endpoint", FEE_ARCHIVE_DEFAULTS.get(network))
     if archive is not None and (not isinstance(archive, str) or not archive.startswith(("ws://", "wss://"))):
         raise ConfigError("fee_archive_endpoint must start with ws:// or wss://, or be null")
@@ -504,15 +573,15 @@ def parse_config(raw: Any) -> NetworkConfig:
     price_sources = list(TU.DEFAULT_SOURCES) if price_sources is None else price_sources
     min_sources = raw.get("fee_price_min_sources")
     min_sources = TU.DEFAULT_MIN_SOURCES if min_sources is None else min_sources
-    price_problems = TU.source_problems(price_sources, min_sources)  # Rail F FIX-5
+    price_problems = TU.source_problems(price_sources, min_sources)  # Rail F
     if price_problems:
         raise ConfigError("; ".join(price_problems))
-    # DEFS r18f (an owner ruling): the Council signer of the network, a public address, or null.
+    # the Council signer of the network, a public address, or null.
     # The note that may stand in its place is text only, is refused in the mainnet file and beside a set signer
     held_signer = raw.get("held_lock_signer", _OPTIONAL_FIELDS["held_lock_signer"])
     if held_signer is not None and (not isinstance(held_signer, str) or not is_valid_ss58(held_signer)):
         raise ConfigError("held_lock_signer is not a valid address")
-    held_key_type = raw.get("held_lock_signer_key_type", _OPTIONAL_FIELDS["held_lock_signer_key_type"])  # FIX-H N1/N2
+    held_key_type = raw.get("held_lock_signer_key_type", _OPTIONAL_FIELDS["held_lock_signer_key_type"])  # N1/N2
     if held_key_type is not None and (not isinstance(held_key_type, str) or held_key_type not in ALLOWED_KEY_TYPES):
         raise ConfigError("held_lock_signer_key_type is sr25519 or ed25519")
     if held_key_type is not None and held_signer is None:
@@ -520,7 +589,7 @@ def parse_config(raw: Any) -> NetworkConfig:
     held_note = raw.get("held_lock_signer_placeholder", _OPTIONAL_FIELDS["held_lock_signer_placeholder"])
     if held_note is not None and (not isinstance(held_note, str) or not held_note.strip()):
         raise ConfigError("held_lock_signer_placeholder is a note (text) or null")
-    # v15r5e (an owner ruling): the Council signer of this network. Address and key type go
+    # the Council signer of this network. Address and key type go
     # together; a real address; a known key type; never one of the validator's own keys (the Desk never decides a hold).
     council_signer = raw.get("council_signer", _OPTIONAL_FIELDS["council_signer"])
     council_key_type = raw.get("council_signer_key_type", _OPTIONAL_FIELDS["council_signer_key_type"])
@@ -543,7 +612,7 @@ def parse_config(raw: Any) -> NetworkConfig:
     if held_signer is not None and council_signer is not None and not same_account(held_signer, council_signer):
         raise ConfigError("held_lock_signer and council_signer name the Council signer of one network: they must be "
                           "the same account")
-    # FIX-H N1/N2 (an owner ruling): fold the legacy judges' names into the ONE field (held_lock_signer + key type +
+    # N1/N2: fold the legacy judges' names into the ONE field (held_lock_signer + key type +
     # placeholder). The defs spelling of the address wins when both are given (same account, checked above).
     if held_key_type is not None and council_key_type is not None and held_key_type != council_key_type:
         raise ConfigError("held_lock_signer_key_type and council_signer_key_type name the key type of one Council "
@@ -563,10 +632,10 @@ def parse_config(raw: Any) -> NetworkConfig:
         raise ConfigError("the mainnet file names its real held_lock_signer; a placeholder is for testnet/local only")
     if held_note is not None and held_signer is not None:
         raise ConfigError("held_lock_signer_placeholder stands only while held_lock_signer is null")
-    # DEFS r18h (review V18G L3): the signer is written in the address format (SS58 prefix) of THIS network
+    # the signer is written in the address format (SS58 prefix) of THIS network
     if held_signer is not None and ss58_prefix(held_signer) != SS58_FORMATS.get(network):
         raise ConfigError("held_lock_signer is not written in the address format (SS58 prefix) of this network")
-    # v15r5e: never one of the validator's own keys (now for the ONE field, whichever name gave it)
+    # never one of the validator's own keys (now for the ONE field, whichever name gave it)
     for name, other in (("validator hotkey", raw["validator_hotkey"]), ("penalty record key", penalty_record_key)):
         if held_signer is not None and same_account(held_signer, other):
             raise ConfigError(f"the Council signer and the {name} must be different keys (the Desk never decides a hold)")
@@ -581,11 +650,13 @@ def parse_config(raw: Any) -> NetworkConfig:
         treasury_fee_address=treasury_fee_address,
         treasury_holder=treasury_holder,
         validation_start=validation_start,
+        validator_endpoint=validator_endpoint,
+        _validator_endpoint_explicit=validator_endpoint_explicit,
         clerk_ss58=clerk_ss58,
         penalty_record_key=penalty_record_key,
         held_lock_signer=held_signer,
         held_lock_signer_placeholder=held_note,
-        held_lock_signer_key_type=held_key_type,  # FIX-H N1/N2: the one field (legacy council_signer* folded in)
+        held_lock_signer_key_type=held_key_type,  # N1/N2: the one field (legacy council_signer* folded in)
     )
 
 
@@ -600,12 +671,12 @@ def load_config(path: str | Path) -> NetworkConfig:
     return parse_config(raw)
 
 
-# DEFS r18m (review V18L L2): the largest network file read (the shipped files are a few KiB)
+# the largest network file read (the shipped files are a few KiB)
 NETWORK_FILE_MAX_BYTES = 1024 * 1024
 
 
 class NetworkFileOutsideFolder(ConfigError):
-    """DEFS r18m (review V18L M, review V18L M1): the real path of the network file is not directly in the folder the
+    """(M): the real path of the network file is not directly in the folder the
     caller requires; raised BEFORE the file is opened."""
 
 
@@ -628,7 +699,7 @@ def _read_capped(fd: int) -> bytes:
 
 
 def _walk_folder(folder: str, dflags: int) -> int:
-    """DEFS r18o (review V18N H): open the folder by walking from "/" one name at a time, each opened relative to the
+    """(H): open the folder by walking from "/" one name at a time, each opened relative to the
     descriptor of its parent with O_NOFOLLOW and O_DIRECTORY. No name on the way (config, networks or any parent) can
     be a symlink at the moment it is opened, and nothing is reopened by path afterwards, so a swap between the check
     and the read cannot move the trusted folder. Any failure is a path-free ConfigError."""
@@ -637,7 +708,7 @@ def _walk_folder(folder: str, dflags: int) -> int:
     parts = [p for p in folder.split(os.sep) if p]
     if any(p in (".", "..") for p in parts):
         raise ConfigError("the network file's folder is not a plain path")
-    # DEFS r18p (review V18O M): a parent only needs SEARCH permission (--x), like normal path resolution. Parents
+    # (M): a parent only needs SEARCH permission (--x), like normal path resolution. Parents
     # are opened with O_PATH (no read access needed; O_NOFOLLOW|O_DIRECTORY still refuse a symlink or a non-folder);
     # only the folder itself is opened with the full flags, so the returned descriptor can list and open files.
     o_path = getattr(os, "O_PATH", 0)
@@ -662,7 +733,7 @@ def _walk_folder(folder: str, dflags: int) -> int:
 
 
 def _open_in_folder(real: str, folder: str, folder_identity: tuple[int, int] | None = None) -> tuple[int, os.stat_result]:
-    """DEFS r18m (review V18L H, review V18L M1): open the file through a descriptor of its folder. DEFS r18o/r18p: the
+    """(H): open the file through a descriptor of its folder. /: the
     folder descriptor comes from _walk_folder (from "/" one name at a time relative to the parent's descriptor, parents
     with O_PATH, every name with O_NOFOLLOW|O_DIRECTORY; never reopened by path), then the file's own name is opened
     relative to that descriptor with O_NOFOLLOW, so neither can be a symlink at the moment of the open. The
@@ -675,7 +746,7 @@ def _open_in_folder(real: str, folder: str, folder_identity: tuple[int, int] | N
     flags = os.O_RDONLY | getattr(os, "O_CLOEXEC", 0)
     folder_fd = _walk_folder(folder, flags | nofollow | directory)
     try:
-        # DEFS r18q (review V18P H): the folder reached by the walk must be the folder the caller approved (its device and
+        # (H): the folder reached by the walk must be the folder the caller approved (its device and
         # inode, taken in the same check as the approval), else another directory was put in its place
         if folder_identity is not None:
             got = os.fstat(folder_fd)
@@ -696,12 +767,12 @@ def _open_in_folder(real: str, folder: str, folder_identity: tuple[int, int] | N
 
 def read_network_file(path: str | os.PathLike, *, folder: str | None = None,
                       folder_identity: tuple[int, int] | None = None) -> tuple[NetworkConfig, str, str]:
-    """DEFS r18l (an owner ruling: "every start records the file real path + sha256"): the trusted loader of a
+    """("every start records the file real path + sha256"): the trusted loader of a
     marketplace start. The path is resolved to its real path first (every symlink followed), the bytes are read ONCE,
     and the configuration, the real path and the sha256 of exactly those bytes are returned. Refusals are ConfigError
     with a short text that never names the path.
 
-    DEFS r18m (review V18L M1 and L1/L2, review V18L H/M, review V18L M1): what is recorded is what was read.
+    (and L1/L2, H/M): what is recorded is what was read.
     - folder given (a live start: the repo's own config/networks folder, as a real path): a real path not directly in
       it is refused (NetworkFileOutsideFolder) BEFORE anything is opened or parsed; the file is then opened relative
       to a descriptor of that folder (_open_in_folder).
@@ -711,10 +782,10 @@ def read_network_file(path: str | os.PathLike, *, folder: str | None = None,
     - at most NETWORK_FILE_MAX_BYTES are read; every OS error is a ConfigError without the path.
     Not covered: a bind mount of a file of the same file system over the checked name (needs root: the same trust as
     editing the file in place).
-    DEFS r18n (review V18M M, review V18M L): a HARD LINK placed in the folder is accepted: making one needs write access to
+    (M, L): a HARD LINK placed in the folder is accepted: making one needs write access to
     the trusted folder, the same trust as editing a shipped file there. Release identity is NOT proven here: before
-    any paid action the operator checks the recorded sha256 against the release pin (an owner ruling).
-    DEFS r18n (review V18M L): resolving the path and closing the descriptor are inside the path-free error mapping."""
+    any paid action the operator checks the recorded sha256 against the release pin.
+    (L): resolving the path and closing the descriptor are inside the path-free error mapping."""
     try:
         real = os.path.realpath(os.fspath(path))
     except Exception:  # noqa: BLE001 - any failure of the given path object is a path-free refusal
@@ -746,7 +817,7 @@ def read_network_file(path: str | os.PathLike, *, folder: str | None = None,
         if fd is not None:
             try:
                 os.close(fd)
-            except OSError:  # DEFS r18n (review V18M L): a close error never escapes with a path
+            except OSError:  # (L): a close error never escapes with a path
                 pass
     try:
         raw = json.loads(data.decode("utf-8"))
@@ -756,7 +827,7 @@ def read_network_file(path: str | os.PathLike, *, folder: str | None = None,
 
 
 def require_evidence_of_network(evidence: Any, config: NetworkConfig) -> None:
-    """FIX ROUND 6 (G2): an evidence file is read with the Clerk, the cut-over day and the #9370 switch of
+    """: an evidence file is read with the Clerk, the cut-over day and the switch of
     ONE network file only when it is a file of that network: its netuid must be the netuid of the network
     file. Another netuid, no netuid on either side, or a file that is not a mapping, is REFUSED (ConfigError)
     before the file is rebuilt, so the rules of one network are never lent to a file of another."""
@@ -769,6 +840,8 @@ def require_evidence_of_network(evidence: Any, config: NetworkConfig) -> None:
 
 
 def default_config_path(network: str, root: str | Path = ".") -> Path:
+    if network == "test-615":
+        return Path(root) / "config" / "networks" / "test-615.json"
     if network not in PROFILES:
         raise ConfigError("network must be one of: " + ", ".join(sorted(PROFILES)))
     return Path(root) / "config" / "networks" / f"{network}.json"

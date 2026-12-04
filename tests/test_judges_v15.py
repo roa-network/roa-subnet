@@ -1,5 +1,5 @@
-"""Judges v15, steps S2-S5 (audit V14, six seats): D1 the run-id registry at ONE fixed host path, E1 the cached
-input price can never be above the plain one, F1 exact phase ids, F2 a market pulse is used only when a verifier
+"""steps S2-S5 (six seats): D1 the run-id registry at ONE fixed host path, E1 the cached
+input price can never be above the plain one, exact phase ids, and a market pulse is used only when a verifier
 vouches for it, G1 a missing usage count breaks the bound, G2 docstrings, G3 key files and the HTTP client,
 G4 wording, G5 the appeal checks.
 
@@ -64,7 +64,7 @@ def _descriptors_on(path):
     return count
 
 
-def test_v15_d1_the_registry_is_one_fixed_host_path_no_env_no_home(tmp_path, monkeypatch):
+def test_the_registry_is_one_fixed_host_path_no_env_no_home(tmp_path, monkeypatch):
     assert runguard.RUN_REGISTRY_DIR == "/var/lib/roa/run-registry"
     assert not hasattr(runguard, "RUN_REGISTRY_DIR_ENV")
     source = inspect.getsource(runguard)
@@ -86,7 +86,7 @@ def test_v15_d1_the_registry_is_one_fixed_host_path_no_env_no_home(tmp_path, mon
 
 
 @pytest.mark.parametrize("mode", [0o755, 0o750, 0o770, 0o701, 0o500, 0o1700])
-def test_v15_d1_an_existing_folder_with_another_mode_is_refused(tmp_path, monkeypatch, mode):
+def test_an_existing_folder_with_another_mode_is_refused(tmp_path, monkeypatch, mode):
     folder = tmp_path / "reg"
     folder.mkdir()
     os.chmod(folder, mode)
@@ -98,7 +98,7 @@ def test_v15_d1_an_existing_folder_with_another_mode_is_refused(tmp_path, monkey
     v13.g615(str(tmp_path / "g.db"), run_id="r").close()
 
 
-def test_v15_d1_a_folder_of_another_account_a_link_a_file_or_a_loose_path_is_refused(tmp_path, monkeypatch):
+def test_a_folder_of_another_account_a_link_a_file_or_a_loose_path_is_refused(tmp_path, monkeypatch):
     real = tmp_path / "real"
     real.mkdir(mode=0o700)
     os.chmod(real, 0o700)
@@ -127,7 +127,7 @@ def test_v15_d1_a_folder_of_another_account_a_link_a_file_or_a_loose_path_is_ref
     assert not (tmp_path / "g.db").exists() and os.listdir(real) == []
 
 
-def test_v15_d1_a_missing_folder_is_made_0700_and_its_parent_is_synced(tmp_path, monkeypatch):
+def test_a_missing_folder_is_made_0700_and_its_parent_is_synced(tmp_path, monkeypatch):
     folder = tmp_path / "var" / "lib" / "roa" / "run-registry"
     monkeypatch.setattr(RunGuard, "REGISTRY_DIR", str(folder))
     synced = []
@@ -187,7 +187,7 @@ def _fail_folder_sync(monkeypatch):
     return state
 
 
-def test_v15_d1_a_failed_folder_sync_refuses_the_run_also_on_resume(tmp_path, monkeypatch):
+def test_a_failed_folder_sync_refuses_the_run_also_on_resume(tmp_path, monkeypatch):
     state = _fail_folder_sync(monkeypatch)
     path = str(tmp_path / "g.db")
     with pytest.raises(RunStateInUse, match="could not be synced to disk"):
@@ -232,7 +232,7 @@ def _guard_then_move_entry(tmp_path, where, *, change=None):
 
 
 @pytest.mark.parametrize("where", ["v13", "v14"])
-def test_v15_d1_an_old_entry_of_this_guard_file_is_carried_over(tmp_path, where):
+def test_an_old_entry_of_this_guard_file_is_carried_over(tmp_path, where):
     path, old, entry = _guard_then_move_entry(tmp_path, where)
     before = open(old, "rb").read()
     g = v13.g615(path, run_id="old-run")
@@ -252,7 +252,7 @@ def test_v15_d1_an_old_entry_of_this_guard_file_is_carried_over(tmp_path, where)
 @pytest.mark.parametrize("where", ["v13", "v14", "fixed"])
 @pytest.mark.parametrize("change", [{"guard_uid": "0" * 32}, {"state_path": "/somewhere/else/g.db"}, {"run_id": "x"},
                                     {"extra": 1}])
-def test_v15_d1_an_old_entry_of_another_guard_file_refuses_the_run_id(tmp_path, where, change):
+def test_an_old_entry_of_another_guard_file_refuses_the_run_id(tmp_path, where, change):
     """Also the fixed folder's own entry: the same path with another guard_uid is a REPLACED guard file."""
     path, old, entry = _guard_then_move_entry(tmp_path, where, change=change)
     before = open(old, "rb").read()
@@ -262,7 +262,7 @@ def test_v15_d1_an_old_entry_of_another_guard_file_refuses_the_run_id(tmp_path, 
     assert os.path.exists(_entry("old-run")) == (where == "fixed")  # nothing was carried over
 
 
-def test_v15_d1_an_old_entry_refuses_a_fresh_guard_file_before_it_is_made(tmp_path):
+def test_an_old_entry_refuses_a_fresh_guard_file_before_it_is_made(tmp_path):
     # v14 folder: the run id belongs to a guard file somewhere else on the host
     name = RunGuard._registry_name("taken")
     with open(os.path.join(RunGuard.LEGACY_REGISTRY_DIRS[0], name), "w", encoding="utf-8") as handle:
@@ -282,7 +282,7 @@ def test_v15_d1_an_old_entry_refuses_a_fresh_guard_file_before_it_is_made(tmp_pa
 
 @pytest.mark.parametrize("where", ["fixed", "v13", "v14"])
 @pytest.mark.parametrize("shape", ["not-json", "empty", "link", "folder"])
-def test_v15_d1_an_entry_that_cannot_be_read_as_a_plain_file_is_for_a_person(tmp_path, where, shape):
+def test_an_entry_that_cannot_be_read_as_a_plain_file_is_for_a_person(tmp_path, where, shape):
     name = RunGuard._registry_name("r")
     path = tmp_path / "g.db"
     spot = {"fixed": os.path.join(RunGuard.REGISTRY_DIR, name), "v13": str(tmp_path / ("." + name)),
@@ -304,7 +304,7 @@ def test_v15_d1_an_entry_that_cannot_be_read_as_a_plain_file_is_for_a_person(tmp
     assert _descriptors_on(spot) == 0  # a refused entry (also a folder) leaves no descriptor open on it
 
 
-def test_v15_d1_the_v14_default_folder_comes_from_the_account_database_not_from_home(tmp_path, monkeypatch):
+def test_the_v14_default_folder_comes_from_the_account_database_not_from_home(tmp_path, monkeypatch):
     import pwd
 
     monkeypatch.setattr(RunGuard, "LEGACY_REGISTRY_DIRS", None)
@@ -329,7 +329,7 @@ def _tier(family_id, tier, **change):
     return mutate
 
 
-def test_v15_e1_a_cached_price_above_the_plain_price_is_refused_at_load():
+def test_a_cached_price_above_the_plain_price_is_refused_at_load():
     with pytest.raises(ScheduleError, match="cached input price may not be above price_in"):
         make_schedule(mutate=_tier("deepseek", "S", price_in="0.50", price_cache_in="0.500001"))
     with pytest.raises(ScheduleError, match="cached input price may not be above price_in"):
@@ -344,7 +344,7 @@ def test_v15_e1_a_cached_price_above_the_plain_price_is_refused_at_load():
     assert none.price_cache_in is None
 
 
-def test_v15_e1_the_shipped_schedule_has_no_cached_price_above_its_plain_price():
+def test_the_shipped_schedule_has_no_cached_price_above_its_plain_price():
     seen = 0
     for family in load_schedule(None, {}).families:
         for spec in family.tiers.values():
@@ -355,7 +355,7 @@ def test_v15_e1_the_shipped_schedule_has_no_cached_price_above_its_plain_price()
 
 
 @pytest.mark.parametrize("cache", [None, "0.2", "2", "5"])
-def test_v15_e1_the_reservation_counts_every_input_token_at_the_dearest_input_price(cache):
+def test_the_reservation_counts_every_input_token_at_the_dearest_input_price(cache):
     """Also for a TierSpec built in code (no schedule file checked it): an honest bill inside the token bounds
     never exceeds the reservation, whatever share of the input the provider calls cached."""
     spec = TierSpec(tier="S", model_env="X", price_in=Decimal("2"), price_out=Decimal("10"),
@@ -379,7 +379,7 @@ def _zai_row(**row):
     return mutate
 
 
-def test_v15_e1_a_fallback_row_keeps_its_own_cached_price():
+def test_a_fallback_row_keeps_its_own_cached_price():
     zai = make_schedule(mutate=_zai_row(price_in="1.00", price_out="2.00", price_cache_in="0.10")).get("zai")
     assert zai.model_prices["glm-5.3"] == ModelPrice(Decimal("1.00"), Decimal("2.00"), "2026-11-23 test", Decimal("0.10"))
     spec = zai.price_for_model(zai.tiers["S"], "glm-5.3")
@@ -394,7 +394,7 @@ def test_v15_e1_a_fallback_row_keeps_its_own_cached_price():
         make_schedule(mutate=_zai_row(price_cached="0.1"))
 
 
-def test_v15_e1_a_cached_fallback_call_is_settled_at_the_rows_cached_price():
+def test_a_cached_fallback_call_is_settled_at_the_rows_cached_price():
     schedule = make_schedule(mutate=_zai_row(price_in="1.00", price_out="2.00", price_cache_in="0.10"))
     env = dict(fake_env(schedule), ROA_JUDGE_ZAI_S_MODEL="glm-5.4")
     svc, stub, ledger = v10.build(env=env, schedule=schedule)
@@ -423,7 +423,7 @@ def test_v15_e1_a_cached_fallback_call_is_settled_at_the_rows_cached_price():
     assert ok.cost_microusd == 400 * 1 + 60 + 50 * 2  # 400 plain x 1.00 + 600 cached x 0.10 + 50 out x 2.00
 
 
-def test_v15_e1_the_per_call_limit_counts_a_fallback_row_at_its_dearest_input_price(monkeypatch):
+def test_the_per_call_limit_counts_a_fallback_row_at_its_dearest_input_price(monkeypatch):
     """validate_against_caps reserves a fallback row through worst_case_microusd: a row whose cached price were
     above its plain price (possible only for a row built in code) is measured at the cached price."""
     schedule = make_schedule(mutate=_zai_row(price_in="1.00", price_out="2.00", price_cache_in="0.10"))
@@ -439,7 +439,7 @@ def test_v15_e1_the_per_call_limit_counts_a_fallback_row_at_its_dearest_input_pr
         validate_against_caps(schedule, caps)
 
 
-# ================================================================ F1: exact phase ids
+# ================================================================ exact phase ids
 
 def _extra_phase(phase_id):
     def mutate(plan):
@@ -451,7 +451,7 @@ def _extra_phase(phase_id):
     return mutate
 
 
-def test_v15_f1_p7b_is_the_only_optional_phase(tmp_path):
+def test_p7b_is_the_only_optional_phase(tmp_path):
     assert run615_mod.OPTIONAL_PHASES == ("P7b",)
     assert run615_mod._PHASE_IDS == frozenset([f"P{n}" for n in range(1, 13)] + ["P7b"])
     path = v12._plan(tmp_path, _extra_phase("P7b"))
@@ -460,7 +460,7 @@ def test_v15_f1_p7b_is_the_only_optional_phase(tmp_path):
 
 
 @pytest.mark.parametrize("phase_id", [f"P{n}b" for n in range(1, 13) if n != 7])
-def test_v15_f1_every_other_b_phase_is_refused(tmp_path, phase_id):
+def test_every_other_b_phase_is_refused(tmp_path, phase_id):
     """v14's pattern ^P(?:[1-9]|1[0-2])b?$ let all of them through."""
     path = v12._plan(tmp_path, _extra_phase(phase_id))
     with pytest.raises(RunnerRefused, match=r"phase ids are P1\.\.P12 \(optionally P7b\), each once"):
@@ -468,7 +468,7 @@ def test_v15_f1_every_other_b_phase_is_refused(tmp_path, phase_id):
 
 
 @pytest.mark.parametrize("phase_id", ["P7b\n", "P7\n", ["P7b"], {"id": "P7b"}])
-def test_v15_f1_a_line_end_or_an_id_that_is_no_text_is_refused_not_crashed(tmp_path, phase_id):
+def test_a_line_end_or_an_id_that_is_no_text_is_refused_not_crashed(tmp_path, phase_id):
     """v14: 'P7b' + a line end passed the pattern ($ matches before a last line end); a list or an object as
     an id crashed with TypeError (the repeat check ran first) instead of a refusal."""
     path = v12._plan(tmp_path, _extra_phase(phase_id))
@@ -477,19 +477,19 @@ def test_v15_f1_a_line_end_or_an_id_that_is_no_text_is_refused_not_crashed(tmp_p
 
 
 @pytest.mark.parametrize("phase_id", ["P0", "P13", "p7b", "P7B", "P7bb", "P07", "P7b ", " P7b", "P7", "", 7, None, True])
-def test_v15_keep_f1_an_id_outside_the_set_or_a_repeat_is_refused(tmp_path, phase_id):
+def test_an_id_outside_the_set_or_a_repeat_is_refused(tmp_path, phase_id):
     path = v12._plan(tmp_path, _extra_phase(phase_id))  # "P7" is a repeat of a required phase
     with pytest.raises(RunnerRefused, match="phase ids are P1..P12"):
         Runner615.load_phases(path, v12._sha(path))
 
 
-# ================================================================ F2: a market pulse needs a verifier's word
+# ================================================================ a market pulse needs a verifier's word
 
 PULSE = v12.v10.PULSE  # the made-up round 1000 the fixture plans name (the helpers' test verifier knows only it)
 
 
-def test_v15_f2_no_verifier_can_be_built_today_and_without_one_a_pulse_is_refused():
-    # v15r2 (audit V15 M1; the first line CHANGED by design): the key is pinned now and the BLS check is wired, but
+def test_no_verifier_can_be_built_today_and_without_one_a_pulse_is_refused():
+    # (M1; the first line CHANGED by design): the key is pinned now and the BLS check is wired, but
     # no verifier is built on a host without the BLS library - which is every test's host (tests/conftest.py)
     assert drand_mod.QUICKNET_PUBLIC_KEY_HEX is None or drand_mod._py_ecc_backend() is None
     assert drand_mod.default_pulse_verifier() is None
@@ -503,7 +503,7 @@ def test_v15_f2_no_verifier_can_be_built_today_and_without_one_a_pulse_is_refuse
         drand_mod.require_authentic(PULSE, drand_mod.default_pulse_verifier())
 
 
-def test_v15_f2_only_the_answer_true_for_the_quicknet_chain_vouches():
+def test_only_the_answer_true_for_the_quicknet_chain_vouches():
     seen = []
 
     def yes(pulse, chain_hash):
@@ -536,7 +536,7 @@ def _no_market_rows(plan):
     plan["market_jobs"] = {}
 
 
-def test_v15_f2_a_plan_with_a_market_row_is_refused_before_p0_when_nothing_vouches(tmp_path):
+def test_a_plan_with_a_market_row_is_refused_before_p0_when_nothing_vouches(tmp_path):
     r, stub = v12._runner12(tmp_path, pulse_verifier="production")
     assert r._pulse_verifier is None
     path = v12._plan(tmp_path)
@@ -556,7 +556,7 @@ def test_v15_f2_a_plan_with_a_market_row_is_refused_before_p0_when_nothing_vouch
     r.close()
 
 
-def test_v15_f2_the_verifier_is_asked_about_the_markets_posted_round_and_the_named_signature(tmp_path):
+def test_the_verifier_is_asked_about_the_markets_posted_round_and_the_named_signature(tmp_path):
     seen = []
 
     def spy(pulse, chain_hash):
@@ -572,7 +572,7 @@ def test_v15_f2_the_verifier_is_asked_about_the_markets_posted_round_and_the_nam
 
 
 @pytest.mark.parametrize("case", ["another-signature", "another-round"])
-def test_v15_f2_a_market_pulse_the_verifier_does_not_know_is_refused_before_p0(tmp_path, case):
+def test_a_market_pulse_the_verifier_does_not_know_is_refused_before_p0(tmp_path, case):
     def mutate(plan):
         if case == "another-signature":  # 48 bytes of the right shape that drand never published for round 1000
             plan["phases"][4]["items"][-1]["pulse_signature_hex"] = v12.v10.pulse(1001).signature.hex()
@@ -590,7 +590,7 @@ def test_v15_f2_a_market_pulse_the_verifier_does_not_know_is_refused_before_p0(t
     r.close()
 
 
-def test_v15_f2_a_market_item_is_checked_again_right_before_it_would_be_judged(tmp_path):
+def test_a_market_item_is_checked_again_right_before_it_would_be_judged(tmp_path):
     r, stub = v12._runner12(tmp_path)
     plan = Runner615.load_phases(v12._plan(tmp_path), v12._sha(v12._plan(tmp_path)))
     market = run615_mod._PostedMarket(plan["market_jobs"])
@@ -626,7 +626,7 @@ def _p0_with_usage(tmp_path, in_tokens, out_tokens):
     return worst, booked, aborted
 
 
-def test_v15_g1_p0_latches_on_an_overlong_output_also_when_the_input_count_is_missing(tmp_path):
+def test_latches_on_an_overlong_output_also_when_the_input_count_is_missing(tmp_path):
     from roa.judges import canary
 
     worst, booked, aborted = _p0_with_usage(tmp_path, None, canary.MIN_OUT_TOKENS + 1)
@@ -641,7 +641,7 @@ def test_v15_g1_p0_latches_on_an_overlong_output_also_when_the_input_count_is_mi
     (100, 1, True, False),       # both reported, output above the limit: latch (v14)
     (100, 0, False, False),      # both reported, inside the limit: the actual bill
 ])
-def test_v15_keep_g1_p0_usage_cases_that_did_not_change(tmp_path, in_tokens, out_delta, latched, counted):
+def test_usage_cases_that_did_not_change(tmp_path, in_tokens, out_delta, latched, counted):
     from roa.judges import canary
 
     out_tokens = None if out_delta is None else canary.MIN_OUT_TOKENS + out_delta
@@ -656,14 +656,14 @@ def _flat(text):
     return " ".join(text.split())
 
 
-def test_v15_g2_the_ledgers_dispatch_gate_says_run_aborted_not_cap_exceeded():
+def test_the_ledgers_dispatch_gate_says_run_aborted_not_cap_exceeded():
     doc = _flat(SpendLedger.start.__doc__)
     assert "CapExceeded ('run-aborted') is raised" not in doc  # the v13 text, wrong since v14
     assert "RunAborted is raised again" in doc and "is NOT a CapExceeded" in doc
     assert "RunAborted" in _flat(SpendLedger.reserve.__doc__)
 
 
-def test_v15_g2_run_aborted_names_every_kind_the_guard_raises():
+def test_run_aborted_names_every_kind_the_guard_raises():
     source = inspect.getsource(runguard)
     kinds = set(re.findall(r'RunAborted\("([a-z-]+)"', source)) | set(re.findall(r'denied = \("([a-z-]+)"', source))
     assert kinds == {"run-aborted", "run-hard-cap", "run-max-bill", "unbounded-call"}
@@ -672,7 +672,7 @@ def test_v15_g2_run_aborted_names_every_kind_the_guard_raises():
     assert "not a budget.CapExceeded" in _flat(RunAborted.__doc__)
 
 
-def test_v15_keep_g2_a_latched_guard_at_the_dispatch_gate_is_run_aborted_and_frees_the_call(tmp_path):
+def test_a_latched_guard_at_the_dispatch_gate_is_run_aborted_and_frees_the_call(tmp_path):
     g = v13.g615(str(tmp_path / "g.db"), run_id="g2")
     led = SpendLedger(str(tmp_path / "l.db"), caps=Caps(month_microusd=9 * MICRO, day_microusd=9 * MICRO))
     g.attach(led, "MAIN")
@@ -690,7 +690,7 @@ def test_v15_keep_g2_a_latched_guard_at_the_dispatch_gate_is_run_aborted_and_fre
 
 # ================================================================ G4: the gate is a re-check, not an atomic step
 
-def test_v15_g4_the_wording_says_last_re_check_and_claims_no_atomic_send():
+def test_the_wording_says_last_re_check_and_claims_no_atomic_send():
     for doc in (RunGuard.recheck.__doc__, runguard.__doc__):
         flat = _flat(doc)
         assert "not an atomic step with" in flat and "re-check" in flat.lower()
@@ -703,7 +703,7 @@ def test_v15_g4_the_wording_says_last_re_check_and_claims_no_atomic_send():
     assert "not an atomic step" in inspect.getsource(adapters_mod._HttpAdapter._post)
 
 
-def test_v15_keep_g4_a_latch_set_after_the_re_check_does_not_stop_that_one_request():
+def test_a_latch_set_after_the_re_check_does_not_stop_that_one_request():
     """The boundary the wording states: the latch is set while the request is on its way (inside the transport,
     after the gate returned). The request is not un-sent; it stays counted; the NEXT call is refused."""
     httpx = pytest.importorskip("httpx")
@@ -754,7 +754,7 @@ def _no_auth(family_id, key_file=True):
     return mutate
 
 
-def test_v15_g3_an_outside_family_without_an_auth_scheme_is_not_exempt(tmp_path):
+def test_an_outside_family_without_an_auth_scheme_is_not_exempt(tmp_path):
     schedule, folder, env = _keys(tmp_path, _no_auth("deepseek", key_file=False))
     family = schedule.get("deepseek")
     assert family.auth_scheme == "none" and family.enabled and not family.is_local
@@ -768,7 +768,7 @@ def test_v15_g3_an_outside_family_without_an_auth_scheme_is_not_exempt(tmp_path)
 
 
 @pytest.mark.parametrize("mode", [0o700, 0o500, 0o4600, 0o2600, 0o4400])
-def test_v15_g3_a_key_file_mode_is_exactly_0600_or_0400(tmp_path, mode):
+def test_a_key_file_mode_is_exactly_0600_or_0400(tmp_path, mode):
     """v14 looked at the group/other bits only: owner-execute and the set-id bits passed."""
     schedule, folder, env = _keys(tmp_path)
     name = "kimi-judge.env"
@@ -782,7 +782,7 @@ def test_v15_g3_a_key_file_mode_is_exactly_0600_or_0400(tmp_path, mode):
 
 
 @pytest.mark.parametrize("mode, ok", [(0o600, True), (0o400, True), (0o640, False), (0o604, False), (0o644, False), (0o660, False)])
-def test_v15_keep_g3_owner_only_modes_pass_and_group_or_other_bits_do_not(tmp_path, mode, ok):
+def test_owner_only_modes_pass_and_group_or_other_bits_do_not(tmp_path, mode, ok):
     schedule, folder, env = _keys(tmp_path)
     name = "kimi-judge.env"
     os.chmod(os.path.join(folder, name), mode)
@@ -791,7 +791,7 @@ def test_v15_keep_g3_owner_only_modes_pass_and_group_or_other_bits_do_not(tmp_pa
         assert keyfiles.read_env_file(os.path.join(folder, name))
 
 
-def test_v15_g3_a_key_file_of_another_account_is_refused(tmp_path, monkeypatch):
+def test_a_key_file_of_another_account_is_refused(tmp_path, monkeypatch):
     schedule, folder, env = _keys(tmp_path)
     assert keyfiles.KEY_FILE_MODES == (0o600, 0o400)
     uid = os.geteuid()
@@ -835,7 +835,7 @@ def _swap_after_the_first_look(monkeypatch, path, swap):
     return state
 
 
-def test_v15_g3_what_was_checked_is_what_is_read(tmp_path, monkeypatch):
+def test_what_was_checked_is_what_is_read(tmp_path, monkeypatch):
     """v14: stat by name, then read by name. A file put in place between the two was read without any check."""
     path = tmp_path / "one.env"
     path.write_text("ROA_JUDGE_TEST_NAME=checked\n")
@@ -871,7 +871,7 @@ def _swap_at_the_open(monkeypatch, path, swap, when):
     return state
 
 
-def test_v15_g3_the_open_file_is_the_one_that_is_checked_not_the_name(tmp_path, monkeypatch):
+def test_the_open_file_is_the_one_that_is_checked_not_the_name(tmp_path, monkeypatch):
     """A loose file is opened; a well-kept file is put under the name right after. A check by name would pass
     on the new file while the loose one is read."""
     path = tmp_path / "one.env"
@@ -888,7 +888,7 @@ def test_v15_g3_the_open_file_is_the_one_that_is_checked_not_the_name(tmp_path, 
     assert keyfiles.read_env_file(path) == {"ROA_JUDGE_TEST_NAME": "good"}
 
 
-def test_v15_g3_the_preflight_checks_the_file_it_opened_against_the_folder(tmp_path, monkeypatch):
+def test_the_preflight_checks_the_file_it_opened_against_the_folder(tmp_path, monkeypatch):
     """The name passes the look by name (inside the folder); right before the open it is pointed outside."""
     schedule, folder, env = _keys(tmp_path)
     inside = os.path.join(folder, "kimi-judge.env")
@@ -905,7 +905,7 @@ def test_v15_g3_the_preflight_checks_the_file_it_opened_against_the_folder(tmp_p
     assert state["done"]
 
 
-def test_v15_keep_g3_without_roa_keys_only_a_key_file_may_still_be_a_link_to_another_folder(tmp_path):
+def test_without_roa_keys_only_a_key_file_may_still_be_a_link_to_another_folder(tmp_path):
     schedule, folder, env = _keys(tmp_path)
     inside = os.path.join(folder, "kimi-judge.env")
     outside = tmp_path / "shared.env"
@@ -915,7 +915,7 @@ def test_v15_keep_g3_without_roa_keys_only_a_key_file_may_still_be_a_link_to_ano
     assert merged.get(schedule.get("kimi").api_key_env)
 
 
-def test_v15_g3_the_read_of_a_roa_keys_only_run_is_confined_to_the_key_folder(tmp_path, monkeypatch):
+def test_the_read_of_a_roa_keys_only_run_is_confined_to_the_key_folder(tmp_path, monkeypatch):
     schedule, folder, env = _keys(tmp_path)
     name = "kimi-judge.env"
     inside = os.path.join(folder, name)
@@ -946,7 +946,7 @@ def test_v15_g3_the_read_of_a_roa_keys_only_run_is_confined_to_the_key_folder(tm
     assert keyfiles.read_env_file(inside, confined_to=folder)  # at rest the file is fine
 
 
-def test_v15_keep_g3_a_link_inside_the_folder_and_a_plain_read_still_work(tmp_path):
+def test_a_link_inside_the_folder_and_a_plain_read_still_work(tmp_path):
     schedule, folder, env = _keys(tmp_path)
     inside = os.path.join(folder, "kimi-judge.env")
     os.replace(inside, os.path.join(folder, "real.env"))
@@ -1002,7 +1002,7 @@ def _odd_clients(httpx):
     }
 
 
-def test_v15_g3_the_builder_takes_only_a_plain_client_over_the_librarys_own_transport(tmp_path):
+def test_the_builder_takes_only_a_plain_client_over_the_librarys_own_transport(tmp_path):
     """v14 looked at two flags (trust_env, follow_redirects): each of these clients has both right."""
     httpx = pytest.importorskip("httpx")
     schedule, led, args = _builder_args(tmp_path)
@@ -1029,7 +1029,7 @@ def test_v15_g3_the_builder_takes_only_a_plain_client_over_the_librarys_own_tran
     led.guard.close()
 
 
-def test_v15_keep_g3_a_plain_client_and_the_test_double_are_taken(tmp_path):
+def test_a_plain_client_and_the_test_double_are_taken(tmp_path):
     httpx = pytest.importorskip("httpx")
     from tests._ops_util import FakeProviders
 
@@ -1047,9 +1047,9 @@ def test_v15_keep_g3_a_plain_client_and_the_test_double_are_taken(tmp_path):
     led.guard.close()
 
 
-def test_v15_g3_the_gateway_checks_each_adapters_client_the_same_way(tmp_path):
+def test_the_gateway_checks_each_adapters_client_the_same_way(tmp_path):
     httpx = pytest.importorskip("httpx")
-    # needs the network library of the judging host (v15r2, audit V15 review L5: exc_type named, as test_judges_v12 does)
+    # needs the network library of the judging host (exc_type named, as test_judges_v12 does)
     gateway = pytest.importorskip("roa.judges.gateway", exc_type=ImportError)
     from tests._ops_util import FakeProviders
 
@@ -1096,7 +1096,7 @@ def _appeal_refusal(tmp_path, how):
     return str(refused.value), M
 
 
-def test_v15_g5_mark_appeal_has_one_check_and_one_text_for_every_job_without_a_judges_verdict(tmp_path):
+def test_mark_appeal_has_one_check_and_one_text_for_every_job_without_a_judges_verdict(tmp_path):
     texts = set()
     for how in ("delivered", "in-review", "accepted-by-the-poster"):
         (tmp_path / how).mkdir()
@@ -1109,11 +1109,11 @@ def test_v15_g5_mark_appeal_has_one_check_and_one_text_for_every_job_without_a_j
     assert source.count("_need(decided_by_judges") == 1 and "_need(job.status in (STATUS_REVIEW, STATUS_ACCEPTED)" not in source
 
 
-def test_v15_keep_g5_a_judges_verdict_is_appealed_once(tmp_path):
+def test_a_judges_verdict_is_appealed_once(tmp_path):
     w, M = v12._market(tmp_path, "CHECK_JUDGES")
     m = w.market
     from conftest import payer_accepts
-    payer_accepts(w, "job-1")  # FIX-T (#11680 Q1, two keys #7010 b; as FIX-B2 v14 _appealed): the payer's key, then the mark
+    payer_accepts(w, "job-1")  # (two keys; as v14 _appealed): the payer's key, then the mark
     m.fix_judge_round("job-1", 1000)
     m.verdict("job-1", 3000, M.METHOD_JUDGES, "ab" * 32)
     assert m.mark_appeal("job-1")["appeal"] is True and m.status("job-1") == M.STATUS_REVIEW
@@ -1121,7 +1121,7 @@ def test_v15_keep_g5_a_judges_verdict_is_appealed_once(tmp_path):
         m.mark_appeal("job-1")
 
 
-def test_v15_keep_f2_a_vouched_market_row_runs_as_before(tmp_path):
+def test_a_vouched_market_row_runs_as_before(tmp_path):
     r, stub = v12._runner12(tmp_path)
     path = v12._plan(tmp_path)
     summary = r.run(path, str(tmp_path / "o.jsonl"), v12._sha(path))

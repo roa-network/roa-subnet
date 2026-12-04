@@ -58,7 +58,7 @@ def _inputs(world, **over):
 
 
 def _floor_world():
-    """FLOORFIX (an owner ruling): six members, each in one AF2 position.
+    """: six members, each in one AF2 position.
 
     bob  bonded,   supplied an accepted SEEDED job today (Treasury money: the trusted floor)
     cy   bonded,   idle
@@ -86,7 +86,7 @@ def _floor_world():
 def test_af2_floor_goes_only_to_bonded_members_with_recent_accepted_work() -> None:
     world = _floor_world()
     ann, bob, cy, dee, eve, fay = (world.addr(name) for name in ("ann", "bob", "cy", "dee", "eve", "fay"))
-    # FIX ROUND 2 (an owner ruling): without a bond list the rule floorfix/2 pays no alive floor at all (the
+    # without a bond list the rule floorfix/2 pays no alive floor at all (the
     # old v3 floor for every member is kept only for re-checks of days published under the old
     # rule: tests/test_v31_floorfix2_pipeline.py).
     v3 = PL.run_epoch(_inputs(world))
@@ -104,7 +104,7 @@ def test_af2_floor_goes_only_to_bonded_members_with_recent_accepted_work() -> No
     assert floors[ann] == 0  # bought a job today but no bond
     assert all(floor <= floors[bob] for floor in floors.values())  # nobody draws more than the one floor unit
     assert floors[bob] <= Fraction(1, P.alive_floor_row_units)
-    # FLOORFIX: fay is AF2-eligible too, but her work is open work, so her floor is bought by her
+    # fay is AF2-eligible too, but her work is open work, so her floor is bought by her
     # own Treasury fee: at most floor_fee_multiple x fee paid / window, in row terms. bob's seeded
     # work is trusted, so no fee cap names him.
     row_usd = 500 * 10**6  # miner_row_usd_micro of _inputs
@@ -114,7 +114,7 @@ def test_af2_floor_goes_only_to_bonded_members_with_recent_accepted_work() -> No
     assert open_job.tax_usd_micro > 0
     assert caps[fay] == AD.floor_fee_multiple(P) * Fraction(open_job.tax_usd_micro, 2) / P.floor_active_days / row_usd
     assert floors[fay] == min(floors[bob], caps[fay])
-    assert AD.floor_fee_multiple(P) == 0 and floors[fay] == 0  # WF8 (an owner ruling): a fee buys no floor at launch
+    assert AD.floor_fee_multiple(P) == 0 and floors[fay] == 0  # WF8: a fee buys no floor at launch
     assert af2.evidence["inputs"]["bonded"] == sorted((bob, cy, fay))
     assert PL.rebuild(af2.evidence).evidence_sha256 == af2.evidence_sha256
     # the bond decides, not the work alone: with eve bonded instead of bob the floor moves to eve
@@ -174,7 +174,7 @@ def test_af10_graduation_is_a_full_bond_and_seven_clean_days() -> None:
     assert AD.may_post(filled, P, "2026-11-08")[0]
     half = AD.Activity(bond_posted_usd_micro=P.supplier_bond_usd_micro - 1, sp_bond_full_on="2026-11-01")
     assert AD.graduation_day(half, AD.ROLE_SUPPLIER, P) is None and AD.is_entrant(half, DAY, P)
-    # CN-MI14 probation and the Welfare vote of a cluster
+    # probation and the Welfare vote of a cluster
     assert AD.in_probation("2026-11-01", "2026-11-30", P) and not AD.in_probation("2026-11-01", "2026-12-01", P)
     assert P.probation_day_max_usd_micro == 50 * 10**6
     assert not AD.cluster_may_vote([None, "2026-11-01"], "2026-11-30", P)
@@ -249,7 +249,7 @@ def test_same_work_same_pay_whatever_the_route() -> None:
     assert again.evidence_sha256 == result.evidence_sha256
     text = json.dumps(result.evidence["inputs"])
     assert '"route"' not in text
-    # defs r18c: a random SS58 address can hold the letters "pow" in a row, so the member rows are checked field by
+    # a random SS58 address can hold the letters "pow" in a row, so the member rows are checked field by
     # field (exact key, exact value), not as one text. Same meaning, stricter: no "route" field, no pow OR burn value
     rows = result.evidence["inputs"]["members"]
     assert isinstance(rows, list) and len(rows) == len(world.members)
@@ -257,7 +257,7 @@ def test_same_work_same_pay_whatever_the_route() -> None:
     assert not any("route" in row for row in rows)
     assert not any(value == AD.ROUTE_POW or value == AD.ROUTE_BURN for row in rows for value in row.values())
     assert all(isinstance(value, (str, int)) for row in rows for value in row.values())  # flat rows: no nested place to hide one
-    # defs r18d (review V18C L4): said plainly: the r18c check above is stricter on EXACT values (pow or burn, a route
+    # said plainly: the check above is stricter on EXACT values (pow or burn, a route
     # key, nested rows) and LOOSER on substrings (it no longer reads the word inside a longer value, because a
     # random address can hold the letters). The substring reading is kept where no random bytes are: every field of
     # a row except the two addresses
@@ -286,7 +286,7 @@ def test_cli_warns_without_bonds_on_testnets(tmp_path) -> None:
     code, out, err = run(net.validator_args(), chain_factory=net.factory)
     assert code == EXIT_OK, err
     assert "WARNING: no bonds.json" in out
-    # FIX ROUND 5 (F3, option A; replaces the FIX ROUND 4b step): the run above was a dry run, and a dry
+    # the run above was a dry run, and a dry
     # run writes nothing into the network's evidence folder. So the SAME day with other inputs (a bond
     # list) is no longer blocked: the corrected dry run runs, in the same folder. (The refusal of other
     # inputs for a day that has an evidence file is unchanged for live days: test_v31_floorfix5.py,

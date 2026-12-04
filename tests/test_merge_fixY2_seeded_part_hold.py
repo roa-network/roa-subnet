@@ -1,4 +1,4 @@
-"""FIX-Y part 2, finding 7 (rel1 audit 6 review H; an owner ruling; DEFS J2 "the Treasury pays a
+"""part 2, (DEFS J2 "the Treasury pays a
 seeded result only at or above the gate"): a SEEDED task held in a Rail E part-acceptance dispute (the requester
 accepted a part; no panel mark of the lead by the decision deadline) has no passing result, so its hold takes REOPEN
 ONLY - as the held-judges decision on a seeded task with no passing result. PAY_ACCEPTED_PART (Treasury seed funds to
@@ -8,7 +8,7 @@ pay/refund part decision on a seeded task should one ever stand (defence in dept
 
 Written to FAIL on the frozen tree (merged/roa/economy/market.py L5168: _check_part_decision took all three outcomes on
 a seeded task; PAY_ACCEPTED_PART then paid the lead from the Treasury's seed budget with verdict_missing, no mark).
-NOT run on the writing host: the test server decides.
+NOT run on the writing host: the test suite decides.
 """
 
 from __future__ import annotations
@@ -46,13 +46,13 @@ def _seed(world):
 
 
 @pytest.mark.parametrize("outcome", [M.PART_PAY, M.PART_REFUND])
-def test_merge_fixY2_f7_a_seeded_part_hold_refuses_pay_and_refund_and_moves_no_treasury_money(outcome):
+def test_a_seeded_part_hold_refuses_pay_and_refund_and_moves_no_treasury_money(outcome):
     world = _seeded_part_held()
     m = world.market
     balances, seed, units = J._balances(world), _seed(world), len(m.journal())
     with pytest.raises(M.MarketError, match=REOPEN_ONLY) as caught:
         m.apply_part_decision(I._part(m, outcome, world.clock.now, job_id="seed-1"))
-    assert not isinstance(caught.value, M.MarketStopped) and "#10868" in str(caught.value)
+    assert not isinstance(caught.value, M.MarketStopped) and "no Treasury money moves without a fresh verdict" in str(caught.value)
     assert J._balances(world) == balances and _seed(world) == seed and len(m.journal()) == units
     job = m._jobs["seed-1"]
     assert job.part_outcome is None and job.status == M.STATUS_REVIEW and m.settled_jobs() == []
@@ -61,7 +61,7 @@ def test_merge_fixY2_f7_a_seeded_part_hold_refuses_pay_and_refund_and_moves_no_t
     assert world.ledger.job_locked("seed-1") is not None
 
 
-def test_merge_fixY2_f7_a_seeded_part_hold_takes_reopen(tmp_path):
+def test_a_seeded_part_hold_takes_reopen(tmp_path):
     world = _seeded_part_held()
     m = world.market
     balances = J._balances(world)
@@ -70,7 +70,7 @@ def test_merge_fixY2_f7_a_seeded_part_hold_takes_reopen(tmp_path):
     assert job.status == M.STATUS_REVIEW and job.review_utc == world.clock.now and J._balances(world) == balances
 
 
-def test_merge_fixY2_f7_settle_refuses_a_pay_part_decision_standing_on_a_seeded_task():
+def test_settle_refuses_a_pay_part_decision_standing_on_a_seeded_task():
     """Defence in depth: a pay decision put on the job without the decision checks (as a journal written without the
     rule would replay it on the frozen tree) moves no Treasury money at settle()."""
     world = _seeded_part_held()

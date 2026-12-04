@@ -1,4 +1,4 @@
-"""judges v10 (audit V9: review). Stdlib stub judges, no network, no keys."""
+""". Stdlib stub judges, no network, no keys."""
 
 from __future__ import annotations
 
@@ -80,7 +80,7 @@ def _book(ledger, item_id, fam, worst, actual=None):
 
 @pytest.mark.parametrize("public", [True, False])
 @pytest.mark.parametrize("kw", [{}, {"value_usd_micro": 5 * MICRO}, {"value_usd_micro": 900 * MICRO}, {"value_usd_micro": MICRO, "dispute": True}])
-def test_r1_any_vacancy_waits_for_an_outside_judge_public_or_not(public, kw):
+def test_any_vacancy_waits_for_an_outside_judge_public_or_not(public, kw):
     svc, stub, _ = build()
     a = first_three(svc)[0]
     stub.behaviour.update({a: FAIL, "local": {"mark": 0.55}})
@@ -92,7 +92,7 @@ def test_r1_any_vacancy_waits_for_an_outside_judge_public_or_not(public, kw):
     assert all(s.source != "local" for s in r.seats)
 
 
-def test_r1_public_20_90_local_55_waits_and_local_is_not_asked():
+def test_public_20_90_local_55_waits_and_local_is_not_asked():
     svc, stub, _ = build()
     a, b, c = first_three(svc)
     stub.behaviour.update({a: {"mark": 0.2}, b: {"mark": 0.9}, c: FAIL, "local": {"mark": 0.55}})
@@ -101,7 +101,7 @@ def test_r1_public_20_90_local_55_waits_and_local_is_not_asked():
     assert "local" not in stub.calls and all(s.source != "local" for s in r.seats)
 
 
-def test_r1_random_items_never_hold_a_local_seat_and_judged_means_full_outside_panel():
+def test_random_items_never_hold_a_local_seat_and_judged_means_full_outside_panel():
     for n in range(60):
         svc, stub, _ = build()
         for k, fam in enumerate(f.family_id for f in svc.schedule.draw_pool()):
@@ -114,7 +114,7 @@ def test_r1_random_items_never_hold_a_local_seat_and_judged_means_full_outside_p
 
 # ---------------------------------------------------------------- owner rule 5: held non-public re-panel stays restricted
 
-def test_r5_held_non_public_re_panel_keeps_mode_restricted():
+def test_held_non_public_re_panel_keeps_mode_restricted():
     svc, stub, _ = build()
     a, b, c = first_three(svc)
     d, e = next_two(svc, "i-1/steering-repanel", (a, b, c))
@@ -125,7 +125,7 @@ def test_r5_held_non_public_re_panel_keeps_mode_restricted():
     assert r.to_dict()["flags"]["redacted"] is True
 
 
-def test_r5_failed_non_public_re_panel_keeps_mode_restricted():
+def test_failed_non_public_re_panel_keeps_mode_restricted():
     svc, stub, _ = build()
     a, b, c = first_three(svc)
     d, e = next_two(svc, "i-1/steering-repanel", (a, b, c))
@@ -137,7 +137,7 @@ def test_r5_failed_non_public_re_panel_keeps_mode_restricted():
 
 # ---------------------------------------------------------------- owner rule 2: persisted RunGuard
 
-def test_r2_canary_spend_and_latch_survive_a_restart(tmp_path):
+def test_canary_spend_and_latch_survive_a_restart(tmp_path):
     state = str(tmp_path / "guard.db")
     g = RunGuard(10 * MICRO, 8 * MICRO, headroom_microusd=150_000, state_path=state)
     metered = g.metered(lambda fam, prompt: None, 1 * MICRO)
@@ -151,7 +151,7 @@ def test_r2_canary_spend_and_latch_survive_a_restart(tmp_path):
         g2.reserve("x", 1)
 
 
-def test_r2_nine_restarts_of_canaries_cannot_pass_the_abort_line(tmp_path):
+def test_nine_restarts_of_canaries_cannot_pass_the_abort_line(tmp_path):
     state = str(tmp_path / "guard.db")
     sent = 0
     for _ in range(9):
@@ -165,7 +165,7 @@ def test_r2_nine_restarts_of_canaries_cannot_pass_the_abort_line(tmp_path):
     assert sent * 1_200_000 <= 8 * MICRO + 1_200_000 and sent == 7  # 7 x 1.2 = 8.4 latched at admission of the 7th
 
 
-def test_r2_month_rollover_frees_nothing(tmp_path):
+def test_month_rollover_frees_nothing(tmp_path):
     class Clock:
         now = datetime(2026, 11, 30, 23, 0, tzinfo=timezone.utc)
 
@@ -188,7 +188,7 @@ def test_r2_month_rollover_frees_nothing(tmp_path):
     assert led2.spent_month() == 0 and g2.committed() == before == 3 * MICRO
 
 
-def test_r2_fresh_guard_counts_every_month_of_an_existing_ledger(tmp_path):
+def test_fresh_guard_counts_every_month_of_an_existing_ledger(tmp_path):
     class Clock:
         now = datetime(2026, 10, 31, 12, 0, tzinfo=timezone.utc)
 
@@ -206,7 +206,7 @@ def test_r2_fresh_guard_counts_every_month_of_an_existing_ledger(tmp_path):
     assert g.committed() == 1_500_000
 
 
-def test_r2_latch_is_set_at_admission_before_any_further_send():
+def test_latch_is_set_at_admission_before_any_further_send():
     g = RunGuard(10 * MICRO, 1 * MICRO)
     g.reserve("a", 900_000)
     g.reserve("b", 150_000)  # 1.05 committed: latched now, while still open
@@ -217,7 +217,7 @@ def test_r2_latch_is_set_at_admission_before_any_further_send():
         g.reserve("c", 1)
 
 
-def test_r2_duplicate_call_id_is_refused_and_unknown_settle_stops_the_run():
+def test_duplicate_call_id_is_refused_and_unknown_settle_stops_the_run():
     g = RunGuard(10 * MICRO, 8 * MICRO)
     g.reserve("a", 7 * MICRO // 10)
     with pytest.raises(ValueError, match="duplicate"):
@@ -227,7 +227,7 @@ def test_r2_duplicate_call_id_is_refused_and_unknown_settle_stops_the_run():
     assert g.committed() == 750_000 and g.aborted == "a call settled without a reservation"
 
 
-def test_r2_headroom_keeps_billed_spend_under_the_hard_line():
+def test_headroom_keeps_billed_spend_under_the_hard_line():
     g = RunGuard(10 * MICRO, 8 * MICRO, headroom_microusd=2 * MICRO)
     g.reserve("a", 7_900_000)
     g.settle("a", 7_900_000)
@@ -241,7 +241,7 @@ def test_r2_headroom_keeps_billed_spend_under_the_hard_line():
     assert g2.committed() <= 10 * MICRO and g2.aborted
 
 
-def test_r2_headroom_must_fit_and_restart_cannot_loosen(tmp_path):
+def test_headroom_must_fit_and_restart_cannot_loosen(tmp_path):
     with pytest.raises(ValueError):
         RunGuard(10 * MICRO, 8 * MICRO, headroom_microusd=3 * MICRO)
     state = str(tmp_path / "g.db")
@@ -250,7 +250,7 @@ def test_r2_headroom_must_fit_and_restart_cannot_loosen(tmp_path):
         RunGuard(10 * MICRO, 9 * MICRO, headroom_microusd=150_000, state_path=state)
 
 
-def test_r2_pre_attach_open_rows_are_counted_once(tmp_path):
+def test_pre_attach_open_rows_are_counted_once(tmp_path):
     caps = Caps(month_microusd=9 * MICRO, day_microusd=9 * MICRO)
     led = SpendLedger(str(tmp_path / "m.db"), caps=caps)
     cid = led.reserve(item_id="x", family_id="zai", tier="A", paid=True, worst_microusd=150_000, est_in_tokens=1, max_out_tokens=1)
@@ -262,7 +262,7 @@ def test_r2_pre_attach_open_rows_are_counted_once(tmp_path):
     assert g.committed() == 150_000 and g.aborted is None
 
 
-def test_r2_open_call_of_a_crashed_process_counts_at_worst(tmp_path):
+def test_open_call_of_a_crashed_process_counts_at_worst(tmp_path):
     state = str(tmp_path / "g.db")
     g = RunGuard(state_path=state)
     g.reserve("inflight", 140_000)
@@ -272,7 +272,7 @@ def test_r2_open_call_of_a_crashed_process_counts_at_worst(tmp_path):
     assert g2.committed() == 140_000 and g2.report()["open_calls"] == 0
 
 
-def test_r2_canary_re_raises_run_aborted():
+def test_canary_re_raises_run_aborted():
     g = RunGuard(10 * MICRO, 8 * MICRO)
     g.abort("stop")
     with pytest.raises(RunAborted):
@@ -329,7 +329,7 @@ def _raw_schedule(confirm=True, mutate=None):
 
 
 def vouch_for_the_test_pulse(pulse, chain_hash):
-    """v15 (audit V14 F2) test seam only: the fixture plans' market rows name the made-up round 1000 (PULSE).
+    """v15 test seam only: the fixture plans' market rows name the made-up round 1000 (PULSE).
     This stands in for the drand signature check the tree cannot do yet; it vouches for that one pulse only."""
     from roa.judges.drand import QUICKNET_CHAIN_HASH
 
@@ -363,7 +363,7 @@ def _runner(tmp_path, schedule=None, environ=None, raw=None, **kw):
         run615_mod._pulse_verifier = saved_verifier
 
 
-def test_r2_runner_shares_one_persisted_guard_over_main_drain_and_p0(tmp_path):
+def test_runner_shares_one_persisted_guard_over_main_drain_and_p0(tmp_path):
     r, stub = _runner(tmp_path)
     assert r.main_ledger.guard is r.guard is r.drain_ledger.guard and r.guard.report()["persisted"]
     r.canary(["kimi"])  # v11: a typed, metered P0 call through the runner's own adapters
@@ -383,19 +383,19 @@ def test_r2_runner_shares_one_persisted_guard_over_main_drain_and_p0(tmp_path):
     ({"abort_microusd": 9 * MICRO}, "at most USD 8"), ({"headroom_microusd": 10}, "headroom"), ({"overbill_pct": 150}, "overbill_pct"),
     ({"headroom_microusd": None}, "required"), ({"guard_db": None}, "on disk"),
 ])
-def test_r2_runner_refuses_bad_or_missing_flags(tmp_path, kw, text):
+def test_runner_refuses_bad_or_missing_flags(tmp_path, kw, text):
     with pytest.raises(RunnerRefused, match=text):
         _runner(tmp_path, **kw)
 
 
-def test_r4_runner_refuses_ambient_keys_and_a_missing_key_folder(tmp_path):
+def test_runner_refuses_ambient_keys_and_a_missing_key_folder(tmp_path):
     with pytest.raises(RunnerRefused, match="ambient:OPENROUTER_API_KEY"):
         _runner(tmp_path, environ={"OPENROUTER_API_KEY": "v", keyfiles.KEYS_DIR_ENV: str(tmp_path)})
     with pytest.raises(RunnerRefused, match="not-a-folder"):
         _runner(tmp_path, environ={keyfiles.KEYS_DIR_ENV: str(tmp_path / "nope")})
 
 
-def test_r6_runner_refuses_to_start_while_a_price_is_unconfirmed(tmp_path):
+def test_runner_refuses_to_start_while_a_price_is_unconfirmed(tmp_path):
     def unconfirm(raw):
         for fam in raw["families"]:
             if fam["family_id"] == "zai":
@@ -421,12 +421,12 @@ class _Market:
 
 
 @pytest.mark.parametrize("name", MARKET_JUDGE_FIELDS)
-def test_r3_market_job_missing_any_field_is_refused(name):
+def test_market_job_missing_any_field_is_refused(name):
     with pytest.raises((ValueError, KeyError)):
         JudgeItem.for_market_job(_Market(**{name: "DROP"}), "j1", TASK, RUBRIC, DELIVERY)
 
 
-def test_r3_market_dispute_comes_from_the_market_and_sizes_the_panel():
+def test_market_dispute_comes_from_the_market_and_sizes_the_panel():
     it = JudgeItem.for_market_job(_Market(dispute=True), "j1", TASK, RUBRIC, DELIVERY, public=True)
     assert it.dispute is True and it.drand_round == 1000
     with pytest.raises(ValueError, match="dispute differs"):
@@ -436,7 +436,7 @@ def test_r3_market_dispute_comes_from_the_market_and_sizes_the_panel():
     assert len(r.seats) == 5
 
 
-def test_r3_gateway_requires_every_market_field():
+def test_gateway_requires_every_market_field():
     from pathlib import Path
 
     src = Path(__file__).resolve().parents[1] / "roa" / "judges" / "gateway.py"
@@ -445,7 +445,7 @@ def test_r3_gateway_requires_every_market_field():
         assert f'"{name}"' in text.split("REQUIRED_MARKET_FIELDS = ")[1].split(")")[0]
 
 
-def test_r3_real_marketplace_judge_fields_carry_every_field():
+def test_real_marketplace_judge_fields_carry_every_field():
     from pathlib import Path
 
     text = (Path(__file__).resolve().parents[1] / "roa" / "economy" / "market.py").read_text()
@@ -456,7 +456,7 @@ def test_r3_real_marketplace_judge_fields_carry_every_field():
 
 # ---------------------------------------------------------------- owner rule 4: ROA keys only
 
-def test_r4_keys_only_drops_ambient_base_urls_and_models(tmp_path):
+def test_keys_only_drops_ambient_base_urls_and_models(tmp_path):
     schedule = make_schedule()
     env = fake_env(schedule)
     env["ROA_JUDGE_ZAI_BASE_URL"] = "https://elsewhere.example/v1"
@@ -466,7 +466,7 @@ def test_r4_keys_only_drops_ambient_base_urls_and_models(tmp_path):
         assert clean.get(name) != env.get(name) or env.get(name) is None or name in keyfiles.read_models()
 
 
-def test_r4_default_adapters_can_ignore_ambient_proxies():
+def test_default_adapters_can_ignore_ambient_proxies():
     assert set(default_adapters(trust_env=False)) == {"openai_compatible", "anthropic", "gemini"}
     import inspect
 
@@ -494,7 +494,7 @@ def _sign_glm53(raw):
             fam["model_prices"] = {"glm-5.3": {"price_in": "2.80", "price_out": "8.80", "prices_confirmed_utc": "2026-11-23 test"}}
 
 
-def test_r6_glm_5_4_not_offered_falls_back_to_glm_5_3_on_the_same_route_logged(caplog):
+def test_glm_5_4_not_offered_falls_back_to_glm_5_3_on_the_same_route_logged(caplog):
     schedule = make_schedule(mutate=_sign_glm53)
     env = dict(fake_env(schedule), ROA_JUDGE_ZAI_S_MODEL="glm-5.4")
     svc, stub, ledger = build(env=env, schedule=schedule)
@@ -510,7 +510,7 @@ def test_r6_glm_5_4_not_offered_falls_back_to_glm_5_3_on_the_same_route_logged(c
     assert "model-fallback" in kinds
 
 
-def test_r6_other_errors_never_fall_back_and_openrouter_never_does():
+def test_other_errors_never_fall_back_and_openrouter_never_does():
     schedule = make_schedule()
     env = dict(fake_env(schedule), ROA_JUDGE_ZAI_S_MODEL="glm-5.4")
     svc, stub, _ = build(env=env)
@@ -520,13 +520,13 @@ def test_r6_other_errors_never_fall_back_and_openrouter_never_does():
     assert ("zai", "glm-5.3") not in stub.models and r.status == STATUS_QUEUED
 
 
-def test_r6_shipped_models_file_names_glm_5_4_for_zai_s():
+def test_shipped_models_file_names_glm_5_4_for_zai_s():
     assert keyfiles.read_models()["ROA_JUDGE_ZAI_S_MODEL"] == "glm-5.4"
 
 
-# ---------------------------------------------------------------- review H4: the repair retry is reserved at its real size
+# ----------------------------------------------------------------: the repair retry is reserved at its real size
 
-def test_h4_repair_retry_reserves_the_bigger_request():
+def test_repair_retry_reserves_the_bigger_request():
     svc, stub, ledger = build()
     a = first_three(svc)[0]
     seq = iter([{"bad": True}, {"mark": 0.7}])

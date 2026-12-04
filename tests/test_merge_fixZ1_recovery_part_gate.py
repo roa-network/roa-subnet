@@ -1,5 +1,4 @@
-"""FIX-Z part 1, finding Z1-b (RC2 audit review H1; an owner ruling 72 h at use, an owner ruling part decision = same
-72 h, an owner ruling only the signed decision ends the hold): the 72-hour part-decision gate on CRASH RECOVERY.
+"""the 72-hour part-decision gate on CRASH RECOVERY.
 
 A held Rail E part dispute gets its person's signed decision (PAY_ACCEPTED_PART / REFUND_WHOLE); settle() stages the
 plan in the Desk file and the process dies BEFORE the escrow ledger commits (the cut = the ledger call itself). The
@@ -12,10 +11,10 @@ ledger gate, at the ledger's one reading):
   market clock 71:59:58 but the ledger reads 72:00:00 -> nothing moves (the ledger's reading decides).
 And _apply_outcome refuses to move a person-decided plan with no admission at all.
 
-FAILS on CANDIDATE-RELEASE-2 (an earlier candidate tree): there the staged entry named no decision (PERSON_DECISION_KEY
+FAILS on an earlier release (an earlier candidate tree): there the staged entry named no decision (PERSON_DECISION_KEY
 missing), the restart never finished it at 71:59:59 (it fell into the undecided-hold branch) and at 72:00:00 it listed
 the undecided hold, not the lapsed decision; _apply_outcome moved such a plan with no admission. Written on a host
-without pytest: NOT run here; the test server decides. Throwaway keys only.
+without pytest: NOT run here; the test suite decides. Throwaway keys only.
 """
 
 from __future__ import annotations
@@ -57,7 +56,7 @@ def _decided_then_cut(tmp_path, monkeypatch, outcome):
     assert world.ledger.job_locked("job-1") is not None
     saved = json.load(open(path, encoding="utf-8"))[M.REVIEW_DUE_KEY]["job-1"]
     assert saved["phase"] == "staged" and saved["plan"] is not None
-    binding = saved[M.PERSON_DECISION_KEY]  # FIX-Z1-b: the staged plan names the decision it executes
+    binding = saved[M.PERSON_DECISION_KEY]  # -b: the staged plan names the decision it executes
     assert binding["kind"] == "part" and binding["outcome"] == outcome and binding["decided_utc"] == decided
     return world, path, decided
 
@@ -75,7 +74,7 @@ def _errors(market):
 
 
 @pytest.mark.parametrize("outcome", [M.PART_PAY, M.PART_REFUND])
-def test_fixZ1_recovery_at_71_59_59_finishes_the_decided_plan_at_that_instant(tmp_path, monkeypatch, outcome):
+def test_recovery_at_71_59_59_finishes_the_decided_plan_at_that_instant(tmp_path, monkeypatch, outcome):
     world, path, decided = _decided_then_cut(tmp_path, monkeypatch, outcome)
     moment = I._plus(decided, H72 - 1)
     market = _restart(world, path, moment)
@@ -97,7 +96,7 @@ def test_fixZ1_recovery_at_71_59_59_finishes_the_decided_plan_at_that_instant(tm
 
 
 @pytest.mark.parametrize("outcome", [M.PART_PAY, M.PART_REFUND])
-def test_fixZ1_recovery_at_72_00_00_moves_nothing_and_lists_the_lapsed_decision(tmp_path, monkeypatch, outcome):
+def test_recovery_at_72_00_00_moves_nothing_and_lists_the_lapsed_decision(tmp_path, monkeypatch, outcome):
     world, path, decided = _decided_then_cut(tmp_path, monkeypatch, outcome)
     market = _restart(world, path, I._plus(decided, H72))
     head, balances, desk = world.ledger.head_hash(), J._balances(world), open(path, "rb").read()
@@ -111,7 +110,7 @@ def test_fixZ1_recovery_at_72_00_00_moves_nothing_and_lists_the_lapsed_decision(
 
 
 @pytest.mark.parametrize("outcome", [M.PART_PAY, M.PART_REFUND])
-def test_fixZ1_recovery_ledger_reading_decides_not_the_market_clock(tmp_path, monkeypatch, outcome):
+def test_recovery_ledger_reading_decides_not_the_market_clock(tmp_path, monkeypatch, outcome):
     world, path, decided = _decided_then_cut(tmp_path, monkeypatch, outcome)
     market = _restart(world, path, I._plus(decided, H72 - 2))  # the early check passes at 71:59:58
     world.ledger._clock = lambda: I._plus(decided, H72)  # the ledger's own reading: exactly 72:00:00
@@ -124,7 +123,7 @@ def test_fixZ1_recovery_ledger_reading_decides_not_the_market_clock(tmp_path, mo
 
 
 @pytest.mark.parametrize("outcome", [M.PART_PAY, M.PART_REFUND])
-def test_fixZ1_apply_outcome_never_moves_a_person_decided_plan_without_its_admission(tmp_path, monkeypatch, outcome):
+def test_apply_outcome_never_moves_a_person_decided_plan_without_its_admission(tmp_path, monkeypatch, outcome):
     world, path, decided = _decided_then_cut(tmp_path, monkeypatch, outcome)
     market = _restart(world, path, I._plus(decided, 3600))
     entry = market._review_due["job-1"]
@@ -134,7 +133,7 @@ def test_fixZ1_apply_outcome_never_moves_a_person_decided_plan_without_its_admis
     assert world.ledger.head_hash() == head and world.ledger.job_locked("job-1") is not None
 
 
-def test_fixZ1_recovery_refuses_a_decision_the_desk_lane_does_not_name(tmp_path, monkeypatch):
+def test_recovery_refuses_a_decision_the_desk_lane_does_not_name(tmp_path, monkeypatch):
     """The kept entry names a decision record the Desk lane never took (PART_ACCEPTED_KEY): nothing moves."""
     world, path, decided = _decided_then_cut(tmp_path, monkeypatch, M.PART_PAY)
     raw = json.load(open(path, encoding="utf-8"))

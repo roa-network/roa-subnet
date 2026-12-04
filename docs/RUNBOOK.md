@@ -30,7 +30,7 @@ framework says it prefers a newer HTTP library. It does not affect the code.
 
 ## 2. Ring 1: the local chain
 
-**On the build host: no Docker (owner decision #6039 c, 2026-11-13).** There the local chain runs as the
+**Local chain without Docker (owner decision, 2026-11-13).** There the local chain runs as the
 official subtensor v490 node binaries in the systemd template unit `roa-localchain@{fast,real,exact}`
 (deploy/localchain/roa-localchain@.service; not one of the four role units), bound to 127.0.0.1:19944 (RPC) and 127.0.0.1:30433 (p2p) only,
 in /root/roa-localchain, never enabled at boot. In an owner turn: `bash scripts/localchain_fetch.sh`

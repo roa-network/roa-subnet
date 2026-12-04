@@ -85,7 +85,7 @@ class Env:
         self.params = IntroParams(network_genesis=GENESIS, clerk=self.clerk.address, clerk_key_type="ed25519")
         for d in ("private", "archive", "stage", "served", "mainnet"):
             (root / d).mkdir()
-        for d in ("private", "archive", "stage", "served", "mainnet"):  # exact 0700 (FIX2; mainnet FIX3)
+        for d in ("private", "archive", "stage", "served", "mainnet"):  # exact 0700
             os.chmod(root / d, 0o700)
         self.key = root / "private" / "clerk.key"
         self.key.write_text(seed.hex())
@@ -150,7 +150,7 @@ class Env:
     def run(self, *args):
         return C.main(["--config", str(self.cfg_path), "--config-sha256", self.cfg_sha(), *args])
 
-    def cfg_sha(self):  # CLERK FIX2: the deployment config is pinned by sha256 at start
+    def cfg_sha(self):  # CLERK the deployment config is pinned by sha256 at start
         return hashlib.sha256(self.cfg_path.read_bytes()).hexdigest()
 
     def cli(self, *args):
@@ -243,7 +243,7 @@ def test_lock_contention_writes_nothing(e):
     assert e.cli("file", e.filing("lodge", card)).returncode == 0
 
 
-def test_status_needs_no_lock(e):  # CLERK FIX1: check now takes the lock (test_intro_l0_clerk_fix1)
+def test_status_needs_no_lock(e):  # CLERK check now takes the lock (test_intro_l0_clerk_fix1)
     fd = os.open(e.root / "private" / C.LOCK_NAME, os.O_RDWR | os.O_CREAT, 0o600)
     fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
     try:

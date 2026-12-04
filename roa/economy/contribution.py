@@ -1,4 +1,4 @@
-"""Scoring by lanes (v3.1: document 09 sections 4.2, 5.2 and 8; CN-MI5..MI13, MI24, CN-TX2, CN-JG9).
+"""Scoring by lanes (v3.1: document 09 sections 4.2, 5.2 and 8; MI13, MI24, CN-TX2, CN-JG9).
 
 What a member earns is CREDIT in US dollars for one day; the day's credit becomes shares
 of the miner row M (M_usd = miner_row_usd_micro, the dollar value of the day's miner row):
@@ -7,32 +7,32 @@ of the miner row M (M_usd = miner_row_usd_micro, the dollar value of the day's m
                           I the Treasury fee (Rail E, escrow) or the whole spend (Rail G,
                           burn) and n what the anti-self-dealing count kept (selfdeal.py
                           R1-R6). (kD, kS) = (0.25, 0.45) on Rail E, (0.10, 0.70) on Rail G.
-                          Budget: at most M x (1 - b - 1%) (CN-MI6).
+                          Budget: at most M x (1 - b - 1%).
     Lane B  Seeded Work   tasks posted only by the Seeding Desk: SP = r x q, with r the
                           task's value (the Desk's reference value times the drawn rank
                           share). Budget: b x M; b = 40% in months 1-3 from day S, then 5
-                          points less a month down to 10% (CN-MI7, MI8). The Entrant lane
-                          is entrant_lane_bp (10%) of the Lane B budget (CN-MI28).
+                          points less a month down to 10% (MI8). The Entrant lane
+                          is entrant_lane_bp (10%) of the Lane B budget.
     floor                 1 unit (of alive_floor_row_units) per active UID with a full
-                          role bond, at most 1% of M in all (CN-MI9, canonical row 30).
+                          role bond, at most 1% of M in all (canonical row 30).
 
     q = 0 below a panel median of 50, else min(1, (m - 50) / 40)                (CN-JG9)
 
 Each lane is scaled down to its budget (s = min(1, budget / credit); never up). Then, per
-Operator cluster (CN-MI2: summed over its UIDs): the Lane A cap (15% of the Lane A
+Operator cluster (summed over its UIDs): the Lane A cap (15% of the Lane A
 budget, waived while fewer than 20 Operators are active), the Lane B cap (max(5%, 1.5/n)
 of the Lane B budget, Entrant credit included), the Entrant cluster cap (USD 10 a day)
-and, for clusters the caller names as in probation, USD 50 a day (CN-MI14). Then the
+and, for clusters the caller names as in probation, USD 50 a day. Then the
 penalty factor of the member's standing. Every paid credit is split: te (10%) to the
 Treasury UID, the rest to the member (CN-TX2). Whatever nobody earned, and whatever the
-scale-down or a cap removed, is BURNED (CN-MI10).
+scale-down or a cap removed, is BURNED.
 
 A job is credited ONCE, on the day its 72-hour hold ends (settled day + hold_days), and is
-paid over that day's 20 tempos (the same row every tempo, CN-MI13). The anti-self-dealing
-count nets flows over the rolling 30 days of jobs the pipeline passes in (CN-MI19).
+paid over that day's 20 tempos (the same row every tempo). The anti-self-dealing
+count nets flows over the rolling 30 days of jobs the pipeline passes in.
 
-Not built here (listed in BUILD-NOTES): the award factor a (open award 1, direct 0.5 -
-the market has no open-award draw yet, so a = 1), the price check (CN-MI23), the carry
+Not built here (listed in the specification): the award factor a (open award 1, direct 0.5 -
+the market has no open-award draw yet, so a = 1), the price check, the carry
 ledger of rounding, and the Rail G payment path (no SettledJob carries Rail G yet; the
 coefficients are in lane_a_credit).
 
@@ -93,7 +93,7 @@ def lane_a_credit(i_usd_micro: Fraction | int, n: Fraction | int, q: Fraction, r
 FEE_TRANSFER_SCHEMA = "roa.rail-f-fee/1"
 
 
-RAIL_F_PRICE_TOLERANCE_BP = 200  # N09 (an owner ruling item 6): 2% tolerance on the 7-day average price
+RAIL_F_PRICE_TOLERANCE_BP = 200  # N09: 2% tolerance on the 7-day average price
 
 
 def read_fee_transfer(
@@ -111,11 +111,11 @@ def read_fee_transfer(
     job_tax_bp (10%) of the declared value, paid in TAO with the job id. A transfer that
     names another job, or brings less than the fee due at the given price, credits nothing.
     I for lane_a_credit is the fee due (never more, however much was sent).
-    FIX ROUND 2 (an owner ruling D-F2): and never more than the value RECEIVED. A transfer
+and never more than the value RECEIVED. A transfer
     inside the 2% tolerance still passes, but it is credited on what reached the Treasury:
     I = min(fee due, value received). Credited on the fee due, 0.98 paid earned the credit of
     1.00 and one USD really given up brought back 0.844 / 0.98 = 0.861, above the 0.85 line.
-    Owner answer #6826 item 6: tao_price_usd_micro is the 7-day average price (the same price
+    Owner answer: tao_price_usd_micro is the 7-day average price (the same price
     as the bond, N11), and the transfer passes when it is within 2% under the fee due.
     GFIX X07: give tao_prices_7d (the 7 daily readings); the average is COMPUTED here with
     params.price_7d_avg and the readings are published in the record. A typed price alone is
@@ -137,12 +137,12 @@ def read_fee_transfer(
         if average is not None and tao_price_usd_micro is not None and tao_price_usd_micro != average:
             problems.append("the given TAO price is not the 7-day average of the given readings")
         tao_price_usd_micro = average if average is not None else tao_price_usd_micro
-        if average is not None:  # G9 (review G-11): the label says 7-day-average only when it was computed
+        if average is not None:  # G9: the label says 7-day-average only when it was computed
             price_source = "7-day-average"
         else:
             price_source = "7-day-average-failed"
     if tao_spot_usd_micro is not None:
-        # G13 owner ruling: the received TAO is valued at the LOWER of the spot price and the
+        # G13: the received TAO is valued at the LOWER of the spot price and the
         # 7-day average, so the payer must cover the fee at both prices and the Treasury is
         # never underpaid when the price falls.
         if not _whole(tao_spot_usd_micro, 1):
@@ -165,7 +165,7 @@ def read_fee_transfer(
     return {
         "schema": FEE_TRANSFER_SCHEMA,
         "job_id": job_id,
-        "declared_value_usd_micro": declared_value_usd_micro,  # GFIX2: compared with the job's gross by the scorer
+        "declared_value_usd_micro": declared_value_usd_micro,  # compared with the job's gross by the scorer
         "rail": RAIL_FEE,
         "ok": ok,
         "fee_due_usd_micro": str(due),
@@ -179,7 +179,7 @@ def read_fee_transfer(
 
 
 def fee_read_credit(job: Any, read: Any, params: EconomyParams) -> Fraction | None:
-    """RAIL-F (#6917): I (USD micro) of a Rail F job from its fee read, or None when the read
+    """RAIL-F: I (USD micro) of a Rail F job from its fee read, or None when the read
     does not credit the job (no read, not ok, another job, another value, malformed, or I above
     the job's Treasury fee). One check for selfdeal.count_jobs (a job without a credited fee
     counts for nobody) and score_members (I = the fee, never an escrow value)."""
@@ -197,10 +197,10 @@ def fee_read_credit(job: Any, read: Any, params: EconomyParams) -> Fraction | No
         return None
     posted = getattr(job, "posted_utc", None)
     if params.rule_for_posted_day(posted[:10] if isinstance(posted, str) else None) == RULE_LEGACY:
-        # FIX ROUND 3 (an owner ruling): a job posted under the old rule settles under it: I as its row
+        # a job posted under the old rule settles under it: I as its row
         # states it (the fee due), exactly as before the fix.
         return i_usd
-    # FIX ROUND 2 (an owner ruling D-F2), FIX ROUND 3 (an owner ruling): never more than the value received,
+    #never more than the value received,
     # whoever wrote the row. A row that does not state the value received credits nothing.
     try:
         received = Fraction(str(read["received_usd_micro"]))
@@ -217,7 +217,7 @@ LANE_B_NOTICE_MONTHS = 3
 
 
 def council_cut(evidence_sha256: str) -> str:
-    """The text of a Council cut decision: it must name the published evidence hash (#6340 N01 C)."""
+    """The text of a Council cut decision: it must name the published evidence hash (N01 C)."""
     if not is_sha256_hex(evidence_sha256):
         raise ScoreError("a Council cut names the SHA-256 of its published replacement evidence")
     return f"{COUNCIL_CUT}:{evidence_sha256}"
@@ -229,13 +229,13 @@ def _decision_kind(value: Any) -> str:
     if isinstance(value, str) and value.startswith(COUNCIL_CUT + ":") and is_sha256_hex(value[len(COUNCIL_CUT) + 1 :]):
         return COUNCIL_CUT
     if value == COUNCIL_CUT:
-        raise ScoreError("a Council cut without its published evidence hash is refused: write cut:<sha256> (#6340 N01 C)")
+        raise ScoreError("a Council cut without its published evidence hash is refused: write cut:<sha256>")
     raise ScoreError('a Council decision on Lane B is "wait" or "cut:<sha256 of the published evidence>"')
 
 
 @dataclass(frozen=True)
 class LaneBState:
-    """Lane B share b of a day under CN-MI8 option C (owner decision #6340 N01)."""
+    """Lane B share b of a day under option C (N01)."""
 
     month: int
     b_bp: int
@@ -243,7 +243,7 @@ class LaneBState:
     cuts_due: int  # cuts the calendar allows by this month (the earliest dates)
     waiting_months: int  # months in a row a due cut has waited
     council_notice: bool  # three waiting months in a row: the Council may publish cut-or-wait
-    last_cut_month: int | None = None  # fix pass 3 (CG3-5): the month of the latest cut taken
+    last_cut_month: int | None = None  # the month of the latest cut taken
 
 
 def lane_b_state(
@@ -256,14 +256,14 @@ def lane_b_state(
     cut_month_before: int | None = None,
     replacement_evidence: Mapping[int, str] | None = None,
 ) -> LaneBState:
-    """CN-MI8 option C: b starts at lane_b_start_bp and never goes up. From month
+    """option C: b starts at lane_b_start_bp and never goes up. From month
     lane_b_flat_months + 1 (months of 30 days counted from the start day; month 1 if it
     is not given) one cut of lane_b_step_bp falls due each month, down to lane_b_floor_bp.
     A due cut is taken only if last month's Lane A credit was at least lane_b_step_bp of
     the miner row for each cut taken so far plus this one (outside work replaced it);
     otherwise it waits (no catch-up: at most one cut a month).
 
-    The Council (owner decision #6403, option A FINAL): it may decide only once
+    The Council (option A FINAL): it may decide only once
     LANE_B_NOTICE_MONTHS waiting months have passed in a row - an earlier decision (cut or
     wait) is refused. "wait" then resets the waiting clock. A Council cut is honoured ONLY
     if the replacement condition is met (last month's Lane A >= step x (cuts taken + 1))
@@ -274,11 +274,11 @@ def lane_b_state(
     row (from the published evidence; 0..10000). cuts_taken_before: the cuts the previous
     day's evidence recorded; b never rises, so fewer cuts than that are refused.
 
-    Fix pass 3 (CG3-5, no catch-up): with cuts_taken_before given, a day takes at most ONE
+    (no catch-up): with cuts_taken_before given, a day takes at most ONE
     new cut over it, and none if the previous evidence already took this month's cut
     (cut_month_before == this month). Missed evidence days never let several cuts land at once.
 
-    Fix pass 3 (CG3-6): replacement_evidence is month -> the SHA-256 of the PUBLISHED
+    : replacement_evidence is month -> the SHA-256 of the PUBLISHED
     replacement evidence of that month. A Council cut in month m is honoured only when its
     hash equals replacement_evidence[m - 1]; a missing or different hash is refused.
     """
@@ -313,14 +313,14 @@ def lane_b_state(
     for m in sorted(kinds):
         if m <= params.lane_b_flat_months:
             raise ScoreError(f"no Lane B cut is due in month {m}: the Council has nothing to decide")
-        # Fix pass 5 (CG5-3): a decision for a month after this one is refused, never kept
+        # a decision for a month after this one is refused, never kept
         # dormant in the inputs to take effect later.
         if m > month:
             raise ScoreError(f"a Council decision for month {m} is after this month ({month}): refused")
     for m in range(params.lane_b_flat_months + 1, month + 1):
         decision = kinds.get(m)
         if taken >= max_cuts:
-            # Fix pass 4 (CG4-8): every Council decision from this month to today is refused,
+            # every Council decision from this month to today is refused,
             # not only one in the month the floor is first seen (the loop stops here).
             late = sorted(k for k in kinds if m <= k <= month)
             if late:
@@ -336,7 +336,7 @@ def lane_b_state(
         if decision == COUNCIL_CUT and not replaced:
             raise ScoreError(
                 f"a Council cut in month {m} is refused: outside work has not replaced it (Lane A of month {m - 1} "
-                f"is below {step * (taken + 1)} bp) - owner decision #6403 option A"
+                f"is below {step * (taken + 1)} bp)"
             )
         if decision == COUNCIL_CUT:
             named = decisions[m][len(COUNCIL_CUT) + 1 :]
@@ -362,7 +362,7 @@ def lane_b_state(
             raise ScoreError(
                 f"the inputs give {taken} Lane B cuts but the previous evidence recorded {cuts_taken_before}: b never rises"
             )
-        # CG3-5: no catch-up. At most one new cut a day over yesterday, none twice in a month.
+        # no catch-up. At most one new cut a day over yesterday, none twice in a month.
         allowed = cuts_taken_before + (0 if cut_month_before == month else 1)
         if taken > allowed:
             taken = allowed
@@ -392,7 +392,7 @@ def lane_b_share_bp(
     cut_month_before: int | None = None,
     replacement_evidence: Mapping[int, str] | None = None,
 ) -> int:
-    """b of the day (CN-MI8 option C, #6340 N01): see lane_b_state. Without Lane A history b stays at its start."""
+    """b of the day (option C, N01): see lane_b_state. Without Lane A history b stays at its start."""
     return lane_b_state(
         start_day, day, params, lane_a_bp_by_month, council_decisions, cuts_taken_before, cut_month_before, replacement_evidence
     ).b_bp
@@ -412,7 +412,7 @@ class MemberScore:
     tax_credit_demand: Fraction = ZERO  # the Treasury fee behind the DC credit
     jobs_supplied: int = 0
     jobs_created: int = 0
-    work_entrant: Fraction = ZERO  # the Entrant lane: SP credit on Entrant tasks (CN-MI28)
+    work_entrant: Fraction = ZERO  # the Entrant lane: SP credit on Entrant tasks
 
     @property
     def work(self) -> Fraction:
@@ -446,7 +446,7 @@ def score_members(
         if rail not in RAILS:
             raise ScoreError("rail is escrow, burn or fee")
         if rail == RAIL_BURN:
-            # GFIX2 review GF-05: Rail G is not built (C13): no burn proof exists, so no credit path
+            # Rail G is not built (C13): no burn proof exists, so no credit path
             raise ScoreError("Rail G (burn) is not built: a job cannot be scored on the burn rail")
     for item in counted:
         job = item.job
@@ -469,7 +469,7 @@ def score_members(
         rail = rails.get(job.job_id, RAIL_ESCROW)  # the market settles on the escrow rail; Rail G is not built (C13)
         i_usd: Fraction | int = job.tax_usd_micro
         if rail == RAIL_FEE:
-            # N09 / GFIX2 / G9 / RAIL-F: the scorer's own fee read for THIS job and value; I is the
+            # N09 / / G9 / RAIL-F: the scorer's own fee read for THIS job and value; I is the
             # fee read (never an escrow value) and never exceeds the job's Treasury fee
             credited = fee_read_credit(job, fee_reads.get(job.job_id), params)
             if credited is None:
@@ -479,7 +479,7 @@ def score_members(
             n = Fraction(item.supply_usd_micro, job.gross_usd_micro)
             _, sp = lane_a_credit(i_usd, n, q, rail, params)
             supplier.work_open += sp
-            supplier.tax_credit_supply += Fraction(i_usd) * n  # GFIX2: the same I as the credit (= job tax on escrow)
+            supplier.tax_credit_supply += Fraction(i_usd) * n  # the same I as the credit (= job tax on escrow)
             supplier.jobs_supplied += 1
         creator = scores.get(job.credit_to) if job.credit_to is not None else None
         if creator is not None and item.demand_usd_micro > 0 and job.credit_to not in entrant:  # no DC role for Entrants
@@ -487,7 +487,7 @@ def score_members(
             dc, _ = lane_a_credit(i_usd, n, q, rail, params)
             if dc > 0:
                 creator.contribution_open += dc
-                creator.tax_credit_demand += Fraction(i_usd) * n  # GFIX2: the same I as the credit
+                creator.tax_credit_demand += Fraction(i_usd) * n  # the same I as the credit
                 creator.jobs_created += 1
     return scores
 
@@ -532,18 +532,18 @@ class RowShares:
     treasury_unplaced: Fraction  # always 0 in v3.1: what nobody earned is burned
     stranded: Fraction  # always 0 in v3.1
     notes: tuple[str, ...] = field(default_factory=tuple)
-    # CN-MI10: unearned miner emission, and what the scale-down or the caps removed, is BURNED
+    # unearned miner emission, and what the scale-down or the caps removed, is BURNED
     # (burn slot first, then the burn UID), never kept; reconciled weekly against MinerBurned.
     burned: Fraction = Fraction(0)
-    # Fix pass 4 (CG4-7): the Lane A credit paid today as a share of the miner row (open
+    # the Lane A credit paid today as a share of the miner row (open
     # supply + demand after scale-down, caps and penalties, Treasury tax included). Written
     # into every evidence file as outputs.lane_a_bp; a month's Lane A history is recomputed
     # from these daily values (pipeline.check_chain_of_days).
     lane_a: Fraction = Fraction(0)
-    # an owner ruling HOLD: shares of members whose P2+ Review waits, held in reserve on the Treasury UID
+    # HOLD: shares of members whose P2+ Review waits, held in reserve on the Treasury UID
     # (not paid to the member, not burned) until the Review is decided (policing.held_payout).
     treasury_held: Fraction = Fraction(0)
-    # G9 (review G-09, review G-14): True when Lane A was scaled down to its budget today (s < 1).
+    # G9: True when Lane A was scaled down to its budget today (s < 1).
     # Written into the evidence as outputs.lane_a_scaled; the weekly N02 lead is COMPUTED from it
     # (weekly.lane_a_over_budget_from), never typed.
     lane_a_scaled: bool = False

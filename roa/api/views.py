@@ -9,7 +9,7 @@ The shapes follow what the code publishes. Tests keep each list equal to the cod
 - scores:   DayScore.to_dict() (roa.validator.scoring);
 - weights:  DayResult.to_gazette() (roa.validator.ranking);
 - ballots:  before the count the sealed part of Tally.to_dict(); after the count ONLY the
-            aggregate of Tally.public_dict() (roa.governance.tally; #6351 E4, #6400:
+            aggregate of Tally.public_dict() (roa.governance.tally; E4,:
             no ballot row, voter, line or choice is ever served after the count), with the week's record,
             MondayRecord.to_dict() (roa.governance.proposals);
 - ledger:   roa.treasury.public.ledger_month(), whose entries are
@@ -120,7 +120,7 @@ VOTE_FIELDS = (
     "rerun",
     "tally_sha256",
     "anchor_block",
-    # Tally.public_dict() (aggregate only, an owner ruling)
+    # Tally.public_dict() (aggregate only)
     "ballots_valid",
     "void_counts",
     "duplicates_ignored",
@@ -128,9 +128,9 @@ VOTE_FIELDS = (
     "aggregate_only",
 )
 #: The names of Tally.public_dict() besides results (and duplicates_ignored, which is there only
-#: when above 0, an owner ruling): the published tally's hash is taken over these, results and, when
+#: when above 0): the published tally's hash is taken over these, results and, when
 #: present, duplicates_ignored. duplicates_ignored counts every later commitment inside the window,
-#: also the same hash sent again in a later block (R6; decided, an owner ruling). It is served only for a
+#: also the same hash sent again in a later block (R6; decided). It is served only for a
 #: counted vote (R6).
 PUBLIC_TALLY_FIELDS = (
     "record_sha256",
@@ -180,14 +180,14 @@ RECORD_FIELDS = (
 #: Added with the founding-period floor of 5 independent operators; older records lack it.
 RECORD_OPTIONAL_FIELDS = ("independent_operators",)
 PROPOSAL_REF_FIELDS = ("number", "sha256", "kind")
-#: Fix pass 4 (CG4-2): a proposal kind is a few plain words ("law", "weekly budget",
+#: a proposal kind is a few plain words ("law", "weekly budget",
 #: "amendment of the Constitution"): letters only, a capital only as a word's first letter,
 #: at most 8 words and 64 characters. An address (digits, capitals inside a word) never fits,
 #: so a record that carries one in "kind" is withheld.
 PROPOSAL_KIND_PATTERN = re.compile(r"^[A-Za-z][a-z]*(?: [A-Za-z][a-z]*){0,7}$")
 PROPOSAL_KIND_MAX_CHARS = 64
 #: The fields the tally's hash covers in the older private form (Tally.to_dict() before the
-#: aggregate-only form, an owner ruling): read only for a file in that form.
+#: aggregate-only form): read only for a file in that form.
 TALLY_FIELDS = (
     "record_sha256",
     "week_of",
@@ -447,7 +447,7 @@ def record_view(record: Any) -> dict[str, Any] | None:
     proposals = inner.get("proposals")
     if not isinstance(proposals, list) or not all(isinstance(row, Mapping) and set(row) == set(PROPOSAL_REF_FIELDS) for row in proposals):
         return None
-    # Fix pass 4 (CG4-2): the free-text fields have fixed formats. sha256 is 64 lower-case hex,
+    # the free-text fields have fixed formats. sha256 is 64 lower-case hex,
     # kind a short lower-case word, number a whole number. A record that breaks one is withheld.
     for row in proposals:
         if not is_sha256_hex(row.get("sha256")) or not isinstance(row.get("kind"), str)                 or len(row["kind"]) > PROPOSAL_KIND_MAX_CHARS or not PROPOSAL_KIND_PATTERN.match(row["kind"]) \
@@ -466,14 +466,14 @@ def ballots_view(data: Any, record: Any = None) -> dict[str, Any]:
     vote = data if isinstance(data, Mapping) else {}
     head, _ = pick(vote, VOTE_FIELDS)
     counted = vote.get("status") == VOTE_COUNTED
-    # an owner ruling (R5-06): duplicates_ignored is checked whenever it is present, whatever the status and
+    # duplicates_ignored is checked whenever it is present, whatever the status and
     # whatever else the file holds: a whole number above 0, else the file is refused, so a 0, a
     # negative number, text, true or a list of voters never reaches the served head.
     if "duplicates_ignored" in vote and not (_whole(vote["duplicates_ignored"]) and vote["duplicates_ignored"] > 0):
         raise BadPublication("duplicates_ignored must be a whole number above 0 when present")
     # Before the count only the sealed part exists for the public, whatever the file holds.
     ballots, dropped = pick_rows(vote.get("ballots"), BALLOT_SEALED_FIELDS + BALLOT_OPEN_FIELDS)
-    # Fix pass 3 (CG3-1): every voter hotkey the file names, read BEFORE any row is held back,
+    # every voter hotkey the file names, read BEFORE any row is held back,
     # so the served aggregate can be checked against them.
     voter_hotkeys = sorted(
         {row["hotkey"] for row in (vote.get("ballots") if isinstance(vote.get("ballots"), list) else []) if isinstance(row, Mapping) and isinstance(row.get("hotkey"), str)}
@@ -482,7 +482,7 @@ def ballots_view(data: Any, record: Any = None) -> dict[str, Any]:
     checks: dict[str, bool | None] = {"record_hash_matches": None, "tally_hash_matches": None}
     void_total: int | None = None
     if counted:
-        # Fix pass 3 (CG3-1): a counted vote is served only in its aggregate-only form. A file
+        # a counted vote is served only in its aggregate-only form. A file
         # without aggregate_only: true is refused (fail closed), never served unchecked.
         if vote.get("aggregate_only") is not True:
             raise BadPublication("a counted vote is published only in its aggregate-only form (aggregate_only: true)")
@@ -493,7 +493,7 @@ def ballots_view(data: Any, record: Any = None) -> dict[str, Any]:
                 if all(name in vote for name in PUBLIC_TALLY_FIELDS):
                     tally = {name: vote[name] for name in PUBLIC_TALLY_FIELDS}
                     tally.update(results=results)
-                    if "duplicates_ignored" in vote:  # an owner ruling: optional, present only when > 0 (checked above)
+                    if "duplicates_ignored" in vote:  # optional, present only when > 0 (checked above)
                         tally["duplicates_ignored"] = vote["duplicates_ignored"]
                     checks["tally_hash_matches"] = hash_canonical(tally) == vote["tally_sha256"]
                 elif all(name in vote for name in TALLY_FIELDS):  # a file in the older private form
@@ -501,27 +501,27 @@ def ballots_view(data: Any, record: Any = None) -> dict[str, Any]:
                     tally.update(ballots=ballots, results=results)
                     checks["tally_hash_matches"] = hash_canonical(tally) == vote["tally_sha256"]
                     if "duplicates_ignored" in vote:
-                        # R6 (review R6-B1): the older form predates an owner ruling and its hash never covers
+                        # R6 (review R6-B1): the older form predates and its hash never covers
                         # duplicates_ignored, so a file that adds the number cannot be checked: failed.
                         checks["tally_hash_matches"] = False
             except TypeError:
                 checks["tally_hash_matches"] = False
-        # Fix pass 4 (CG4-1): the aggregate form always carries void_counts (Tally.public_dict).
+        # the aggregate form always carries void_counts (Tally.public_dict).
         # Without it, or with a count that is not a whole number, the file is refused: an unknown
         # void count is never shown as 0.
         void_counts = vote.get("void_counts")
         if not isinstance(void_counts, Mapping) or not all(_whole(n) and n >= 0 for n in void_counts.values()):
             raise BadPublication("a counted vote must carry its void ballots as whole-number counts (void_counts)")
         void_total = sum(void_counts.values())
-        # an owner ruling: after the count only the aggregate is served. Ballot rows that a
+        # after the count only the aggregate is served. Ballot rows that a
         # file still holds are counted above and then held back, every one of them.
         dropped += len(ballots)
         ballots = []
     else:
-        # Fix pass 3 (CG3-1): open fields a file holds before the count are hidden AND counted.
+        # open fields a file holds before the count are hidden AND counted.
         dropped += sum(1 for row in ballots for name in BALLOT_OPEN_FIELDS if name in row)
         ballots = [{name: row[name] for name in BALLOT_SEALED_FIELDS if name in row} for row in ballots]
-        # R6 (review R6-B2, review R6-12, review): the number of ignored later ballots is served
+        # R6 (review R6-B2, review): the number of ignored later ballots is served
         # only for a counted vote. Before the count it is held back and counted, never shown (its
         # value was checked above in any status).
         if "duplicates_ignored" in head:
@@ -549,7 +549,7 @@ def ballots_view(data: Any, record: Any = None) -> dict[str, Any]:
         "fields_withheld": dropped,
     }
     if counted:
-        # Fix pass 3 (CG3-1) + fix pass 4 (CG4-2): aggregate-only is asserted over the WHOLE
+        # +: aggregate-only is asserted over the WHOLE
         # served document - head, results, the week's record, checks - with every voter hotkey
         # as a sensitive value. The only key skipped by name is the ballot list, which is
         # always empty after the count (asserted here).

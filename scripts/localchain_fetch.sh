@@ -1,7 +1,7 @@
 #!/bin/bash
 # ROA local chain: official subtensor v490 node binaries WITHOUT Docker. Writes only /root/roa-localchain.
-# Owner decision #6039 c (2026-11-13): native binaries, systemd unit roa-localchain@, build host, loopback only.
-# Run on the build host in an owner turn only: bash scripts/localchain_fetch.sh  (pins: roa/cli/localchain.py)
+# Native binaries, systemd unit roa-localchain@, loopback only.
+# Usage: bash scripts/localchain_fetch.sh  (pins: roa/cli/localchain.py)
 set -euo pipefail
 umask 077
 REPO=raofoundation/subtensor-localnet

@@ -8,7 +8,8 @@ key file is named on the command line for one run (`--key-path`).
 | Network | File | What it is |
 |---|---|---|
 | local | `config/networks/local.json` | A chain on this machine (`scripts/localnet_up.sh`). Fast blocks. For tests |
-| test | `config/networks/test.json` | The public testnet. The same code and checks as mainnet |
+| test | `config/networks/test.json` | Generic public testnet template (`netuid` is `null`) |
+| test-615 | `config/networks/test-615.json` | Public testnet subnet 615 (`netuid: 615`). Select with `--network test-615` |
 | finney | `config/networks/finney.json` | Mainnet. Real value |
 
 ## The fields
@@ -16,9 +17,10 @@ key file is named on the command line for one run (`--key-path`).
 | Field | Meaning |
 |---|---|
 | `network` | `local`, `test` or `finney` |
-| `endpoint` | Only for `local` (`ws://127.0.0.1:9944`). `null` for test and finney: the SDK's own endpoint is used. A custom endpoint for mainnet is refused |
-| `netuid` | The subnet's number. `null` until the subnet is registered |
-| `validator_hotkey` | The **public address** of the validator hotkey |
+| `endpoint` | Chain RPC endpoint: only for `local` (`ws://127.0.0.1:9944`). `null` for test and finney: the SDK's own endpoint is used. A custom endpoint for mainnet is refused |
+| `netuid` | The subnet's number. `null` until the subnet is registered (`615` in `test-615.json`) |
+| `validator_hotkey` | The **public address** (SS58) of the validator hotkey. `null` in `test-615.json` until testnet 615 validator tests complete; malformed addresses are refused at load |
+| `validator_endpoint` | Optional **public URL** of the validator service (`https://` or `wss://` on `test`/`finney`; `http://`, `https://`, `ws://` or `wss://` on `local`, with no embedded credentials, query or fragment). `null` in `test-615.json` until testnet 615 validator tests complete; malformed URLs are refused at load |
 | `oversight_address` | The **public address** of the owner's oversight key. Must differ from the validator hotkey |
 | `treasury_uid` | The UID that receives the emission tax. `null` = no emission tax is withheld |
 | `expect_epoch_consensus` | `Null`. This build runs under Null consensus only |
@@ -60,7 +62,7 @@ one of them does not hold.
 
 1. `scripts/start.sh demo` - the mechanism in memory.
 2. The local chain - the same commands against a chain on this machine. [A] The local
-   chain image is not pinned in this build (see BUILD-NOTES); until it is, local mode
+   chain image is not pinned in this build; until it is, local mode
    refuses to start.
 3. Testnet - the full sequence with test TAO, for at least one whole month of epochs
    and one monthly record.

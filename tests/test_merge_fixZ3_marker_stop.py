@@ -1,17 +1,14 @@
-"""FIX-Z part 3, finding Z3-4 (RC2 audit review H4 'require marker-save success before EVERY new closing unit'; owner ruling
-an owner ruling 'save the judges job finished marker BEFORE the closing journal entry', v15 S1b;
-N3 STOP an owner ruling). NEEDS OWNER (recommended): on a LIVE close of a marketplace that keeps its own journal file, a finished-
+""". NEEDS OWNER (recommended): on a LIVE close of a marketplace that keeps its own journal file, a finished-
 job marker save that fails (refused before its rename: _mark_terminal returns False, no STOP of its own) now STOPS the
 marketplace at once: no closing unit is written after it. The next start finishes the close from the files exactly as
 after a power cut at that point (a kept plan: the ledger-only finisher writes marker, then unit, once; no plan: the
 ledger is the book of record and the start notes the close for a person). A marketplace without a journal file keeps the
-FIX-V 'safe direction' (keep guard).
+'safe direction' (keep guard).
 
-FAILS on CANDIDATE-RELEASE-2 (an earlier candidate tree): there settle() / expire() ignored the False and wrote the closing
-unit to the journal ahead of its marker (fixY _settle_now L11639, _close_refunded L9398-9399).
+FAILS on an earlier release (an earlier candidate tree): there settle() / expire() ignored the False and wrote the closing
+unit to the journal ahead of its marker (earlier release _settle_now L11639, _close_refunded L9398-9399).
 Set-up copied from tests/test_merge_fixY3_ledger_commit_seam.py and tests/test_merge_fixN_marker_order.py (judges Host:
 all three files, real starts) and tests/test_defs_j1_j7._crash_before_marker (Desk-only keep guard).
-Written on a host without pytest: NOT run here; the test server decides.
 """
 
 from __future__ import annotations
@@ -28,7 +25,7 @@ from roa.economy import signed as S
 from test_merge_fixY3_ledger_commit_seam import _closing
 
 CLOSE = s1c.CLOSE
-ROA_JUDGES_OPEN_CATEGORIES = True  # conftest (FIX-M): this module drives the judges' Host (s1c)
+ROA_JUDGES_OPEN_CATEGORIES = True  # conftest: this module drives the judges' Host (s1c)
 end_every_process = s1c.end_every_process
 STOPPED = getattr(M, "MARKER_SAVE_STOP", "the finished-job marker of a closing job could not be saved")[:60]
 AFTER_DEADLINE = "2026-11-20T00:00:01Z"
@@ -55,7 +52,7 @@ def _marker(host, job_id):
     return (json.loads(host.desk.read_text()).get(M.TERMINAL_KEY) or {}).get(job_id)
 
 
-def test_fixZ3_4_a_payment_whose_marker_save_fails_stops_and_the_next_start_finishes_it_marker_first(tmp_path, monkeypatch):
+def test_a_payment_whose_marker_save_fails_stops_and_the_next_start_finishes_it_marker_first(tmp_path, monkeypatch):
     host, _w = s1c._accepted(tmp_path)
     before = host.files()
     whole = host.boot(CLOSE)  # the payment as it goes when nothing fails
@@ -97,7 +94,7 @@ def test_fixZ3_4_a_payment_whose_marker_save_fails_stops_and_the_next_start_fini
     assert _closing(again.market, "j") == want_closing and again.ledger.head_hash() == want_head
 
 
-def test_fixZ3_4_a_refund_that_ends_a_job_whose_marker_save_fails_stops_before_its_refund_unit(tmp_path, monkeypatch):
+def test_a_refund_that_ends_a_job_whose_marker_save_fails_stops_before_its_refund_unit(tmp_path, monkeypatch):
     host, w = s1c._first(tmp_path)
     s1c._post(w, "lapsed", ())  # no bid: refunded at its deadline
     w.clock.now = AFTER_DEADLINE
@@ -112,16 +109,16 @@ def test_fixZ3_4_a_refund_that_ends_a_job_whose_marker_save_fails_stops_before_i
     assert len(host.units()) == units and _marker(host, "lapsed") is None  # no refund unit ahead of its marker
     head = w.ledger.head_hash()
     new = host.boot(AFTER_DEADLINE)
-    assert new.market.status("lapsed") == M.STATUS_REFUNDED  # the ledger is the book of record (an owner ruling)
+    assert new.market.status("lapsed") == M.STATUS_REFUNDED  # the ledger is the book of record
     assert any("job lapsed: closed as refunded from the escrow ledger" in note for note in new.market.replay_notes())
     assert new.market.expire() == [] and new.ledger.head_hash() == head  # never refunded twice
     third = host.boot(AFTER_DEADLINE)
     assert third.market.status("lapsed") == M.STATUS_REFUNDED and third.ledger.head_hash() == head
 
 
-def test_fixZ3_4_keep_guard_without_a_journal_file_the_safe_direction_stays(tmp_path, monkeypatch):
+def test_without_a_journal_file_the_safe_direction_stays(tmp_path, monkeypatch):
     """A marketplace with NO journal file (the defs Desk-only start, test_defs_j1_j7._restart_market): a marker save that
-    fails is the FIX-V safe direction, as before (passes on both trees)."""
+    fails is the safe direction, as before (passes on both trees)."""
     world = make_world()
     world.market = J._restart_market(world, str(tmp_path / "desk.json"))
     J._plain_accepted(world)

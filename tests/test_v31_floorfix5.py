@@ -1,11 +1,11 @@
-"""FIX ROUND 5 (owner GO an owner ruling, items F1-F4).
+"""Floor, posting-hash, dry-run, and vetted-rule checks.
 
-F1  a Welfare vote rebuilds every day file of the funded month before it uses it; an earned day
+- A Welfare vote rebuilds every day file of the funded month before it uses it; an earned day
     relabelled burn-all is refused (the reviewers' 37/107 -> 2/5 case).
-F2  a settled job keeps the posting hash of its settlement (job_sha256); a posting record must name it.
-F3  option A: a dry run writes nothing into the evidence folder; a live day keeps the one-evidence-per-day
+- A settled job keeps the posting hash of its settlement (job_sha256); a posting record must name it.
+- A dry run writes nothing into the evidence folder; a live day keeps the one-evidence-per-day
     rule and its lock; a refused run, or one whose send plan fails, writes nothing there.
-F4  the owner-ruled switch is the reader's (network parameters), never the evidence file's, in every re-check.
+- The owner-ruled switch is the reader's (network parameters), never the evidence file's, in every re-check.
 
 These tests use days with no member and no job (tests/_month_util.py) and a stand-in sender, so they
 run without key or chain code. The command-line refusals are in tests/test_v31_floorfix5_cli.py.
@@ -52,10 +52,10 @@ def _index(month: list[dict], day: str) -> int:
     return next(i for i, item in enumerate(month) if item["day"] == day)
 
 
-# ---------------------------------------------------------------- F1: the vote rebuilds the funded month
+# ---------------------------------------------------------------- the vote rebuilds the funded month
 
 
-def test_f1_the_honest_month_reads_its_lowest_day() -> None:
+def test_the_honest_month_reads_its_lowest_day() -> None:
     month = _month()
     assert WV.linked_cap(P, month, funded_month_start=MONTH_START) == F(37, 107)
     for item in month:
@@ -64,7 +64,7 @@ def test_f1_the_honest_month_reads_its_lowest_day() -> None:
     assert min(F(item["outputs"]["invariant"]["welfare_cap_in_force"]) for item in month if item["day"] != LOW_DAY) == WF8
 
 
-def test_f1_an_earned_day_relabelled_burn_all_is_refused_37_107_does_not_become_2_5() -> None:
+def test_an_earned_day_relabelled_burn_all_is_refused_37_107_does_not_become_2_5() -> None:
     """The reviewers' case (welfare.py, the burn-all `continue`): the te-5% day of the month is given
     the burn-all label, all 30 days still present. Before this round the cap rose from 37/107 to 2/5."""
     honest = _month()
@@ -76,7 +76,7 @@ def test_f1_an_earned_day_relabelled_burn_all_is_refused_37_107_does_not_become_
     swapped = copy.deepcopy(honest)
     swapped[spot] = burn_all_day(LOW_DAY, LOW)  # a burn-all file that DOES rebuild, put in the earned day's place
     assert PL.rebuild(swapped[spot]).evidence == swapped[spot]
-    # FIX ROUND 6 (G3): the stub has no inputs, and that is now refused by the month helper itself; the
+    # the stub has no inputs, and that is now refused by the month helper itself; the
     # same stub WITH inputs that state burn-all reaches the order check, as before
     stub_with_inputs = copy.deepcopy(honest)
     stub_with_inputs[spot] = {"day": LOW_DAY, "inputs": {"burn_all": True}, "outputs": {"mode": BURN}}
@@ -102,7 +102,7 @@ def test_f1_an_earned_day_relabelled_burn_all_is_refused_37_107_does_not_become_
             WV.count(forged, [], None, {}, False, graduations={}, month_evidence=month)
 
 
-def test_f1_the_first_day_of_the_month_cannot_be_relabelled_either() -> None:
+def test_the_first_day_of_the_month_cannot_be_relabelled_either() -> None:
     """A relabelled FIRST day is before every earned day, so the order of the days does not show it.
     The label is still not what its inputs give; and a burn-all file put in its place lies on or after
     the start day that the month's earned days name."""
@@ -116,12 +116,12 @@ def test_f1_the_first_day_of_the_month_cannot_be_relabelled_either() -> None:
         swapped = [forged_day] + copy.deepcopy(honest[1:])
         with pytest.raises(WF.WelfareError, match="on or after the start day 2026-11-01"):
             WV.linked_cap(P, swapped, funded_month_start=MONTH_START)
-    # FIX ROUND 6 (G3): the reviewers' exact form (outputs only, no inputs) is refused before the order is read
+    # the reviewers' exact form (outputs only, no inputs) is refused before the order is read
     with pytest.raises(WF.WelfareError, match="carries no inputs: REFUSED"):
         WV.linked_cap(P, [{"day": MONTH_START, "outputs": {"mode": BURN}}] + copy.deepcopy(honest[1:]), funded_month_start=MONTH_START)
 
 
-def test_f1_a_hand_edited_figure_does_not_rebuild() -> None:
+def test_a_hand_edited_figure_does_not_rebuild() -> None:
     """The label is honest and the day is in place; only the published cap was raised by hand. The
     month alone reads the forged figure; the vote rebuilds the file and refuses it."""
     month = _month()
@@ -138,7 +138,7 @@ def test_f1_a_hand_edited_figure_does_not_rebuild() -> None:
         WV.count(proposal, [], None, {}, False, graduations={}, month_evidence=month)
 
 
-def test_f1_a_month_that_starts_in_burn_all_is_still_read() -> None:
+def test_a_month_that_starts_in_burn_all_is_still_read() -> None:
     """Burn-all is unchanged: the days before validation started set no cap and count for the month."""
     days = month_days(MONTH_START)
     start = days[5]
@@ -150,7 +150,7 @@ def test_f1_a_month_that_starts_in_burn_all_is_still_read() -> None:
         WV.linked_cap(P, late, funded_month_start=MONTH_START)
 
 
-def test_f1_the_count_is_made_on_the_files_the_proposal_was_built_on() -> None:
+def test_the_count_is_made_on_the_files_the_proposal_was_built_on() -> None:
     honest = earned_month(MONTH_START)
     proposal = WV.build_proposal("wf-3", LINES_40, 100, OPENS, CLOSES, "opener", month_evidence=honest, funded_month_start=MONTH_START)
     assert proposal["funded_month_evidence_sha256"] == WV.month_evidence_sha256(honest)
@@ -168,7 +168,7 @@ def test_f1_the_count_is_made_on_the_files_the_proposal_was_built_on() -> None:
                  graduations={}, month_evidence=honest)
 
 
-# ---------------------------------------------------------------- F2: the posting hash of the settlement
+# ---------------------------------------------------------------- the posting hash of the settlement
 
 H = "ab" * 32
 POSTING = "cd" * 32
@@ -186,7 +186,7 @@ def _job(**over) -> M.SettledJob:
     return M.SettledJob(**base)
 
 
-def test_f2_a_settled_job_keeps_the_posting_hash_of_its_settlement(monkeypatch) -> None:
+def test_a_settled_job_keeps_the_posting_hash_of_its_settlement(monkeypatch) -> None:
     monkeypatch.setattr(M, "is_valid_ss58", lambda address: True)  # addresses are not what this test is about
     plain, hashed = _job(), _job(job_sha256=POSTING)
     assert "job_sha256" not in plain.to_dict()  # a job settled before this round: its file is unchanged
@@ -211,7 +211,7 @@ def _entry(job, posting_sha256: str) -> dict:
     return {"record": record, "clerk_ss58": CLERK, "key_type": "sr25519", "signature": "ab" * 64}
 
 
-def test_f2_a_posting_record_must_name_the_posting_hash_of_the_settlement(signature_holds) -> None:
+def test_a_posting_record_must_name_the_posting_hash_of_the_settlement(signature_holds) -> None:
     job = _job(job_sha256=POSTING)
     assert PO.check_entry(_entry(job, POSTING), job, 77, "2026-11-13", CLERK, CUTOVER) == "2026-11-03"
     with pytest.raises(PO.PostingError, match="another posting than the Desk's settlement"):
@@ -220,7 +220,7 @@ def test_f2_a_posting_record_must_name_the_posting_hash_of_the_settlement(signat
         PO.check_entry(_entry(_job(), POSTING), _job(), 77, "2026-11-13", CLERK, CUTOVER)  # nothing to compare with: refused
 
 
-def test_f2_the_day_stops_on_a_posting_record_for_another_posting(signature_holds) -> None:
+def test_the_day_stops_on_a_posting_record_for_another_posting(signature_holds) -> None:
     job = _job(job_sha256=POSTING)
 
     def inputs(listed):
@@ -234,7 +234,7 @@ def test_f2_the_day_stops_on_a_posting_record_for_another_posting(signature_hold
         PL._check_posted_before_cutover(inputs({"late": _entry(bare, POSTING)}), [bare], DATED.invariant_rule)
 
 
-# ---------------------------------------------------------------- F3: option A, dry runs and the evidence folder
+# ---------------------------------------------------------------- dry runs and the evidence folder
 
 DAY = "2026-12-03"
 
@@ -244,7 +244,7 @@ class _Sender:
 
     def __init__(self, folder, *, ok: bool = True, due: bool = True, refuse=None, chain_takes: bool = True) -> None:
         self.folder, self.ok, self.sent, self.on_disk_at_send = folder, ok, 0, None
-        # FIX ROUND 6 (G1): what the send's own checks say (prepare), and what the chain answers (submit)
+        # what the send's own checks say (prepare), and what the chain answers (submit)
         self.due, self.refuse, self.chain_takes, self.prepared, self.on_disk_at_prepare = due, refuse, chain_takes, 0, None
 
     def plan(self, vector) -> dict:
@@ -285,7 +285,7 @@ def _run(config, folder, evidence, *, live: bool, burn_all: bool = False, ok: bo
     return outcome, out.getvalue(), sender
 
 
-def test_f3_a_dry_run_writes_nothing_into_the_evidence_folder(tmp_path) -> None:
+def test_a_dry_run_writes_nothing_into_the_evidence_folder(tmp_path) -> None:
     config, folder, scratch = _world(tmp_path)
     first, other = earned_day(DAY, P), earned_day(DAY, LOW)
     outcome, text, sender = _run(config, folder, first, live=False)
@@ -302,7 +302,7 @@ def test_f3_a_dry_run_writes_nothing_into_the_evidence_folder(tmp_path) -> None:
     assert outcome == DF.DAY_OK and sender.sent == 1 and json.loads((folder / f"evidence-{DAY}.json").read_text()) == first
 
 
-def test_f3_a_live_run_whose_plan_fails_or_that_is_refused_writes_nothing_into_the_evidence_folder(tmp_path) -> None:
+def test_a_live_run_whose_plan_fails_or_that_is_refused_writes_nothing_into_the_evidence_folder(tmp_path) -> None:
     config, folder, _ = _world(tmp_path)
     evidence = earned_day(DAY, P)
     outcome, text, sender = _run(config, folder, evidence, live=True, ok=False)
@@ -320,7 +320,7 @@ def test_f3_a_live_run_whose_plan_fails_or_that_is_refused_writes_nothing_into_t
     assert outcome == DF.DAY_OK and "evidence written:" in text and sender.sent == 1
 
 
-def test_f3_a_live_day_keeps_the_one_evidence_per_day_rule_and_its_lock(tmp_path) -> None:
+def test_a_live_day_keeps_the_one_evidence_per_day_rule_and_its_lock(tmp_path) -> None:
     config, folder, scratch = _world(tmp_path)
     evidence, other = earned_day(DAY, P), earned_day(DAY, LOW)
     outcome, text, sender = _run(config, folder, evidence, live=True)
@@ -347,7 +347,7 @@ def test_f3_a_live_day_keeps_the_one_evidence_per_day_rule_and_its_lock(tmp_path
             _run(config, folder, evidence, live=False)
 
 
-def test_f3_a_live_burn_all_day_is_written_once_and_never_replaced(tmp_path) -> None:
+def test_a_live_burn_all_day_is_written_once_and_never_replaced(tmp_path) -> None:
     config, folder, _ = _world(tmp_path)
     burn, other = burn_all_day(DAY), burn_all_day(DAY, LOW)
     outcome, text, sender = _run(config, folder, burn, live=True, burn_all=True)
@@ -362,7 +362,7 @@ def test_f3_a_live_burn_all_day_is_written_once_and_never_replaced(tmp_path) -> 
     assert outcome == DF.DAY_OK and "evidence kept" in text and sender.sent == 1
 
 
-def test_f3_a_live_day_with_an_empty_row_is_recorded_and_a_dry_one_is_not(tmp_path) -> None:
+def test_a_live_day_with_an_empty_row_is_recorded_and_a_dry_one_is_not(tmp_path) -> None:
     config, folder, scratch = _world(tmp_path)
     evidence = earned_day(DAY, P)
     outcome, text, sender = _run(config, folder, evidence, live=False, vector=None)
@@ -372,7 +372,7 @@ def test_f3_a_live_day_with_an_empty_row_is_recorded_and_a_dry_one_is_not(tmp_pa
     assert not (folder / f"sent-{DAY}.json").exists()
 
 
-def test_f3_the_dry_run_folder_is_never_the_evidence_folder(tmp_path) -> None:
+def test_the_dry_run_folder_is_never_the_evidence_folder(tmp_path) -> None:
     config, folder, scratch = _world(tmp_path)
     assert DF._dry_run_folder(config) == scratch != folder
     assert DF._lock_folder(config, folder, True) == folder and DF._lock_folder(config, folder, False) == scratch
@@ -386,7 +386,7 @@ def test_f3_the_dry_run_folder_is_never_the_evidence_folder(tmp_path) -> None:
                        notes=(), vector=None, burn_failures=[], make_sender=lambda: None)  # fmt: skip
 
 
-def test_f3_the_carried_activities_follow_the_evidence(tmp_path) -> None:
+def test_the_carried_activities_follow_the_evidence(tmp_path) -> None:
     config, folder, scratch = _world(tmp_path)
     evidence, carried = earned_day(DAY, P), {"hotkey-1": {"bond_filled_units": 5}}
     out = io.StringIO()
@@ -400,7 +400,7 @@ def test_f3_the_carried_activities_follow_the_evidence(tmp_path) -> None:
     assert json.loads((folder / f"activities-next-{DAY}.json").read_text()) == carried
 
 
-# ---------------------------------------------------------------- F4: the owner-ruled switch is the reader's
+# ---------------------------------------------------------------- the owner-ruled switch is the reader's
 
 
 def _stating_approval(day: str = DAY) -> dict:
@@ -411,7 +411,7 @@ def _stating_approval(day: str = DAY) -> dict:
     return stating
 
 
-def test_f4_a_rebuild_takes_the_switch_from_the_reader_never_from_the_file() -> None:
+def test_a_rebuild_takes_the_switch_from_the_reader_never_from_the_file() -> None:
     honest, stating = earned_day(DAY, P), _stating_approval()
     assert "vetted_rule_approved" not in honest["inputs"]
     assert PL.inputs_from_evidence(stating).vetted_rule_approved is True  # what the FILE says
@@ -429,7 +429,7 @@ def test_f4_a_rebuild_takes_the_switch_from_the_reader_never_from_the_file() -> 
         PL.rebuild(dict(honest, inputs=dict(honest["inputs"], vetted_rule_approved="yes")), vetted_rule_approved=True)
 
 
-def test_f4_the_weekly_jobs_and_the_welfare_vote_pass_the_readers_switch() -> None:
+def test_the_weekly_jobs_and_the_welfare_vote_pass_the_readers_switch() -> None:
     stating = _stating_approval()
     with pytest.raises(W.WeeklyError, match="does not rebuild.*never from an evidence file"):
         W.burn_week([stating], {DAY: 1000}, 0, "B", DAY)
@@ -444,7 +444,7 @@ def test_f4_the_weekly_jobs_and_the_welfare_vote_pass_the_readers_switch() -> No
     assert WV.linked_cap(P, month, funded_month_start=MONTH_START, vetted_rule_approved=True) == WF8
 
 
-def test_f4_the_network_file_is_where_the_switch_lives() -> None:
+def test_the_network_file_is_where_the_switch_lives() -> None:
     from roa.economy import networks as NW
 
     assert NW._OPTIONAL_FIELDS["vetted_record_rule_approved"] is False

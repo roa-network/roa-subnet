@@ -1,4 +1,4 @@
-"""FIX ROUND 6 (owner GO an owner ruling): G1, G2 and G3, without the command line.
+""": G1, G2 and G3, without the command line.
 
 G1  A live run passes every check the send itself makes (the row is due, the mode, the write guard,
     the operator key and its proxy rule, the chain's own plan of the row) BEFORE it writes the day's
@@ -105,7 +105,7 @@ def _sent_day_stays_locked(world: World, written: dict, other: dict) -> None:
 # ---------------------------------------------------------------- G1: the send's own checks come before the record
 
 
-def test_g1_the_public_plan_passes_where_the_send_itself_refuses(tmp_path) -> None:
+def test_the_public_plan_passes_where_the_send_itself_refuses(tmp_path) -> None:
     """The gap of round 5: plan()["ok"] says nothing about the proxy, the key or the chain's own plan."""
     world = World(tmp_path, proxy=False)
     plan = world.sender().plan(ROW)
@@ -117,7 +117,7 @@ def test_g1_the_public_plan_passes_where_the_send_itself_refuses(tmp_path) -> No
     assert world.chain.weight_calls == []
 
 
-def test_g1_a_live_run_the_chain_plan_refuses_writes_nothing_and_the_corrected_run_is_accepted(tmp_path) -> None:
+def test_a_live_run_the_chain_plan_refuses_writes_nothing_and_the_corrected_run_is_accepted(tmp_path) -> None:
     world = World(tmp_path, proxy=False)
     wrong, right = earned_day(DAY, LOW), earned_day(DAY, P)
     with pytest.raises(N.NullRefused, match="NotProxy"):  # the command prints REFUSED (EXIT_REFUSED)
@@ -138,7 +138,7 @@ def test_g1_a_live_run_the_chain_plan_refuses_writes_nothing_and_the_corrected_r
     _sent_day_stays_locked(world, right, wrong)
 
 
-def test_g1_a_live_run_that_is_not_due_writes_nothing_and_the_corrected_run_is_accepted(tmp_path) -> None:
+def test_a_live_run_that_is_not_due_writes_nothing_and_the_corrected_run_is_accepted(tmp_path) -> None:
     world = World(tmp_path)
     wrong, right = earned_day(DAY, LOW), earned_day(DAY, P)
     world.into_the_quiet_window()
@@ -159,7 +159,7 @@ def test_g1_a_live_run_that_is_not_due_writes_nothing_and_the_corrected_run_is_a
     assert world.files() == [f"evidence-{DAY}.json", f"sent-{DAY}.json"]
 
 
-def test_g1_a_live_run_the_write_guard_or_the_key_rule_refuses_writes_nothing(tmp_path) -> None:
+def test_a_live_run_the_write_guard_or_the_key_rule_refuses_writes_nothing(tmp_path) -> None:
     evidence = earned_day(DAY, P)
     for world in (World(tmp_path / "no-key-path", key_path=None),  # live with no --key-path
                   World(tmp_path / "direct", signer_address=VALIDATOR)):  # the key is the validator hotkey itself
@@ -173,7 +173,7 @@ def test_g1_a_live_run_the_write_guard_or_the_key_rule_refuses_writes_nothing(tm
     assert outcome == DF.DAY_ERROR and "dry run: nothing is signed" in text and world.files() == [] and world.chain.weight_calls == []
 
 
-def test_g1_a_live_burn_all_day_goes_the_same_way_and_is_sent_as_before(tmp_path) -> None:
+def test_a_live_burn_all_day_goes_the_same_way_and_is_sent_as_before(tmp_path) -> None:
     world = World(tmp_path)
     burn, other = burn_all_day(DAY), burn_all_day(DAY, LOW)
     world.into_the_quiet_window()
@@ -191,7 +191,7 @@ def test_g1_a_live_burn_all_day_goes_the_same_way_and_is_sent_as_before(tmp_path
         assert (world.folder / f"evidence-{DAY}.json").read_bytes() == stored and len(world.chain.weight_calls) == 1
 
 
-def test_g1_a_submission_the_chain_does_not_take_still_freezes_the_day(tmp_path) -> None:
+def test_a_submission_the_chain_does_not_take_still_freezes_the_day(tmp_path) -> None:
     """After every check passed the row is handed to the chain. Whatever the chain then answers, the day
     is written and locked (the sent record is written before the submission, as in round 3)."""
     world = World(tmp_path)
@@ -204,14 +204,14 @@ def test_g1_a_submission_the_chain_does_not_take_still_freezes_the_day(tmp_path)
     assert outcome == DF.DAY_REFUSED and "A published day is never replaced" in text
 
 
-def test_g1_a_dry_run_makes_no_send_check_and_writes_nothing_canonical(tmp_path) -> None:
+def test_a_dry_run_makes_no_send_check_and_writes_nothing_canonical(tmp_path) -> None:
     world = World(tmp_path, proxy=False, key_path=None)  # a live run here would be refused twice over
     outcome, text = world.run(earned_day(DAY, P), live=False)
     assert outcome == DF.DAY_OK and "dry run: the row would be sent now" in text
     assert not world.folder.exists() and (world.scratch / f"evidence-{DAY}.json").exists()
 
 
-def test_g1_send_is_prepare_then_submit_and_submit_takes_only_a_ready_row(tmp_path) -> None:
+def test_send_is_prepare_then_submit_and_submit_takes_only_a_ready_row(tmp_path) -> None:
     world = World(tmp_path)
     sender = world.sender()
     world.into_the_quiet_window()
@@ -244,7 +244,7 @@ def _network(netuid) -> SimpleNamespace:
     return SimpleNamespace(netuid=netuid, network="local")
 
 
-def test_g2_an_evidence_file_of_another_netuid_is_refused() -> None:
+def test_an_evidence_file_of_another_netuid_is_refused() -> None:
     evidence = earned_day(DAY, P)
     assert evidence["netuid"] == NETUID
     assert NW.require_evidence_of_network(evidence, _network(NETUID)) is None
@@ -271,7 +271,7 @@ def test_g2_an_evidence_file_of_another_netuid_is_refused() -> None:
 # ---------------------------------------------------------------- G3: the month helper alone
 
 
-def test_g3_the_month_helper_refuses_a_file_without_inputs_with_or_without_a_month() -> None:
+def test_the_month_helper_refuses_a_file_without_inputs_with_or_without_a_month() -> None:
     real = earned_day(DAY, P)
     assert WF.month_linked_max([real]) == WF.WF8_AGGREGATE_MAX
     stripped = {k: v for k, v in real.items() if k != "inputs"}

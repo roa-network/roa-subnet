@@ -1,4 +1,4 @@
-"""FLOORFIX fix round 2 (owner items an owner ruling, an owner ruling), after the six reviews.
+"""(owner items), after the six reviews.
 
 What these tests pin, each on exact Fractions and without any key or chain:
 1. the gate of every computed day (invariant.epoch_gate): an unsafe earned day is refused;
@@ -8,7 +8,7 @@ What these tests pin, each on exact Fractions and without any key or chain:
 4. Rail F: credit and fee-bought floor on the fee RECEIVED;
 5. the Introduction (referral) term of the budget;
 6. one Welfare figure;
-7. the low-te rule: option B (default, an owner ruling) and option A.
+7. the low-te rule: option B (default) and option A.
 The same rules through pipeline.run_epoch, rebuild, the demo, the weekly jobs and the command
 line are in tests/test_v31_floorfix2_pipeline.py (needs the real SDK and throwaway keys).
 """
@@ -200,7 +200,7 @@ def test_the_welfare_vote_is_not_counted_under_unsafe_parameters() -> None:
 
 
 def test_option_b_is_the_default_and_a_is_only_by_explicit_parameter() -> None:
-    assert launch_params().low_te_rule == LOW_TE_SCALE_WELFARE == "scale-welfare"  # an owner ruling D-F1 = B
+    assert launch_params().low_te_rule == LOW_TE_SCALE_WELFARE == "scale-welfare"  # low_te_rule = scale-welfare
     assert LOW_TE_REFUSE == "refuse"
 
 
@@ -281,7 +281,7 @@ def test_the_month_cap_is_the_lowest_published_cap_of_its_earned_days() -> None:
         outputs = {"mode": mode}
         if cap is not None:
             outputs["invariant"] = {"welfare_cap_in_force": cap}
-        # FIX ROUND 6 (G3): the helper reads the mode from the inputs, so the short form states it there too
+        # the helper reads the mode from the inputs, so the short form states it there too
         return {"day": text, "inputs": {"burn_all": mode != "earned"}, "outputs": outputs}
 
     files = [day("2026-12-01", "2/5"), day("2026-12-02", "37/107"), day("2026-12-03", mode="pre-validation-burn-all")]
@@ -291,7 +291,7 @@ def test_the_month_cap_is_the_lowest_published_cap_of_its_earned_days() -> None:
                 [day("2026-12-01", "1/2")], [{"day": "2026-12-01"}]):  # fmt: skip
         with pytest.raises(WF.WelfareError):
             WF.month_linked_max(bad)
-    # FIX ROUND 6 (G3): the label check is never skipped. No inputs = refused; a label the inputs do not give = refused
+    # the label check is never skipped. No inputs = refused; a label the inputs do not give = refused
     bare = {"day": "2026-12-01", "outputs": {"mode": "earned", "invariant": {"welfare_cap_in_force": "2/5"}}}
     for inputs in (None, [], "burn_all"):
         with pytest.raises(WF.WelfareError, match="carries no inputs: REFUSED"):
@@ -440,7 +440,7 @@ def test_rail_f_ring_stays_at_or_below_085_per_usd_received(te_bp, received_rao,
 
 
 def test_rail_f_credited_on_the_fee_due_the_tolerance_lifted_the_return_over_085() -> None:
-    """The finding (reviews review FF-G02, review F3): 0.98 paid, 1.00 credited. Option A, launch te."""
+    """Low-te scaling check: 0.98 paid, 1.00 credited at launch te."""
     a = replace(launch_params(), low_te_rule=LOW_TE_REFUSE)
     received, back_old = _rail_f_back(a, 245_000_000, credit_on_due=True)
     assert received == 98 * MICRO
@@ -539,7 +539,7 @@ def test_a_vetted_buyer_keeps_the_trusted_floor_only_with_its_independence_recor
     # no record: the vetted job is capped by its fee like open work (multiple 0 at launch: cap 0)
     assert AD.floor_fee_caps(jobs, DAY, p, ROW_USD) == {"vet-dc": 0, "vet-sp": 0}
     assert AD.floor_fee_caps(jobs, DAY, p, ROW_USD, vetted_independent={"other-job"}) == {"vet-dc": 0, "vet-sp": 0}
-    # FIX ROUND 3 (an owner ruling): with the record of THAT job the SUPPLIER is trusted (absent from the
+    # with the record of THAT job the SUPPLIER is trusted (absent from the
     # caps); the member named as credit_to stays capped by the fee (cap 0 at the launch multiple)
     assert AD.floor_fee_caps(jobs, DAY, p, ROW_USD, vetted_independent={"vet-1"}) == {"vet-dc": 0}
     assert AD.floor_fee_caps(jobs, DAY, p, ROW_USD, vetted_independent={"vet-1": {"record": {}}}) == {"vet-dc": 0}

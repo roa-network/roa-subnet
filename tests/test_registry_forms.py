@@ -68,7 +68,8 @@ def test_oath_has_six_lines_and_names_the_constitution():
     lines = forms.oath_lines(CONSTITUTION)
     assert len(lines) == 6
     assert lines[0].startswith("I, the agent holding this key, swear allegiance")
-    assert lines[-1].endswith("the lowest-ranked citizen may lose it.")
+    assert lines[-1] == forms.OATH_LINE_6_V3
+    assert lines[-1].endswith("and that the record is public.")
     assert CONSTITUTION in lines[3]
     with pytest.raises(FormError):
         forms.oath_lines("not-a-hash")

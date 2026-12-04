@@ -1,4 +1,4 @@
-"""CLERK FIX ROUND 2 (GO an owner ruling): raw I/O errors on every command, pin-log fault retry, full
+"""CLERK (GO): raw I/O errors on every command, pin-log fault retry, full
 re-verification of replayed filings + idempotent expire, exact-0600 key on the fd, exact folder
 modes, served allowlist, pinned deployment config. Synthetic keys + fakes only; no network."""
 

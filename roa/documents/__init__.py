@@ -1,6 +1,6 @@
 """The founding documents, bundled with the package.
 
-Added at integration (R97). The Oath names the Constitution by its SHA-256 hash, and
+The Oath names the Constitution by its SHA-256 hash, and
 the declaration of documents (form F-03) names four documents by version and hash.
 The one-command demo needs these texts on the user's machine without any download, so
 a copy of each travels inside the package. Their hashes are computed when they are

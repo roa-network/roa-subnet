@@ -55,7 +55,7 @@ class Week:
         self.chain.advance(10)  # inside the window
 
     def close(self):
-        """The window is over and its last block is finalised. The block reader (R5-05) reads
+        """The window is over and its last block is finalised. The block reader reads
         finalised blocks only, so the Clerk takes the snapshot after this, never inside the
         window (a snapshot there is refused with BlockNotFinalisedError, as in production)."""
         gap = self.record.window_last_block + 1 - self.chain.finalised_head()
@@ -113,7 +113,7 @@ def test_the_75_per_cent_rule_and_the_turnout(choices, yes, no, abstain, outcome
 
 
 def test_the_first_ballot_inside_the_window_counts():
-    """an owner ruling (was test_the_last_ballot_inside_the_window_counts): a citizen who sends a second
+    """(was test_the_last_ballot_inside_the_window_counts): a citizen who sends a second
     and a third ballot inside the window keeps its FIRST ballot; the later ones never count.
     On the timelock path the chain opens only the last write in the slot, so the first ballot
     is opened by an independent opener; without one it is void as rewritten."""
@@ -141,15 +141,15 @@ def test_the_first_ballot_inside_the_window_counts():
 
 
 def test_only_the_aggregate_is_published_after_the_count():
-    # an owner ruling item 2 (was: test_every_ballot_is_public_after_the_count).
-    # Fix pass 6 (F6-A-3), changed on purpose: a tally of timelock ballots is never published
+    # (was: test_every_ballot_is_public_after_the_count).
+    # , changed on purpose: a tally of timelock ballots is never published
     # as aggregate-only (the chain opens every timelock ballot at round R); the aggregate is
     # published for a commit-reveal count.
     week = Week()
     week.votes("YNA-------")
     timelock = week.tally()
     assert len(timelock.ballots) == 3  # the Clerk's private audit record keeps every ballot
-    # chain-reader fix pass 2 (review CR-05): the private audit record also keeps the fixed end block
+    # chain-reader: the private audit record also keeps the fixed end block
     assert timelock.audit_dict() == {**timelock.to_dict(), "observed_until_block": timelock.observed_until_block}
     assert timelock.observed_until_block is not None and "observed_until_block" not in timelock.to_dict()
     with pytest.raises(SV.SealedVoteError, match="timelock"):
@@ -208,7 +208,7 @@ def test_a_missing_or_wrong_reveal_is_void_and_never_forces_a_rerun():
     result = tally.result(17)
     assert (result.yes, result.no) == (8, 0)
     assert not tally.rerun and tally.ballots_not_opened == 0
-    # fix pass 5: void counts per real reason, never folded into VOID_REVEAL_FAILED
+    # void counts per real reason, never folded into VOID_REVEAL_FAILED
     assert _published(tally).public_dict()["void_counts"] == {SV.VOID_NOT_REVEALED: 1, SV.VOID_REVEAL_MISMATCH: 1}
 
 
@@ -218,7 +218,7 @@ def test_a_commitment_for_another_vote_or_outside_the_window_does_not_count():
     late, late_reveals = _cr_commits(week, "-N--------", block=week.record.window_last_block + 1)
     tally = count_commit_reveal(week.record, commits + late, {**reveals, **late_reveals}, _registered(week))
     voids = {ballot.void_reason for ballot in tally.ballots}
-    assert voids == {SV.VOID_REVEAL_MISMATCH, VOID_OUTSIDE_WINDOW}  # fix pass 5: the real reason
+    assert voids == {SV.VOID_REVEAL_MISMATCH, VOID_OUTSIDE_WINDOW}  # the real reason
     assert tally.result(17).valid_ballots == 0
 
 
@@ -520,7 +520,7 @@ def test_amendment_of_the_constitution_needs_ninety_per_cent_of_the_whole_roll()
 
 
 def _published(result):
-    """CR3-FIX (2) (an owner ruling): these results are counted from hand-built lists that stand for MARKED
+    """: these results are counted from hand-built lists that stand for MARKED
     ballots read from the chain. Publishing needs the marked format stamp, which in production only
     the chain path gives (tally.count_commit_reveal_from_chain, council.count_election_from_chain);
     a list count is stamped sealed_vote.LIST_BALLOT_FORMAT and is never published, so the test

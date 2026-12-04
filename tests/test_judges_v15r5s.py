@@ -1,13 +1,13 @@
-"""Judges v15r5s (fix round of the six audits V15R5R, 2026-11-27; an owner ruling).
+"""Judges (fix round of the six audits, 2026-11-27).
 
-F  (review M, review M2): a start that can move money (signer, network or live) refuses a lapsed PAY decision with no kept
-   plan (no silent fallback); the fallback stays only for old-style marketplaces with no signer (an owner ruling).
-N  (review L1): a hold_pay_plan beside a decision in force that is not a pay stops the start.
-G  (review M1): raising the gate while a plan kept under a lower gate exists is refused with a text that says what to do.
-R  (review M3, review M, review M1): the runbook is in the tree with every required section.
+- A start that can move money (signer, network or live) refuses a lapsed PAY decision with no kept
+   plan (no silent fallback); the fallback stays only for old-style marketplaces with no signer.
+N: a hold_pay_plan beside a decision in force that is not a pay stops the start.
+G: raising the gate while a plan kept under a lower gate exists is refused with a text that says what to do.
+- The runbook is in the tree with every required section.
 
-Must-fail on v15r5r: every test here fails there (reason in each docstring). New names are read with getattr or
-written out, never at import, so the file loads on v15r5r.
+Must-fail on: every test here fails there (reason in each docstring). New names are read with getattr or
+written out, never at import, so the file loads on.
 """
 
 from __future__ import annotations
@@ -30,23 +30,23 @@ configured = r5.configured
 
 MISSING = "keeps no pay plan (hold_lapsed_pay_plan) for this lapsed pay decision, and this start can move money"
 NOT_PAY_IN_FORCE = "keeps a pay plan (hold_pay_plan) beside a decision in force that is not a pay"
-RAISE_HINT = "do not lower the gate and do not edit the Desk"  # v15r5u (an owner ruling wording)
+RAISE_HINT = "do not lower the gate and do not edit the Desk"  # (wording)
 
 
-def test_v15r5s_f_a_lapsed_pay_without_its_kept_plan_stops_a_start_that_can_move_money(tmp_path, monkeypatch, configured):
-    """Fails on v15r5r: the record without a kept plan is judged by this start's parameters (unchanged here) and
+def test_a_lapsed_pay_without_its_kept_plan_stops_a_start_that_can_move_money(tmp_path, monkeypatch, configured):
+    """Regression test: the record without a kept plan is judged by this start's parameters (unchanged here) and
     the start succeeds."""
     host, w, first_sha = r5r._replaced(tmp_path, monkeypatch, M.HOLD_PAY)
-    assert w.market._hold_signer is not None, "fixture must start with the decision signer (#10939 (c))"
+    assert w.market._hold_signer is not None, "fixture must start with the decision signer"
     # the whole key goes (an empty hold_lapsed_pay_plan map is refused as malformed by the parser): this is the shape a
-    # v15r5n-or-older writer left, which v15r5r took by the fallback
+    # -or-older writer left, which took by the fallback
     r5r._tamper(host, lambda lane: lane.pop(r5r.LAPSED_PLAN_KEY))
     text = host.refused(re.escape(MISSING), now=r5r.AFTER)
     assert "replay STOPPED at" in text
 
 
-def test_v15r5s_n_a_pay_plan_beside_a_refund_in_force_stops_the_start(tmp_path, monkeypatch, configured):
-    """v15r5r already refused this shape with a more general message; v15r5s names it (HELD_PLAN_NOT_PAY). On v15r5r
+def test_a_pay_plan_beside_a_refund_in_force_stops_the_start(tmp_path, monkeypatch, configured):
+    """already refused this shape with a more general message; names it (HELD_PLAN_NOT_PAY). On
     this test fails only on the text."""
     host, w = r5._held(tmp_path, monkeypatch, mark=3000)
     w.market.apply_hold_decision(r5._decision("k", w.market._jobs["k"], M.HOLD_REFUND))
@@ -57,8 +57,8 @@ def test_v15r5s_n_a_pay_plan_beside_a_refund_in_force_stops_the_start(tmp_path, 
     assert "replay STOPPED at" in text
 
 
-def test_v15r5s_g_raising_the_gate_over_a_plan_kept_under_a_lower_gate_is_refused_with_what_to_do(tmp_path, monkeypatch, configured):
-    """Fails on v15r5r: the refusal said only 'below the gate of this start'. v15r5s keeps the refusal (an edit and a
+def test_raising_the_gate_over_a_plan_kept_under_a_lower_gate_is_refused_with_what_to_do(tmp_path, monkeypatch, configured):
+    """Regression test: the refusal said only 'below the gate of this start'. keeps the refusal (an edit and a
     real lower-gate history look the same in an unsigned Desk file) and says what to do: start with that gate."""
     host, w = r5._held(tmp_path, monkeypatch)
     m = w.market
@@ -70,8 +70,8 @@ def test_v15r5s_g_raising_the_gate_over_a_plan_kept_under_a_lower_gate_is_refuse
     assert "replay STOPPED at" in text
 
 
-def test_v15r5s_r_the_runbook_is_in_the_tree_with_every_section():
-    """Fails on v15r5r: the runbook was a side note, not in the tree."""
+def test_the_runbook_is_in_the_tree_with_every_section():
+    """Regression test: the runbook was a side note, not in the tree."""
     root = os.path.dirname(os.path.dirname(os.path.abspath(M.__file__)))
     path = os.path.join(os.path.dirname(root), "RUNBOOK-JUDGES-V15R5T.md")
     if not os.path.exists(path):
@@ -81,4 +81,4 @@ def test_v15r5s_r_the_runbook_is_in_the_tree_with_every_section():
     for head in ("## 1. Quality gate", "## 2. Missing kept plan", "## 3. Before any upgrade",
                  "## 4. Rollback per key", "## 5. Funded networks", "## 6. Daily check", "## 7. Limits"):
         assert head in text, head
-    assert "#10939 (b)" in text and "owner's GO" in text and "sha256" in text
+    assert "replaced ONCE" in text and "owner's GO" in text and "sha256" in text

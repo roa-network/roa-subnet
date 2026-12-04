@@ -4,6 +4,7 @@
   "endpoint": null,
   "netuid": 615,
   "validator_hotkey": null,
+  "validator_endpoint": null,
   "treasury_uid": null,
   "burn_uid": 0,
   "oversight_address": null,

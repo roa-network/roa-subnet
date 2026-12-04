@@ -225,12 +225,12 @@ def test_defaults_wired_in_clerk():
 def test_live_test_chain_read_only():
     netuid = int(os.environ.get("ROA_INTRO_TEST_NETUID", "615"))
     url = os.environ["ROA_INTRO_TEST_CHAIN"]
-    # CLERK FIX4b: default history start = the finalized head (a non-archive node prunes old state;
+    # default history start = the finalized head (a non-archive node prunes old state;
     # a deep scan needs ROA_INTRO_TEST_FROM + an archive endpoint)
     frm = os.environ.get("ROA_INTRO_TEST_FROM")
     frm = int(frm) if frm else finalized_source("test", netuid, {"endpoint": url}).finalized_head()[0]
     s = finalized_source("test", netuid, {"endpoint": url, "history_from_block": frm})
-    # CLERK FIX4: genesis + finalized head + one UID/member read (netuid 615), read-only
+    # CLERK genesis + finalized head + one UID/member read (netuid 615), read-only
     gen = s.genesis_hash()
     assert len(gen) == 64 and all(c in "0123456789abcdef" for c in gen)
     want = os.environ.get("ROA_INTRO_TEST_GENESIS")

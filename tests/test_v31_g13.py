@@ -1,5 +1,5 @@
 """G13 fix seat: Rail F fee read hardening, fee owed after a cancel, the bid-close timer in
-expire(), sliced funding and both-direction funding links (audit items G12-01 .. G12-10).
+expire(), sliced funding and both-direction funding links.
 
 Run from the repo root:  python -m pytest -q tests/test_v31_g13.py
 """
@@ -56,7 +56,7 @@ def _claim(key, job_id, block, h):
     return S.seal(record, S.DOMAIN_FEE_CLAIM, key).to_dict()
 
 
-# ---------------------------------------------------------------- G12-01 (review): a failed row harms nobody
+# ---------------------------------------------------------------- a failed row harms nobody
 def test_failed_row_naming_a_rivals_tx_does_not_zero_the_honest_job():
     good = {"ok": True, "tx_hash": tx(5)}
     bad = {"ok": False, "tx_hash": tx(5)}
@@ -64,7 +64,7 @@ def test_failed_row_naming_a_rivals_tx_does_not_zero_the_honest_job():
     assert F.reused_tx_jobs({"a": good, "b": dict(good)}) == ["a", "b"]  # two ok rows: both refused
 
 
-# ---------------------------------------------------------------- G12-01 (review): reuse across days
+# ---------------------------------------------------------------- reuse across days
 def test_one_tx_credited_on_two_days_counts_once():
     days = {"2026-11-02": {"A": {"ok": True, "tx_hash": tx(7)}},
             "2026-11-03": {"B": {"ok": True, "tx_hash": tx(7)}, "C": {"ok": False, "tx_hash": tx(7)}}}
@@ -90,7 +90,7 @@ def test_strict_network_needs_a_persisted_registry_and_a_signed_claim(tmp_path):
     assert not no_spot["ok"] and any("no spot TAO price - REFUSED" in p for p in no_spot["problems"])
 
 
-# ---------------------------------------------------------------- FIX-3: network name fails closed, spot on the read path
+# ----------------------------------------------------------------: network name fails closed, spot on the read path
 @pytest.mark.parametrize("name", [None, "mainnet", "testnet", "Finney", "LOCAL"])
 def test_unknown_or_missing_network_name_is_read_as_strict(name):
     key = throwaway_keypair()
@@ -118,7 +118,7 @@ def test_read_fee_uses_the_lower_of_spot_and_7_day_average(tmp_path):
     assert high["price_usd_micro"] == 400 * USD and high["price_source"] == "7-day-average-not-above-spot"
 
 
-# ---------------------------------------------------------------- FIX-3 (review G13-04): a fee that is not a whole micro-USD
+# ---------------------------------------------------------------- a fee that is not a whole micro-USD
 def test_row_with_a_non_whole_fee_is_rechecked_as_a_fraction():
     key = throwaway_keypair()
     job = _job(key.ss58_address, usd=400)
@@ -131,7 +131,7 @@ def test_row_with_a_non_whole_fee_is_rechecked_as_a_fraction():
                           buyers={job.poster}) == []
 
 
-# ---------------------------------------------------------------- FIX-3 (review G13-05): hash case, amount, sender
+# ---------------------------------------------------------------- hash case, amount, sender
 def test_reuse_checks_see_one_hash_in_any_case():
     lower, upper = tx(0xABC), tx(0xABC).upper().replace("0X", "0x")
     bare = tx(0xABC)[2:]
@@ -159,7 +159,7 @@ def test_rebuild_checks_amount_and_sender():
     assert any("sender is not the job's buyer" in p for p in F.row_problems(row, TREASURY, buyers={stranger}))
 
 
-# ---------------------------------------------------------------- G12-02 (review): unsigned / third-party claim
+# ---------------------------------------------------------------- unsigned / third-party claim
 def test_claim_signed_by_a_third_party_is_refused_and_binds_nothing(tmp_path):
     buyer, rival = throwaway_keypair(), throwaway_keypair()
     small = _job(buyer.ss58_address, "small", usd=40)
@@ -172,7 +172,7 @@ def test_claim_signed_by_a_third_party_is_refused_and_binds_nothing(tmp_path):
     assert not wrong_job["ok"] and reg.owner(t.tx_hash) is None
 
 
-# ---------------------------------------------------------------- G12-02 (review) / G12-03c (review): rebuild checks
+# ---------------------------------------------------------------- rebuild checks
 def test_rebuild_rechecks_rows_and_rereads_the_chain():
     key = throwaway_keypair()
     job = _job(key.ss58_address)
@@ -197,7 +197,7 @@ def test_rebuild_rechecks_rows_and_rereads_the_chain():
     assert any("amount_rao" in p for p in F.verify_row_on_chain(row, Source(other), buyers=buyers))
 
 
-# ---------------------------------------------------------------- G12-05 (review): no settled time
+# ---------------------------------------------------------------- no settled time
 def test_window_uses_cancel_time_and_never_raises_without_one():
     key = throwaway_keypair()
     cancelled = _job(key.ss58_address, settled=None, cancel="2026-11-01T11:00:00Z")
@@ -207,7 +207,7 @@ def test_window_uses_cancel_time_and_never_raises_without_one():
     assert not row["ok"] and any("fee window is not known" in p for p in row["problems"])
 
 
-# ---------------------------------------------------------------- G12-06 (review) / G12-09 (review): reader hardening
+# ---------------------------------------------------------------- reader hardening
 def _events(n_transfers):
     ev = [{"extrinsic_idx": 0, "event": {"module_id": "Balances", "event_id": "Transfer",
                                          "attributes": {"from": "A", "to": "B", "amount": 5 + i}}} for i in range(n_transfers)]
@@ -263,7 +263,7 @@ def _post_bid(w, job_id, bidders=("bob", "cy", "dee"), **over):
     return w.bid_close(job_id)
 
 
-# ---------------------------------------------------------------- G12-03 (review) / G12-06 (review): fee owed
+# ---------------------------------------------------------------- fee owed
 def test_rail_f_fee_owed_survives_a_restart_blocks_posting_and_is_paid_by_a_good_read(tmp_path):
     w = _fee_world(tmp_path)
     close = _post_bid(w, "J1", rail="fee")
@@ -350,7 +350,7 @@ def test_owed_fee_without_a_registry_is_refused(tmp_path):
     assert [v["job_id"] for v in w.market.fees_owed()] == ["J1"]
 
 
-# ---------------------------------------------------------------- FIX-3: an owed fee may be paid at ANY time
+# ----------------------------------------------------------------: an owed fee may be paid at ANY time
 def test_owed_fee_paid_long_after_the_block_lifts_the_block(tmp_path):
     w = _owed_world(tmp_path)
     cancel = w.market._fees_owed["J1"]["cancel_utc"]
@@ -393,7 +393,7 @@ def test_owed_fee_saved_without_a_price_is_still_amount_checked(tmp_path):
     assert w.market.fees_owed() == []
 
 
-# ---------------------------------------------------------------- G12-08 (review): typed posting time
+# ---------------------------------------------------------------- typed posting time
 def test_rail_f_post_with_a_backdated_posted_time_is_refused():
     w = _fee_world()
     with pytest.raises(M.MarketError, match="posted_utc must be the time of the post"):
@@ -401,7 +401,7 @@ def test_rail_f_post_with_a_backdated_posted_time_is_refused():
     w.market.post_job(w.job("ann", "F2", 1, rail="fee"))  # posted now: fine
 
 
-# ---------------------------------------------------------------- G12-10 (review): timer inside expire()
+# ---------------------------------------------------------------- timer inside expire()
 def test_expire_runs_the_bid_close_timer():
     w = make_world(("ann", "bob", "cy", "dee"))
     for name in ("ann", "bob", "cy", "dee"):
@@ -425,7 +425,7 @@ def test_first_tick_after_the_deadline_lapses_the_draw_without_an_incident():
     assert w.market.incidents() == [] and w.market.status("J1") == M.STATUS_REFUNDED
 
 
-# ---------------------------------------------------------------- G12-04 (review): sliced funding, both directions
+# ---------------------------------------------------------------- sliced funding, both directions
 def test_value_sent_in_slices_through_a_middle_wallet_is_summed():
     p, mule, b, out = "P" * 8, "M" * 8, "B" * 8, "X" * 8
     edges = [[p, mule, "2026-11-01T00:00:00Z", 20 * USD], [p, mule, "2026-11-01T01:00:00Z", 20 * USD],
@@ -449,10 +449,10 @@ def test_a_hop_the_supplier_made_itself_is_seen_from_the_payer_side():
     assert "a in links.get(b, ())" in inspect.getsource(D.count_jobs)
 
 
-# ---------------------------------------------------------------- FLOORFIX fix round 3 (an owner ruling): the owed fee keeps the 2% tolerance
+# ----------------------------------------------------------------: the owed fee keeps the 2% tolerance
 @pytest.mark.parametrize("share_bp,paid", [(10_000, True), (9_900, True), (9_800, True), (9_700, False)])
 def test_owed_fee_paid_inside_the_price_tolerance_lifts_the_debt(tmp_path, share_bp, paid):
-    """Since an owner ruling a fee row's credit is min(fee due, value received). A payment of 98-100% of the
+    """Since a fee row's credit is min(fee due, value received). A payment of 98-100% of the
     owed fee is a good fee read (the 2% price tolerance) and pays the debt; its credit is just
     below the fee owed, which the old comparison (credit >= fee owed) refused. Below 98%: refused."""
     from fractions import Fraction

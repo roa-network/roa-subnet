@@ -41,7 +41,7 @@ ADAPTERS = ("openai_compatible", "anthropic", "gemini")
 AUTH_SCHEMES = ("bearer", "x-api-key", "x-goog-api-key", "none")
 TIERS = ("S", "A")
 SYSTEM_ROLES = ("system", "developer")
-#: How a family is reached (owner decision of 2026-11-13, routing update): "openrouter"
+#: How a family is reached (of 2026-11-13, routing update): "openrouter"
 #: families share ONE key and ONE service address (OpenRouter, OpenAI-compatible chat
 #: completions); "direct" families use their own provider key.
 ROUTE_DIRECT = "direct"
@@ -109,7 +109,7 @@ class TierSpec:
 @dataclass(frozen=True)
 class ModelPrice:
     """v11: the signed price row of one fallback model (USD per million tokens).
-    v15 (audit V14 review L2 / review L2): the row keeps its own cached-input price when it has one."""
+    v15: the row keeps its own cached-input price when it has one."""
 
     price_in: Decimal
     price_out: Decimal
@@ -137,7 +137,7 @@ class Family:
     tiers: Mapping[str, TierSpec]
     route: str = ROUTE_DIRECT
     key_file: str | None = None  # a file NAME in the directory named by $ROA_JUDGE_KEYS_DIR
-    #: v11 (audit V10 review M4 / review M4): a model the service may fall back to has its OWN signed price
+    #: v11: a model the service may fall back to has its OWN signed price
     #: row: model id -> ModelPrice. A fallback is booked and settled at these rates, never the tier's.
     model_prices: Mapping[str, "ModelPrice"] = field(default_factory=dict)
 
@@ -153,7 +153,7 @@ class Family:
 
     def tier_for(self, wanted: str, *, strict: bool = False) -> TierSpec:
         """The wanted tier, or the family's only tier when it has just one.
-        v14 (audit V13 review M3 / review M3 / review L2 / review L4): strict=True (every PAID panel seat) never
+        v14: strict=True (every PAID panel seat) never
         substitutes another tier: a family without the wanted tier raises KeyError (the seat cannot be held)."""
         if wanted in self.tiers:
             return self.tiers[wanted]
@@ -270,7 +270,7 @@ def cost_with_cache_microusd(spec: TierSpec, in_tokens: int, out_tokens: int, ca
 
 
 def max_input_price(spec: TierSpec) -> Decimal:
-    """v15 (audit V14 review M4 / review M3 / review M3 / review L2): the dearest price ONE input token of this
+    """v15: the dearest price ONE input token of this
     tier can be billed at: the plain price, or the cached price when that is higher. A schedule file with a
     cached price above the plain one is refused at load; this covers a TierSpec built in code as well."""
     assert spec.price_in is not None
@@ -357,7 +357,7 @@ def _price(raw: Any, where: str) -> Decimal | None:
 
 
 def _cache_price(raw: Any, plain: Decimal | None, where: str) -> Decimal | None:
-    """v15 (audit V14 review M4 / review M3 / review M3 / review L2): the price of cached input tokens. It is
+    """v15: the price of cached input tokens. It is
     never above the plain input price: a reviewed schedule that says otherwise is refused at load, because a
     call would then be reserved at one price and honestly billed at a higher one."""
     if raw is None:

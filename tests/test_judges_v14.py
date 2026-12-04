@@ -1,4 +1,4 @@
-"""Judges v14 (audit V13, six seats): the billed ceiling as a STOP, the host-wide run-id registry, the appeal
+"""(six seats): the billed ceiling as a STOP, the host-wide run-id registry, the appeal
 across a REAL restart, the latch re-check right before the HTTP send, typed preflight, key-file preflight,
 pinned models + trusted adapters on the gateway, exact fallback text, Entrant limit first, no tier swap."""
 
@@ -33,7 +33,7 @@ HARD = 10 * MICRO
 # ---------------------------------------------------------------- (1)+(5) a guard denial is a run STOP
 
 @pytest.mark.parametrize("fill, worst, kind", [(9_950_000, 150_000, "run-max-bill"), (7_000_000, 900_000, "run-hard-cap")])
-def test_v14_guard_denial_latches_and_refuses_every_later_send(fill, worst, kind):
+def test_denial_latches_and_refuses_every_later_send(fill, worst, kind):
     g = v13.gmax() if kind == "run-max-bill" else v13.g615()
     v13._fill(g, fill)
     assert g.aborted is None
@@ -58,7 +58,7 @@ def _fine_fill(g, target, step=10_000):
         n += 1
 
 
-def test_v14_denial_through_the_ledger_is_runaborted_never_capexceeded(tmp_path):
+def test_denial_through_the_ledger_is_runaborted_never_capexceeded(tmp_path):
     g = v13.g615(str(tmp_path / "g.db"), run_id="den")
     led = SpendLedger(str(tmp_path / "l.db"), caps=Caps(month_microusd=9 * MICRO, day_microusd=9 * MICRO))
     g.attach(led, "MAIN")
@@ -73,7 +73,7 @@ def test_v14_denial_through_the_ledger_is_runaborted_never_capexceeded(tmp_path)
                     max_out_tokens=1, reserve_ok=True)
 
 
-def test_v14_runner_ends_stop_on_a_guard_denial(tmp_path):
+def test_runner_ends_stop_on_a_guard_denial(tmp_path):
     r, stub = v12._runner12(tmp_path)
     _fine_fill(r.guard, 7_950_000)
     _fine_fill(r.guard, 7_999_600, step=100)  # below the USD 8 abort line, no room for any P0 share + headroom
@@ -87,7 +87,7 @@ def test_v14_runner_ends_stop_on_a_guard_denial(tmp_path):
 
 # ---------------------------------------------------------------- (2) the run-id registry is host-wide
 
-def test_v14_run_id_registry_is_global_not_per_directory(tmp_path):
+def test_run_id_registry_is_global_not_per_directory(tmp_path):
     (tmp_path / "a").mkdir()
     (tmp_path / "b").mkdir()
     g = v13.g615(str(tmp_path / "a" / "g.db"), run_id="same")
@@ -99,8 +99,8 @@ def test_v14_run_id_registry_is_global_not_per_directory(tmp_path):
     g2.close()
 
 
-def test_v14_registry_default_folder_is_under_home(tmp_path, monkeypatch):
-    # v15 (audit V14 D1): by design NO LONGER under HOME. The folder is one fixed path of the host; neither
+def test_registry_default_folder_is_under_home(tmp_path, monkeypatch):
+    # v15 (D1): by design NO LONGER under HOME. The folder is one fixed path of the host; neither
     # HOME nor the v14 environment variable moves it (tests/test_judges_v15.py holds the full set of checks).
     before = RunGuard.registry_dir()
     monkeypatch.setenv("ROA_RUN_REGISTRY_DIR", str(tmp_path / "env"))
@@ -124,7 +124,7 @@ def _client(sent):
     return httpx.Client(transport=httpx.MockTransport(handler), follow_redirects=False, trust_env=False)
 
 
-def test_v14_latch_set_after_start_stops_the_http_send(tmp_path):
+def test_latch_set_after_start_stops_the_http_send(tmp_path):
     sent = []
     g = v13.g615()
     g.reserve("c1", 1000)
@@ -140,7 +140,7 @@ def test_v14_latch_set_after_start_stops_the_http_send(tmp_path):
     g.release("c1")
 
 
-def test_v14_recheck_passes_when_not_latched_and_the_request_is_sent():
+def test_recheck_passes_when_not_latched_and_the_request_is_sent():
     sent = []
     g = v13.g615()
     g.reserve("c1", 1000)
@@ -165,7 +165,7 @@ def _appealed(tmp_path):
     w, M = v12._market(tmp_path, "CHECK_JUDGES")
     m = w.market
     from conftest import payer_accepts
-    payer_accepts(w, "job-1")  # FIX-B2 Q1 (an owner ruling): the payer's key first; the verdict is the mark
+    payer_accepts(w, "job-1")  # Q1: the payer's key first; the verdict is the mark
     m.fix_judge_round("job-1", 1000)
     with pytest.raises(M.MarketError, match="decided by the judges"):
         m.mark_appeal("job-1")  # delivered, no verdict: the one appeal is not consumed
@@ -174,7 +174,7 @@ def _appealed(tmp_path):
     return w, M, m
 
 
-def test_v14_fresh_marketplace_after_restart_resumes_and_finishes_an_open_appeal(tmp_path):
+def test_fresh_marketplace_after_restart_resumes_and_finishes_an_open_appeal(tmp_path):
     w, M, m = _appealed(tmp_path)
     journal = m.journal()
     m2 = _fresh(m, M, tmp_path)  # NEW objects: state from disk (desk record) + the published journal
@@ -191,7 +191,7 @@ def test_v14_fresh_marketplace_after_restart_resumes_and_finishes_an_open_appeal
     m2.settle("job-1")
     with pytest.raises(M.MarketError):
         m2.settle("job-1")  # paid exactly once
-    paid_journal = m2.journal()  # FIX-I (NC-F7): read before m3 replaces m2 on the ledger (a stale m2 reads nothing)
+    paid_journal = m2.journal()  # read before m3 replaces m2 on the ledger (a stale m2 reads nothing)
     m3 = _fresh(m2, M, tmp_path)  # a second restart after payment
     m3.replay_journal(paid_journal)
     assert m3.status("job-1") in (M.STATUS_SETTLED, M.STATUS_REFUNDED)
@@ -201,7 +201,7 @@ def test_v14_fresh_marketplace_after_restart_resumes_and_finishes_an_open_appeal
         m3.mark_appeal("job-1")  # never after paid
 
 
-def test_v14_restart_between_persist_and_journal_still_reopens(tmp_path):
+def test_restart_between_persist_and_journal_still_reopens(tmp_path):
     w, M, m = _appealed(tmp_path)
     journal = [e for e in m.journal() if "appeal" not in json.dumps(e)]  # crash before the reopen record
     m2 = _fresh(m, M, tmp_path)
@@ -209,11 +209,11 @@ def test_v14_restart_between_persist_and_journal_still_reopens(tmp_path):
     assert m2.status("job-1") == M.STATUS_REVIEW and m2.judge_fields("job-1")["appeal"] is True
 
 
-def test_v14_replay_never_overwrites_the_persisted_record_and_prune_keeps_open_appeals(tmp_path):
+def test_replay_never_overwrites_the_persisted_record_and_prune_keeps_open_appeals(tmp_path):
     w, M, m = _appealed(tmp_path)
-    journal = m.journal()  # FIX-I (NC-F7): read before m2 replaces m on the ledger (a stale m reads nothing)
+    journal = m.journal()  # read before m2 replaces m on the ledger (a stale m reads nothing)
     m2 = _fresh(m, M, tmp_path)
-    # FIX-T: merged DEFS fix12 (M1) refuses the re-used id one check EARLIER (the Desk file / escrow ledger still holds
+    # merged refuses the re-used id one check EARLIER (the Desk file / escrow ledger still holds
     # it); either refusal keeps the persisted judging record from being overwritten (asserted below), nothing written
     with pytest.raises(M.MarketError, match="persisted judging record|this job id is already used: the Desk file or the "
                                             "escrow ledger still holds it"):
@@ -222,14 +222,14 @@ def test_v14_replay_never_overwrites_the_persisted_record_and_prune_keeps_open_a
     m2._job_lanes["job-1"]["posted_day"] = "2000-01-01"  # far older than any keep window
     m2._save_desk_counts()
     assert "job-1" in m2._job_lanes and m2._job_lanes["job-1"]["appeal_open"] is True
-    # FIX-I (NC-F7; DEFS r18 stale-marketplace rule, stricter): m2 took the ledger's binding, so the OLD marketplace m
+    # (stale-marketplace rule, stricter): m2 took the ledger's binding, so the OLD marketplace m
     # refuses every use first ("replaced by a newer one"), before its own "replay only into a fresh marketplace"
     # check could speak. m still has its jobs, so either refusal keeps the replay out; the stricter one is asserted.
     with pytest.raises(M.MarketError, match="replaced by a newer one"):
         m.replay_journal(journal)  # never a replay into a marketplace that is not fresh (here: stale too)
 
 
-def test_v14_replay_refuses_a_forged_record(tmp_path):
+def test_replay_refuses_a_forged_record(tmp_path):
     w, M, m = _appealed(tmp_path)
     journal = m.journal()
     bad = json.loads(json.dumps(journal[-1]))
@@ -246,13 +246,13 @@ def test_v14_replay_refuses_a_forged_record(tmp_path):
     (lambda p: p["phases"][0]["items"][0].update(exclude=[1]), "exclude"),
     (lambda p: p["phases"][0]["items"][0].update(drand_round=2 ** 64), "2\\^64"),
 ])
-def test_v14_preflight_types_and_bounds(tmp_path, mutate, text):
+def test_preflight_types_and_bounds(tmp_path, mutate, text):
     path = v12._plan(tmp_path, mutate)
     with pytest.raises(RunnerRefused, match=text):
         Runner615.load_phases(path, v12._sha(path))
 
 
-def test_v14_preflight_binds_the_phases_pin(tmp_path):
+def test_preflight_binds_the_phases_pin(tmp_path):
     r, _ = v12._runner12(tmp_path)
     path = v12._plan(tmp_path)
     r.preflight(path, v12._sha(path))
@@ -265,7 +265,7 @@ def test_v14_preflight_binds_the_phases_pin(tmp_path):
 
 # ---------------------------------------------------------------- (8) key files and the gateway
 
-def test_v14_keys_only_preflight_requires_confined_600_key_files(tmp_path):
+def test_keys_only_preflight_requires_confined_600_key_files(tmp_path):
     schedule = make_schedule(mutate=v10._with_key_files)
     folder = v10._key_dir(tmp_path, schedule)
     env = {keyfiles.KEYS_DIR_ENV: folder}
@@ -284,7 +284,7 @@ def test_v14_keys_only_preflight_requires_confined_600_key_files(tmp_path):
     assert any(p.startswith("missing-key-file:") for p in keyfiles.roa_keys_only_preflight(schedule, env))
 
 
-def test_v14_builder_records_pinned_models_and_trusted_adapters(tmp_path):
+def test_builder_records_pinned_models_and_trusted_adapters(tmp_path):
     httpx = pytest.importorskip("httpx")
     schedule = make_schedule(mutate=v10._with_key_files)
     keys = v10._key_dir(tmp_path, schedule)
@@ -309,7 +309,7 @@ def test_v14_builder_records_pinned_models_and_trusted_adapters(tmp_path):
     svc2 = JudgeService.roa_keys_only_service(schedule, led, key_dir=keys, base_environ={}, models_values=models,
                                               adapters={n: v10.Stub() for n in adapters_mod.ADAPTERS} if hasattr(adapters_mod, "ADAPTERS") else {})
     assert svc2.provenance["adapters"] == "caller" and svc2.provenance["models_sha256"] is None
-    gateway = pytest.importorskip("roa.judges.gateway", exc_type=ImportError)  # v15r2 (audit V15 review L5)
+    gateway = pytest.importorskip("roa.judges.gateway", exc_type=ImportError)  #
     with pytest.raises(Exception, match="models-not-pinned|adapters-not-built"):
         gateway.verify_service(svc2)
 
@@ -323,7 +323,7 @@ ZAI = types.SimpleNamespace(family_id="zai", route="direct", model_fallbacks=Non
     (400, "Model glm-5.4 does not exist.", True),
     (404, "Model does not exist.", True),
 ])
-def test_v14_400_404_booked_worst_unless_documented(status, message, billed, monkeypatch):
+def test_400_404_booked_worst_unless_documented(status, message, billed, monkeypatch):
     assert adapters_mod.billed_unknown_for(ZAI, status) is billed
     monkeypatch.setitem(adapters_mod.DOCUMENTED_FREE_4XX, ("zai", "direct"), frozenset({status}))
     assert adapters_mod.billed_unknown_for(ZAI, status) is False
@@ -340,7 +340,7 @@ def test_v14_400_404_booked_worst_unless_documented(status, message, billed, mon
     ("Model does not exist", False),
     ("Model  glm-5.4 does not exist.", False),
 ])
-def test_v14_fallback_text_must_match_exactly(message, ok):
+def test_fallback_text_must_match_exactly(message, ok):
     body = json.dumps({"error": {"message": message}})
     exc = ProviderError("http-status", status=400, billed_unknown=True, excerpt=body)
     assert (model_fallback(ZAI, "glm-5.4", exc) == "glm-5.3") is ok  # billed or not: the text decides
@@ -348,7 +348,7 @@ def test_v14_fallback_text_must_match_exactly(message, ok):
 
 # ---------------------------------------------------------------- (6) Entrant limit first, no tier swap
 
-def test_v14_entrant_limit_is_checked_first():
+def test_entrant_limit_is_checked_first():
     for kw in ({"dispute": True}, {"appeal": True}, {}):
         with pytest.raises(PanelError, match="USD 5"):
             panel_plan(5_000_001, lane=LANE_ENTRANT, **kw)
@@ -358,7 +358,7 @@ def test_v14_entrant_limit_is_checked_first():
     assert len(plan.tiers) == 2 and set(plan.tiers) == {"A"}
 
 
-def test_v14_paid_tier_is_never_substituted():
+def test_paid_tier_is_never_substituted():
     schedule = make_schedule()
     family = next(f for f in schedule.families if not f.is_local)
     only = sorted(family.tiers)[0]

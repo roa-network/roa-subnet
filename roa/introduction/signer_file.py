@@ -49,7 +49,7 @@ class ClerkKey:
         self.key_type = key_type
 
     def sign(self, message: bytes) -> str:
-        try:  # CLERK FIX1: SDK errors never escape with their own text
+        try:  # CLERK SDK errors never escape with their own text
             sig = bytes(self._kp.sign(bytes(message)))
         except Exception:
             raise _refuse("signing failed") from None
@@ -67,7 +67,7 @@ class ClerkKey:
 
 
 def check_file(path: Path) -> None:
-    """CLERK FIX2: no stat-then-open; O_NOFOLLOW open + fstat on that descriptor."""
+    """CLERK no stat-then-open; O_NOFOLLOW open + fstat on that descriptor."""
     try:
         fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_CLOEXEC)
     except OSError:
@@ -83,14 +83,14 @@ def check_stat(st: os.stat_result) -> None:
         raise _refuse("key file must be a regular file (no symlink)")
     if st.st_uid != os.geteuid():
         raise _refuse("key file must be owned by this user")
-    if stat.S_IMODE(st.st_mode) != 0o600:  # CLERK FIX2: exactly 0600 (0400/0000 refused too)
+    if stat.S_IMODE(st.st_mode) != 0o600:  # CLERK exactly 0600 (0400/0000 refused too)
         raise _refuse("key file mode must be exactly 600")
 
 
 def load_signer(path: str | os.PathLike[str], *,
                 keypair_factory: Callable[[bytes, str], Any] = _default_keypair) -> ClerkKey:
     p = Path(path)
-    try:  # CLERK FIX2: the only check is on the opened descriptor (no separate path stat)
+    try:  # CLERK the only check is on the opened descriptor (no separate path stat)
         fd = os.open(p, os.O_RDONLY | os.O_NOFOLLOW | os.O_CLOEXEC)
     except OSError:
         raise _refuse("key file cannot be opened (symlink or missing)") from None

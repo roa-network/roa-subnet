@@ -1,10 +1,10 @@
-"""R13f rules of the Gamma Clerk (an owner ruling,
-an owner ruling).
+"""rules of the Gamma Clerk (
+).
 
-Every test here must FAIL on the R13e Clerk and pass on the R13f Clerk; each docstring
-says why it fails on R13e.  Names that are new in R13f (_write_lock, the payout_due time,
+Every test here must FAIL on the Clerk and pass on the Clerk; each docstring
+says why it fails on. Names that are new in (_write_lock, the payout_due time,
 former_deciders, strict) are reached inside the test bodies, never at import, so a run
-on the R13e Clerk fails test by test.  Fake read-only chain, no network, no keys: the
+on the Clerk fails test by test. Fake read-only chain, no network, no keys: the
 decision verifier is the test-only stand-in in _gamma_decider.py.  Time is in seconds.
 """
 
@@ -38,8 +38,8 @@ def decided():
 
 
 # ------------------------------------ (1) audit M1: the moving paths take the clock
-def test_r13f_moving_paths_take_the_clock_not_a_backdated_caller_time():
-    """R13e passed the caller's now straight to the missing-notice check on the five moving
+def test_moving_paths_take_the_clock_not_a_backdated_caller_time():
+    """passed the caller's now straight to the missing-notice check on the five moving
     paths: with the clock past the point where the job must be held, a score entry dated
     30 h was written on a job that should have been HELD."""
     ch, ck = E.recovered_job(co=(30 * U, 20 * U))  # verdict written at 30 h, no notice
@@ -77,8 +77,8 @@ def test_r13f_moving_paths_take_the_clock_not_a_backdated_caller_time():
     assert not c.enter_score("j2", "accepted", hours(2), 1_000_000_007)["replay"]
 
 
-def test_r13f_moving_path_time_before_the_jobs_last_write_is_refused():
-    """R13e checked the job's last write time only on the notice, hold and decision steps:
+def test_moving_path_time_before_the_jobs_last_write_is_refused():
+    """checked the job's last write time only on the notice, hold and decision steps:
     a score entry dated before the notice's writing was accepted."""
     ch, ck = E.recovered_job(written=10, signed=5)
     ck.notify_verdict("j1", "payer", hours(40), now=hours(60))  # last write at 60 h
@@ -91,8 +91,8 @@ def test_r13f_moving_path_time_before_the_jobs_last_write_is_refused():
 
 
 # --------------------------------- (2) audit M2: stored decisions at startup
-def test_r13f_decided_ledger_needs_a_verifier_and_former_deciders_still_verify():
-    """R13e skipped the startup check when no verifier was set (a decided ledger started
+def test_decided_ledger_needs_a_verifier_and_former_deciders_still_verify():
+    """skipped the startup check when no verifier was set (a decided ledger started
     bare) and checked stored records only against the current deciders, so rotating the
     signer out stopped the whole Clerk; it had no former_deciders argument."""
     ch, ck = decided()  # signed by the first decider
@@ -102,7 +102,7 @@ def test_r13f_decided_ledger_needs_a_verifier_and_former_deciders_still_verify()
                          deciders=(D.DECIDERS[1],), former_deciders=(D.DECIDERS[0],))
     assert rotated.verify_person_records() == []
     # without the former list the record fails: structural, the Clerk does not start
-    # (R13g, an owner ruling)
+    #
     raises(ClerkIncident, GammaClerk, ch, [], 0, state=st, decision_verifier=D.fake_verifier,
            deciders=(D.DECIDERS[1],))
     # a former decider never signs a NEW record
@@ -113,8 +113,8 @@ def test_r13f_decided_ledger_needs_a_verifier_and_former_deciders_still_verify()
     assert rotated.s["jobs"]["j2"]["state"] == GC.HELD_FOR_PERSON
 
 
-def test_r13f_record_index_and_holds_must_match_the_stored_decisions():
-    """R13e verified signatures only: a state edit that dropped or added a record-id
+def test_record_index_and_holds_must_match_the_stored_decisions():
+    """verified signatures only: a state edit that dropped or added a record-id
     entry, or a hold that ended with no decision, started normally."""
     ch, ck = decided()
     st = ck.state(); st["person_records"] = {}
@@ -129,8 +129,8 @@ def test_r13f_record_index_and_holds_must_match_the_stored_decisions():
 
 
 # --------------------------------------------- (3) signature and config checks
-def test_r13f_signature_is_lower_case_hex_of_64_bytes():
-    """R13e decoded the signature with bytes.fromhex, which takes upper case and spaces:
+def test_signature_is_lower_case_hex_of_64_bytes():
+    """decoded the signature with bytes.fromhex, which takes upper case and spaces:
     the same signature spelt another way was accepted and stored."""
     ch, ck = E.held_job()
     D.arm(ck)
@@ -143,8 +143,8 @@ def test_r13f_signature_is_lower_case_hex_of_64_bytes():
     assert not ck.record_person_decision("j1", good, hours(200))["replay"]
 
 
-def test_r13f_bad_decider_config_and_bad_tempo_in_state_are_refused():
-    """R13e split a decider string into characters, took a verifier with no decider list
+def test_bad_decider_config_and_bad_tempo_in_state_are_refused():
+    """split a decider string into characters, took a verifier with no decider list
     and loaded a tempo length of 0 from a persisted state."""
     ch, ck = T.funded()
     st = ck.state()
@@ -157,10 +157,10 @@ def test_r13f_bad_decider_config_and_bad_tempo_in_state_are_refused():
     raises(ClerkError, GammaClerk, ch, [], 0, state=bad)
 
 
-def test_r13f_signed_bytes_bind_the_verdict_and_job_inputs():
-    """R13e's signed bytes left out the verdict record and the job's backing: a stored
+def test_signed_bytes_bind_the_verdict_and_job_inputs():
+    """'s signed bytes left out the verdict record and the job's backing: a stored
     decision still verified after the verdict's median mark or the backing was edited
-    (R13g, an owner ruling: a failing stored record stops the Clerk at startup)."""
+    (a failing stored record stops the Clerk at startup)."""
     ch, ck = decided()
     for path, val in ((("verdict", "median_mark"), 10), (("lead_backing",), 1),
                       (("accepted",), 0), (("held_for_person", "held_backing"), 1)):
@@ -173,9 +173,9 @@ def test_r13f_signed_bytes_bind_the_verdict_and_job_inputs():
     assert GammaClerk(ch, [], 0, state=ck.state(), **ARMED).verify_person_records() == []
 
 
-# ----------------------------- (4) review H2: payout_due with a time is held-aware
-def test_r13f_payout_due_with_a_time_reports_a_job_that_must_be_held():
-    """R13e's payout_due took no time: a job whose missing notice could no longer fit kept
+# ----------------------------- (4): payout_due with a time is held-aware
+def test_payout_due_with_a_time_reports_a_job_that_must_be_held():
+    """'s payout_due took no time: a job whose missing notice could no longer fit kept
     naming new instalments until a moving path or the sweep held it."""
     ch, ck = E.recovered_job(written=10, signed=5)
     ck.enter_score("j1", "accepted", hours(10), BIG, BIG, basis="mark", mark_at=hours(10))
@@ -183,7 +183,7 @@ def test_r13f_payout_due_with_a_time_reports_a_job_that_must_be_held():
     per = ck.release_payout("j1", "accepted", hours(82))["payout_per_tempo"]
     s0 = ck.state()
     d = ck.payout_due("j1", "accepted", 20, now=hours(96))  # still fits exactly
-    # R13g (review H2): no more tempos than have elapsed since the release (14 h = 11 tempos)
+    # no more tempos than have elapsed since the release (14 h = 11 tempos)
     assert not d["held_for_person"] and d["due"] == 11 * per
     d = ck.payout_due("j1", "accepted", 20, now=hours(96) + 1)
     n = (hours(96) + 1 - hours(82)) // GC.TEMPO_SECONDS
@@ -193,22 +193,22 @@ def test_r13f_payout_due_with_a_time_reports_a_job_that_must_be_held():
     assert not c.payout_due("j1", "accepted", 20)["held_for_person"]
     c = GammaClerk(ch, [], 0, state=s0, clock=lambda: hours(97))
     d = c.payout_due("j1", "accepted", 20)
-    # R13g (review H2): capped at the first instant the notice could not fit (96 h + 1 s)
+    # capped at the first instant the notice could not fit (96 h + 1 s)
     assert d["held_for_person"] and d["due"] == n * per
 
 
-# ------------------------------------ (5) review M2: strict production construction
-def test_r13f_strict_construction_needs_two_readers_a_clock_and_a_verifier():
-    """R13e had no strict mode: a production Clerk could start on one reader, with no
+# ------------------------------------ (5): strict production construction
+def test_strict_construction_needs_two_readers_a_clock_and_a_verifier():
+    """had no strict mode: a production Clerk could start on one reader, with no
     clock and no decision verifier."""
     a, b = T.FakeChain(), T.FakeChain()
     for ch in (a, b):
         ch.add(T.mint("p1", 10 * U, 20 * U))
         ch.finalize()
-    # R13h vector change: strict now runs a start-up self-test (review M1 of R13g), so the
+    # vector change: strict now runs a start-up self-test, so the
     # positive case names two endpoints, a plausible UTC clock and a verifier test vector
     a.endpoint, b.endpoint = "own-node-1", "own-node-2"
-    vec = (D.DECIDERS[0], D.DECIDERS[1], b"strict-self-test",  # FIX-N: R13i form (a second, different address)
+    vec = (D.DECIDERS[0], D.DECIDERS[1], b"strict-self-test",  # form (a second, different address)
            bytes.fromhex(D.fake_sig(D.DECIDERS[0], b"strict-self-test")))
     full = {"peer_reader": b, "clock": lambda: 1_800_000_000, "decision_verifier": D.fake_verifier,
             "deciders": D.DECIDERS, "verifier_vector": vec}
@@ -219,9 +219,9 @@ def test_r13f_strict_construction_needs_two_readers_a_clock_and_a_verifier():
     assert isinstance(ck.reader, GC.TwoReaders)
 
 
-# ------------------------------- (6) review H3: no in-place writes, one write lock
-def test_r13f_run_queue_never_writes_into_the_published_state():
-    """R13e's run_queue booked and posted queued jobs inside the published state before it
+# ------------------------------- (6): no in-place writes, one write lock
+def test_run_queue_never_writes_into_the_published_state():
+    """'s run_queue booked and posted queued jobs inside the published state before it
     swapped the object, so the state a rebuild started from was changed under it."""
     ch, ck = T.funded()
     for i in range(3):  # 2 x 1.0 micro-USD fill the payer's day cap: the third queues
@@ -233,8 +233,8 @@ def test_r13f_run_queue_never_writes_into_the_published_state():
     assert ck.s is not old and ck.s["jobs"]["q2"]["state"] == "POSTED" and ck.s["queue"] == []
 
 
-def test_r13f_writers_wait_for_the_write_lock():
-    """R13e had no write lock (no _write_lock): a write from another thread could land
+def test_writers_wait_for_the_write_lock():
+    """had no write lock (no _write_lock): a write from another thread could land
     between rebuild's generation check and its commit."""
     lock_of = getattr(GC, "_write_lock", None)
     assert lock_of is not None
@@ -255,7 +255,7 @@ def test_r13f_writers_wait_for_the_write_lock():
 
 if __name__ == "__main__":
     fails = 0
-    tests = [(n, f) for n, f in sorted(globals().items()) if n.startswith("test_r13f_") and callable(f)]
+    tests = [(n, f) for n, f in sorted(globals().items()) if n.startswith("test_") and callable(f)]
     for n, f in tests:
         try:
             f(); print("PASS", n)

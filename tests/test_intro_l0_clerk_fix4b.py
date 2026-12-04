@@ -1,4 +1,4 @@
-"""CLERK FIX ROUND 4b (GO an owner ruling): live 615 history scan refused with no cause. Every read refusal now
+"""CLERK FIX ROUND 4b (GO): live 615 history scan refused with no cause. Every read refusal now
 names its real cause (type + short message, block); hash pins compare normalised forms; nested /
 numpy-like SDK integers unwrap. Fakes only; no network, no keys."""
 

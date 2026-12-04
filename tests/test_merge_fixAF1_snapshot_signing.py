@@ -1,10 +1,9 @@
-"""FIX-AF1: the panel answers are checked, signed and published, and the verdict is asked, from ONE verified snapshot of the
+"""the panel answers are checked, signed and published, and the verdict is asked, from ONE verified snapshot of the
 finalized judging record (result.finalized_record(), its record_sha256 checked once against its content and against the
 live result). The live result's seats and mark are never read again after that check.
 
-On CANDIDATE-RELEASE-8 sign_panel_answers signed the LIVE result.seats after the check, and a snapshot whose content no
-longer gave its own hash was signed: tests 1 and 2 FAIL on RC8; test 3 is the keep guard (passes on both). Set-up: the Rig
-of tests/test_merge_fixAA2_panel_verdict_e2e.py. Throwaway keys only. Written on a host without pytest: the test server
+On an earlier release sign_panel_answers signed the LIVE result.seats after the check, and a snapshot whose content no
+longer gave its own hash was signed: tests 1 and 2 FAIL on earlier release; test 3 is the keep guard (passes on both). Set-up: the Rig
 decides.
 """
 
@@ -47,7 +46,7 @@ def _signed_answers(envelopes):
     return [S.parse(envelope).record() for envelope in envelopes]
 
 
-def test_fixaf1_live_seats_changed_after_the_check_are_never_signed_standalone(tmp_path):
+def test_live_seats_changed_after_the_check_are_never_signed_standalone(tmp_path):
     mv = E2E._mv()
     rig = E2E.Rig(tmp_path)
     m = rig.disputed()
@@ -65,7 +64,7 @@ def test_fixaf1_live_seats_changed_after_the_check_are_never_signed_standalone(t
     assert {a["judging_record_sha256"] for a in answers} == {final["record_sha256"]}
 
 
-def test_fixaf1_live_seats_and_mark_changed_after_the_check_never_reach_the_answers_or_the_verdict(tmp_path, monkeypatch):
+def test_live_seats_and_mark_changed_after_the_check_never_reach_the_answers_or_the_verdict(tmp_path, monkeypatch):
     mv = E2E._mv()
     rig = E2E.Rig(tmp_path)
     m = rig.disputed()
@@ -92,7 +91,7 @@ def test_fixaf1_live_seats_and_mark_changed_after_the_check_never_reach_the_answ
 
 @pytest.mark.parametrize("tamper", ["seat mark", "panel mark", "seat family"])
 @pytest.mark.parametrize("path", ["sign", "give"])
-def test_fixaf1_a_mismatched_snapshot_is_refused_before_anything_is_signed_or_published(tmp_path, monkeypatch, tamper,
+def test_a_mismatched_snapshot_is_refused_before_anything_is_signed_or_published(tmp_path, monkeypatch, tamper,
                                                                                          path):
     mv = E2E._mv()
     rig = E2E.Rig(tmp_path)
@@ -127,7 +126,7 @@ def test_fixaf1_a_mismatched_snapshot_is_refused_before_anything_is_signed_or_pu
     assert rig.files.read() == before and len(m.journal()) == units and m.status("job-1") == M.STATUS_REVIEW
 
 
-def test_fixaf1_keep_guard_the_normal_path_signs_publishes_and_gives_the_finalized_marks(tmp_path):
+def test_the_normal_path_signs_publishes_and_gives_the_finalized_marks(tmp_path):
     mv = E2E._mv()
     rig = E2E.Rig(tmp_path)
     m = rig.disputed()

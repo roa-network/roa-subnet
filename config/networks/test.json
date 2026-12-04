@@ -17,5 +17,5 @@
   "validation_start": null,
   "treasury_fee_address": "5DGBeiXV5StpYuPEpdv662TVfyZvEHX6VmQSYQgerhaW3SrE",
   "treasury_holder": "interim-signer",
-  "held_lock_signer_placeholder": "TO FILL: TESTNET-INTERIM-COUNCIL-KEY = the public address of the testnet-only key of the interim Council signer for this testnet (owner rulings 10643, 10795, 10868, 11646). Set held_lock_signer and held_lock_signer_key_type; until then a funded start on this network is refused."
+  "held_lock_signer_placeholder": "TO FILL: TESTNET-INTERIM-COUNCIL-KEY = the public address of the testnet-only key of the interim Council signer for this testnet. Set held_lock_signer and held_lock_signer_key_type; until then a funded start on this network is refused."
 }

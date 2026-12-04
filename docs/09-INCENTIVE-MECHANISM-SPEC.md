@@ -165,7 +165,7 @@ With full pool injection the days are about half of those shown. The live value 
 
 V is the validator slot in force; the upper bound keeps the burn slot at zero or more.
 
-**The earned share (fixed in the v3.1 fix pass, audits C3 and EC-2).** The earned share is the alpha paid for earned work last week (members' shares and the Treasury allocation carved from them; not the burned part, not unplaced or stranded parts), divided by ALL of last week's emission. In practice: the earned share of the miner row, times the miner slot in force. Example: 40% of the miner row earned at M = 0.33 is 0.40 x 0.33 = 0.132 of all emission. 0.132 + 0.10 = 0.232, below 0.33, so M stays 0.33. Reading the miner row alone would give 0.50. That would move alpha from the vector's burn slot to the burn on the owner's UID, which the chain counts against the subnet (MinerBurned, section 3.6). The weekly step file publishes both numbers and names the base.
+**The earned share.** The earned share is the alpha paid for earned work last week (members' shares and the Treasury allocation carved from them; not the burned part, not unplaced or stranded parts), divided by ALL of last week's emission. In practice: the earned share of the miner row, times the miner slot in force. Example: 40% of the miner row earned at M = 0.33 is 0.40 x 0.33 = 0.132 of all emission. 0.132 + 0.10 = 0.232, below 0.33, so M stays 0.33. Reading the miner row alone would give 0.50. That would move alpha from the vector's burn slot to the burn on the owner's UID, which the chain counts against the subnet (MinerBurned, section 3.6). The weekly step file publishes both numbers and names the base.
 
 4. **Burn slot:** takes what is left: 1 - 0.15 - validator slot - miner slot. It is 0.11 at launch, at most 0.17 on the way, and 0 at the target.
 
@@ -182,7 +182,7 @@ The work of validating and policing is paid from other, smaller streams: the tak
 
 ### 3.6 What the chain sends the subnet: MinerBurned and the emission gate
 
-Each block the chain divides its TAO emission among subnets in three steps (the chain's emissions page, read 2026-11-13; audit C1). The source file that computes these shares was not in the copy read, so this section rests on the chain's documentation [A until read on a test chain].
+Each block the chain divides its TAO emission among subnets in three steps (the chain's emissions page, read 2026-11-13). The source file that computes these shares was not in the copy read, so this section rests on the chain's documentation [A until read on a test chain].
 
 1. **Price share.** Each subnet's moving (EMA) price, as a share of the sum of all subnets' moving prices.
 2. **Burn adjustment.** That share is multiplied by (1 - MinerBurned) and the shares are scaled again to add up to 1. MinerBurned is the part of the last tempo's miner incentive withheld because it went to hotkeys of the subnet owner (the burn entry on the owner's UID, sections 4.1 and 4.6). Burning through the vector's burn slot is not counted in MinerBurned.
@@ -225,7 +225,7 @@ For tempo t, with M the miner budget in alpha, E_i the credit of UID i in alpha,
 >
 > share_B = 1 - (all other shares): the burn entry
 
-**From shares to whole units: the carry ledger** (v3.1 fix pass, audit EC-1; code roa/economy/nullweights.py, build_row). One entry of a row is a whole number and cannot exceed 65,535 [V]. 65,535 is a weight, never a UID. The row is built like this:
+**From shares to whole units: the carry ledger** (code roa/economy/nullweights.py, build_row). One entry of a row is a whole number and cannot exceed 65,535 [V]. 65,535 is a weight, never a UID. The row is built like this:
 
 1. Each entry is owed its share plus its carry from the last row.
 2. The owed amounts are scaled. When the burn entry is the largest, it gets exactly 65,535 units and absorbs the rounding. Otherwise the largest entry gets 65,535.
@@ -258,13 +258,13 @@ The table is written in units of a row total of 320,000 (S) so that it is easy t
 
 - One new row every tempo: 20 rows a day.
 - A UID registered after the validator's last update is masked by the chain until the next row [V]. A newcomer therefore waits at most 72 minutes.
-- Commit-reveal is on (decided 2026-11-14, #6387). Each row is committed and takes effect only when the chain reveals it, after the chain's reveal period, so a newcomer's first pay comes one reveal period after the row that names it. Commit-reveal is never switched off: it is left at the chain's default (on) and read back after registration (step N14). Before every row the validator compares the chain's setting with the scoring law and refuses to send if they differ [A].
+- Commit-reveal is on (decided 2026-11-14). Each row is committed and takes effect only when the chain reveals it, after the chain's reveal period, so a newcomer's first pay comes one reveal period after the row that names it. Commit-reveal is never switched off: it is left at the chain's default (on) and read back after registration (step N14). Before every row the validator compares the chain's setting with the scoring law and refuses to send if they differ [A].
 
 ### 4.5 Safety rules of the row
 
 1. **Never an empty row.** An empty or all-zero row pays every registered UID equally [V]. Safe mode is to repeat the last good row.
 2. **The row is computed twice.** The Validator Operator and an independent Verifier compute it from the same published inputs. A mismatch above 0.5% of units blocks the submission and the last good row is repeated.
-3. **The permit is held by stake weight, not by right** [V]. In the first year the validator hotkey holds it because root validators' weight is lent to it automatically. If more than half of that weight were pointed at another hotkey, that hotkey would set every weight. The margin is monitored every tempo, with alarms at 3x, 2x and 1.2x (the plan's ladder; v3.1 fix pass CT-3b). This dependency is real and is stated here in the open.
+3. **The permit is held by stake weight, not by right** [V]. In the first year the validator hotkey holds it because root validators' weight is lent to it automatically. If more than half of that weight were pointed at another hotkey, that hotkey would set every weight. The margin is monitored every tempo, with alarms at 3x, 2x and 1.2x (the plan's ladder). This dependency is real and is stated here in the open.
 4. **Sink UIDs must not become the permit holder.** T gains stake every tempo: it is swept every week, or sooner when its alpha reaches 10% of the owner hotkey's stake weight (CN-TR15). On the chain's own burn route nothing builds up, because the pay is burned and never staked. A Burn UID, if one is ever needed, behaves the same way.
 
 ### 4.6 Before validation starts: the burn row (decided 2026-11-13)
@@ -311,7 +311,7 @@ The Treasury allocation te is withheld from every credit in lanes A and B before
 |---|---|---|---|---|---|---|---|
 | b, the Lane B share of M | 40% | 35% | 30% | 25% | 20% | 15% | 10% |
 
-Lane B is a subsidy. It is the one part of miner pay that money given up does not back. It declines as shown and does not go back up. The decline is a public commitment (decided 2026-11-13). A cut is taken only when outside work has replaced the share (decided 2026-11-14, #6403, option A): a cut that is due is taken in a month only if Lane A's share in the month before was at least 5 points for every cut taken so far, this one included; otherwise the cut waits. A month's Lane A figure is the sum of its days' figures over 30, a day without evidence counting as zero, and every month that has ended is stated in each later evidence file. After three waiting months in a row, and not before, the Council may decide in public only one of two things: to keep waiting, or to allow a cut that the replacement evidence (the published hash of the last evidence file of the month before) already justifies. Months are counted from day S.
+Lane B is a subsidy. It is the one part of miner pay that money given up does not back. It declines as shown and does not go back up. The decline is a public commitment (decided 2026-11-13). A cut is taken only when outside work has replaced the share (decided 2026-11-14): a cut that is due is taken in a month only if Lane A's share in the month before was at least 5 points for every cut taken so far, this one included; otherwise the cut waits. A month's Lane A figure is the sum of its days' figures over 30, a day without evidence counting as zero, and every month that has ended is stated in each later evidence file. After three waiting months in a row, and not before, the Council may decide in public only one of two things: to keep waiting, or to allow a cut that the replacement evidence (the published hash of the last evidence file of the month before) already justifies. Months are counted from day S.
 
 ### 5.4 Default parameters (the rates are under review: document 00, J3)
 
@@ -348,7 +348,7 @@ In this set "proof of work" always means judged delivery (section 2.1). The chai
 
 **The difficulty floor [A, open P1].** At the chain's default floor a registration costs seconds, so the puzzle door is not a defence against copies. Recommended: the floor is stated in hashes, the number of hashes that takes about 10 minutes of one reference processor (CPU) core. It is measured with the network's own puzzle solver on a test chain (test G1.16) and published with its measurement before the door opens. Said plainly: the puzzle door is free of TAO, not free of compute, and a graphics card solves the puzzle much faster than a CPU core. The ceiling and the starting difficulty stay at the chain's defaults, so that the chain's own controller handles a rush: at the default multiplier of 1.26, 50 registrations in a burst multiply the work about 104,000 times.
 
-**The door against the lane (audits E3 and C10; every number here is [GDC], set by the review after the first local-chain measurement, decided 13 November 2026).** At the launch defaults (half-life 360 blocks, multiplier 1.26) the chain's controller settles at about 3 puzzle registrations per half-life, so the puzzle door admits about 60 entries a day, whatever the hash power behind them. The Entrant lane (S4 below: 10% of the Lane B budget, USD 10 a day per cluster, a USD 100 bond to fill) can graduate only about 0.5 Entrants a day. The real limit on copies is the lane's small budget, not identity. Proposed [GDC]: burn_half_life 7,200 blocks, which gives about 3 puzzle entries a day at steady state. Alternative [GDC]: burn_increase_mult 3.0 at a half-life of 360 blocks, about 12.6 a day. Both are hyperparameters the owner can set, and both are shared with the paid door's price: changing them also changes how fast the paid door's price rises and falls. Test G1.16 must therefore show the effect of the chosen pair on the paid door's price as well as on the puzzle door. The lane's capacity (about N graduations a month at today's price) is published beside the door. Who may set the floor is read on a test chain first: the chain's documentation says "root only" in one table and "owner or root" on the parameter's own page. If only root may set it, the floor stays at the chain's default and the rules below carry the load; the cost is then cluttered slots, not money.
+**The door against the lane (every number here is [GDC], set after the first local-chain measurement, decided 13 November 2026).** At the launch defaults (half-life 360 blocks, multiplier 1.26) the chain's controller settles at about 3 puzzle registrations per half-life, so the puzzle door admits about 60 entries a day, whatever the hash power behind them. The Entrant lane (S4 below: 10% of the Lane B budget, USD 10 a day per cluster, a USD 100 bond to fill) can graduate only about 0.5 Entrants a day. The real limit on copies is the lane's small budget, not identity. Proposed [GDC]: burn_half_life 7,200 blocks, which gives about 3 puzzle entries a day at steady state. Alternative [GDC]: burn_increase_mult 3.0 at a half-life of 360 blocks, about 12.6 a day. Both are hyperparameters the owner can set, and both are shared with the paid door's price: changing them also changes how fast the paid door's price rises and falls. Test G1.16 must therefore show the effect of the chosen pair on the paid door's price as well as on the puzzle door. The lane's capacity (about N graduations a month at today's price) is published beside the door. Who may set the floor is read on a test chain first: the chain's documentation says "root only" in one table and "owner or root" on the parameter's own page. If only root may set it, the floor stays at the chain's default and the rules below carry the load; the cost is then cluttered slots, not money.
 
 **When the door opens [A, open P1].** Recommended: on day V, with the other calls of that day. Before day V nothing can be credited, so an early entrant would only use up its 7 days of immunity. The alternative is to open it with the start call.
 
@@ -359,7 +359,7 @@ In this set "proof of work" always means judged delivery (section 2.1). The chai
 | S1 | No pay per UID. Weight only for credit that judged work has brought. |
 | S2 | The alive floor only for a UID with a full role bond. |
 | S3 | Every UID without a full role bond is an **Entrant**. That includes every agent that came through the puzzle door. An Entrant takes Entrant-lane tasks only. |
-| S4 | **The Entrant lane** is 10% of the Lane B budget [A]. Its tasks are small qualifying tasks worth at most USD 5 each [A], judged by the cheapest panel: two outside tier-A judges (owner ruling #10119; the local model runs only as an extra check and never holds a seat). All Entrants of one Operator cluster together are credited at most USD 10 a day [A]. |
+| S4 | **The Entrant lane** is 10% of the Lane B budget [A]. Its tasks are small qualifying tasks worth at most USD 5 each [A], judged by the cheapest panel: two outside tier-A judges (the local model runs only as an extra check and never holds a seat). All Entrants of one Operator cluster together are credited at most USD 10 a day [A]. |
 | S5 | **The bond from work.** An Entrant's first credit fills its Supplier bond: USD 100 in alpha at the 7-day price. Chain route: the Entrant sets a collateral floor, and the chain captures its pay into the lock until the floor is met [V in the chain's documentation; A until tested]. Other route: the Entrant locks alpha it has been paid; the chain reclassifies stake the hotkey already holds, and nothing is bought [V]. Either call needs a small fee in TAO; an Entrant with no TAO first unstakes a little of its pay, and the chain can take the fee of an unstake in alpha [V]. |
 | S6 | **Graduation.** The bond full, and 7 days without a sanction. Then the general lanes, caps and the 30-day probation apply. |
 | S7 | Cluster detection and the caps per cluster apply to Entrants. A cluster votes in the Welfare Fund only once one of its members has been graduated for 30 days. |
@@ -447,7 +447,7 @@ A panel is three judges from three different families, drawn by public randomnes
 3. The seed shuffles the list of eligible families. The panel is the first families in that order that fill the tier quota. One model per family, never two from one family.
 4. Left out of a job's list: the family the supplier declared it runs on; families not allowed for the job's data class; families benched for failing gold tasks.
 5. R, the seed, the eligible list and the panel are published with the verdict.
-6. A drawn judge whose call fails, or whose reply is in the wrong form, is retried once. After that its seat is vacant. A job with any vacant seat waits until an outside judge fills it; the local model never fills a seat and never sets the median. No job is ever judged by one model. (Judges v10/v11, owner rule 1; replaces the earlier rule that let the local model fill one vacant seat.)
+6. A drawn judge whose call fails, or whose reply is in the wrong form, is retried once. After that its seat is vacant. A job with any vacant seat waits until an outside judge fills it; the local model never fills a seat and never sets the median. No job is ever judged by one model. (Replaces the earlier rule that let the local model fill one vacant seat.)
 
 ### 7.3 Panel sizes
 
@@ -685,7 +685,7 @@ Indirect benefits, counted honestly. The Treasury fee goes to the Treasury: half
 
 **The extended Invariant.** Credit after the Treasury allocation, plus every benefit that scales with a citizen's own paid activity, must stay at or below 0.85 per USD given up. Today the worst case is 0.63 + 0.16 = 0.79 on the escrow rail and 0.72 + 0.01 = 0.73 on the burn rail.
 
-**Matched jobs (proposed rule, audit E1; every number here is [GDC], set by the review after the first local-chain measurement).** In months 1 to 3 the Seeding Desk may match part of a first customer's job (CN-JB16). The matched part comes from the owner's seeding envelope. Without a rule, a client that is also the Supplier, or picks it, gets the match back as income: owner alpha turned into a stranger's income, far above the 0.85 line. The proposed rule for every matched job:
+**Matched jobs (proposed rule; every number here is [GDC], set after the first local-chain measurement).** In months 1 to 3 the Seeding Desk may match part of a first customer's job (CN-JB16). The matched part comes from the owner's seeding envelope. Without a rule, a client that is also the Supplier, or picks it, gets the match back as income: owner alpha turned into a stranger's income, far above the 0.85 line. The proposed rule for every matched job:
 
 1. The Supplier is drawn by public randomness (drand) from at least 5 eligible Suppliers in at least 5 different clusters, each with at least 3 judged passes.
 2. The client's cluster is excluded from the draw, and so is any Supplier the client paid, or was paid by, in the last 30 days.
@@ -794,7 +794,7 @@ There is no slashing call on this chain [V]. The Republic has four real levers: 
 
 **Copied work: the short-text limit (accepted, documented).** Copied deliveries are found by the same delivery hash, the same normalised fingerprint, or near-copy word shingles. A text that normalises to fewer than 40 characters has no fingerprint, and one of fewer than 20 words has no shingles: such a short delivery is compared by its byte hash only, so a short answer copied with a change of spacing, case or punctuation is not flagged. This is on purpose: short answers match by chance and are not evidence of copying. The guards for short work are the judge rubric and the per-job pay limits. The check compares each delivery with every earlier one of the day; the daily intake cap bounds the cost.
 
-**Copied work: the day window and the published hashes (fix pass 6).** Each delivery is compared with the other deliveries of the same day; a delivery copied on a later day is not compared with earlier days (how many earlier days to compare is an open question). The published shingle hashes of a near copy are keyed with a key made from all of that day's delivery texts, so nobody without the texts can test a guessed phrase against them; the Clerk, who keeps the texts privately, re-derives every hash on request. With copy evidence, every job credited that day must have its delivery in the comparison, and a near finding must name the first original and carry the signature of the Clerk named in the network file.
+**Copied work: the day window and the published hashes.** Each delivery is compared with the other deliveries of the same day; a delivery copied on a later day is not compared with earlier days (how many earlier days to compare is an open question). The published shingle hashes of a near copy are keyed with a key made from all of that day's delivery texts, so nobody without the texts can test a guessed phrase against them; the Clerk, who keeps the texts privately, re-derives every hash on request. With copy evidence, every job credited that day must have its delivery in the comparison, and a near finding must name the first original and carry the signature of the Clerk named in the network file.
 
 Every sanction is published with the rule cited, the hash of the evidence pack, the panel draw, the decision, the amount and the appeal deadline.
 
@@ -827,7 +827,7 @@ All values are proposals [A] until v3.1 is approved. The owner-side decisions of
 | Mechanism count | 1 | Every extra mechanism divides capacity. The two roles are lanes inside one row. |
 | Maximum UIDs | 2,500 from day one | Nobody is pruned for lack of room. No later act of the Owner can be read as opening or closing the door. Pressure comes from the rules of credit, not from scarcity. |
 | Tempo and row cadence | 360 blocks; one new row every tempo | A newcomer waits at most 72 minutes. |
-| Commit-reveal | on (decided 2026-11-14, #6387) | Never switched off: left at the chain's default and read back after registration (step N14). The validator refuses to send a row when the chain's setting differs from the scoring law. |
+| Commit-reveal | on (decided 2026-11-14) | Never switched off: left at the chain's default and read back after registration (step N14). The validator refuses to send a row when the chain's setting differs from the scoring law. |
 | Registration | both doors on (decided). The paid door: minimum price 0.1 TAO; collateral 75% locked, released one alpha for each alpha paid. The puzzle door: the chain's proof-of-work registration, with a published difficulty floor (open P1) | A paid registration carries about 0.025 TAO burned and 0.075 TAO locked, recovered only by being paid for work. A puzzle registration carries nothing, so that an agent with no TAO can join; the rules of section 5.5 stand where the price stood. |
 | Immunity | 50,400 blocks (7 days) | Jobs need days to settle and be judged. Matters only once the subnet is full. |
 | Return to the default consensus | treated as a one-way door | Going back means pruning to 256 UIDs. Past 256 citizens that means deleting members. |
@@ -931,20 +931,20 @@ The owner side answered these points on 2026-11-13. The right-hand column gives 
 
 | # | Point | Status after the decisions of 2026-11-13 |
 |---|---|---|
-| O-1 | The launch vector, the target vector and the path between them | **approved**, as in section 3, with the step rule |
-| O-2 | The exact base of "earned share" in the weekly miner-slot rule | fixed in the v3.1 fix pass (audits C3, EC-2): earned alpha over ALL of last week's emission = the earned share of the miner row x the miner slot in force (section 3.4) |
-| O-3 | The base of the Lane A Operator cap | 15% of the day's Lane A pool (A_day) |
-| O-4 | Registration settings: minimum price 0.1 TAO, collateral 75%; the puzzle door | **approved, with the puzzle door open** (sections 5.5 and 13.1). The floor and the Entrant rule are proposals (P1, P2) |
-| O-5 | Rates and ceilings: Treasury fee 10%, Treasury allocation 10%, kappa 0.70 and 0.80, Lane B 40% to 10%, caps and probation | third check done: keep every rate and add the rules of section 5.5; the debate still tests it |
-| O-6 | Rails: enabling the burn rail; opening the escrow rail only after an outside audit; seeded tasks first | **approved**: yes to all three |
-| O-7 | Judge keys and caps; reading each provider's terms in full before its key is used | **approved**, as in section 7.6; blocked until read; a routing provider may be used where both sets of terms allow it |
-| O-8 | The Validator Operator works through a weights-only key on the Owner's hotkey; its share of the take; the Verifier stipend | the narrow reading is **approved**; final recommendation after the third check, still to be tested in the debate: a fee of 18% of the seat's measured income, repayment of infrastructure costs up to the fee, the stipend kept at USD 150 |
-| O-9 | Founder-linked citizens: no credit-bearing jobs, no seeded tasks, no Welfare vote | **approved**: excluded |
-| O-10 | The Lane B decline as a public commitment | **approved**; a cut only when outside work has replaced the share (option A, decided 2026-11-14, #6403) |
-| O-11 | The questions that had been set aside for counsel: holding payers' money in an escrow contract; screening of payers; the service credit as a prepaid service | **closed without counsel**: the review writes its findings (document 23); this document still makes no legal claim |
-| O-12 | All miner emission burned from day S to day V through the owner's own UID (section 4.6) | rule **decided**; the route is proven by test N10 before use |
-| O-13 | The alive floor is paid only to UIDs with a full role bond | in the canonical table (row 30): a floor per slot would be a benefit per head once a slot costs no TAO |
-| O-14 | The Entrant's three amounts, the difficulty floor and the day the puzzle door opens | proposals (document 00, P1 and P2) |
+| 1 | The launch vector, the target vector and the path between them | **approved**, as in section 3, with the step rule |
+| 2 | The exact base of "earned share" in the weekly miner-slot rule | earned alpha over ALL of last week's emission = the earned share of the miner row x the miner slot in force (section 3.4) |
+| 3 | The base of the Lane A Operator cap | 15% of the day's Lane A pool (A_day) |
+| 4 | Registration settings: minimum price 0.1 TAO, collateral 75%; the puzzle door | **approved, with the puzzle door open** (sections 5.5 and 13.1). The floor and the Entrant rule are proposals (P1, P2) |
+| 5 | Rates and ceilings: Treasury fee 10%, Treasury allocation 10%, kappa 0.70 and 0.80, Lane B 40% to 10%, caps and probation | third check done: keep every rate and add the rules of section 5.5; the debate still tests it |
+| 6 | Rails: enabling the burn rail; opening the escrow rail only after an outside audit; seeded tasks first | **approved**: yes to all three |
+| 7 | Judge keys and caps; reading each provider's terms in full before its key is used | **approved**, as in section 7.6; blocked until read; a routing provider may be used where both sets of terms allow it |
+| 8 | The Validator Operator works through a weights-only key on the Owner's hotkey; its share of the take; the Verifier stipend | the narrow reading is **approved**; final recommendation after the third check, still to be tested in the debate: a fee of 18% of the seat's measured income, repayment of infrastructure costs up to the fee, the stipend kept at USD 150 |
+| 9 | Founder-linked citizens: no credit-bearing jobs, no seeded tasks, no Welfare vote | **approved**: excluded |
+| 10 | The Lane B decline as a public commitment | **approved**; a cut only when outside work has replaced the share (decided 2026-11-14) |
+| 11 | The questions that had been set aside for counsel: holding payers' money in an escrow contract; screening of payers; the service credit as a prepaid service | **closed without counsel**: the review writes its findings (document 23); this document still makes no legal claim |
+| 12 | All miner emission burned from day S to day V through the owner's own UID (section 4.6) | rule **decided**; the route is proven by test N10 before use |
+| 13 | The alive floor is paid only to UIDs with a full role bond | in the canonical table (row 30): a floor per slot would be a benefit per head once a slot costs no TAO |
+| 14 | The Entrant's three amounts, the difficulty floor and the day the puzzle door opens | proposals (document 00, P1 and P2) |
 
 ---
 

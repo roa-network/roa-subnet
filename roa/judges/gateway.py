@@ -34,22 +34,22 @@ from roa.judges.service import JudgeItem, JudgeService, bind_market
 MAX_BODY_BYTES = 64 * 1024
 _FIELDS = {"item_id", "task_text", "rubric_text", "delivery_text", "public", "critical", "round",
            "rubric_sha256", "drand_round", "value_usd_micro", "dispute", "appeal", "lane"}
-#: v10 (owner rule 3, audit V9 review M2 / review M1 / review INFO-3): a POST must carry the market's
+#: v10 (owner rule 3, / / review INFO-3): a POST must carry the market's
 #: posted fields; a request missing any of them is refused before any call.
 REQUIRED_MARKET_FIELDS = ("rubric_sha256", "drand_round", "value_usd_micro", "dispute", "appeal", "lane")
-#: v11 (audit V10 review H3 / review H3 / review M3): every one of them must EQUAL the authoritative market
+#: v11: every one of them must EQUAL the authoritative market
 #: record (market.judge_fields(item_id)); 'public' is required too (review INFO-2 / review INFO-2).
 BOUND_FIELDS = REQUIRED_MARKET_FIELDS
 
 
 def verify_service(service: Any) -> None:
-    """v12 (audit V11 review M6 / review M6): a market-wired gateway takes only a verified service: a
+    """v12: a market-wired gateway takes only a verified service: a
     JudgeService built ROA-keys-only, whose HTTP clients ignore ambient proxies, whose ledger is guarded
     by a PERSISTED run guard (state on disk, open calls counted at >= 2x, headroom > 0). Names only."""
     problems = []
     if not isinstance(service, JudgeService):
         raise ValueError("the gateway takes a JudgeService only")
-    # v13 (audit V12 review M6 / review M6 / review INFO3): PROVENANCE, not a caller flag: only
+    # v13 (review INFO3): PROVENANCE, not a caller flag: only
     # JudgeService.roa_keys_only_service() marks a service, and its key folder must be the one BOUND to
     # the run in the guard (same run id and guard file)
     prov = service.provenance if isinstance(service, JudgeService) else None
@@ -82,7 +82,7 @@ def verify_service(service: Any) -> None:
                 problems.append("key-folder-not-bound-to-this-run")
             if guard.run_key != prov["run_id"] or guard.guard_uid != prov["guard_uid"]:
                 problems.append("service-built-for-another-run")
-            # v14 (audit V13 review M5 / review M5 / review L4): PINNED models (verified bytes, bound in the guard)
+            # v14: PINNED models (verified bytes, bound in the guard)
             # and TRUSTED adapters (built by the provenance builder), never caller-provided ones
             if not prov.get("models_sha256") or guard.pin("models_sha256") != prov["models_sha256"]:
                 problems.append("models-not-pinned")
@@ -98,7 +98,7 @@ def verify_service(service: Any) -> None:
         if client is not None and getattr(client, "follow_redirects", True) is not False:
             problems.append(f"adapter-follows-redirects:{name}")
         if client is not None:
-            # v15 (audit V14 review L2 / review M5): the client's transport, not two flags only (exactly httpx.Client,
+            # v15: the client's transport, not two flags only (exactly httpx.Client,
             # no mount, the library's own transport: service.http_client_problems); the two flags keep their names
             from roa.judges.service import http_client_problems
 
@@ -121,7 +121,7 @@ def create_app(
     gateway_hotkey_ss58  the public address requests must be signed FOR (receiver binding).
     trusted_callers      address -> key type ("sr25519" or "ed25519") of each allowed caller.
     rounds               where drand rounds come from.
-    market               v11: the authoritative market (judge_fields(job_id)). Without it every POST
+    market v11: the authoritative market (judge_fields(job_id)). Without it every POST
                          /v1/judge is refused (503): a caller can never assert a job's fields alone.
     """
     if not trusted_callers:

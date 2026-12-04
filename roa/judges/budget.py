@@ -48,10 +48,10 @@ MODE_HALF = "half"
 MODE_CRITICAL_ONLY = "critical-only"
 
 OUTCOMES = ("ok", "provider_error", "bad_reply", "unknown")
-#: G2 S3 (fix pass EC-6, PLAN 6.4 S3): judge calls for the Entrant lane are booked with
+#: G2 S3 (PLAN 6.4 S3): judge calls for the Entrant lane are booked with
 #: lane=LANE_ENTRANT and stay inside Caps.entrant_day_microusd (USD 5 of the USD 25 day budget).
 LANE_ENTRANT = "entrant"
-#: DEFS J3 (a) (an owner ruling): a call paid from its own job's judge fee is booked in the fee lane. Fee-lane
+#: DEFS J3 (a): a call paid from its own job's judge fee is booked in the fee lane. Fee-lane
 #: calls sit OUTSIDE the day, month and family-month caps (the caps bind only calls with no fee
 #: behind them); the per-call and per-item caps and family pauses still bind, and the item's fee-lane
 #: calls together may never cost more than the fee paid for that item (fund_item).
@@ -62,7 +62,7 @@ _CAPPED = "id NOT IN (SELECT call_id FROM call_lanes WHERE lane = 'fee')"
 
 def seeded_posts_allowed(remaining_month_microusd: int, days_left: int, avg_cost_microusd: int,
                          remaining_day_microusd: int | None = None) -> int:
-    """N05 (#6817; 09 s8.3, s7.6): "The Desk posts in a day no more seeded deliveries than the
+    """N05 (09 s8.3, s7.6): "The Desk posts in a day no more seeded deliveries than the
     remaining month's judge budget divided by the remaining days and by the average cost per
     delivery." At 100% of the monthly cap the answer is 0: no new seeded task is posted.
     remaining_day_microusd, when given, also bounds the day (the day cap still binds)."""
@@ -105,7 +105,7 @@ class Caps:
     max_paid_attempts_per_item: int = 16
     max_local_attempts_per_item: int = 2  # one call, one retry
     half_sampling_bp: int = 8000  # 80% of the month's cap
-    # G2 S3 (EC-6): the Entrant lane's share of the day budget: USD 5 of USD 25 [proposed]
+    # G2 S3: the Entrant lane's share of the day budget: USD 5 of USD 25 [proposed]
     entrant_day_microusd: int = 5 * MICRO
     # JG-G8 (J08-DRAIN, judges-gaps 2026-11-22): the last 25% of the day cap is a reserve that only
     # reserve-eligible items may spend (jobs of USD 20 or more, disputes, appeals, critical items).
@@ -149,7 +149,7 @@ class Caps:
 
     @property
     def day_reserve_active(self) -> bool:
-        """JG-G8 fix2: the day reserve only exists when the day cap is a real slice of the month
+        """JG-G8 the day reserve only exists when the day cap is a real slice of the month
         (day < month). With day == month there is no separate day to drain, and the month rules of
         c10 (80% -> sampled half / three tier A; cap -> critical only) must stay exact."""
         return self.day_microusd < self.month_microusd
@@ -251,7 +251,7 @@ class SpendLedger:
     def __init__(self, path: str = ":memory:", caps: Caps | None = None, clock: Callable[[], datetime] = _utc_now):
         self.caps = caps or Caps()
         self._clock = clock
-        #: v9 (audit V8 review H2): an optional run-wide guard (roa.judges.runguard.RunGuard.attach)
+        #: v9: an optional run-wide guard (roa.judges.runguard.RunGuard.attach)
         #: shared by every ledger of a test run; it refuses paid calls past the run's abort/hard line.
         self.guard: Any = None
         #: v10: the ledger's file (the RunGuard's per-ledger label; ':memory:' for a test ledger)
@@ -288,7 +288,7 @@ class SpendLedger:
             return self._sum(f"month = ? AND {_CAPPED}", (month or self._stamp(self._now())[2],))
 
     def spent_total(self) -> int:
-        """v10 (audit V9 review H2): every month of this ledger (the RunGuard's starting spend)."""
+        """v10: every month of this ledger (the RunGuard's starting spend)."""
         with self._lock:
             return self._sum("1 = 1", ())
 
@@ -426,7 +426,7 @@ class SpendLedger:
         (v14: a run STOP that propagates; never CapExceeded, never a vacant seat) and nothing is booked here.
 
         paid=True for an outside family, paid=False for the local model.
-        G2 S3 (EC-6): lane=LANE_ENTRANT books the call to the Entrant lane, which may spend at most
+        G2 S3: lane=LANE_ENTRANT books the call to the Entrant lane, which may spend at most
         caps.entrant_day_microusd a day (inside the day cap, which still binds).
         """
         if lane is not None and lane not in (LANE_ENTRANT, LANE_FEE):
@@ -475,7 +475,7 @@ class SpendLedger:
                         raise CapExceeded("family-month", family_id)
                     if self._sum(f"day = ? AND {_CAPPED}", (day,)) + worst_microusd > caps.day_microusd:
                         raise CapExceeded("day", day)
-                    # RELEASE MERGE (27 Nov): DEFS J3 (an owner ruling) puts fee-lane calls OUTSIDE the day cap, so they are
+                    # RELEASE MERGE (27 Nov): DEFS J3 puts fee-lane calls OUTSIDE the day cap, so they are
                     # outside its general share too (JG-G8 reserve is a slice of the day cap); count only capped calls
                     if (not reserve_ok and lane != LANE_FEE
                             and self._sum(f"day = ? AND {_CAPPED}", (day,)) + worst_microusd > caps.day_general_microusd):
@@ -489,7 +489,7 @@ class SpendLedger:
                 call_id = uuid.uuid4().hex
                 if paid and self.guard is not None:
                     # v9 (H2): the run-wide guard admits the worst case BEFORE dispatch, or the call stops.
-                    # v14 (audit V13 review M2 / review M2 / review M3): a guard denial is RunAborted (a run STOP,
+                    # v14: a guard denial is RunAborted (a run STOP,
                     # latched in the guard), never turned into CapExceeded (a vacant seat): it propagates.
                     self.guard.reserve(call_id, worst_microusd)
                 self._db.execute(
@@ -563,7 +563,7 @@ class SpendLedger:
                     (booked, in_tokens, out_tokens, outcome, call_id),
                 )
                 if paid and self.guard is not None:
-                    # v11 (audit V10 review H2 / review H2 / review M2): the run guard is the write-ahead record.
+                    # v11: the run guard is the write-ahead record.
                     # It is settled FIRST, while this transaction is still open: a crash after it leaves the
                     # actual charge and any abort latch in the guard, and attach() re-applies it to this row.
                     # v13: output above the call's max_out_tokens = the maximum-bill bound broke: run latch too
@@ -599,9 +599,9 @@ class SpendLedger:
                 self.guard.release(call_id)
 
     def bind_run(self, run_key: str, guard_uid: str | None = None) -> None:
-        """v12 (audit V11 review M1 / review M1): a ledger file used by a persisted run guard is bound to that
+        """v12: a ledger file used by a persisted run guard is bound to that
         run; another guard (another run state file) attaching it is refused.
-        v13 (audit V12 review H2 / review H2 / review M2): bound to the run id AND the guard file's uid, so a
+        v13: bound to the run id AND the guard file's uid, so a
         fresh or replacement guard file naming the same run id is refused too (P0 spend + latch survive)."""
         from roa.judges.runguard import RunStateInUse
 
@@ -625,11 +625,11 @@ class SpendLedger:
             self._db.execute("COMMIT")
 
     def start(self, call_id: str) -> None:
-        """v13 (audit V12 review M2 / review M2): the dispatch gate, right before the request leaves. With a run
+        """v13: the dispatch gate, right before the request leaves. With a run
         guard: once its abort latch is set the reservation is released here (costs nothing) and the guard's
         RunAborted is raised again, unchanged.
 
-        v14 / v15 (audit V14 review L2 / review L4 / review L3 / review L5: this text used to promise
+        v14 / v15 (this text used to promise
         CapExceeded): the latch is a run STOP. RunAborted is NOT a CapExceeded and is never turned into one,
         so the service cannot take it for a vacant seat; it travels up to the runner (STOP, exit 3) or the
         gateway (503). Without a run guard this is a no-op."""
@@ -646,7 +646,7 @@ class SpendLedger:
 
     def recheck(self, call_id: str) -> None:
         """v14: the last latch RE-CHECK right before the HTTP send (JudgeCall.gate). RunAborted when latched.
-        v15 (audit V14 review M2): a re-check, not an atomic step with the send (see RunGuard.recheck)."""
+        v15: a re-check, not an atomic step with the send (see RunGuard.recheck)."""
         if self.guard is not None:
             self.guard.recheck(call_id)
 
@@ -656,7 +656,7 @@ class SpendLedger:
             return [str(r[0]) for r in self._db.execute("SELECT id FROM calls WHERE state = 'open' AND paid = 1")]
 
     def recover_from_guard(self, call_id: str, booked_microusd: int) -> None:
-        """v11 (audit V10 review H2): a crash came after the run guard settled this call and before this
+        """v11: a crash came after the run guard settled this call and before this
         ledger committed it. Book the guard's ACTUAL amount (pause the family if above the reservation)."""
         booked = int(booked_microusd)
         with self._lock:
@@ -768,7 +768,7 @@ def validate_against_caps(schedule: Schedule, caps: Caps) -> None:
         raise ScheduleError("the schedule's token limits are above the spend caps")
     for family in schedule.draw_pool():
         specs = [(name, family.tiers[name]) for name in sorted(family.tiers)]
-        # v12 (audit V11 review L3): a fallback model's own price row must fit the per-call limit too
+        # v12: a fallback model's own price row must fit the per-call limit too
         for model in sorted(getattr(family, "model_prices", {}) or {}):
             for name in sorted(family.tiers):
                 fb = family.price_for_model(family.tiers[name], model)

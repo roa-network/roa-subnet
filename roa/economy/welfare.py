@@ -61,42 +61,42 @@ class SpendLine:
     from_unsold_alpha: bool = False  # paid out of unrealised alpha at quoted value (WF6)
 
 
-#: FIX ROUND 4 (R4): a funded month is 30 days (the Lane B month of pipeline.MONTH_DAYS).
+#: a funded month is 30 days (the Lane B month of pipeline.MONTH_DAYS).
 MONTH_DAYS = 30
 
 
 def month_linked_max(evidence_files: Sequence[Mapping[str, Any]], *, month_start: str | None = None,
                      cutover: str | None = None) -> Fraction:
     """The linked-spending cap of a month under the extended Invariant (rule floorfix/2, owner
-    ruling #9321 D-F1 = B): the LOWEST outputs.invariant.welfare_cap_in_force of the month's
+    low_te_rule = scale-welfare): the LOWEST outputs.invariant.welfare_cap_in_force of the month's
     earned days. An earned day without the figure, or no earned day, is refused: a cap is
     never guessed. Burn-all days pay no member and set no cap.
 
-    FIX ROUND 4 (R4): month_start (YYYY-MM-DD, the first day of the funded month: MONTH_DAYS days
+    : month_start (YYYY-MM-DD, the first day of the funded month: MONTH_DAYS days
     from it) makes the evidence COMPLETE: one file for every day of that month and no other day.
     A missing or extra day is refused, so a month cannot be read from a few of its days.
 
-    FIX ROUND 3 (#9351 c): an earned day published under the OLD rule (its own parameters carry
+    : an earned day published under the OLD rule (its own parameters carry
     no invariant_rule: params.RULE_LEGACY) counts at the full WF8 cap, 40%. That day was
     computed with no scaling of Welfare, so 40% is the cap it was published under; without this
     the month of a cut-over could spend nothing. A day of the new rule must still publish its
     figure. Two files for one day are refused.
 
-    FIX ROUND 4 (R2; reviewer MED-1): the old rule of a day is read by EconomyParams.from_dict (the
+    The old rule of a day is read by EconomyParams.from_dict (the
     parameters of the day, not the presence of a key). An old-rule day counts at 40% only when it
     is dated before the network's cut-over day (cutover, from the parameters that are used to read
     the month). A day that reads as old but carries the new rule's figure is refused, and so is an
     old-rule day with no cut-over day to check it against in a vote (month_start given). A new-rule
     day with its rule fields stripped therefore reads as old, and is refused on or after the cut-over.
 
-    FIX ROUND 5 (F1): the mode of a day is never taken from its label alone. A file that carries its
+    the mode of a day is never taken from its label alone. A file that carries its
     inputs must state the mode those inputs give (inputs.burn_all); a label that differs is refused.
     In a vote (month_start given) a burn-all day is accepted only BEFORE validation started: a burn-all
     day after an earned day of the month, or on or after the start day the month's earned days name,
     is refused. So an earned day cannot be taken out of the month by relabelling it burn-all. The vote
     (welfare_vote.linked_cap) also rebuilds every file from its own inputs before the cap is used.
 
-    FIX ROUND 6 (G3): a file that carries no inputs is refused here as well, on every call (with or without
+    : a file that carries no inputs is refused here as well, on every call (with or without
     month_start): the label check above is never skipped."""
     caps = []
     days: set[Any] = set()
@@ -113,11 +113,11 @@ def month_linked_max(evidence_files: Sequence[Mapping[str, Any]], *, month_start
         stated_earned = outputs.get("mode", "earned") == "earned"  # validation_start.MODE_EARNED
         inputs = item.get("inputs")
         if not isinstance(inputs, Mapping):
-            # FIX ROUND 6 (G3): the label check is never skipped. A file without its inputs cannot show the
+            # the label check is never skipped. A file without its inputs cannot show the
             # mode its label states, so it is refused here too (before, only the vote's rebuild refused it).
             raise WelfareError(f"the evidence of {item.get('day')} carries no inputs: REFUSED (the mode of a day is read "
                                "from inputs.burn_all, never from its label alone)")
-        # FIX ROUND 5 (F1): the mode the inputs give (pipeline.run_epoch: burn_all), against the label
+        # the mode the inputs give (pipeline.run_epoch: burn_all), against the label
         if (inputs.get("burn_all") is not True) != stated_earned:
             raise WelfareError(f"the evidence of {item.get('day')} states a mode its own inputs do not give: "
                                "a day is never relabelled (earned or burn-all follows from inputs.burn_all)")
@@ -154,7 +154,7 @@ def month_linked_max(evidence_files: Sequence[Mapping[str, Any]], *, month_start
             missing, extra = sorted(wanted - {str(d) for d in days}), sorted(str(d) for d in days - wanted)
             raise WelfareError(f"the evidence does not cover the funded month {month_start} day by day "
                                f"(missing {missing or 'none'}, outside the month {extra or 'none'})")
-        # FIX ROUND 5 (F1): burn-all ends when validation starts and never comes back
+        # burn-all ends when validation starts and never comes back
         if earned_days and burn_days and max(burn_days) > min(earned_days):
             raise WelfareError(f"the evidence of {max(burn_days)} is a burn-all day after the earned day {min(earned_days)} of the funded "
                                "month: REFUSED (an earned day is never relabelled burn-all)")
@@ -179,7 +179,7 @@ def _rule_legacy() -> str:
 
 
 def _published_rule(published: Mapping[str, Any], day: Any) -> str:
-    """FIX ROUND 4 (R2): the rule a day's parameters carry, read through EconomyParams.from_dict. A
+    """: the rule a day's parameters carry, read through EconomyParams.from_dict. A
     parameter set that does not read is refused, never guessed."""
     from roa.economy.params import EconomyParams
 
@@ -193,7 +193,7 @@ def check_month(lines: Sequence[SpendLine], arrived_usd: int, grants_this_quarte
                 *, linked_max: Fraction | None = None) -> list[str]:
     """Return the WF rules a month's spending plan breaks (empty = compliant).
 
-    linked_max (FIX ROUND 2, #9321): the Welfare cap in force for the month's money
+    linked_max: the Welfare cap in force for the month's money
     (month_linked_max). When it is below 40%, activity-linked + grants + voter-linked vendors
     must stay at or below it (and so must the activity-linked part alone): that is what keeps
     credit + floor + Welfare return at or below 0.85 at a low Treasury allocation."""

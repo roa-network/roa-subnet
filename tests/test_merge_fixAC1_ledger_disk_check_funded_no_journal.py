@@ -1,14 +1,14 @@
-"""FIX-AC1 H4 (RC4 audit finding H4, carried in the RC5 audits; an owner ruling 'ONE book of record with ONE writer =
-the escrow ledger file ... mismatch at start = structural stop', an owner ruling).
+"""H4 (finding H4, carried in the; 'ONE book of record with ONE writer =
+the escrow ledger file... mismatch at start = structural stop').
 
-RC5 checked the ledger FILE before a new ledger entry only on a marketplace with a journal file (_ledger_disk_check
+earlier release checked the ledger FILE before a new ledger entry only on a marketplace with a journal file (_ledger_disk_check
 returned at once without one). The supported funded Desk + durable-ledger set-up (no journal) therefore wrote a changed
 ledger file over with the next movement, and started on a file in another layout. Now the same check runs in every funded
 mode (the bound ledger file when the marketplace names no ledger path), at start (a structural problem: the funded start
 and every movement are refused) and right before every entry (MarketStopped inside the ledger gate: nothing written).
 
-Set-up: tests/test_defs_r18f.py test_fix18f_2 (a testnet marketplace read from its network file, Desk file + durable
-ledger, no journal; a never-delivered lock due for its refund). The two refusal tests FAIL on RC5 (the refund is written
+Set-up: tests/test_defs_r18f.py test_no_recovery_runs_on_a_named_network_before_the_activation_is_checked (a testnet marketplace read from its network file, Desk file + durable
+ledger, no journal; a never-delivered lock due for its refund). The two refusal tests FAIL on earlier release (the refund is written
 over the changed file / the start is clean); the last test is a keep guard. Throwaway keys only.
 """
 
@@ -36,7 +36,7 @@ def _funded_no_journal(tmp_path, before_restart=None):
         before_restart(ledger)
     world = _cold_restart_council(world, desk, ledger, council, network="test",
                                   config=_filled_testnet_file(council.ss58_address))
-    assert world.market._journal_path is None  # no journal file: the mode RC5 did not check
+    assert world.market._journal_path is None  # no journal file: the mode earlier release did not check
     return world, desk, ledger, deadline
 
 
@@ -61,8 +61,8 @@ def _other_layout(path):
     return other
 
 
-def test_fixAC1_h4_a_ledger_file_changed_after_a_funded_start_without_journal_is_never_written_over(tmp_path):
-    """RC5: the due refund was entered and the ledger rewrote its whole file from memory (the changed entry 1 lost)."""
+def test_a_ledger_file_changed_after_a_funded_start_without_journal_is_never_written_over(tmp_path):
+    """earlier release: the due refund was entered and the ledger rewrote its whole file from memory (the changed entry 1 lost)."""
     world, _desk, ledger, deadline = _funded_no_journal(tmp_path)
     world.market.migrate_legacy_desk()
     assert world.market.activation_problems() == []
@@ -81,8 +81,8 @@ def test_fixAC1_h4_a_ledger_file_changed_after_a_funded_start_without_journal_is
         world.market.require_funded_start()
 
 
-def test_fixAC1_h4_a_funded_start_without_journal_on_a_ledger_file_in_another_layout_is_refused(tmp_path):
-    """RC5: the bound file in another JSON layout passed (no file check without a journal)."""
+def test_a_funded_start_without_journal_on_a_ledger_file_in_another_layout_is_refused(tmp_path):
+    """earlier release: the bound file in another JSON layout passed (no file check without a journal)."""
     holder = {}
     world, _desk, ledger, deadline = _funded_no_journal(tmp_path,
                                                         before_restart=lambda path: holder.update(b=_other_layout(path)))
@@ -102,7 +102,7 @@ def test_fixAC1_h4_a_funded_start_without_journal_on_a_ledger_file_in_another_la
     assert _bytes(ledger) == holder["b"]
 
 
-def test_fixAC1_h4_keep_guard_a_sound_funded_start_without_journal_refunds_the_due_lock(tmp_path):
+def test_a_sound_funded_start_without_journal_refunds_the_due_lock(tmp_path):
     world, _desk, ledger, deadline = _funded_no_journal(tmp_path)
     world.market.migrate_legacy_desk()
     assert world.market.activation_problems() == []

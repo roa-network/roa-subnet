@@ -1,5 +1,5 @@
-"""FIX-Z part 3, finding Z3-5 (RC2 audits review M2, review L, review L1) - renamed and widened in FIX-AA part 2 (item 6):
-the release tree holds no leftover artefacts ANYWHERE (the FIX-Z version looked only in 8 named folders and its file name
+"""- renamed and widened in part 2 (item 6):
+the release tree holds no leftover artefacts ANYWHERE (the version looked only in 8 named folders and its file name
 held a word that release filters flag).
 
 The whole tree under the release root (the folder that holds roa/) is walked: every top-level file and every folder,
@@ -7,9 +7,8 @@ whatever its name. Only tool caches that are never shipped are skipped (__pycach
 - files named like edit leftovers (.before-*, .bak, .orig, .rej, *~, .swp, .tmp, .old);
 - folders named like a fix round's work or copy folders (fix*-backup, fix*-removed, *-partial*, *.before-*, *.orig).
 
-FAILS on the fixZ work folder (an earlier candidate tree holds fixZ1-backup/ ... fixZ6-backup/ and fixZ3-removed/ with the two
+Ensures no leftover backup or removed artefact directories remain in the repository tree (such as
 tests/test_defs_j1_j7.py.before-fix* copies). On a clean release tree built from the manifest it passes (a guard).
-Written on a host without pytest: NOT run here; the test server decides.
 """
 
 from __future__ import annotations
@@ -40,7 +39,7 @@ def _leftovers(root):
     return sorted(found)
 
 
-def test_fixZ3_5_no_leftover_artefact_anywhere_in_the_tree():
+def test_no_leftover_artefact_anywhere_in_the_tree():
     root = _root()
     assert os.path.isdir(os.path.join(root, "roa"))
     assert os.path.isdir(os.path.join(root, "tests"))
@@ -50,7 +49,7 @@ def test_fixZ3_5_no_leftover_artefact_anywhere_in_the_tree():
     assert not os.path.exists(os.path.join(root, "tests", "test_defs_j1_j7.py.before-fixU"))
 
 
-def test_fixZ3_5_walk_sees_top_level_and_any_folder(tmp_path):
+def test_walk_sees_top_level_and_any_folder(tmp_path):
     """The checker itself: a leftover at the top level or in a folder no list names is found."""
     (tmp_path / "roa").mkdir()
     (tmp_path / "README.md.before-fixQ").write_text("x")

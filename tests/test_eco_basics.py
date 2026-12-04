@@ -132,7 +132,7 @@ def test_launch_params_hold_the_owner_targets() -> None:
     params = launch_params()
     assert params.max_uids == 2500
     assert params.split_target_bp == (1100, 0, 1500, 4100, 3300)  # CANONICAL-V3 row 1
-    # v3.1 lanes (doc 09 s5.2/8; CN-MI6..MI12): b 40% months 1-3 then -5 points a month to 10%;
+    # v3.1 lanes (doc 09 s5.2/8;..MI12): b 40% months 1-3 then -5 points a month to 10%;
     # alive floor at most 1% of M; Operator caps Lane A 15% (waived < 20) and Lane B max(5%, 1.5/n)
     assert (params.lane_b_start_bp, params.lane_b_flat_months, params.lane_b_step_bp, params.lane_b_floor_bp) == (4000, 3, 500, 1000)
     assert (params.alive_floor_max_bp, params.alive_floor_row_units, params.hold_days) == (100, 320_000, 3)
@@ -169,7 +169,7 @@ def test_params_file_is_strict() -> None:
     raw = launch_params().to_dict()
     with pytest.raises(ConfigError, match="unknown parameters: surprise"):
         EconomyParams.from_dict(dict(raw, surprise=1))
-    assert "job_tax_bp" not in raw and "emission_tax_bp" not in raw  # v3.1 fix pass (L12): no "tax" in the file
+    assert "job_tax_bp" not in raw and "emission_tax_bp" not in raw  # no "tax" in the published parameter file
     assert raw["treasury_fee_bp"] == 1000 and raw["treasury_allocation_bp"] == 1000
     with pytest.raises(ConfigError, match="unknown parameters: job_tax_bp"):
         EconomyParams.from_dict(dict(raw, job_tax_bp=1000))

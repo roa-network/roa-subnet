@@ -1,4 +1,4 @@
-"""v3.1 (BUILD-NOTES item 7): a Welfare vote from proposal to payment."""
+"""v3.1: a Welfare vote from proposal to payment."""
 
 from __future__ import annotations
 
@@ -13,10 +13,10 @@ from roa.economy.members import Member, Members
 from roa.economy.params import launch_params
 
 OPENS, CLOSES = "2026-12-01T00:00:00Z", "2026-12-08T00:00:00Z"
-# FIX ROUND 3 (an owner ruling): a proposal is built and counted against the evidence of the days whose
+# a proposal is built and counted against the evidence of the days whose
 # Welfare money it spends. One earned day at the launch parameters: the cap in force is the full 40%.
-MONTH_START = "2026-11-30"  # FIX ROUND 4 (R4): a funded month is 30 days, every one of them evidenced
-# FIX ROUND 5 (F1): the vote rebuilds every day file from its own inputs, so the month is made of files the
+MONTH_START = "2026-11-30"  # a funded month is 30 days, every one of them evidenced
+# the vote rebuilds every day file from its own inputs, so the month is made of files the
 # pipeline computed (tests/_month_util.py), at the launch parameters: each publishes the cap 2/5.
 from _month_util import earned_month  # noqa: E402
 
@@ -91,7 +91,7 @@ def test_without_a_seated_council_a_pass_is_advisory_and_pays_nothing() -> None:
     assert not WV.payout_allowed(record, signatures, roles, True, "2026-12-08T00:00:00Z", "2026-12-20T00:00:00Z")
 
 
-def test_g2_s7_only_clusters_with_a_member_graduated_30_days_vote() -> None:
+def test_only_clusters_with_a_member_graduated_30_days_vote() -> None:
     keys, members, roll, proposal = _setup(3)
     ballots = [WV.cast_ballot(proposal, key, True, "2026-12-02T10:00:00Z") for key in keys]
     clusters = sorted(roll)

@@ -61,13 +61,13 @@ def is_valid_ss58(address: Any) -> bool:
 
 _BASE58 = "123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz"
 
-#: DEFS r18h (review V18G L3): the SS58 address format (prefix) of the networks this code runs on: the local test
+#: the SS58 address format (prefix) of the networks this code runs on: the local test
 #: chains, testnet and mainnet all write the generic Substrate format 42 ("5..." addresses).
 SS58_FORMAT_GENERIC = 42
 
 
 def ss58_prefix(address: Any) -> int | None:
-    """DEFS r18h (review V18G L3): the SS58 address format (prefix) an address is written in, or None when the text is
+    """: the SS58 address format (prefix) an address is written in, or None when the text is
     not a well-formed SS58 account address (base58, a one- or two-byte prefix, a 32-byte key and a good 2-byte
     checksum). is_valid_ss58 accepts an address of ANY prefix; a signer named for a network must also be written in
     that network's format. Pure Python (hashlib blake2b); reads only."""
@@ -105,7 +105,7 @@ def public_key_of(address: str) -> bytes:
 
 
 def account_id(address: Any) -> bytes | None:
-    """DEFS fix5 (review H2 / review H1): the canonical raw 32-byte public key behind an SS58
+    """: the canonical raw 32-byte public key behind an SS58
     address of ANY prefix, or None when the text does not decode. Two encodings of one key are
     one account: identity checks compare these bytes, never the SS58 text."""
     if not isinstance(address, str) or not address:
@@ -118,7 +118,7 @@ def account_id(address: Any) -> bytes | None:
 
 
 def same_account(a: Any, b: Any) -> bool:
-    """DEFS fix5: True when two addresses name the same account (same 32-byte public key, any
+    """True when two addresses name the same account (same 32-byte public key, any
     SS58 prefix). Text that does not decode (a ledger label) matches only itself."""
     first, second = account_id(a), account_id(b)
     if first is None or second is None:

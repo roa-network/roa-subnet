@@ -1,4 +1,4 @@
-"""FIX-Y part 3, finding 8 (rel1 audit 4 review H; v15 S1b, an owner ruling): the crash
+"""part 3,: the crash
 seam BEFORE the marker.
 
 settle() stages its plan in the Desk file, the escrow ledger commits (the ledger writes its own file), and only then
@@ -11,7 +11,6 @@ note, rows, units, decision) and the next recovery sweep writes the closing reco
 moving the ledger again; the plan is kept until they are written. A plan that does not match the close STOPS.
 
 Expected to FAIL on the frozen tree (after the cut and a tick: settled_jobs() == [] / no refund record).
-Written on a host without pytest: NOT run here; the test server decides.
 """
 
 from __future__ import annotations
@@ -25,7 +24,7 @@ from roa.economy import market as M
 from roa.economy import signed as S
 
 CLOSE = s1c.CLOSE
-ROA_JUDGES_OPEN_CATEGORIES = True  # conftest (FIX-M): this module drives the judges' Host (s1c)
+ROA_JUDGES_OPEN_CATEGORIES = True  # conftest: this module drives the judges' Host (s1c)
 end_every_process = s1c.end_every_process
 
 
@@ -87,13 +86,13 @@ def cut_right_after_the_ledger_commit(host, job_id, settle_at, monkeypatch):
     return again
 
 
-def test_fixY3_f8_a_plain_payment_cut_right_after_the_ledger_commit_is_finished_from_its_kept_plan(tmp_path, monkeypatch):
+def test_a_plain_payment_cut_right_after_the_ledger_commit_is_finished_from_its_kept_plan(tmp_path, monkeypatch):
     """Job j: direct award, delivered, accepted by its buyer (B2-2: settles at the acceptance)."""
     host, _w = s1c._accepted(tmp_path)
     cut_right_after_the_ledger_commit(host, "j", CLOSE, monkeypatch)
 
 
-def test_fixY3_f8_a_kept_plan_that_does_not_match_the_ledger_close_stops_the_start(tmp_path, monkeypatch):
+def test_a_kept_plan_that_does_not_match_the_ledger_close_stops_the_start(tmp_path, monkeypatch):
     """The plan the close names, changed in the Desk file after the cut (one unit more to the supplier): the start
     stops (two books, one story; a person must review), nothing is written."""
     host, w = s1c._accepted(tmp_path)

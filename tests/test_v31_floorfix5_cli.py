@@ -1,11 +1,11 @@
-"""FIX ROUND 5 (owner GO an owner ruling, item F5): the new refusals, through the command line.
+"""(item F5): the new refusals, through the command line.
 
-    validator   a dry run writes nothing into the evidence folder (F3, option A); a live run whose send
+    validator a dry run writes nothing into the evidence folder; a live run whose send
                 plan fails writes nothing there; a live day keeps the one-evidence-per-day rule and its
                 lock; a second --out root is refused
-    verify      the owner-ruled switch is read from the network file (--config), never from the evidence file (F4)
-    miner       the same, for a miner checking a file it was handed (F4)
-    burn-week   the same, for the weekly job (F4)
+    verify the owner-ruled switch is read from the network file (--config), never from the evidence file
+    miner the same, for a miner checking a file it was handed
+    burn-week the same, for the weekly job
 
 These tests need throwaway keys and the real SDK (the in-memory chain of tests/test_eco_demo_cli.py);
 where those are absent (the reduced code copy) the whole module is skipped. The same rules are tested
@@ -39,7 +39,7 @@ def _live(net, tmp_path, monkeypatch) -> list[str]:
     return net.validator_args("--live", "--key-path", str(tmp_path / "proxy-key"))
 
 
-# ---------------------------------------------------------------- F3: validator, dry and live
+# ---------------------------------------------------------------- validator, dry and live
 
 
 def test_cli_a_dry_run_never_writes_into_the_evidence_folder(tmp_path) -> None:
@@ -123,7 +123,7 @@ def test_cli_a_second_evidence_root_is_refused(tmp_path, monkeypatch) -> None:
     assert not elsewhere.exists() and not folder.exists() and not scratch.exists() and net.chain.weight_calls == []
 
 
-# ---------------------------------------------------------------- F4: the owner-ruled switch in every re-check
+# ---------------------------------------------------------------- the owner-ruled switch in every re-check
 
 
 def _stating_approval(tmp_path):

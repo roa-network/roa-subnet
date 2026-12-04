@@ -1,13 +1,12 @@
-"""FIX-AF misc: (1) a verdict's ordinary decided review entry written by _note_outcome keeps this Desk's signed
+"""misc: (1) a verdict's ordinary decided review entry written by _note_outcome keeps this Desk's signed
 classification (STAGE_CLASS_KEY) and is finished after a restart with no journal file, while the same entry with its
 classification removed or its unsigned keys changed moves nothing; (2) the answer store refuses a re-publish of answers it
 already holds while the file ends with an unfinished line; (3) the gate precheck checks the form of the Desk copy's journal
 head before it looks at the journal copy (also for a copy of bare records or an empty copy).
 
-(2) and (3) FAIL on CANDIDATE-RELEASE-8 (the re-publish returned with nothing written; a malformed head beside bare records
-or an empty copy was never read). (1) is the coverage named open in FIX-AE (H1 (d)) and passes on RC8. Set-ups: the
-fix11 restart market of tests/test_defs_j1_j7.py and the five throwaway judges of tests/test_merge_fixAB1_panel_liveness.py.
-Throwaway keys only. Written on a host without pytest: the test server decides.
+(2) and (3) FAIL on an earlier release (the re-publish returned with nothing written; a malformed head beside bare records
+or an empty copy was never read). (1) is the coverage named open in (H1 (d)) and passes on earlier release. Set-ups: the
+restart market helper of tests/test_defs_j1_j7.py and the five throwaway judges of tests/test_merge_fixAB1_panel_liveness.py.
 """
 
 from __future__ import annotations
@@ -41,7 +40,7 @@ def _errors(market, job_id):
     return " | ".join(error for named, _utc, error in market.overdue_errors() if named == job_id)
 
 
-def test_fixaf_note_outcome_signs_the_ordinary_decided_entry(tmp_path):
+def test_outcome_signs_the_ordinary_decided_entry(tmp_path):
     world, _path, entry = _decided_review(tmp_path)
     assert entry["decided"] is True and M.PERSON_DECISION_KEY not in entry
     signed = S.parse(entry[M.STAGE_CLASS_KEY])
@@ -53,7 +52,7 @@ def test_fixaf_note_outcome_signs_the_ordinary_decided_entry(tmp_path):
     assert record["payer"] == entry["payer"]
 
 
-def test_fixaf_note_outcome_keep_guard_the_signed_entry_is_finished_after_a_no_journal_restart(tmp_path):
+def test_outcome_keep_guard_the_signed_entry_is_finished_after_a_no_journal_restart(tmp_path):
     world, path, _entry = _decided_review(tmp_path)
     world.market = J._restart_market(world, path)  # the Desk file alone: no journal file on this market
     assert world.market.tick()["recovered"] == ["job-1"] and world.market.overdue_errors() == []
@@ -61,7 +60,7 @@ def test_fixaf_note_outcome_keep_guard_the_signed_entry_is_finished_after_a_no_j
 
 
 @pytest.mark.parametrize("change", ["classification removed", "kind changed", "phase added", "decided flipped"])
-def test_fixaf_note_outcome_a_changed_entry_moves_nothing_after_a_no_journal_restart(tmp_path, change):
+def test_outcome_a_changed_entry_moves_nothing_after_a_no_journal_restart(tmp_path, change):
     world, path, _entry = _decided_review(tmp_path)
     data = J._desk(path)
     entry = data[M.REVIEW_DUE_KEY]["job-1"]
@@ -76,8 +75,8 @@ def test_fixaf_note_outcome_a_changed_entry_moves_nothing_after_a_no_journal_res
     J._write_desk(path, data)
     balances = J._balances(world)
     if change == "kind changed" and entry["kind"] == "settle" and "phase" not in entry:
-        # FIX-AF3: only the expected refusal is accepted: a settle entry without its phase is a malformed review
-        # deadline (FIX-AE1 H1), so the start itself refuses; nothing starts, nothing moves. Any other start error,
+        # only the expected refusal is accepted: a settle entry without its phase is a malformed review
+        # deadline (FIX- H1), so the start itself refuses; nothing starts, nothing moves. Any other start error,
         # and every other change, must start and reach the hold-and-report checks below
         with pytest.raises(M.MarketError, match=r"the Desk counter file is malformed \(review deadlines\)"):
             J._restart_market(world, path)
@@ -97,7 +96,7 @@ def test_fixaf_note_outcome_a_changed_entry_moves_nothing_after_a_no_journal_res
 # ------------------------------------------------------------------ (2) no re-publish while a torn line exists
 
 
-def test_fixaf_store_refuses_a_re_publish_of_held_answers_while_a_torn_line_exists(tmp_path):
+def test_store_refuses_a_re_publish_of_held_answers_while_a_torn_line_exists(tmp_path):
     keys, rows = L._five()
     store = mv.PanelAnswerStore(tmp_path / "answers.jsonl", mv.PanelJudges(rows))
     batch = L._batch(keys, "job-a")
@@ -106,13 +105,13 @@ def test_fixaf_store_refuses_a_re_publish_of_held_answers_while_a_torn_line_exis
     with open(store.path, "a", encoding="utf-8") as handle:  # a complete answer text of another job, no line end
         handle.write(json.dumps(L._answer(keys[family], family, "job-b"), sort_keys=True, separators=(",", ":")))
     before = open(store.path, "rb").read()
-    with pytest.raises(mv.PanelVerdictRefused, match="unfinished line"):  # RC8: returned, as if published
+    with pytest.raises(mv.PanelVerdictRefused, match="unfinished line"):  # earlier release: returned, as if published
         store.publish(batch)  # every answer already held: nothing new
     assert open(store.path, "rb").read() == before
     assert len(store.answers_for("job-a", L.BINDING)) == 5  # unrelated reads still work
 
 
-def test_fixaf_store_keep_guard_a_re_publish_of_held_answers_without_a_torn_line_passes(tmp_path):
+def test_store_keep_guard_a_re_publish_of_held_answers_without_a_torn_line_passes(tmp_path):
     keys, rows = L._five()
     store = mv.PanelAnswerStore(tmp_path / "answers.jsonl", mv.PanelJudges(rows))
     batch = L._batch(keys, "job-a")
@@ -129,7 +128,7 @@ def test_fixaf_store_keep_guard_a_re_publish_of_held_answers_without_a_torn_line
                                   {"units": 3, "hash": M.JOURNAL_GENESIS_HASH}, {"units": 3, "hash": "ab" * 32, "x": 1},
                                   [3, "ab" * 32], "3"])
 @pytest.mark.parametrize("copy", ["empty", "bare records"])
-def test_fixaf_gate_a_malformed_desk_journal_head_is_refused_before_the_journal_copy_is_read(tmp_path, head, copy):
+def test_a_malformed_desk_journal_head_is_refused_before_the_journal_copy_is_read(tmp_path, head, copy):
     if copy == "empty":
         journal = []
     else:
@@ -142,7 +141,7 @@ def test_fixaf_gate_a_malformed_desk_journal_head_is_refused_before_the_journal_
         M.gate_change_blockers({}, 2, journal=journal, old_gate_bp=2, desk_file=desk)
 
 
-def test_fixaf_gate_keep_guard_a_well_formed_head_beside_bare_records_still_passes(tmp_path):
+def test_a_well_formed_head_beside_bare_records_still_passes(tmp_path):
     world, _path = J._fix11_market(tmp_path)
     J._plain_accepted(world)
     journal = list(world.market.journal())

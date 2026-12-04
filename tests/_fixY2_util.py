@@ -1,12 +1,11 @@
-"""FIX-Y part 2 (release 27 Nov, rel1 audit findings 3, 5, 6, 7): shared helpers of tests/test_merge_fixY2_*.py.
+"""Shared helpers of tests/test_merge_fixY2_*.py.
 
-A Rail E part-acceptance dispute HELD for a person (an owner ruling QA; FIX-G / FIX-H / FIX-I), on a marketplace
-that keeps ALL THREE files (escrow ledger file, Desk file, journal file: judges v15 S1c). A restart here is a REAL
+A Rail E part-acceptance dispute HELD for a person (QA), on a marketplace
+that keeps ALL THREE files (escrow ledger file, Desk file, journal file). A restart here is a REAL
 restart: the running process is gone (its writer lock given back, as test_judges_v15_s1c.Host.gone does), the ledger
 is loaded again from its file and a new marketplace starts from the Desk file and the journal file.
 
 The decisions are signed by the throwaway PERSON key of test_merge_fixI_part_decisions (no names, no secrets).
-Written on a host without pytest: NOT run here; the test server decides.
 """
 
 from __future__ import annotations
@@ -43,7 +42,7 @@ class Files:
         return (json.loads(self.desk.read_bytes()).get(M.JOB_LANES_KEY) or {}).get(job_id)
 
     def part_accepted(self, job_id="job-1"):
-        """The part decisions' acceptance times kept in the Desk FILE (FIX-G PART_ACCEPTED_KEY), or None."""
+        """The part decisions' acceptance times kept in the Desk FILE (PART_ACCEPTED_KEY), or None."""
         lane = self.lane(job_id)
         return None if lane is None else lane.get(M.PART_ACCEPTED_KEY)
 
@@ -66,8 +65,8 @@ def durable_world(tmp_path):
 
 
 def held(tmp_path):
-    """job-1 (Rail E, judges-checked, delivered); the payer accepts a PART (4000 bp: a dispute, an owner ruling); no verdict by
-    the judges' decision deadline: HELD for a person (an owner ruling QA). The clock stands AT that deadline."""
+    """job-1 (Rail E, judges-checked, delivered); the payer accepts a PART (4000 bp: a dispute); no verdict by
+    the judges' decision deadline: HELD for a person (QA). The clock stands AT that deadline."""
     world, files = durable_world(tmp_path)
     J._delivered(world)
     world.market.accept(world.acceptance("ann", "job-1", 4000, criterion=2))

@@ -1,4 +1,4 @@
-"""FIX-Z part 3, finding Z3-3 (RC2 audit review M1: backward wall-clock skew). The market clock steps back a few seconds
+""". The market clock steps back a few seconds
 right after a delivery (an NTP step); the payer's part acceptance / a party's dispute is taken live (its signed time is
 within ANSWER_SKEW_SECONDS of the clock) and the Desk's intake receipt then names a time slightly BEFORE the delivery's
 receipt time. Replay (_intake_time) refused any such receipt ('its time is before the delivery'), so every later start
@@ -8,10 +8,9 @@ Now ONE bounded tolerance, the same as the signed time's (ANSWER_SKEW_SECONDS, 6
 to 600 s before the delivery and refuses beyond it before anything changes (INTAKE_BEFORE_DELIVERY); replay takes exactly
 that and never more (beyond it = STOP).
 
-FAILS on CANDIDATE-RELEASE-2 (an earlier candidate tree): the restart after a 5 s / 600 s step back STOPS; a 601 s step back is
+FAILS on an earlier release (an earlier candidate tree): the restart after a 5 s / 600 s step back STOPS; a 601 s step back is
 taken live. Keep guard (both trees): a receipt forged to -601 s stops every start.
 Set-up copied from tests/test_merge_fixY3_intake_time.py (defs durable world, all three files, real restarts).
-Written on a host without pytest: NOT run here; the test server decides.
 """
 
 from __future__ import annotations
@@ -51,7 +50,7 @@ def _stepped_back(tmp_path, back, how="part"):
 
 @pytest.mark.parametrize("how", ["part", "dispute"])
 @pytest.mark.parametrize("back", [1, 5, DEF.ANSWER_SKEW_SECONDS])
-def test_fixZ3_3_an_answer_taken_after_a_small_clock_step_back_replays_with_the_same_review_time(tmp_path, how, back):
+def test_an_answer_taken_after_a_small_clock_step_back_replays_with_the_same_review_time(tmp_path, how, back):
     world, files, delivered = _stepped_back(tmp_path, back, how)
     _answer(world, how, delivered)
     job = world.market._jobs["job-1"]
@@ -65,7 +64,7 @@ def test_fixZ3_3_an_answer_taken_after_a_small_clock_step_back_replays_with_the_
 
 
 @pytest.mark.parametrize("how", ["part", "dispute"])
-def test_fixZ3_3_beyond_the_bound_the_live_answer_is_refused_and_nothing_changes(tmp_path, how):
+def test_beyond_the_bound_the_live_answer_is_refused_and_nothing_changes(tmp_path, how):
     world, files, delivered = _stepped_back(tmp_path, DEF.ANSWER_SKEW_SECONDS + 1, how)
     before, units = files.read(), len(world.market.journal())
     with pytest.raises(M.MarketError, match="before the delivery"):
@@ -90,7 +89,7 @@ def _receipt_at(world, files, when):
     files.desk.write_bytes(json.dumps(raw, sort_keys=True).encode())
 
 
-def test_fixZ3_3_keep_guard_replay_never_takes_a_receipt_beyond_the_bound(tmp_path):
+def test_replay_never_takes_a_receipt_beyond_the_bound(tmp_path):
     world, files, delivered = _stepped_back(tmp_path, 5)
     _answer(world, "part", delivered)
     U.gone(world)

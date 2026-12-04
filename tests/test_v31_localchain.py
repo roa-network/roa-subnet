@@ -1,4 +1,4 @@
-"""Final pass, owner decision an owner ruling c (2026-11-13): the private local chain runs as native v490 binaries in
+"""Final pass, c (2026-11-13): the private local chain runs as native v490 binaries in
 the systemd unit roa-localchain@ on the build host, loopback only, no Docker. These tests keep the pins of
 roa/cli/localchain.py equal in the fetch script, the unit and the checks, and test the local-only btcli wrapper.
 """

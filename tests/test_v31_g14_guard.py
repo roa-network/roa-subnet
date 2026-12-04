@@ -33,7 +33,7 @@ def test_the_switch_is_on_only_with_the_full_check_in_run_epoch():
 def test_evidence_with_a_hand_made_fee_read_is_refused():
     ev = copy.deepcopy(_good_evidence())
     ev["inputs"]["fee_reads"] = {"J1": {"ok": True, "job_id": "J1", "i_usd_micro": 1_000_000, "tx_hash": "0x" + "ab" * 32}}
-    # without the reader's own network file a credited row is refused outright (Rail F FIX-2 RF-05);
+    # without the reader's own network file a credited row is refused outright (Rail F);
     # the full row check itself is pinned in tests/test_v31_railf.py (forged rows, "does not verify")
     with pytest.raises(PL.FeeRowRefused, match="treasury_fee_address of the reader"):
         PL.rebuild(ev)

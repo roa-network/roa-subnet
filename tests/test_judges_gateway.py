@@ -40,7 +40,7 @@ class FakeMarket:
 
 
 def verified_service(schedule, fake):
-    """v12 (audit V11 review M6 / review M6): a market-wired gateway takes only a verified service: ROA keys
+    """v12: a market-wired gateway takes only a verified service: ROA keys
     only, HTTP client ignoring ambient proxies, ledger under a persisted run guard (2x, headroom > 0)."""
     folder = tempfile.mkdtemp(prefix="roa-gw-v12-")
     ledger = SpendLedger(os.path.join(folder, "main.db"), caps=Caps(month_microusd=9 * MICRO, day_microusd=9 * MICRO))
@@ -48,7 +48,7 @@ def verified_service(schedule, fake):
                      run_id="gw-test-" + os.path.basename(folder), require_bounded=True)  # v14: run ids are host-wide
     guard.attach(ledger, "MAIN")
     client = httpx.Client(transport=fake.transport, follow_redirects=False, trust_env=False)
-    # v13 (audit V12 review M6 / review M6): built ONLY by the provenance builder: keys from the ROA key folder
+    # v13: built ONLY by the provenance builder: keys from the ROA key folder
     # (bound to the run), addresses/models from the pinned values, never a caller flag
     from roa.judges import keyfiles
 
@@ -62,7 +62,7 @@ def verified_service(schedule, fake):
             handle.write("".join(f"{n}={env[n]}\n" for n in sorted(names & key_names) if n in env))
         os.chmod(path, 0o600)
     models = {k: v for k, v in env.items() if k not in key_names}
-    # v14 (audit V13 review M5 / review M5): PINNED models (verified bytes) and adapters built by the builder over an
+    # v14: PINNED models (verified bytes) and adapters built by the builder over an
     # http_client that ignores ambient settings; caller-provided adapters/values are refused by the gateway
     models_bytes = json.dumps({"schema": keyfiles.MODELS_SCHEMA, "values": models}, sort_keys=True).encode("utf-8")
     return JudgeService.roa_keys_only_service(schedule, ledger, key_dir=keys, base_environ={}, models_bytes=models_bytes,
@@ -77,7 +77,7 @@ def _with_key_files(raw):
 def make(market="default"):
     validator = throwaway_keypair()
     gateway = throwaway_keypair()  # only its ADDRESS is given to the gateway
-    # v13r1: v13 rule (audit V12 review M6 / review M6, FIX-JUDGES-V13 item 8): a ROA-keys-only service takes keys
+    # v13 rule (FIX-JUDGES- item 8): a ROA-keys-only service takes keys
     # ONLY from the ROA key folder. The shipped schedule names no key_file, so the fixture must name one per
     # family (as test_judges_v13 does), else no key file is written and every seat waits not_ready (queued).
     schedule = make_schedule(mutate=_with_key_files)
@@ -205,7 +205,7 @@ def _poster():
     return client, validator, gateway, fake, post
 
 
-def test_v11_every_market_field_must_equal_the_market_record():
+def test_every_market_field_must_equal_the_market_record():
     client, validator, gateway, fake, post = _poster()
     for name, wrong in (("value_usd_micro", 900_000_000), ("dispute", True), ("appeal", True), ("lane", "entrant"),
                         ("drand_round", 1001)):
@@ -217,7 +217,7 @@ def test_v11_every_market_field_must_equal_the_market_record():
     assert fake.requests == []
 
 
-def test_v11_public_is_required_and_no_market_means_refused():
+def test_public_is_required_and_no_market_means_refused():
     client, validator, gateway, fake, post = _poster()
     assert post({k: v for k, v in BODY.items() if k != "public"}) == 400
     bare, v2, g2, fake2 = make(market=None)
@@ -226,7 +226,7 @@ def test_v11_public_is_required_and_no_market_means_refused():
     assert fake.requests == [] and fake2.requests == []
 
 
-def test_v12_market_wired_gateway_refuses_an_unverified_service():
+def test_market_wired_gateway_refuses_an_unverified_service():
     validator, gateway = throwaway_keypair(), throwaway_keypair()
     schedule = make_schedule()
     fake = FakeProviders()

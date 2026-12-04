@@ -1,8 +1,8 @@
-"""FIX-AA2 item 1 (an owner ruling; RC3 audits review H2, review M2, review M2; #10211, #11737 Q-2): the REAL judging
+"""Five-senior-panel judging integration: the REAL judging
 path from a judges' panel to a dispute verdict of the marketplace.
 
 Before this module nothing in roa/ produced the five senior judges' signed answers that Marketplace.verdict() asks for
-(panel_answers, FIX-Z3-1): every production dispute / appeal / reopened / late part verdict was refused (fail closed).
+(panel_answers, -1): every production dispute / appeal / reopened / late part verdict was refused (fail closed).
 
 The path (one call, give_panel_verdict):
 
@@ -28,13 +28,13 @@ The path (one call, give_panel_verdict):
    median: market.panel_evidence_problem / verify_panel_proofs) and signs them into the verdict record.
 
 Configuration (RUNBOOK section 8): the marketplace's appeal_judges = the addresses of the PanelJudge identities (the
-authorised tier-S list for disputes AND appeals) and panel_answer_of = the store's answer_of (FIX-AB1 item 4: its own
+authorised tier-S list for disputes AND appeals) and panel_answer_of = the store's answer_of (item 4: its own
 setting; appeal_answer_of stays the reader of the Q2 seeded-refusal appeal answers). Limit (stated, not hidden): the
 judging host holds the judges' signing keys; a signature binds each seat's mark to the judging record and proves the
 store was not edited after the host signed - it does not prove that five different people judged.
 No network, no key file and no secret is read here: the caller hands in the signers.
 
-FIX-AB1 item 4 (RC4 audits review M4 (a)(b)(c), review M1 + L, review M; the five-judge step can never get stuck):
+Five-judge step liveness (the five-judge step can never get stuck):
 (a) resume_panel_verdict: once a judging's five answers are published, a verdict the market refused for a passing
     reason (a pending copy, a failed Desk save, a restart) is given again FROM THE STORED ANSWERS (same judging record,
     five distinct authorised judges and families, mark = their median). A fresh panel result for the same judging is
@@ -77,14 +77,14 @@ PANEL_ANSWER_RECORD_FIELDS = frozenset({"schema", "netuid", "judge", "family_id"
                                         "judging_record_sha256"})
 TIER_S = "S"
 SEATS = 5
-#: FIX-AB1 item 4 (c): the job a damaged line names, read from its raw text (an escaped payload or a plain record)
+#: item 4 (c): the job a damaged line names, read from its raw text (an escaped payload or a plain record)
 _JOB_IN_TEXT = re.compile(r'job_id\\*"\s*:\s*\\*"([^"\\]+)')
-#: FIX-AB1 item 4 (e): what give_panel_verdict / resume_panel_verdict hand on to verdict() (nothing of a Q2 appeal)
+#: item 4 (e): what give_panel_verdict / resume_panel_verdict hand on to verdict() (nothing of a Q2 appeal)
 VERDICT_EXTRA_ALLOWED = frozenset({"wrong_category", "category_answers"})
 STORE_DAMAGED = "the panel answer store is damaged"
 
 
-#: FIX-AF4: the fields of a market panel binding (Marketplace.panel_binding_of) and the JSON types each may hold. An
+#: the fields of a market panel binding (Marketplace.panel_binding_of) and the JSON types each may hold. An
 #: integer field never holds a Boolean or a float (True == 1 and 1.0 == 1 in Python, yet their canonical bytes differ)
 _BINDING_TYPES: dict[str, tuple[type, ...]] = {
     "panel_sha256": (str,), "netuid": (int,), "job_id": (str,), "delivery_sha256": (str,), "drand_round": (int,),
@@ -93,7 +93,7 @@ _BINDING_TYPES: dict[str, tuple[type, ...]] = {
 
 
 def _binding_digest(binding: Any) -> str | None:
-    """FIX-AF4: the canonical_sha256 of a panel binding that has exactly the binding fields, each of its schema type
+    """the canonical_sha256 of a panel binding that has exactly the binding fields, each of its schema type
     (str / int, never a Boolean or a float for an int field; reopen_sha256 may be null), else None. Two bindings are the
     same binding only when their digests are equal (Python == calls True and 1, or 1.0 and 1, equal; the signed bytes
     do not)."""
@@ -135,7 +135,7 @@ class PanelJudge:
 
 class PanelJudges:
     """The configured tier-S judges: one identity per family, one family per identity.
-    FIX-AB1 item 4 (b): retired = earlier identities (rotated or removed) kept as READ-ONLY rows: their stored answers
+    item 4 (b): retired = earlier identities (rotated or removed) kept as READ-ONLY rows: their stored answers
     still verify (key type on file), they never sign a new answer and are never in authorised()."""
 
     def __init__(self, judges: Iterable[PanelJudge], retired: Iterable[PanelJudge] = ()):
@@ -181,13 +181,13 @@ class PanelJudges:
         return None if judge is None else judge.key_type
 
     def is_current(self, judge_id: str) -> bool:
-        """FIX-AB1 item 4 (b): a current identity (the only ones that sign new answers)."""
+        """item 4 (b): a current identity (the only ones that sign new answers)."""
         return judge_id in self._by_id
 
 
 @dataclass(frozen=True)
 class _StoreLine:
-    """FIX-AB1 item 4 (c): one line of the answer store as read: a signed panel answer in form (envelope + its payload
+    """item 4 (c): one line of the answer store as read: a signed panel answer in form (envelope + its payload
     record; the signature is checked when the line is used) or a DAMAGED line (record None)."""
 
     number: int
@@ -215,7 +215,7 @@ def _answer_form(value: Any) -> dict[str, Any] | None:
 
 
 def _write_all(fd: int, data: bytes) -> None:
-    """FIX-AB1 item 4 (review M): every byte is written, or the call raises (os.write may write less than asked)."""
+    """Every byte is written, or the call raises (os.write may write less than asked)."""
     view = memoryview(data)
     while view:
         written = os.write(fd, view)
@@ -225,7 +225,7 @@ def _write_all(fd: int, data: bytes) -> None:
 
 
 def _read_all(fd: int) -> bytes:
-    """FIX-AD1: the whole file behind an open descriptor, read from its start (pread: the append offset is untouched)."""
+    """the whole file behind an open descriptor, read from its start (pread: the append offset is untouched)."""
     size = os.fstat(fd).st_size
     chunks, offset = [], 0
     while offset < size:
@@ -251,7 +251,7 @@ class PanelAnswerStore:
     answer_of() is the marketplace's panel_answer_of: it returns an answer ONLY when its envelope is the signed answer
     of that judge (domain, signer, the key type on file, signature, record form). A read failure of the file raises
     (the market turns it into a refused verdict: fail closed).
-    FIX-AB1 item 4 (c): a DAMAGED line (not a signed panel answer in form, or an unfinished last line) refuses - with a
+    item 4 (c): a DAMAGED line (not a signed panel answer in form, or an unfinished last line) refuses - with a
     clear text naming the line and RUNBOOK section 8b - every read and publish of the job it belongs to: the job its text
     names, else the job of the answer line just before it (the publish it was appended with or torn from). Other jobs
     are read as usual and published as usual, except that an unfinished last line halts ALL appends (every job) until
@@ -268,14 +268,14 @@ class PanelAnswerStore:
         return self._path
 
     def _scan(self, fd: int | None = None) -> tuple[list[_StoreLine], bool]:
-        """(the lines, whether the file ends with a line end). A file that cannot be read raises. FIX-AD1: fd = the
+        """(the lines, whether the file ends with a line end). A file that cannot be read raises. fd = the
         descriptor publish() holds the writer lock on: the lines are read THROUGH it (the very file that is appended to),
-        never through the path opened again. FIX-AD1: an unfinished last line is damage even when its text parses (the
+        never through the path opened again. an unfinished last line is damage even when its text parses (the
         write that made it did not complete): it is no answer until a line end completes it."""
         if fd is not None:
             raw = _read_all(fd)
         else:
-            # FIX-AE1 (K/review): the path is read without following a link (O_NOFOLLOW), as publish() and sync() open it
+            # FIX- (K/review): the path is read without following a link (O_NOFOLLOW), as publish() and sync() open it
             try:
                 reader = os.open(self._path, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0))
             except FileNotFoundError:
@@ -301,12 +301,12 @@ class PanelAnswerStore:
                 value = None
             record = _answer_form(value)
             if record is not None and not isinstance(record.get("judging_record_sha256"), str):
-                record = None  # FIX-AE1 (review-06 L): an answer without its judging record is not an answer: damage for its job
+                record = None  # FIX- (review-06 L): an answer without its judging record is not an answer: damage for its job
             if record is not None and not torn:
                 out.append(_StoreLine(number, value, record, torn, record["job_id"]))
                 continue
             if record is not None:
-                out.append(_StoreLine(number, None, None, torn, record["job_id"]))  # FIX-AD1: torn = damaged
+                out.append(_StoreLine(number, None, None, torn, record["job_id"]))  # torn = damaged
                 continue
             named = _JOB_IN_TEXT.search(line)
             out.append(_StoreLine(number, None, None, torn, named.group(1) if named else None))
@@ -314,7 +314,7 @@ class PanelAnswerStore:
 
     @staticmethod
     def _damage_for(lines: Sequence[_StoreLine], job_id: str) -> list[str]:
-        """FIX-AB1 item 4 (c): the damaged lines that belong to job_id (see the class text)."""
+        """item 4 (c): the damaged lines that belong to job_id (see the class text)."""
         out = []
         before: str | None = None
         for line in lines:
@@ -327,12 +327,12 @@ class PanelAnswerStore:
         return out
 
     def problems(self) -> list[str]:
-        """FIX-AB1 item 4 (c): every damaged line, for the daily check (RUNBOOK section 6 / 8b). Reads only.
-        FIX-AF2: a file that cannot be opened or read (a link at the path: O_NOFOLLOW, no permission, ...) is reported as a
+        """item 4 (c): every damaged line, for the daily check (RUNBOOK section 6 / 8b). Reads only.
+        a file that cannot be opened or read (a link at the path: O_NOFOLLOW, no permission,...) is reported as a
         problem line instead of raising, and an unfinished last line that holds only white space (skipped as a line by
-        _scan, yet it halts every publication) is reported too. FIX-AF3: a store file not yet created (FileNotFoundError:
+        _scan, yet it halts every publication) is reported too. a store file not yet created (FileNotFoundError:
         _scan reads it as no lines, finished) and a zero-byte file both report nothing: no answer has been published yet,
-        and the first publish creates the file; every other open or read error stays a problem line. FIX-AF4: a missing
+        and the first publish creates the file; every other open or read error stays a problem line. a missing
         file whose parent folder is missing too IS a problem line (publish cannot create the file there)."""
         if not os.path.lexists(self._path):
             folder = os.path.dirname(os.path.abspath(self._path)) or "."
@@ -352,7 +352,7 @@ class PanelAnswerStore:
                + (" (an unfinished last line)" if line.torn else "")
                + (f" (names job {line.named_job})" if line.named_job else "")
                for line in lines if line.record is None]
-        # FIX-AE1 M2: a judging (job, binding) that holds answers of TWO judging records is reported (legacy stores)
+        # FIX- M2: a judging (job, binding) that holds answers of TWO judging records is reported (legacy stores)
         digests: dict[tuple[str, str], set[str]] = {}
         for line in lines:
             if line.record is not None:
@@ -363,7 +363,7 @@ class PanelAnswerStore:
                 out.append(f"job {job_id}: its answers name {len(values)} judging records (refused until repaired, "
                            "RUNBOOK section 8b)")
         for line in lines:
-            # FIX-AD1: a line in the form of an answer whose signature does not hold (or whose judge is on no list) is
+            # a line in the form of an answer whose signature does not hold (or whose judge is on no list) is
             # reported too; it was refused only when its job was read
             if line.record is None or line.envelope is None:
                 continue
@@ -395,7 +395,7 @@ class PanelAnswerStore:
         return str(record["judge"]), str(record["job_id"]), str(record["panel_sha256"])
 
     def identity(self) -> tuple[int, int] | None:
-        """FIX-AD1: the store file's identity (device, inode) at its path now, not following a link; None = no file."""
+        """the store file's identity (device, inode) at its path now, not following a link; None = no file."""
         try:
             seen = os.lstat(self._path)
         except FileNotFoundError:
@@ -403,9 +403,9 @@ class PanelAnswerStore:
         return seen.st_dev, seen.st_ino
 
     def sync(self, expected: tuple[int, int] | None = None) -> None:
-        """FIX-AC1 R1 (RC5 audit: resume read a visible batch whose publication had failed its sync): the answer file and
+        """R1 (resume read a visible batch whose publication had failed its sync): the answer file and
         its folder are synced NOW; a failure raises PanelVerdictRefused (no verdict is asked on answers that may not
-        survive a power cut). A missing file is refused too (nothing to resume). FIX-AD1: opened without following a link;
+        survive a power cut). A missing file is refused too (nothing to resume). opened without following a link;
         expected = the file identity the caller read the answers from: another file at the path now is refused."""
         try:
             fd = os.open(self._path, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0))
@@ -428,7 +428,7 @@ class PanelAnswerStore:
 
     def publish(self, envelopes: Sequence[Mapping[str, Any]], protected: Iterable[str] = ()) -> None:
         """Append signed answers. Each NEW answer is opened and checked first (signature, key type on file) and must
-        come from a CURRENT judge identity; the stored lines give the keys already held by their form (FIX-AB1 item 4
+        come from a CURRENT judge identity; the stored lines give the keys already held by their form (item 4
         (b): their signatures were checked when they were published; a retired identity no longer breaks this call).
         The same answer again is kept once; another answer under a key that has one is refused; a job with a damaged
         line is refused (nothing of this call is written). One writer at a time (a file lock); the write is complete or
@@ -437,13 +437,13 @@ class PanelAnswerStore:
             return
         guarded = list(protected)
         with self._lock:
-            # FIX-AD1: read and append through ONE descriptor (no link followed): the lines checked are the file written
+            # read and append through ONE descriptor (no link followed): the lines checked are the file written
             try:
                 fd = os.open(self._path, os.O_RDWR | os.O_CREAT | os.O_APPEND | getattr(os, "O_NOFOLLOW", 0), 0o600)
             except OSError as exc:
                 raise PanelVerdictRefused(f"the panel answer store cannot be opened: {exc}: nothing was written") from None
             try:
-                # FIX-AC1 R2: the file OPENED is none of the marketplace's own files (same device and inode), checked on
+                # R2: the file OPENED is none of the marketplace's own files (same device and inode), checked on
                 # the open descriptor before anything is written
                 opened = os.fstat(fd)
                 for other in guarded:
@@ -452,7 +452,7 @@ class PanelAnswerStore:
                     except FileNotFoundError:
                         continue
                     except OSError as exc:
-                        # FIX-AD1: a protected file that cannot be checked refuses cleanly (fail closed)
+                        # a protected file that cannot be checked refuses cleanly (fail closed)
                         raise PanelVerdictRefused(f"a marketplace file cannot be checked against the answer store "
                                                   f"({exc.strerror or exc}): nothing was written") from None
                     _need((opened.st_dev, opened.st_ino) != (theirs.st_dev, theirs.st_ino),
@@ -461,7 +461,7 @@ class PanelAnswerStore:
                 lines, ends = self._scan(fd)
                 held = {self._key(line.record): line.envelope["payload_sha256"]
                         for line in lines if line.record is not None and line.envelope is not None}
-                # FIX-AD1: ONE judging record per judging (job, binding), checked under the writer lock
+                # ONE judging record per judging (job, binding), checked under the writer lock
                 judged: dict[tuple[str, str], str] = {}
                 judged_all: dict[tuple[str, str], set[str]] = {}
                 for line in lines:
@@ -469,7 +469,7 @@ class PanelAnswerStore:
                         key = (str(line.record["job_id"]), str(line.record["panel_sha256"]))
                         judged.setdefault(key, str(line.record["judging_record_sha256"]))
                         judged_all.setdefault(key, set()).add(str(line.record["judging_record_sha256"]))
-                # FIX-AE1 M2: a binding that already holds two judging records (a legacy store) takes no further answer
+                # FIX- M2: a binding that already holds two judging records (a legacy store) takes no further answer
                 mixed = {key for key, values in judged_all.items() if len(values) > 1}
                 new_lines = []
                 for envelope in envelopes:
@@ -493,9 +493,9 @@ class PanelAnswerStore:
                         continue
                     held[key] = data["payload_sha256"]
                     new_lines.append(json.dumps(data, sort_keys=True, separators=(",", ":")))
-                # FIX-AE1 M1: while the file ends with an unfinished line, NO answer is appended (of any job): the torn line is
+                # FIX- M1: while the file ends with an unfinished line, NO answer is appended (of any job): the torn line is
                 # never sealed into an ordinary answer by another job's write. It stays a damaged line until a person repairs it.
-                # FIX-AF: a re-publish of answers already held (nothing new) is refused too while the torn line exists
+                # a re-publish of answers already held (nothing new) is refused too while the torn line exists
                 _need(ends or not envelopes,
                       "the panel answer store ends with an unfinished line (it stays a damaged line until a person repairs it, "
                       "RUNBOOK section 8b): no answer is appended while it exists; nothing was written")
@@ -523,7 +523,7 @@ class PanelAnswerStore:
         return self._open_answer(found[0].envelope, judge=judge)
 
     def answers_for(self, job_id: str, binding: str) -> list[dict[str, Any]]:
-        """FIX-AB1 item 4 (a): every VERIFIED stored answer of this judging (one per judge), in file order. A damaged
+        """item 4 (a): every VERIFIED stored answer of this judging (one per judge), in file order. A damaged
         line of this job, two answers of one judge, or a signature that does not hold raises."""
         lines, _ends = self._scan()
         self._refuse_damage(lines, job_id)
@@ -540,12 +540,12 @@ class PanelAnswerStore:
 
 
 def _panel_snapshot(market: Any, job_id: str, result: ItemResult) -> tuple[dict[str, Any], dict[str, Any]]:
-    """FIX-AF1: step 2 on ONE verified snapshot. The finalized judging record is taken once (finalized_record()), its own
+    """step 2 on ONE verified snapshot. The finalized judging record is taken once (finalized_record()), its own
     record_sha256 is checked against its content, and the live result is compared with it once; every check below, and
     everything later signed, published or handed to verdict(), comes from that one snapshot dict. The live result's
     seats and mark are never read again. Returns (the market's binding, the snapshot)."""
     info = market.panel_binding_of(job_id)
-    # FIX-AF4: the market's binding must be of its schema (exact fields, str / int types, no Boolean or float for an int)
+    # the market's binding must be of its schema (exact fields, str / int types, no Boolean or float for an int)
     # before it is compared with anything; the comparisons below are of canonical digests, never Python == alone
     market_digest = _binding_digest(info)
     _need(market_digest is not None,
@@ -553,7 +553,7 @@ def _panel_snapshot(market: Any, job_id: str, result: ItemResult) -> tuple[dict[
           "signed")
     fields = market.judge_fields(job_id)
     _need(isinstance(result, ItemResult), "a panel result of the judges' service is needed")
-    # FIX-AC1 H2 (RC4 audit finding H2, confirmed in RC5): the result must have been judged under THIS binding (the one
+    # H2 (finding H2, confirmed in earlier release): the result must have been judged under THIS binding (the one
     # the market checks now): a result judged before a reopen or an appeal (same item and round) is never signed as the
     # new judging's answers. A result that carries no binding (not built by JudgeItem.for_market_job) is refused too
     judged_under = getattr(result, "market_binding", None)
@@ -561,7 +561,7 @@ def _panel_snapshot(market: Any, job_id: str, result: ItemResult) -> tuple[dict[
           "the panel result carries no market binding (judge the item built by JudgeItem.for_market_job): nothing is "
           "signed")
     assert isinstance(judged_under, Mapping)
-    # FIX-AD1 H2 / FIX-AF1: the finalized judging record (made by the judges' service when the judging completed), read
+    # H2 / the finalized judging record (made by the judges' service when the judging completed), read
     # ONCE; a result that is not finalized, a snapshot whose content does not give its own hash, or a result that now
     # differs from its finalized record is refused before anything is signed
     final = result.finalized_record() if callable(getattr(result, "finalized_record", None)) else None
@@ -569,13 +569,13 @@ def _panel_snapshot(market: Any, job_id: str, result: ItemResult) -> tuple[dict[
           "the panel result is not a finalized judging record (the judges' service finalizes it when the judging "
           "completes): nothing is signed")
     assert isinstance(final, dict)
-    # FIX-AF3 (order restored from RC9, ownership kept from AF2): a finalized record must be plain JSON (string keys,
+    # (order restored from earlier release, ownership kept from AF2): a finalized record must be plain JSON (string keys,
     # dicts, lists, strings, integers, booleans, null), as the judges' service builds it. (1) The ORIGINAL record is
     # validated and hashed first (canonical_sha256 refuses a non-string key or a non-JSON value); any error refuses.
     # (2) Only then is the owned deep copy (JSON round trip) taken. (3) The copy must equal the original (a tuple, which
     # the canonical check lets through as a list, is refused here) and give the same hash. Every later check, the
     # signing and the verdict use ONLY the copy (a dict the caller's accessor still shares cannot change it later)
-    # FIX-AF4: a record the canonical check refuses (a non-string key, a non-JSON value, a cycle) or that changes while it
+    # a record the canonical check refuses (a non-string key, a non-JSON value, a cycle) or that changes while it
     # is read (RuntimeError: a dict the accessor shares changed size during the traversal) is refused as not plain JSON;
     # it is never retried. A plain-JSON record whose content does not give its own hash is the mismatched snapshot
     source = final
@@ -598,11 +598,11 @@ def _panel_snapshot(market: Any, job_id: str, result: ItemResult) -> tuple[dict[
     _need(isinstance(final, dict) and same and copied == own and final.get("record_sha256") == own,
           "the finalized judging record is not plain JSON (its owned copy differs from it): nothing is signed")
     assert isinstance(final, dict)
-    live = result.to_dict()  # FIX-AF4: a live record without its digest refuses (never a KeyError)
+    live = result.to_dict()  # a live record without its digest refuses (never a KeyError)
     _need(isinstance(live, Mapping) and live.get("record_sha256") == final["record_sha256"],
           "the panel result changed after its judging completed (it is not its finalized judging record): nothing is "
           "signed; judge the job again")
-    # FIX-AF2: the held mark is read from flags, which must be a dict that names held_q_bp (no empty default: a record
+    # the held mark is read from flags, which must be a dict that names held_q_bp (no empty default: a record
     # without it is refused, never read as "not held")
     flags = final.get("flags")
     _need(isinstance(flags, dict) and "held_q_bp" in flags,
@@ -632,7 +632,7 @@ def _panel_snapshot(market: Any, job_id: str, result: ItemResult) -> tuple[dict[
     _need(len({seat["family_id"] for seat in seats}) == SEATS, "the five seats are five distinct families")
     marks = [int(seat["mark_bp"]) for seat in seats]
     _need(q_bp == panel.median_bp(marks), "the panel's mark is not the median of its five seat marks")
-    # FIX-AF4: the snapshot's binding (the one signed) and the binding the result was judged under must have the SAME
+    # the snapshot's binding (the one signed) and the binding the result was judged under must have the SAME
     # canonical bytes as the market's binding (schema-typed digests), not merely compare equal in Python
     _need(_binding_digest(final.get("market_binding")) == market_digest and _binding_digest(judged_under) == market_digest
           and final.get("market_binding") == dict(info) and dict(judged_under) == dict(info),
@@ -643,14 +643,14 @@ def _panel_snapshot(market: Any, job_id: str, result: ItemResult) -> tuple[dict[
 
 def check_panel_result(market: Any, job_id: str, result: ItemResult) -> dict[str, Any]:
     """Step 2: the panel result is THIS judging's 5 tier-S result. Returns the market's binding (panel_binding_of).
-    FIX-AF1: every check runs on the one verified snapshot of the finalized judging record (_panel_snapshot)."""
+    every check runs on the one verified snapshot of the finalized judging record (_panel_snapshot)."""
     info, _final = _panel_snapshot(market, job_id, result)
     return info
 
 
 def _sign_snapshot(job_id: str, info: Mapping[str, Any], final: Mapping[str, Any], judges: PanelJudges
                    ) -> tuple[list[dict[str, Any]], list[dict[str, Any]], str]:
-    """FIX-AF1: the five answers and panel rows, made ONLY from the verified snapshot (its seats and its hash)."""
+    """the five answers and panel rows, made ONLY from the verified snapshot (its seats and its hash)."""
     judging = str(final["record_sha256"])
     envelopes, rows = [], []
     for seat in final["seats"]:
@@ -675,14 +675,14 @@ def _sign_snapshot(job_id: str, info: Mapping[str, Any], final: Mapping[str, Any
 def sign_panel_answers(market: Any, job_id: str, result: ItemResult, judges: PanelJudges
                        ) -> tuple[list[dict[str, Any]], list[dict[str, Any]], str]:
     """Steps 2-3: (the five signed answer envelopes, the five panel rows for verdict(), the judging record hash).
-    FIX-AF1: checked and signed from ONE verified snapshot of the finalized judging record."""
+    checked and signed from ONE verified snapshot of the finalized judging record."""
     _info, final = _panel_snapshot(market, job_id, result)
-    # FIX-AF3: the binding signed is the verified snapshot's own (proven equal to the market's binding in _panel_snapshot)
+    # the binding signed is the verified snapshot's own (proven equal to the market's binding in _panel_snapshot)
     return _sign_snapshot(job_id, final["market_binding"], final, judges)
 
 
 def _check_extra(verdict_extra: Mapping[str, Any]) -> None:
-    """FIX-AB1 item 4 (d)(e): what may go on to verdict() with the panel rows - checked before anything is signed."""
+    """item 4 (d)(e): what may go on to verdict() with the panel rows - checked before anything is signed."""
     _need("panel_answers" not in verdict_extra, "the panel rows are made here, never handed in")
     _need(not ({"appeal_answers", "appeal_sha256"} & set(verdict_extra)),
           "a seeded Q2 appeal verdict is given by its five appeal judges' own answers (Marketplace.verdict("
@@ -692,7 +692,7 @@ def _check_extra(verdict_extra: Mapping[str, Any]) -> None:
 
 
 def _check_settings(market: Any, judges: PanelJudges, store: PanelAnswerStore) -> None:
-    """FIX-AB1 item 4 (e) (RC4 audits review M4, review M1 + L): the marketplace can take this panel's verdict at all -
+    """item 4 (e) (L): the marketplace can take this panel's verdict at all -
     asked BEFORE any answer is signed or written (Marketplace.panel_settings_problem)."""
     problem = market.panel_settings_problem(store.answer_of, judges.authorised(), store.path)
     _need(problem is None, f"nothing was signed or published: {problem}")
@@ -701,7 +701,7 @@ def _check_settings(market: Any, judges: PanelJudges, store: PanelAnswerStore) -
 def give_panel_verdict(market: Any, job_id: str, result: ItemResult, judges: PanelJudges, store: PanelAnswerStore,
                        **verdict_extra: Any) -> dict[str, Any]:
     """Steps 1-5: sign the five answers, publish them durably, then call Marketplace.verdict() with panel_answers.
-    verdict_extra goes to verdict() unchanged: only wrong_category / category_answers (FIX-AB1 item 4: a seeded Q2
+    verdict_extra goes to verdict() unchanged: only wrong_category / category_answers (item 4: a seeded Q2
     appeal is refused here, before anything is signed). The marketplace's settings are checked first. A judging whose
     answers the store already holds from ANOTHER panel result is refused before signing (one answer per judging; the
     verdict is given from the stored answers by resume_panel_verdict). Returns the signed verdict record. A refusal of
@@ -711,7 +711,7 @@ def give_panel_verdict(market: Any, job_id: str, result: ItemResult, judges: Pan
     _check_settings(market, judges, store)
     from roa.economy import market as M  # local import: the judges do not need the market otherwise
 
-    # FIX-AF1: ONE verified snapshot of the finalized judging record; the signed rows, the published answers and the
+    # ONE verified snapshot of the finalized judging record; the signed rows, the published answers and the
     # verdict's mark all come from it (the live result is not read again after this check)
     info, final = _panel_snapshot(market, job_id, result)
     judging = str(final["record_sha256"])
@@ -720,26 +720,26 @@ def give_panel_verdict(market: Any, job_id: str, result: ItemResult, judges: Pan
           "this judging already has answers from an earlier panel result (judging record "
           + ", ".join(sorted(earlier)) + "): resume_panel_verdict gives the verdict from them; a fresh panel result is "
           "never signed over them (one answer per judging)")
-    # FIX-AF2 (restores the RC8 check after the store read): the market's binding is read again right before signing and
+    # (restores the earlier release check after the store read): the market's binding is read again right before signing and
     # must still be the binding of the verified snapshot; a change while the store was read signs and appends nothing.
     # The panel result is not read again
     now = market.panel_binding_of(job_id)
-    # FIX-AF4: equal canonical bytes (schema-typed digests) of all three, not only Python ==
+    # equal canonical bytes (schema-typed digests) of all three, not only Python ==
     now_digest = _binding_digest(now)
     _need(now_digest is not None and now_digest == _binding_digest(info) == _binding_digest(final.get("market_binding"))
           and isinstance(now, Mapping) and dict(now) == dict(info) == final.get("market_binding"),
           "the market's panel binding changed while the earlier answers were read (a reopen, an appeal or another "
           "delivery): nothing is signed or published; judge the job again")
-    # FIX-AF3: the binding signed is the verified snapshot's own (just proven equal to the market's binding twice)
+    # the binding signed is the verified snapshot's own (just proven equal to the market's binding twice)
     envelopes, rows, judging = _sign_snapshot(job_id, final["market_binding"], final, judges)
-    store.publish(envelopes, protected=_protected_paths(market))  # FIX-AC1 R2: identity rechecked at open
+    store.publish(envelopes, protected=_protected_paths(market))  # R2: identity rechecked at open
     return market.verdict(job_id, int(final["q_bp"]), M.METHOD_JUDGES, judging,  # type: ignore[arg-type]
                           panel_answers=rows, **verdict_extra)
 
 
 def resume_panel_verdict(market: Any, job_id: str, judges: PanelJudges, store: PanelAnswerStore,
                          **verdict_extra: Any) -> dict[str, Any]:
-    """FIX-AB1 item 4 (a) (RC4 audit review M4 (a); owner job 'a refused verdict lets the job get its verdict again'):
+    """item 4 (a) ((a); owner job 'a refused verdict lets the job get its verdict again'):
     the verdict of THIS judging from the five answers already in the store - after give_panel_verdict published them
     and the market refused the verdict for a passing reason (a pending copy, a failed Desk save, a restart in between).
     Checked before the call: the marketplace's settings; exactly five stored answers of this binding, five distinct
@@ -755,10 +755,10 @@ def resume_panel_verdict(market: Any, job_id: str, judges: PanelJudges, store: P
     fields = market.judge_fields(job_id)
     _need(bool(fields.get("dispute")) or bool(fields.get("appeal")), "the job is not in a dispute or appeal")
     _need((info["phase"] == "appeal") == bool(fields.get("appeal")), "the panel phase is not the job's")
-    # FIX-AD1: the store file the answers are read from is the file made durable and the file still there afterwards
+    # the store file the answers are read from is the file made durable and the file still there afterwards
     seen = store.identity()
     answers = store.answers_for(job_id, info["panel_sha256"])
-    # FIX-AE1 M3: the file the answers were read from is still the file at the path (checked again after the sync below)
+    # FIX- M3: the file the answers were read from is still the file at the path (checked again after the sync below)
     _need(store.identity() == seen, "the panel answer store file was replaced while its answers were read: no verdict "
                                     "is asked")
     _need(len(answers) == SEATS, f"the answer store holds {len(answers)} of the five answers of this judging: nothing "
@@ -780,7 +780,7 @@ def resume_panel_verdict(market: Any, job_id: str, judges: PanelJudges, store: P
                      "delivery_sha256": info["delivery_sha256"], "drand_round": info["drand_round"],
                      "phase": info["phase"], "quality_bp": mark, "proof_sha256": DEF.appeal_answer_sha256(answer)})
     median = panel.median_bp([row["quality_bp"] for row in rows])
-    # FIX-AC1 R1 (RC5 audit 'resume calls the market directly after reading signatures, without ensuring the answer file
+    # R1 ('resume calls the market directly after reading signatures, without ensuring the answer file
     # and directory are durable'): the five answers are made durable (file + folder sync) before the verdict is asked
     _need(seen is not None, "the panel answer store has no file: nothing to resume")
     store.sync(expected=seen)
@@ -790,6 +790,6 @@ def resume_panel_verdict(market: Any, job_id: str, judges: PanelJudges, store: P
 
 
 def _protected_paths(market: Any) -> list[str]:
-    """FIX-AC1 R2: the marketplace's own files the answer store must never be (Marketplace.panel_protected_paths)."""
+    """R2: the marketplace's own files the answer store must never be (Marketplace.panel_protected_paths)."""
     named = getattr(market, "panel_protected_paths", None)
     return list(named()) if callable(named) else []

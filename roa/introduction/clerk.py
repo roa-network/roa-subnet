@@ -6,7 +6,7 @@
 (`file` takes lodge | bind | cancel | expire; expire is an envelope-free idempotent sweep.)
 --config-sha256 is the fixed value from the operator's unit file, never recomputed at start.
 The config pins params_file by params_sha256; served_dir_mode is 0700 (default), 0750 or 0755.
-close-day retry rule (CLERK FIX3): the chosen day is recorded in the pending marker BEFORE the
+close-day retry rule: the chosen day is recorded in the pending marker BEFORE the
 day file is written, so a bare `close-day` retry after exit 4 always finishes that same day.
 
 Follows RUNBOOK-INTRO-L0.md items 1-8 + REHEARSAL CORRECTIONS. The config file holds NO
@@ -55,7 +55,7 @@ DEFAULT_SIGNER_LOADER = "roa.introduction.signer_file:load_signer"
 OPTIONAL = {"verifier": None, "allow_finney": False, "mainnet_export_enabled": False, "served_mainnet_dir": None,
             "chain_source": {"factory": DEFAULT_CHAIN_SOURCE, "options": {}},
             "signer_loader": DEFAULT_SIGNER_LOADER, "served_dir_mode": "0700"}
-# CLERK FIX2: exact folder modes (private/archive/stage always 0700; served 0700 unless the config names
+# CLERK exact folder modes (private/archive/stage always 0700; served 0700 unless the config names
 # one of the read-only web modes below; never group/other write)
 PRIVATE_DIR_MODE = 0o700
 SERVED_DIR_MODES = {"0700": 0o700, "0750": 0o750, "0755": 0o755}
@@ -63,7 +63,7 @@ KEY_FILE_MODE = 0o600
 TESTNETS = ("test",)
 PLUGIN_ROA_OK = ("roa.introduction.", "roa.common.keys")
 STATE_NAME, LOCK_NAME, PINS_NAME = "intro-state.json", "intro-clerk.lock", "intro-pins.json"
-PENDING_NAME = "intro-close-pending.json"  # CLERK FIX1: a close whose pin is not yet proven on disk
+PENDING_NAME = "intro-close-pending.json"  # CLERK a close whose pin is not yet proven on disk
 RESERVED_PRIVATE = (STATE_NAME, LOCK_NAME, PINS_NAME, PENDING_NAME)
 DAY_NAME = "intro-register-{}.json"
 EXIT_OK, EXIT_CONFIG, EXIT_LOCK, EXIT_NOT_DURABLE, EXIT_REFUSED, EXIT_CHAIN = 0, 2, 3, 4, 5, 6
@@ -135,7 +135,7 @@ class Config:
 
 
 def load_config(path: str | os.PathLike[str], pinned_sha256: str) -> Config:
-    """CLERK FIX2: the deployment config is pinned: its sha256 must equal the value given at start
+    """CLERK the deployment config is pinned: its sha256 must equal the value given at start
     (--config-sha256). The bytes checked are the bytes parsed (one read)."""
     if not isinstance(pinned_sha256, str) or len(pinned_sha256) != 64 or set(pinned_sha256) - set("0123456789abcdef"):
         raise ClerkRefused("bad-config", "--config-sha256 must be 64 lower-case hex characters")
@@ -161,7 +161,7 @@ def load_config(path: str | os.PathLike[str], pinned_sha256: str) -> Config:
             raise ClerkRefused("finney-refused", "network finney is refused (allow_finney is off)")
     elif network not in TESTNETS:
         raise ClerkRefused("bad-config", f"network must be one of {TESTNETS}")
-    psha = data["params_sha256"]  # CLERK FIX3 (review R2): params bytes pinned by their own sha256
+    psha = data["params_sha256"]  # params bytes pinned by their own sha256
     if not isinstance(psha, str) or len(psha) != 64 or set(psha) - set("0123456789abcdef"):
         raise ClerkRefused("bad-config", "params_sha256 must be 64 lower-case hex characters")
     try:
@@ -187,7 +187,7 @@ def load_config(path: str | os.PathLike[str], pinned_sha256: str) -> Config:
     served_mode = SERVED_DIR_MODES.get(data["served_dir_mode"]) if isinstance(data["served_dir_mode"], str) else None
     if served_mode is None:
         raise ClerkRefused("bad-config", "served_dir_mode must be one of " + ", ".join(sorted(SERVED_DIR_MODES)))
-    for k in ("private_dir", "archive_dir", "stage_dir", "served_dir"):  # CLERK FIX2: exact mode + owner
+    for k in ("private_dir", "archive_dir", "stage_dir", "served_dir"):  # CLERK exact mode + owner
         want = served_mode if k == "served_dir" else PRIVATE_DIR_MODE
         st = os.stat(dirs[k])
         if stat.S_IMODE(st.st_mode) != want or st.st_uid != os.geteuid():
@@ -199,7 +199,7 @@ def load_config(path: str | os.PathLike[str], pinned_sha256: str) -> Config:
         served_mainnet = Path(data["served_mainnet_dir"]).resolve()
         if any(_inside(served_mainnet, dirs[k]) or _inside(dirs[k], served_mainnet) for k in dirs):
             raise ClerkRefused("bad-config", "served_mainnet_dir must be outside the private and served folders")
-        # CLERK FIX3 (review): checked like the other folders (exists, owner, exact mode, stage file system)
+        # checked like the other folders (exists, owner, exact mode, stage file system)
         if not served_mainnet.is_dir():
             raise ClerkRefused("bad-config", "served_mainnet_dir must be an existing folder")
         sm = os.stat(served_mainnet)
@@ -221,12 +221,12 @@ def load_config(path: str | os.PathLike[str], pinned_sha256: str) -> Config:
     if not isinstance(opts, Mapping):
         raise ClerkRefused("bad-config", "chain_source.options must be an object")
     if src["factory"] == DEFAULT_CHAIN_SOURCE:
-        # CLERK FIX3 (review R2, review): the history settings are pinned in the sha-pinned config
+        # the history settings are pinned in the sha-pinned config
         if type(opts.get("history_from_block")) is not int:
             raise ClerkRefused("bad-config", "chain_source.options.history_from_block must be set (pinned start)")
         hf = opts.get("history_file")
         if hf is not None:
-            # CLERK FIX3 (review R5): the cache is a dedicated file directly in private_dir
+            # the cache is a dedicated file directly in private_dir
             hp = Path(hf) if isinstance(hf, str) and hf else None
             if (hp is None or hp.parent.resolve() != dirs["private_dir"] or hp.name in RESERVED_PRIVATE
                     or hp.name.startswith(".") or (hp.parent.resolve() / hp.name) == key_file.resolve()):
@@ -237,7 +237,7 @@ def load_config(path: str | os.PathLike[str], pinned_sha256: str) -> Config:
 
 
 def check_key_parents(path: Path) -> None:
-    """CLERK FIX3 (review R3): every folder above the key file is owned by this user or root and not
+    """every folder above the key file is owned by this user or root and not
     writable by group/other (a sticky shared folder such as /tmp is allowed), so nobody else can
     swap the key file or a folder on its path."""
     for d in Path(os.path.abspath(path)).parents:
@@ -251,8 +251,8 @@ def check_key_parents(path: Path) -> None:
 
 
 def check_key_file(path: Path) -> None:
-    """The key file must be a regular file of this user, mode exactly 0600 (CLERK FIX2).
-    CLERK FIX1: checked by O_NOFOLLOW open + fstat on that descriptor (a symlink is refused)."""
+    """The key file must be a regular file of this user, mode exactly 0600.
+    Checked by O_NOFOLLOW open + fstat on that descriptor (a symlink is refused)."""
     try:
         fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_CLOEXEC)
     except OSError:
@@ -281,7 +281,7 @@ class Lock:
 
 
 def _chain_call(fn: Callable[[], Any]) -> Any:
-    """CLERK FIX3 (review F1): a transport / SDK error of the chain read is a chain-read refusal
+    """a transport / SDK error of the chain read is a chain-read refusal
     (exit 5), never not-durable (exit 4) or a traceback (exit 1). Refusals pass through."""
     try:
         return fn()
@@ -292,7 +292,7 @@ def _chain_call(fn: Callable[[], Any]) -> Any:
 
 
 def _safe_detail(exc: BaseException) -> str:
-    """PRE-INTAKE (RR2 review LOW): the real refusal cause for stderr: exception type + message,
+    """PRE-INTAKE (RR2): the real refusal cause for stderr: exception type + message,
     one line, <=300 chars, any word with "@" dropped (no user:pass@host). Chain data only; no key material."""
     msg = " ".join(w for w in str(exc).split() if "@" not in w)
     text = f"{type(exc).__name__}: {msg}" if msg else type(exc).__name__
@@ -333,7 +333,7 @@ class Clerk:
         r = _chain_call(self.source.finalized_read)
         if not isinstance(r.history, MemberHistory):
             raise IntroError("history-missing")
-        # CLERK FIX1: an incomplete history is refused, never treated as valid
+        # CLERK an incomplete history is refused, never treated as valid
         if any(getattr(m, "hotkey", None) not in r.history.hotkeys for m in r.members):
             raise IntroError("history-missing", "a current member is missing from the member history")
         chain = ChainRead(block=r.block, day=r.day, registration_block_of=r.registration_block_of, uid_of=r.uid_of)
@@ -381,7 +381,7 @@ class Clerk:
         self._write_private(self.cfg.private / PENDING_NAME, json.dumps({"day": day}).encode())
 
     def clear_pending(self) -> bool:
-        """CLERK FIX3 (R1): the close is committed once the pin log is proven. A failed unlink keeps the
+        """the close is committed once the pin log is proven. A failed unlink keeps the
         marker (exit 4; a bare retry finishes the SAME day). A failed folder fsync AFTER the unlink is
         logged, not exit 4: the close stands and nobody retries, so the day cannot advance; if the
         marker comes back after a crash, a bare close-day finishes the same day again (a no-op)."""
@@ -438,7 +438,7 @@ def _existing_entry(reg: IntroductionRegister, kind: str, envelope: Mapping[str,
 
 
 def _verify_replay(reg: IntroductionRegister, kind: str, env: Any, old: Any) -> None:
-    """CLERK FIX2 (review MED, review LOW): a re-run filing is re-verified in full before any receipt:
+    """a re-run filing is re-verified in full before any receipt:
     parse (canonical payload, sha256), the stored envelope must be byte-equal, and the signature must
     hold under the signer + key type the Clerk recorded. Anything else: replay-mismatch, no receipt."""
     sub = parse(env)  # IntroError on a malformed envelope
@@ -478,12 +478,12 @@ def cmd_file(clerk: Clerk, filing_path: str) -> dict[str, Any]:
     if set(filing) - {"kind", "envelope"}:  # never a block, day or uid from a filer
         raise ClerkRefused("bad-filing", "a filing holds only kind and envelope", EXIT_REFUSED)
     kind, env = filing["kind"], filing.get("envelope")
-    if kind == "expire" and env is not None:  # CLERK FIX2: expire is a sweep, never a signed filing
+    if kind == "expire" and env is not None:  # CLERK expire is a sweep, never a signed filing
         raise ClerkRefused("bad-filing", "an expire filing holds no envelope", EXIT_REFUSED)
     reg = clerk.register()
     old = _existing_entry(reg, kind, env) if kind != "expire" else None
     if old is not None:  # RUNBOOK 6: same step re-run; make it durable, then the receipt
-        _verify_replay(reg, kind, env, old)  # CLERK FIX2: full re-verification BEFORE save + receipt
+        _verify_replay(reg, kind, env, old)  # CLERK full re-verification BEFORE save + receipt
         save_state(reg, clerk.cfg.state)  # rewrite + fsync file + fsync dir = durability re-proven
         return _receipt(old, kind, True)
     r = clerk.read()
@@ -494,7 +494,7 @@ def cmd_file(clerk: Clerk, filing_path: str) -> dict[str, Any]:
     elif kind == "cancel":
         reg.cancel(env, chain=r.chain, members=r.members)
     else:
-        # CLERK FIX2: expire is IDEMPOTENT. It closes every card whose life ended before the Clerk's
+        # CLERK expire is IDEMPOTENT. It closes every card whose life ended before the Clerk's
         # finalized block; a re-run (e.g. after exit 4) re-saves the state (durability re-proven) and
         # closes only what is still due, so `expired` lists the cards closed by THIS run (empty when the
         # earlier run's state replace was already visible). No receipt is replayed; `pending` is the
@@ -504,7 +504,7 @@ def cmd_file(clerk: Clerk, filing_path: str) -> dict[str, Any]:
         return {"kind": "expire", "expired": closed, "block": r.chain.block, "pending": len(reg.pending_cards())}
     save_state(reg, clerk.cfg.state)  # RUNBOOK 2: saved BEFORE any receipt is handed out
     entry = _existing_entry(reg, kind, env)
-    if entry is None:  # CLERK FIX1 (review): never a traceback for an unexpected missing value
+    if entry is None:  # never a traceback for an unexpected missing value
         raise ClerkRefused("internal-missing", "the saved entry was not found; run check", EXIT_REFUSED)
     return _receipt(entry, kind, False)
 
@@ -521,7 +521,7 @@ def cmd_close_day(clerk: Clerk, day: str | None) -> dict[str, Any]:
     if pending is not None and day not in (None, pending):
         raise ClerkRefused("close-pending", f"finish close-day for {pending} first (re-run close-day)", EXIT_REFUSED)
     if day is None and pending is not None:
-        day = pending  # CLERK FIX1: a retry finishes the SAME day, never the next one
+        day = pending  # CLERK a retry finishes the SAME day, never the next one
     if day is None:
         if days:
             day = days[-1] if days[-1] not in clerk.pins() else _next_day(days[-1])
@@ -537,7 +537,7 @@ def cmd_close_day(clerk: Clerk, day: str | None) -> dict[str, Any]:
     if not r.chain.day > day:  # refused before any marker or state change
         raise IntroError("day-open", f"{day} has not ended on the chain (chain day {r.chain.day})")
     if pending is None:
-        clerk.set_pending(day)  # CLERK FIX3 (R1): the chosen day is recorded BEFORE any state change
+        clerk.set_pending(day)  # the chosen day is recorded BEFORE any state change
     try:
         p = write_day_file(reg, day, clerk.cfg.archive, chain=r.chain, state_path=clerk.cfg.state)  # private
     except (IntroError, ClerkRefused) as exc:
@@ -573,7 +573,7 @@ def _fsync_dir(path: Path) -> None:
 
 
 def _content_sha(blob: bytes) -> str | None:
-    """CLERK FIX3 (review R4): the sha256 is recomputed from the content (check_day_file recomputes
+    """the sha256 is recomputed from the content (check_day_file recomputes
     the canonical digest); a declared field alone never counts."""
     try:
         body = json.loads(blob)
@@ -585,7 +585,7 @@ def _content_sha(blob: bytes) -> str | None:
 
 
 def _prove_file(path: Path, want_sha: str | None) -> None:
-    """fsync the file and re-verify its sha256 field against the kept pin (CLERK FIX1)."""
+    """fsync the file and re-verify its sha256 field against the kept pin."""
     fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW)
     try:
         os.fsync(fd)
@@ -600,11 +600,11 @@ def _prove_file(path: Path, want_sha: str | None) -> None:
 
 
 def cmd_serve(clerk: Clerk, mainnet: bool) -> dict[str, Any]:
-    if mainnet and not clerk.cfg.mainnet_export_enabled:  # an owner ruling: off by default
+    if mainnet and not clerk.cfg.mainnet_export_enabled:  # off by default
         raise ClerkRefused("mainnet-export-off", "mainnet export is not enabled in the config", EXIT_REFUSED)
     if mainnet and clerk.cfg.served_mainnet is None:
         raise ClerkRefused("bad-config", "served_mainnet_dir is not set")
-    if not mainnet and clerk.cfg.network == "finney":  # CLERK FIX1: mainnet = minimized projection ONLY
+    if not mainnet and clerk.cfg.network == "finney":  # CLERK mainnet = minimized projection ONLY
         raise ClerkRefused("mainnet-projection-only", "on finney only `serve --mainnet` (projection) is allowed",
                            EXIT_REFUSED)
     pending = clerk.pending_close()
@@ -612,7 +612,7 @@ def cmd_serve(clerk: Clerk, mainnet: bool) -> dict[str, Any]:
         raise ClerkRefused("close-pending", f"close-day for {pending} is not proven on disk; re-run close-day",
                            EXIT_CHAIN)
     latest = clerk.full_check()  # FULL chain check with the current pin before every serve
-    if mainnet:  # CLERK FIX1: never the full daily files on the mainnet path
+    if mainnet:  # CLERK never the full daily files on the mainnet path
         try:
             name = write_mainnet_public(clerk.register(), clerk.cfg.served_mainnet, stage_dir=clerk.cfg.stage).name
         except OSError as exc:
@@ -623,7 +623,7 @@ def cmd_serve(clerk: Clerk, mainnet: bool) -> dict[str, Any]:
         days = clerk.archive_days()
         expected = {DAY_NAME.format(d) for d in days}
         stray = sorted(p.name for p in clerk.cfg.served.iterdir() if p.name not in expected)
-        if stray:  # CLERK FIX1: reported, never deleted
+        if stray:  # CLERK reported, never deleted
             log("served-stray", names=stray)
         for day in days:
             name = DAY_NAME.format(day)
@@ -632,7 +632,7 @@ def cmd_serve(clerk: Clerk, mainnet: bool) -> dict[str, Any]:
             if dest.exists():
                 if dest.read_bytes() != src.read_bytes():
                     raise ClerkRefused("served-differs", f"served {name} differs from the archive", EXIT_CHAIN)
-                _prove_file(dest, pins.get(day))  # CLERK FIX1: a retry re-proves, never just skips
+                _prove_file(dest, pins.get(day))  # CLERK a retry re-proves, never just skips
                 continue
             tmp = clerk.cfg.stage / name  # RUNBOOK 8: copy (never move) ARCHIVE -> STAGE -> SERVED
             with open(src, "rb") as a, open(tmp, "wb") as b:
@@ -657,7 +657,7 @@ def cmd_status(clerk: Clerk) -> dict[str, Any]:
     reg = clerk.register()
     served = sorted(p.name for p in clerk.cfg.served.iterdir())
     expected = {DAY_NAME.format(d) for d in clerk.archive_days()}
-    return {"stray": [n for n in served if n not in expected],  # CLERK FIX2: allowlist, report only
+    return {"stray": [n for n in served if n not in expected],  # CLERK allowlist, report only
             "network": clerk.cfg.network, "netuid": clerk.cfg.netuid, "entries": len(reg.entries()),
             "pending": len(reg.pending_cards()), "bindings": len(reg.bindings()),
             "sealed_through": reg.sealed_through, "archive_days": clerk.archive_days(), "pins": clerk.pins(),
@@ -673,13 +673,13 @@ def cmd_check(clerk: Clerk) -> dict[str, Any]:
     return {"ok": True, "chain_block": r.chain.block, "chain_day": r.chain.day, "through_day": latest}
 
 
-WRITES = ("file", "close-day", "serve", "check")  # CLERK FIX1: check may write the history cache
+WRITES = ("file", "close-day", "serve", "check")  # CLERK check may write the history cache
 
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(prog="python -m roa.introduction.clerk")
     ap.add_argument("--config", required=True)
-    ap.add_argument("--config-sha256", required=True)  # CLERK FIX2: deployment config pinned at start
+    ap.add_argument("--config-sha256", required=True)  # CLERK deployment config pinned at start
     sub = ap.add_subparsers(dest="cmd", required=True)
     sub.add_parser("status")
     sub.add_parser("check")
@@ -718,11 +718,11 @@ def main(argv: list[str] | None = None) -> int:
     except FileExistsError as exc:
         log("refused", cmd=args.cmd, code="file-exists", detail=str(exc))
         return EXIT_REFUSED
-    except OSError as exc:  # CLERK FIX1: any other I/O error = not-durable code + remedy, no traceback
+    except OSError as exc:  # CLERK any other I/O error = not-durable code + remedy, no traceback
         log("not-durable", cmd=args.cmd, code="not-durable", remedy=IntroError("not-durable").remedy,
             detail=f"{type(exc).__name__}: {exc.strerror or ''}")
         return EXIT_NOT_DURABLE
-    except (KeyError, TypeError, ValueError, AttributeError) as exc:  # CLERK FIX1 (review): clean refusal
+    except (KeyError, TypeError, ValueError, AttributeError) as exc:  # clean refusal
         log("refused", cmd=args.cmd, code="unexpected-value", detail=type(exc).__name__)
         return EXIT_REFUSED
     finally:

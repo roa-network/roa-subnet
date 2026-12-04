@@ -42,7 +42,7 @@ def test_demo_runs_every_part_and_the_shares_add_up(summary) -> None:
     assert len(summary["events"]) >= 12
     members = [row for row in summary["shares"] if "note" not in row]
     total = sum(Fraction(row["share_percent"]) for row in members) + Fraction(summary["treasury_share_percent"])
-    total += Fraction(summary["burned_share_percent"])  # v3.1: the rest of the row is burned (CN-MI10)
+    total += Fraction(summary["burned_share_percent"])  # v3.1: the rest of the row is burned
     assert abs(total - 100) < Fraction(1, 100)
     assert Fraction(summary["treasury_tax_percent"]) == 10  # v3.1: te = 10% of the paid credit (CN-TX2)
 
@@ -96,10 +96,10 @@ def test_demo_text_is_readable_and_names_no_real_party(summary) -> None:
 
 
 def test_demo_is_the_same_mechanism_under_other_numbers() -> None:
-    # FLOORFIX fix round 2 (an owner ruling): the demo runs under the same gate as every computed day. The
+    # the demo runs under the same gate as every computed day. The
     # old numbers of this test (te 5%, kappa 0.9999: credit 0.9499 per USD of fee, alone above the
     # 0.85 line of Art 2.5) are now refused; kappa 0.89 at te 5% (credit 0.8455) is the lightest
-    # set that still runs, with the Welfare cap in force scaled down (an owner ruling, option B).
+    # set that still runs, with the Welfare cap in force scaled down (option B).
     from roa.common.errors import ConfigError
 
     with pytest.raises(ConfigError, match="extended Invariant"):
@@ -207,7 +207,7 @@ class Net:
         self.world.market.accept(self.world.acceptance("requester", "seed-1"))  # DEFS J2: the requester accepts
         self.world.market.settle("seed-1")
         self.validator, self.operator, self.treasury = throwaway_keypair(), throwaway_keypair(), throwaway_keypair()
-        # an owner ruling item 4: test expects commit-reveal on, finney expects it off (the
+        # test expects commit-reveal on, finney expects it off (the
         # loader refuses the other value); the fake chain matches the file so the send
         # check passes; local keeps it off.
         self.chain = N.FakeNullChain(netuid=77, commit_reveal=network == "test")
@@ -274,7 +274,7 @@ def test_cli_validator_dry_run_writes_evidence_and_sends_nothing(tmp_path) -> No
     code, out, err = run(net.validator_args(), chain_factory=net.factory)
     assert code == EXIT_OK and err == ""
     assert "consensus Null" in out and "permit holder UID [0]" in out and "dry run: the row would be sent now" in out
-    # FIX ROUND 5 (F3, option A): a dry run writes its evidence to data_dir/dry-run and nothing into the
+    # a dry run writes its evidence to data_dir/dry-run and nothing into the
     # network's evidence folder (not a file, not a lock, not the folder).
     assert not (tmp_path / "data" / "evidence").exists()
     evidence = json.loads((tmp_path / "data" / "dry-run" / "evidence-2026-11-16.json").read_text())
@@ -335,7 +335,7 @@ def test_cli_miner_status(tmp_path) -> None:
     code, out, _ = run(["miner", "--config", str(net.config), "--hotkey", cy], chain_factory=net.factory)
     assert code == EXIT_OK and "registered as UID 3" in out
     run(net.validator_args(), chain_factory=net.factory)
-    evidence = tmp_path / "data" / "dry-run" / "evidence-2026-11-16.json"  # FIX ROUND 5 (F3): where a dry run writes
+    evidence = tmp_path / "data" / "dry-run" / "evidence-2026-11-16.json"  # where a dry run writes
     code, out, _ = run(["miner", "--config", str(net.config), "--hotkey", cy, "--evidence", str(evidence)], chain_factory=net.factory)
     assert code == EXIT_OK and "evidence checked" in out and "supply" in out
     stranger = throwaway_keypair().ss58_address

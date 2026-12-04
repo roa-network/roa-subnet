@@ -1,4 +1,4 @@
-"""FLOORFIX fix round 2, through the real paths: pipeline.run_epoch, rebuild, the chain-of-days
+""", through the real paths: pipeline.run_epoch, rebuild, the chain-of-days
 check, the weekly jobs, the demo and the validator command.
 
 What must hold on EVERY path that can pay, rebuild or demo: an unsafe earned day raises before
@@ -255,7 +255,7 @@ def test_the_first_day_of_the_new_rule_chains_to_the_last_day_of_the_old_one() -
     first_new = PL.run_epoch(_inputs(world, params=dated, bonded=bonded, day=CUT, carry_in=carry,
                                      previous_evidence_sha256=last_old.evidence_sha256))  # fmt: skip
     # outstanding items at the cut-over: the rounding carry goes on; bob's seeded work keeps its
-    # floor. FIX ROUND 3 (an owner ruling): fay's job was posted and settled under the old rule, so while
+    # floor.: fay's job was posted and settled under the old rule, so while
     # it is inside the 7-day window its fee buys what that rule promised (0.22 x the half fee / 7
     # days). Round 2 cut that floor to 0 on the cut-over day.
     assert first_new.evidence["previous_evidence_sha256"] == last_old.evidence_sha256
@@ -300,7 +300,7 @@ def test_credit_of_a_job_settled_before_the_cut_over_is_the_same_under_both_rule
         assert (old_share.supply, old_share.demand) == (new_share.supply, new_share.demand)
     assert under_new.shares.members[who["fay"]].supply > 0  # the open job is credited on its hold day
     assert under_old.shares.members[who["fay"]].floor > 0 == under_new.shares.members[who["fay"]].floor
-    # FIX ROUND 3 (an owner ruling): with a cut-over day AFTER the job's settlement (2026-11-14), the new
+    # with a cut-over day AFTER the job's settlement (2026-11-14), the new
     # rule pays the job what the old rule would have paid on that day, credit and floor alike
     dated = PL.run_epoch(_inputs(world, params=replace(P, invariant_rule_from_day=CUT), bonded=bonded, day=hold_day))
     for hotkey in who.values():
@@ -374,13 +374,13 @@ def test_every_earned_day_publishes_its_rule_and_the_welfare_cap_in_force(te_bp,
     assert WF.month_linked_max([result.evidence]) == Fraction(cap)
 
 
-# ---------------------------------------------------------------- FIX ROUND 3 (an owner ruling)
+# ----------------------------------------------------------------
 
 
 def test_a_job_posted_before_the_cut_over_and_settled_after_it_keeps_the_old_terms_by_its_posting_day() -> None:
     """(d) The cut-over day is the very day job-1 settled. Without its posting record the job has the
     rule of the day (no fee-bought floor). With the Clerk-signed posting record (posted the day
-    before), fay's floor is what the old rule promised when the job was posted. FIX ROUND 4 (R3): a
+    before), fay's floor is what the old rule promised when the job was posted.: a
     bare day is refused; only the signed record is used."""
     world = _floor_world()
     who = _names(world)
@@ -398,7 +398,7 @@ def test_a_job_posted_before_the_cut_over_and_settled_after_it_keeps_the_old_ter
     assert _floors(kept)[who["fay"]] == min(_floors(kept)[who["bob"]], old_cap) > 0
     assert kept.evidence["inputs"]["posted_before_cutover"]["job-1"] == entry
     assert PL.rebuild(kept.evidence, clerk_ss58=clerk.ss58_address).evidence_sha256 == kept.evidence_sha256
-    # FIX ROUND 5 (F2): the settled job keeps the posting hash of the Desk's signed settlement, the evidence
+    # the settled job keeps the posting hash of the Desk's signed settlement, the evidence
     # publishes it, and a posting record that names another posting (well signed by the Clerk) stops the day.
     assert open_job.job_sha256 == world.market.references("job-1")["job_sha256"] == entry["record"]["posting_sha256"]
     assert open_job.to_dict()["job_sha256"] == open_job.job_sha256
@@ -410,7 +410,7 @@ def test_a_job_posted_before_the_cut_over_and_settled_after_it_keeps_the_old_ter
         bare = [replace(job, job_sha256=None) for job in world.market.settled_jobs()]
         PL.run_epoch(_inputs(world, params=dated, bonded=bonded, clerk_ss58=clerk.ss58_address, jobs=bare,
                              posted_before_cutover={"job-1": entry}))
-    with pytest.raises(PL.EvidenceError, match="does not hold"):  # FIX ROUND 4 (R3): a bare day is refused
+    with pytest.raises(PL.EvidenceError, match="does not hold"):  # a bare day is refused
         PL.run_epoch(_inputs(world, params=dated, bonded=bonded, clerk_ss58=clerk.ss58_address,
                              posted_before_cutover={"job-1": "2026-11-12"}))
     with pytest.raises(PL.EvidenceError, match="not a job of the day"):
@@ -455,11 +455,11 @@ def _signed_entry(clerk, record) -> dict:
 
 
 def _posting_entry(clerk, job, posted_day, *, decided=DAY, netuid=77, posting_sha256=None) -> dict:
-    """FIX ROUND 4 (R3): the Clerk-signed posting record of an escrow job (economy/posting.py)."""
+    """: the Clerk-signed posting record of an escrow job (economy/posting.py)."""
     from roa.common import keys
     from roa.economy import posting as PO
 
-    # FIX ROUND 5 (F2): the record names the posting hash of the Desk's settlement of the job (job.job_sha256)
+    # the record names the posting hash of the Desk's settlement of the job (job.job_sha256)
     record = PO.build_record(job, netuid, job.job_sha256 if posting_sha256 is None else posting_sha256, posted_day, decided)
     return {"record": record, "clerk_ss58": clerk.ss58_address, "key_type": keys.signer_key_type(clerk),
             "signature": keys.signature_to_hex(keys.sign_message(clerk, PO.signing_message(record)))}  # fmt: skip
@@ -484,12 +484,12 @@ def test_a_vetted_job_keeps_the_trusted_floor_only_under_a_clerk_signed_independ
     assert _floors(run())[bob] == 0  # no record: capped like open work
     record = IND.build_record(job, 77, DAY)
     entry = _signed_entry(clerk, record)
-    with pytest.raises(PL.EvidenceError, match="not approved"):  # FIX ROUND 4 (R1): a valid record is refused until the rule is approved
+    with pytest.raises(PL.EvidenceError, match="not approved"):  # a valid record is refused until the rule is approved
         run(entry, approved=False)
     held = run(entry)
     assert _floors(held)[bob] > 0 and _floors(held)[ann] == 0
     assert held.evidence["inputs"]["vetted_independent"] == {"vet-1": entry}
-    # FIX ROUND 5 (F4): the re-check takes the owner-ruled switch from the reader's network parameters, never from the file
+    # the re-check takes the owner-ruled switch from the reader's network parameters, never from the file
     assert held.evidence["inputs"]["vetted_rule_approved"] is True
     assert PL.rebuild(held.evidence, clerk_ss58=clerk.ss58_address, vetted_rule_approved=True).evidence_sha256 == held.evidence_sha256
     with pytest.raises(PL.EvidenceError, match="never from an evidence file"):
@@ -511,11 +511,11 @@ def test_a_vetted_job_keeps_the_trusted_floor_only_under_a_clerk_signed_independ
 
 
 def test_the_evidence_of_an_earned_day_whose_row_was_sent_is_never_replaced(tmp_path, monkeypatch) -> None:
-    """(d) FIX ROUND 4 (R5): a day's evidence file is never replaced: other inputs for that day are
+    """(d): a day's evidence file is never replaced: other inputs for that day are
     refused (nothing written, nothing sent). Once the row is sent the sent record's rules apply, and
     a stored file that is no longer the one the row was sent under is refused too.
 
-    FIX ROUND 5 (F3, option A): the evidence folder holds the record of LIVE days only. A dry run
+    the evidence folder holds the record of LIVE days only. A dry run
     writes to data_dir/dry-run, so a dry run with wrong inputs no longer blocks its day; the refusals
     for a day that HAS an evidence file are unchanged, for dry and live runs alike."""
     from test_eco_demo_cli import EXIT_OK, EXIT_REFUSED, Net, run
@@ -530,7 +530,7 @@ def test_the_evidence_of_an_earned_day_whose_row_was_sent_is_never_replaced(tmp_
 
     scratch = tmp_path / "data" / "dry-run" / "evidence-2026-11-16.json"
     code, out, err = run(dry, chain_factory=net.factory)
-    assert code == EXIT_OK and scratch.exists() and not folder.exists(), err  # FIX ROUND 5: nothing in the evidence folder
+    assert code == EXIT_OK and scratch.exists() and not folder.exists(), err  # nothing in the evidence folder
     first_bytes = scratch.read_bytes()
     emission.write_text(json.dumps({"miner_row_usd_micro": 600 * 10**6}))
     code, out, err = run(dry, chain_factory=net.factory)  # other inputs, dry: runs (the day is not blocked), nothing canonical

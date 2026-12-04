@@ -1,10 +1,10 @@
-"""FIX-AA part 1, finding AA1-1 (RC3 audits review H1 + review H1; an owner ruling 'on a no-journal restart NO money moves
+"""part 1, finding AA1-1 ('on a no-journal restart NO money moves
 for a person-decided / held job unless a valid Desk person_decision binding names the signed decision and the 72 h
-admission passes; a missing or removed binding (incl. RC2-staged plans) = no movement + a person must review note every
+admission passes; a missing or removed binding (incl. earlier release-staged plans) = no movement + a person must review note every
 start').
 
-RC3 (an earlier candidate tree) gated a no-journal recovery only when the Desk entry's person_decision summary was present,
-and trusted that summary as it stood: it was unsigned, outside the entry's decision hash, and an entry without it (RC2-
+earlier release (an earlier candidate tree) gated a no-journal recovery only when the Desk entry's person_decision summary was present,
+and trusted that summary as it stood: it was unsigned, outside the entry's decision hash, and an entry without it (earlier release-
 staged, or the key removed) took the ungated path. Now:
   - the staged entry keeps the PROOF beside the binding (the person's signed decision envelope + the inputs of the hold id
     it signs) and both are inside the entry's decision hash;
@@ -12,9 +12,8 @@ staged, or the key removed) took the ungated path. Now:
   - an entry with no binding of a job whose Desk lane names a person's decision moves nothing and is noted at EVERY start.
 
 Set-up copied from tests/test_merge_fixZ1_recovery_part_gate.py (defs Desk-only restart, held Rail E part dispute) and
-tests/test_merge_fixAA1_recovery_signed_binding_held.py (the held-judges cases). Every test below except the keep guard FAILS on fixZ
-(no proof key / RECOVERY_BINDING_MISSING absent / the tampered or binding-less plan moves money). Written on a host without pytest:
-NOT run here; the test server decides. Throwaway keys only.
+tests/test_merge_fixAA1_recovery_signed_binding_held.py (the held-judges cases). Every test below except the keep guard FAILS on an earlier release
+NOT run here; the test suite decides. Throwaway keys only.
 """
 
 from __future__ import annotations
@@ -83,10 +82,10 @@ def _plus(utc, seconds):
 
 
 @pytest.mark.parametrize("outcome", [M.PART_PAY, M.PART_REFUND])
-def test_fixAA1_1_the_staged_part_plan_keeps_the_signed_decision_and_the_hold_it_names(tmp_path, monkeypatch, outcome):
+def test_the_staged_part_plan_keeps_the_signed_decision_and_the_hold_it_names(tmp_path, monkeypatch, outcome):
     world, path, decided = _part_cut(tmp_path, monkeypatch, outcome)
     entry = json.load(open(path, encoding="utf-8"))[M.REVIEW_DUE_KEY]["job-1"]
-    binding, proof = entry[M.PERSON_DECISION_KEY], entry[PROOF_KEY]  # fixZ: no proof key
+    binding, proof = entry[M.PERSON_DECISION_KEY], entry[PROOF_KEY]  # earlier release: no proof key
     signed = S.parse(proof["signed"])
     assert signed.payload_sha256 == binding["record_sha256"]
     record = signed.record()
@@ -99,8 +98,8 @@ def test_fixAA1_1_the_staged_part_plan_keeps_the_signed_decision_and_the_hold_it
 
 
 @pytest.mark.parametrize("outcome", [M.PART_PAY, M.PART_REFUND])
-def test_fixAA1_1_a_removed_binding_moves_nothing_and_is_noted_at_every_start(tmp_path, monkeypatch, outcome):
-    """The binding (and proof) removed from the Desk entry: on fixZ the entry no longer reached the admission (it was held
+def test_a_removed_binding_moves_nothing_and_is_noted_at_every_start(tmp_path, monkeypatch, outcome):
+    """The binding (and proof) removed from the Desk entry: on an earlier release the entry no longer reached the admission (it was held
     by the undecided-hold branch with no 'person must review' note of a missing binding)."""
     world, path, decided = _part_cut(tmp_path, monkeypatch, outcome)
 
@@ -122,8 +121,8 @@ def test_fixAA1_1_a_removed_binding_moves_nothing_and_is_noted_at_every_start(tm
 
 
 @pytest.mark.parametrize("outcome", [M.PART_PAY, M.PART_REFUND])
-def test_fixAA1_1_an_rc2_staged_part_plan_with_no_binding_moves_nothing(tmp_path, monkeypatch, outcome):
-    """An entry in the RC2 form: no binding, no proof, its decision hash the RC2 one (consistent): held, noted."""
+def test_an_rc2_staged_part_plan_with_no_binding_moves_nothing(tmp_path, monkeypatch, outcome):
+    """An entry in the earlier release form: no binding, no proof, its decision hash the earlier release one (consistent): held, noted."""
     world, path, decided = _part_cut(tmp_path, monkeypatch, outcome)
 
     def rc2(raw):
@@ -142,9 +141,9 @@ def test_fixAA1_1_an_rc2_staged_part_plan_with_no_binding_moves_nothing(tmp_path
     assert any(MISSING in note for note in market.replay_notes())
 
 
-def test_fixAA1_1_a_binding_whose_signed_time_was_moved_later_moves_nothing(tmp_path, monkeypatch):
+def test_a_binding_whose_signed_time_was_moved_later_moves_nothing(tmp_path, monkeypatch):
     """The binding's decided_utc (and the lane's acceptance time) moved one hour later, so that 72 h 30 min after the REAL
-    signed time the summary still says 71 h 30 min: fixZ moved the money (it trusted the summary); now the proof (the
+    signed time the summary still says 71 h 30 min: earlier release moved the money (it trusted the summary); now the proof (the
     signed record says another time) refuses it."""
     world, path, decided = _part_cut(tmp_path, monkeypatch, M.PART_PAY)
     later = _plus(decided, 3600)
@@ -163,13 +162,13 @@ def test_fixAA1_1_a_binding_whose_signed_time_was_moved_later_moves_nothing(tmp_
     assert M.RECOVERY_DECISION_REFUSED in _errors(market)
 
 
-def test_fixAA1_1_a_proof_signed_by_another_key_moves_nothing(tmp_path, monkeypatch):
+def test_a_proof_signed_by_another_key_moves_nothing(tmp_path, monkeypatch):
     world, path, decided = _part_cut(tmp_path, monkeypatch, M.PART_PAY)
     other = throwaway_keypair()
 
     def swap(raw):
         entry = raw[M.REVIEW_DUE_KEY]["job-1"]
-        proof = entry[PROOF_KEY]  # fixZ: KeyError (no proof kept)
+        proof = entry[PROOF_KEY]  # earlier release: KeyError (no proof kept)
         record = S.parse(proof["signed"]).record()
         record["decider"] = other.ss58_address
         proof["signed"] = S.seal(record, M.HOLD_DECISION_DOMAIN, other).to_dict()
@@ -182,7 +181,7 @@ def test_fixAA1_1_a_proof_signed_by_another_key_moves_nothing(tmp_path, monkeypa
     assert "signed decision" in _errors(market)
 
 
-def test_fixAA1_1_keep_guard_the_bound_and_proved_part_plan_is_finished_at_71_59_59(tmp_path, monkeypatch):
+def test_the_bound_and_proved_part_plan_is_finished_at_71_59_59(tmp_path, monkeypatch):
     world, path, decided = _part_cut(tmp_path, monkeypatch, M.PART_REFUND)
     moment = _plus(decided, H72 - 1)
     market = _restart(world, path, moment)

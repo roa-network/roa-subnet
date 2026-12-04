@@ -69,7 +69,7 @@ from roa.judges.prompts import (
 RECORD_SCHEMA = "roa.judging-record/1"
 #: v13: the provenance mark only roa_keys_only_service() can set
 _ROA_PROVENANCE = object()
-#: FIX-AE1 H2: the capability only JudgeService.judge holds. ItemResult.finalize_judging refuses any other token, and
+#: FIX- H2: the capability only JudgeService.judge holds. ItemResult.finalize_judging refuses any other token, and
 #: finalized_record() gives a record only when this service made it (a copy, or a result finalized elsewhere, has none).
 _SERVICE_FINALIZATION = object()
 #: v10 (owner rule 3): what a market job must carry before it is judged (Marketplace.judge_fields, gateway POST).
@@ -80,7 +80,7 @@ MODEL_FALLBACKS = {("zai", "glm-5.4"): "glm-5.3"}
 _LOG = logging.getLogger("roa.judges.service")
 
 def _test_double_allowed() -> bool:
-    """v15r2 (audit V15 review L3 / review L2 / review L3 / review L3): may a client send through httpx.MockTransport
+    """: may a client send through httpx.MockTransport
     (the library's test double, whose handler is the caller's own code)? In production: NO. No argument, flag
     or environment variable changes that; the tests replace this function (tests/conftest.py), the same seam as
     run615._trusted_adapters and run615._pulse_verifier."""
@@ -88,7 +88,7 @@ def _test_double_allowed() -> bool:
 
 
 def http_client_problems(client: Any) -> list[str]:
-    """v15 (audit V14 review L2 / review M5): the client's TRANSPORT is checked, not two flags only. Returns the
+    """v15: the client's TRANSPORT is checked, not two flags only. Returns the
     NAMES of the problems (empty = nothing found). The client must be exactly httpx.Client (a subclass can
     route a request its own way), ignore ambient settings and follow no redirect (the two v14 checks), have
     no mount (httpx routes a proxy and every per-host transport through its mounts), and send through one of
@@ -98,7 +98,7 @@ def http_client_problems(client: Any) -> list[str]:
     too (fail closed). It reads the attributes of the PINNED library (httpx 0.28.1, httpcore 1.0.9 in
     pyproject.toml): after a library upgrade this function must be read again, or it refuses every client.
 
-    v15r2 (audit V15 review L3 / review L2 / review L3 / review L3): a MockTransport is a problem of its own
+    : a MockTransport is a problem of its own
     ("transport-test-double") unless _test_double_allowed() says yes, which only the tests make it say. v15
     took it in production code too, so that the gateway's tests could build their verified service over one;
     its handler is the caller's code and this check never looked inside it.
@@ -125,7 +125,7 @@ def http_client_problems(client: Any) -> list[str]:
             problems.append("mounts")
         transport = client._transport
         if type(transport) is httpx.MockTransport:
-            # the test double: its handler is the caller's code and is NOT checked, so production refuses it (v15r2)
+            # the test double: its handler is the caller's code and is NOT checked, so production refuses it
             if _test_double_allowed() is not True:
                 problems.append("transport-test-double")
         elif type(transport) is httpx.HTTPTransport:
@@ -143,11 +143,11 @@ def http_client_problems(client: Any) -> list[str]:
     return problems
 
 
-#: v12 (audit V11 review L1 / review L1 / review L3 / review INFO-1): ONLY z.ai's explicit "model does not
+#: v12 (review INFO-1): ONLY z.ai's explicit "model does not
 #: exist" answer triggers the fallback: error code 1211, or the wording "Model does not exist." (bare, or
 #: naming the model). Nothing broader ('unknown model', 'invalid model', 'model not found', parameter
 #: errors): an unmatched answer leaves the seat vacant (fail closed).
-#: [A] Re-check z.ai's error-code page before the run (no network on the build host; FIX-JUDGES-V12).
+#: [A] Re-check z.ai's error-code page before the run (no network on the build host; FIX-JUDGES-).
 _MODEL_NOT_OFFERED = re.compile(
     r"\"code\"\s*:\s*\"?1211\b|\bcode\W{0,3}1211\b"
     r"|\bmodel does not exist\b"
@@ -155,7 +155,7 @@ _MODEL_NOT_OFFERED = re.compile(
 )
 
 
-#: v13 (audit V12 review M7 / review M7): the exact z.ai signal, read from the STRUCTURED error body only
+#: v13: the exact z.ai signal, read from the STRUCTURED error body only
 ZAI_MODEL_NOT_OFFERED_CODE = "1211"
 ZAI_MODEL_NOT_OFFERED_MESSAGE = "Model does not exist."
 
@@ -185,13 +185,13 @@ def provider_error_fields(exc: Any) -> tuple[str | None, str | None]:
 
 def model_fallback(family: Any, model: str | None, exc: Any) -> str | None:
     """The fallback model when the provider refused THIS model as not offered on a direct route; None
-    otherwise. v13 (audit V12 review M7 / review M7): only z.ai's STRUCTURED signal counts: HTTP 400/404 (v14:
+    otherwise. v13: only z.ai's STRUCTURED signal counts: HTTP 400/404 (v14:
     billed or not; an undocumented 400/404 is booked at its worst case) and error code 1211, or error message exactly "Model does not exist." (or "Model <id> does not
     exist." naming the REQUESTED model); a code other than 1211 never falls back; free text never does."""
     target = MODEL_FALLBACKS.get((getattr(family, "family_id", None), model or ""))
     if target is None or getattr(family, "route", None) != "direct":
         return None
-    # v14 (audit V13 review L2 / review L2 / review INFO1): HTTP 400/404 is required; whether that answer is billed
+    # v14 (review INFO1): HTTP 400/404 is required; whether that answer is billed
     # no longer decides the fallback (an undocumented 400/404 is booked at its worst case by the caller)
     if getattr(exc, "status", None) not in (400, 404):
         return None
@@ -238,8 +238,8 @@ class JudgeItem:
     rubric_text: str
     delivery_text: str
     #: False for anything that is not public data: judged by the same full outside panel as a public
-    #: item plus the local model as an extra check; its record is redacted. v12 (audit V11 review H2 /
-    #: review H2 / review L3): REQUIRED everywhere, no default.
+    #: item plus the local model as an extra check; its record is redacted. v12 (
+    #: ): REQUIRED everywhere, no default.
     public: bool
     #: True when the result could change who holds one of the twelve seats.
     critical: bool = False
@@ -247,7 +247,7 @@ class JudgeItem:
     value_usd_micro: int | None = None
     dispute: bool = False
     appeal: bool = False
-    #: G2 S3 (EC-6, wired by GM): "entrant" books every judge call of this item to the Entrant
+    #: G2 S3 (wired by GM): "entrant" books every judge call of this item to the Entrant
     #: lane (USD 5 of the USD 25 day budget, budget.Caps.entrant_day_microusd); None = no lane.
     lane: str | None = None
     #: JG-G11 (J05-PULSE): the drand round fixed when the job was posted; another round is refused.
@@ -255,7 +255,7 @@ class JudgeItem:
     #: v12: True when value/round/dispute/appeal/lane were bound to an authoritative market record
     #: (for_market_job, the gateway); a router may not change them afterwards.
     market_bound: bool = field(default=False, init=False)
-    #: FIX-AC1 H2 (RC4 audit finding H2): the market's panel binding of the judging this item is (for a dispute or an
+    #: H2 (finding H2): the market's panel binding of the judging this item is (for a dispute or an
     #: appeal: Marketplace.panel_binding_of at the moment the item is built - subnet, job, delivery, round, phase,
     #: reopen record). Set by for_market_job only (not an init field); carried into the ItemResult and its record hash,
     #: and compared with the market's binding before any panel answer is signed.
@@ -263,7 +263,7 @@ class JudgeItem:
 
     @classmethod
     def for_market_job(cls, market: Any, job_id: str, task_text: str, rubric_text: str, delivery_text: str, **extra: Any) -> "JudgeItem":
-        """S3 (EC-6): the judging caller's one way to judge a market job. The lane ("entrant" for
+        """S3: the judging caller's one way to judge a market job. The lane ("entrant" for
         an Entrant task) and the value are the ones the market fixed when the job was posted
         (Marketplace.judge_fields), so an Entrant task is always booked to the USD 5 lane."""
         if "market_bound" in extra:
@@ -289,7 +289,7 @@ class JudgeItem:
         if hashlib.sha256(rubric_text.encode("utf-8")).hexdigest() != str(posted).lower():
             raise ValueError("the rubric text does not match the rubric_sha256 posted with the job")
         # JG-G11 on the market path: the drand round posted with the job is the one checked by judge().
-        # v9 (audit V8 review M3 / review L1): fail closed. A job with no posted drand round is refused too;
+        # v9: fail closed. A job with no posted drand round is refused too;
         # the caller can never supply the round (only the market's posted value is used).
         posted_round = fields.get("drand_round")
         if posted_round is None or isinstance(posted_round, bool) or not isinstance(posted_round, int) or posted_round <= 0:
@@ -301,16 +301,16 @@ class JudgeItem:
         if isinstance(value, bool) or not isinstance(value, int) or value <= 0:
             raise ValueError("the market's job value must be a whole number above 0: refused")
         extra = dict(extra, dispute=fields["dispute"], appeal=fields["appeal"])
-        # v12 (audit V11 review H2 / review H2): 'public' is required on the market path too (no default)
+        # v12: 'public' is required on the market path too (no default)
         if not isinstance(extra.get("public"), bool):
             raise ValueError("public is required (true or false): refused")
         made = cls(item_id=fields["item_id"], task_text=task_text, rubric_text=rubric_text, delivery_text=delivery_text,
                    value_usd_micro=value, lane=fields["lane"], **extra)
-        # FIX-AC1 H2 (RC4 audit finding H2): a dispute / appeal item carries the market's panel binding of THIS judging
+        # H2 (finding H2): a dispute / appeal item carries the market's panel binding of THIS judging
         # (taken now, at judging input), so a result judged before a reopen or an appeal is never signed as the next one
         binding_of = getattr(market, "panel_binding_of", None)
         if (fields["dispute"] or fields["appeal"]) and callable(binding_of):
-            # FIX-AE1 H2: the job facts and the binding are read as ONE snapshot: the binding is read, then the facts and the
+            # FIX- H2: the job facts and the binding are read as ONE snapshot: the binding is read, then the facts and the
             # binding are read again, and both readings must be equal (a change between them refuses the item); the binding
             # must also name this job, the posted drand round and the phase the facts give (dispute or appeal)
             binding = frozen_binding(binding_of(job_id))
@@ -323,13 +323,13 @@ class JudgeItem:
                         and (binding.get("phase") == "appeal") == bool(fields["appeal"]))
             if not named_ok:
                 raise ValueError("the market's panel binding does not name this job's round or phase: refused")
-            # FIX-AD1 H2: one reading of the market's binding, kept as a READ-ONLY value (never edited in place)
+            # H2: one reading of the market's binding, kept as a READ-ONLY value (never edited in place)
             object.__setattr__(made, "market_binding", binding)
         return bind_market(made)
 
 
 def frozen_binding(value: Any) -> Any:
-    """FIX-AD1 H2: a market panel binding as a READ-ONLY mapping (a copy through JSON, so nothing outside shares it; its
+    """H2: a market panel binding as a READ-ONLY mapping (a copy through JSON, so nothing outside shares it; its
     values are plain texts and numbers). None stays None; anything that is not a mapping is kept as it is (the signing
     check refuses it)."""
     if value is None or not isinstance(value, Mapping):
@@ -338,12 +338,12 @@ def frozen_binding(value: Any) -> Any:
 
 
 def _plain(value: Any) -> Any:
-    """FIX-AE1 H2: a binding as a plain dict (None stays None), for an equality of two readings."""
+    """FIX- H2: a binding as a plain dict (None stays None), for an equality of two readings."""
     return None if value is None else dict(value)
 
 
 def bind_market(item: "JudgeItem") -> "JudgeItem":
-    """v13 (audit V12 review L4 / review L4 / review L2): market_bound is not a constructor field; only the
+    """v13: market_bound is not a constructor field; only the
     market paths (for_market_job, the gateway after its record check) set it."""
     object.__setattr__(item, "market_bound", True)
     return item
@@ -431,24 +431,24 @@ class ItemResult:
     first_draw: panel.PanelDraw | None = None  # the 3-seat panel replaced by a 5 tier-S re-panel
     first_seats: list[SeatResult] = field(default_factory=list)
     held_q_bp: int | None = None  # the median kept aside when a steering flag holds the item
-    lane: str | None = None  # GFIX2 review GF-02: the judge-ledger lane, carried on the result (thread-safe)
+    lane: str | None = None  # the judge-ledger lane, carried on the result (thread-safe)
     reserve_ok: bool = False  # JG-G8: may spend the day reserve
     prescan_hits: tuple[str, ...] = ()  # JG-G5: instruction-like text found in the DELIVERY
     poster_hits: tuple[str, ...] = ()  # JG-G11/J14: instruction-like text in the TASK/RUBRIC (poster)
     personal_data: tuple[str, ...] = ()  # JG-G3: kinds of personal data shape found
-    #: FIX-AC1 H2: the market's panel binding the item was judged under (JudgeItem.market_binding); None = none.
-    #: FIX-AD1 H2: kept read-only, and fixed for good once the judging is finalized (finalize_judging)
+    #: H2: the market's panel binding the item was judged under (JudgeItem.market_binding); None = none.
+    #: H2: kept read-only, and fixed for good once the judging is finalized (finalize_judging)
     market_binding: Mapping[str, Any] | None = None
-    #: FIX-AD1 H2: the finalized judging record (canonical JSON text of to_dict() when the judging completed), or None
+    #: H2: the finalized judging record (canonical JSON text of to_dict() when the judging completed), or None
     _final_text: str | None = field(default=None, init=False, repr=False, compare=False)
-    #: FIX-AE1 H2: the capability that finalized this record (_SERVICE_FINALIZATION only; None = not finalized by the service)
+    #: FIX- H2: the capability that finalized this record (_SERVICE_FINALIZATION only; None = not finalized by the service)
     _final_by: Any = field(default=None, init=False, repr=False, compare=False)
 
     def __post_init__(self) -> None:
         object.__setattr__(self, "market_binding", frozen_binding(self.market_binding))
 
     def __setattr__(self, name: str, value: Any) -> None:
-        # FIX-AD1 H2: the binding (and the finalized record) cannot be changed once the judging is finalized; any other
+        # H2: the binding (and the finalized record) cannot be changed once the judging is finalized; any other
         # later change makes the record differ from the finalized one, which the signing check refuses
         if name in ("market_binding", "_final_text", "_final_by") and self.__dict__.get("_final_text") is not None:
             raise AttributeError(f"{name} of a finalized judging record cannot be changed")
@@ -457,7 +457,7 @@ class ItemResult:
         object.__setattr__(self, name, value)
 
     def finalize_judging(self, token: object = None) -> str:
-        """FIX-AD1 H2 / FIX-AE1 H2: fix THIS judging record now that the judging is complete: its canonical text (to_dict())
+        """H2 / FIX- H2: fix THIS judging record now that the judging is complete: its canonical text (to_dict())
         and its hash are kept, once; from then on the binding cannot be set again. Only the judging service may call it:
         it must pass its capability (_SERVICE_FINALIZATION, held by JudgeService.judge alone). Returns the record hash.
         This is an in-process capability, not a cryptographic boundary (runbook section 8)."""
@@ -471,7 +471,7 @@ class ItemResult:
         return str(record["record_sha256"])
 
     def finalized_record(self) -> dict[str, Any] | None:
-        """FIX-AD1 H2 / FIX-AE1 H2: a copy of the finalized judging record made BY THE JUDGING SERVICE, or None (not
+        """H2 / FIX- H2: a copy of the finalized judging record made BY THE JUDGING SERVICE, or None (not
         finalized, or finalized by no service capability)."""
         if self.__dict__.get("_final_by") is not _SERVICE_FINALIZATION:
             return None
@@ -484,7 +484,7 @@ class ItemResult:
         return seat_cost + sum(a.cost_microusd for a in self.local_attempts)
 
     def _all_seats(self) -> list:
-        """Each seat once: after the add-two step (#6340) the first three seats are in both lists."""
+        """Each seat once: after the add-two step the first three seats are in both lists."""
         seen, out = set(), []
         for seat in self.seats + self.first_seats:
             if id(seat) not in seen:
@@ -543,7 +543,7 @@ class ItemResult:
             "cost_microusd": self.cost_microusd,
         }
         if self.market_binding is not None:
-            # FIX-AC1 H2: the binding judged under is inside the record hash (absent = the record as before)
+            # H2: the binding judged under is inside the record hash (absent = the record as before)
             record["market_binding"] = dict(self.market_binding)
         record["record_sha256"] = canonical_sha256(record)
         return record
@@ -574,7 +574,7 @@ class JudgeService:
         self._min_remote = min_remote_marks_public
         self._timeout = timeout_seconds
         self.gold = gold if gold is not None else GoldBook()
-        #: v13 (audit V12 review M6 / review M6 / review INFO3): ROA-keys-only is PROVENANCE, never a caller
+        #: v13 (review INFO3): ROA-keys-only is PROVENANCE, never a caller
         #: flag: only JudgeService.roa_keys_only_service() sets it (key folder bound to the run guard).
         if roa_keys_only:
             raise ValueError("roa_keys_only is set only by JudgeService.roa_keys_only_service (provenance), not a flag")
@@ -602,13 +602,13 @@ class JudgeService:
         must be under a persisted run guard, and the key folder is BOUND to that run (a resume or a second
         service with another folder is refused). HTTP clients ignore ambient proxies (trust_env=False).
 
-        v14 (audit V13 review M5 / review M5 / review L4): provenance also records HOW models and adapters came:
+        v14: provenance also records HOW models and adapters came:
         models_bytes + models_sha256 = PINNED (verified here, bound to the run guard as 'models_sha256');
         adapters built HERE (optionally over an http_client that ignores ambient settings and follows no
         redirect) = 'trusted'; adapters passed in by the caller = 'caller' (allowed for the 615 runner,
         which builds its own; REFUSED by the market-wired gateway, gateway.verify_service).
 
-        v15 (audit V14 review L2 / review M5): an http_client is taken only when http_client_problems() finds
+        v15: an http_client is taken only when http_client_problems() finds
         nothing: exactly httpx.Client, no mount (so no proxy), sending through the library's own transport
         (its limits are in that function's text). The key files are opened once and checked while open
         (keyfiles._open_checked): owner, mode exactly 0600 or 0400, inside the key folder."""
@@ -648,7 +648,7 @@ class JudgeService:
                                             or getattr(http_client, "follow_redirects", True) is not False):
                 raise ValueError("the http_client must ignore ambient settings (trust_env=False) and follow no redirect")
             if http_client is not None:
-                # v15 (audit V14 review L2 / review M5): the client itself and its transport, not two flags only
+                # v15: the client itself and its transport, not two flags only
                 client_problems = http_client_problems(http_client)
                 if client_problems:
                     raise ValueError("the http_client must be a plain httpx.Client over the library's own transport "
@@ -669,7 +669,7 @@ class JudgeService:
         token = _CURRENT_LANE.set(item.lane)
         try:
             result = self._two_families_or_wait(self._judge(item, pulse, exclude=exclude))
-            # v13r1 (an owner ruling, v10 L3): a non-public item keeps mode 'restricted' on EVERY path,
+            # (v10 L3): a non-public item keeps mode 'restricted' on EVERY path,
             # also when it waits (queued) or is held after the panel.
             # v14 (review notes): ONE documented exception: a
             # secret-marker refusal keeps mode 'refused' (status 'refused', 0 outside calls, record redacted).
@@ -678,7 +678,7 @@ class JudgeService:
             if not result.public and result.mode in (None, MODE_PANEL):
                 result.mode = MODE_RESTRICTED
             if result.market_binding is not None:
-                # FIX-AD1 H2: the judging is complete: its record (with the binding it was judged under) is fixed now;
+                # H2: the judging is complete: its record (with the binding it was judged under) is fixed now;
                 # the panel answers are signed only on this finalized record (market_verdict.check_panel_result)
                 result.finalize_judging(_SERVICE_FINALIZATION)
             return result
@@ -758,7 +758,7 @@ class JudgeService:
         # model is asked as an extra check only (_local_check: a spread above 25 points holds the item).
         # The record of a non-public item is redacted (ItemResult.to_dict).
         if item.value_usd_micro is not None or item.dispute or item.appeal or item.lane == LANE_ENTRANT:
-            # v13 (an owner ruling): an Entrant-lane item always takes the sized route (two tier-A)
+            # v13: an Entrant-lane item always takes the sized route (two tier-A)
             return self._sized(result, prompt, seed, tuple(exclude), item, policy)
         if policy.mode == MODE_CRITICAL_ONLY:
             if item.critical:
@@ -778,7 +778,7 @@ class JudgeService:
     def _local_check(self, result: ItemResult, prompt: JudgePrompt) -> ItemResult:
         """JG-G4: for a non-public item the local model is an EXTRA check beside the full outside panel,
         never a judge on its own. Its mark never sets q; a spread above 25 points from the panel's q
-        holds the item for review. v12 (review L2): since v10 the local model never holds a seat (a seat
+        holds the item for review. v12: since v10 the local model never holds a seat (a seat
         marked 'local' exists only in old records, whose mark is reused). Local model unavailable: the
         panel's result stands, noted in why."""
         if result.public or result.status != STATUS_JUDGED or result.q_bp is None:
@@ -839,7 +839,7 @@ class JudgeService:
         self._panel(result, prompt, seed, exclude, tiers=plan.tiers)
         marks = [s.mark_bp for s in result.seats]
         if result.status == STATUS_JUDGED and plan.size == panel.SIZE_ENTRANT and panel.needs_review_two(marks):  # type: ignore[arg-type]
-            # v13 (an owner ruling): two tier-A marks more than 25 points apart: held for review (never a lone mark)
+            # v13: two tier-A marks more than 25 points apart: held for review (never a lone mark)
             return self._hold(result, "Entrant panel: the two tier-A marks are more than 25 points apart")
         if result.status == STATUS_JUDGED and panel.needs_repanel(marks):  # type: ignore[arg-type]
             self._add_two(result, prompt, seed, exclude, f"{result.item_id}/repanel")
@@ -886,7 +886,7 @@ class JudgeService:
         if flagged >= 2:
             return self._hold(result, f"{flagged} seats flagged steering")
         if len(result.seats) == 2:
-            # v13 (an owner ruling): a two-seat Entrant panel is never grown; one flag holds it for review
+            # v13: a two-seat Entrant panel is never grown; one flag holds it for review
             return self._hold(result, "one flag on a two-seat Entrant panel")
         if prompt is None or seed is None or result.first_draw is not None or len(result.seats) >= 5:
             # a five-seat panel (large job, dispute, appeal, or after a re-panel) is never grown again
@@ -898,13 +898,13 @@ class JudgeService:
         if result.status != STATUS_JUDGED:
             result.why = f"steering-flagged: re-panel could not finish ({result.why})"
             return self._keep_restricted(result)
-        # v9 (audit V8 review L1): the local model's steering flag still counts after the re-panel
+        # v9: the local model's steering flag still counts after the re-panel
         again = sum(1 for s in result.seats if any(a.steering for a in s.attempts)) + int(local_flag)
         if again >= 2:
-            # v10 (audit V9 review L2 / review L3 / review L1): a held non-public re-panel keeps mode restricted
+            # v10: a held non-public re-panel keeps mode restricted
             return self._keep_restricted(self._hold(result, f"re-panel: {again} of five flagged steering"))
         result.why = f"one-steering-flag: two tier-S added, {again} of five flagged; median-of-five"
-        # v9 (audit V8 review M2 / review INFO-1): a non-public item's local mark is compared again with the
+        # v9 (review INFO-1): a non-public item's local mark is compared again with the
         # FINAL (five-seat) median; no new local call is made.
         return self._local_recheck(result)
 
@@ -993,7 +993,7 @@ class JudgeService:
             if answered < max(1, self._min_remote):
                 result.why = "no-outside-judge-answered"
                 return result
-            # v10 (owner rule, audit V9 H1 all seats): NO item, public or non-public, is judged with a
+            # v10 (owner rule, H1 all seats): NO item, public or non-public, is judged with a
             # local seat. Every vacancy (provider failure or our own budget guard) waits for a real
             # outside judge; the local model is only an extra check and never sets the median.
             kind = "public" if result.public else "non-public"
@@ -1005,7 +1005,7 @@ class JudgeService:
         return result
 
     def _add_two(self, result: ItemResult, prompt: JudgePrompt, seed: bytes, exclude: tuple[str, ...], draw_id: str) -> ItemResult:
-        """Owner decision #6340 (judges): keep the first three marks and add two tier-S judges
+        """keep the first three marks and add two tier-S judges
         from two further families (same public seed); the median of all five stands."""
         first = tuple(s.family_id for s in result.seats)
         result.first_draw, result.first_seats = result.draw, list(result.seats)
@@ -1043,7 +1043,7 @@ class JudgeService:
                 missing = ",".join(state.missing) if not state.ready else f"no-adapter:{family.adapter}"
                 attempts.append(Attempt(family_id=family.family_id, tier=spec.tier, outcome="not_ready", model=model, error_code=missing))
                 return None
-            # v10 (audit V9 review H4): the worst case covers the request actually sent (repair note included)
+            # v10: the worst case covers the request actually sent (repair note included)
             sent_bytes = prompt.prompt_bytes + len(repair_note.encode("utf-8"))
             worst = worst_case_microusd(spec, sent_bytes, limits.max_out_tokens) if paid else 0
             try:
@@ -1055,7 +1055,7 @@ class JudgeService:
                     worst_microusd=worst,
                     est_in_tokens=limits.estimate_tokens(sent_bytes),
                     max_out_tokens=limits.max_out_tokens,
-                    # GFIX2 review GF-02: the lane is passed explicitly (a thread pool does not inherit
+                    # the lane is passed explicitly (a thread pool does not inherit
                     # a ContextVar); the context value is only a fallback for old direct callers
                     lane=lane if lane is not None else _CURRENT_LANE.get(),
                     reserve_ok=reserve_ok,
@@ -1069,7 +1069,7 @@ class JudgeService:
                              gate=None if recheck is None else (lambda cid=call_id: recheck(cid)))
             gate = getattr(self.ledger, "start", None) if paid else None
             if gate is not None:
-                # v13 (audit V12 review M2 / review M2): the dispatch gate. No admitted request starts after the
+                # v13: the dispatch gate. No admitted request starts after the
                 # run guard's latch (the reservation is released, costs nothing).
                 # v14: the latch is a run STOP: RunAborted propagates (never a vacant seat).
                 gate(call_id)
@@ -1081,7 +1081,7 @@ class JudgeService:
                 raise
             except ProviderError as exc:
                 fallback = model_fallback(family, model, exc)
-                # v11 (audit V10 review M4 / review M4): the fallback model needs its OWN signed price row and
+                # v11: the fallback model needs its OWN signed price row and
                 # is reserved and settled at its own rates; without one the seat stays vacant (waits)
                 fb_spec = family.price_for_model(spec, fallback) if fallback is not None else None
                 first_cost = 0

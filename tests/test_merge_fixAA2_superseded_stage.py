@@ -1,8 +1,8 @@
-"""FIX-AA part 2, item 3 (RC3 audit review H-2; an owner ruling 'a lapsed unused decision is replaced ONCE',
-an owner ruling (the same for part decisions), an owner ruling / FIX-Z1-b person_decision binding): a person's pay/refund decision D1
+"""part 2, item 3 ('a lapsed unused decision is replaced ONCE',
+(the same for part decisions), / -b person_decision binding): a person's pay/refund decision D1
 whose settle() STAGED its plan (phase "staged" + person_decision binding + proof in the Desk entry) and then failed before
 the escrow ledger moved (here: the ledger call raises a transient error), lapses at 72 h. The ONE replacement D2 is
-taken. On CANDIDATE-RELEASE-3 (an earlier candidate tree roa/economy/market.py):
+taken. On an earlier release (an earlier candidate tree roa/economy/market.py):
 - apply_part_decision / apply_hold_decision left D1's staged entry in the Desk file;
 - _stage_plan took that entry as a retry of the SAME decision: D2 with another outcome was refused for ever ('the staged
   settlement decision no longer matches the job') - the one replacement slot used, the escrow frozen;
@@ -12,9 +12,8 @@ Now the replacement's Desk save takes D1's stage, outcome, plan, hashes, binding
 open and only when the binding names the record that was replaced), settle() reuses a staged plan only for the same
 signed record, and _note_outcome never carries an earlier decision's stage, binding or proof.
 
-Every test FAILS on fixZ. This file: PART decisions (set-up copied from tests/test_merge_fixI_part_decisions.py: _held,
+Every test FAILS on an earlier release. This file: PART decisions (set-up copied from tests/test_merge_fixI_part_decisions.py: _held,
 _part, held part dispute, Desk file, no journal); held-judges jobs: tests/test_merge_fixAA2_superseded_stage_held.py.
-Written on a host without pytest: NOT run here; the test server decides. Throwaway keys only.
 """
 
 from __future__ import annotations
@@ -47,7 +46,7 @@ def _no_stale_stage(entry, old_sha):
         binding is None and any(key in entry for key in ("phase", M.PERSON_DECISION_PROOF_KEY)))
 
 
-# ------------------------------------------------------------------ part disputes (FIX-G / FIX-H G-1)
+# ------------------------------------------------------------------ part disputes
 
 def _part_staged_then_lapsed(tmp_path, monkeypatch, first):
     path = str(tmp_path / "desk.json")
@@ -68,7 +67,7 @@ def _part_staged_then_lapsed(tmp_path, monkeypatch, first):
 
 
 @pytest.mark.parametrize("first, second", [(M.PART_PAY, M.PART_REFUND), (M.PART_REFUND, M.PART_PAY)])
-def test_fixAA2_3_a_part_replacement_takes_the_lapsed_decisions_staged_plan_out_in_its_own_save(
+def test_a_part_replacement_takes_the_lapsed_decisions_staged_plan_out_in_its_own_save(
         tmp_path, monkeypatch, first, second):
     world, path, d1 = _part_staged_then_lapsed(tmp_path, monkeypatch, first)
     m = world.market
@@ -76,19 +75,19 @@ def test_fixAA2_3_a_part_replacement_takes_the_lapsed_decisions_staged_plan_out_
         I._failing_settle(patch)  # look at the Desk file the replacement's save wrote (its settle() does not run)
         d2 = m.apply_part_decision(I._part(m, second, world.clock.now, **{M.HOLD_REPLACES_KEY: d1["payload_sha256"]}))
     entry = _entry(path, "job-1")
-    assert _no_stale_stage(entry, d1["payload_sha256"]), entry  # fixZ: D1's staged plan + binding kept
+    assert _no_stale_stage(entry, d1["payload_sha256"]), entry  # earlier release: D1's staged plan + binding kept
     assert m._jobs["job-1"].part_decision_sha256 == d2["payload_sha256"]
 
 
 @pytest.mark.parametrize("first, second", [(M.PART_PAY, M.PART_REFUND), (M.PART_REFUND, M.PART_PAY)])
-def test_fixAA2_3_a_part_replacement_with_another_outcome_settles_once(tmp_path, monkeypatch, first, second):
+def test_a_part_replacement_with_another_outcome_settles_once(tmp_path, monkeypatch, first, second):
     world, path, d1 = _part_staged_then_lapsed(tmp_path, monkeypatch, first)
     m = world.market
-    # FIX-AA3: the job's overdue row as it stands before D2 (the hold's PART_DISPUTE_HELD tick, D1's failed ledger call):
+    # the job's overdue row as it stands before D2 (the hold's PART_DISPUTE_HELD tick, D1's failed ledger call):
     # D2's own settle() inside apply_part_decision must add NOTHING to it (a refused settle would update its error/tries)
     rows_before = [row for row in m.overdue_error_rows() if row["job_id"] == "job-1"]
     m.apply_part_decision(I._part(m, second, world.clock.now, **{M.HOLD_REPLACES_KEY: d1["payload_sha256"]}))
-    # fixZ: settle() refused ('the staged settlement decision no longer matches the job'), every tick again
+    # earlier release: settle() refused ('the staged settlement decision no longer matches the job'), every tick again
     assert world.ledger.job_locked("job-1") is None
     want = M.STATUS_REFUNDED if second == M.PART_REFUND else M.STATUS_SETTLED
     assert m.status("job-1") == want
@@ -96,14 +95,14 @@ def test_fixAA2_3_a_part_replacement_with_another_outcome_settles_once(tmp_path,
     head = world.ledger.head_hash()
     m.tick()
     assert world.ledger.head_hash() == head  # once
-    # FIX-AA3: a job closed outside the sweep leaves overdue_errors() at the next sweep (close_overdue_verdicts 'closed
-    # elsewhere', DEFS fix5 review L2): after this tick no row of job-1 is left at all (fixZ: the refusal, every tick)
+    # a job closed outside the sweep leaves overdue_errors() at the next sweep (close_overdue_verdicts 'closed
+    # elsewhere'): after this tick no row of job-1 is left at all (earlier release: the refusal, every tick)
     assert not any(job_id == "job-1" for job_id, _utc, _error in m.overdue_errors())
 
 
-def test_fixAA2_3_a_staged_plan_naming_a_decision_that_was_never_replaced_is_refused_not_dropped(tmp_path, monkeypatch):
+def test_a_staged_plan_naming_a_decision_that_was_never_replaced_is_refused_not_dropped(tmp_path, monkeypatch):
     """Stricter, not weaker: a staged plan whose binding names a record that is NOT the replaced one is never set aside
-    by settle(): refused with its own reason (nothing moves, the entry stays). fixZ refused it with another text."""
+    by settle(): refused with its own reason (nothing moves, the entry stays). earlier release refused it with another text."""
     world, path, d1 = _part_staged_then_lapsed(tmp_path, monkeypatch, M.PART_PAY)
     m = world.market
     with monkeypatch.context() as patch:

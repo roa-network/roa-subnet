@@ -1,17 +1,17 @@
-"""FIX-AF4: the pre-sign binding checks compare CANONICAL bytes (schema-typed digests), never Python == alone.
+"""the pre-sign binding checks compare CANONICAL bytes (schema-typed digests), never Python == alone.
 
-RC11 (FIX-AF3) signs the verified snapshot's own binding after checking it against the market's live binding with Python
+earlier release signs the verified snapshot's own binding after checking it against the market's live binding with Python
 ==. True == 1 and 1.0 == 1 in Python, but canonical JSON encodes them differently (true / 1; a float is not canonical at
-all), so the signed bytes could differ from the binding the market holds. FIX-AF4: every binding (the market's, the one
+all), so the signed bytes could differ from the binding the market holds. every binding (the market's, the one
 the result was judged under, the snapshot's, and on the give path the binding read again before signing) must have
 exactly the binding fields, each a str / int of its schema (never a Boolean or a float for an int field), and the same
 canonical_sha256; otherwise the call is refused before anything is signed or appended.
 
 Cases (x sign, give): the market's binding differs from the judged one only by a Boolean for an integer, or by a float
-for an integer, or the judged binding carries the Boolean and the market the integer. All FAIL on CANDIDATE-RELEASE-11
+for an integer, or the judged binding carries the Boolean and the market the integer. All FAIL on an earlier release
 (signed there). Keep guards: the same patched binding with equal integers on both sides is still signed, and a genuine
 binding is still signed. Set-up: the Rig of tests/test_merge_fixAA2_panel_verdict_e2e.py. Throwaway keys only. Written on
-a host without pytest: the test server decides.
+a host without pytest: the test suite decides.
 """
 
 from __future__ import annotations
@@ -63,7 +63,7 @@ def _patched(rig, monkeypatch, judged, signed):
 
 @pytest.mark.parametrize("case", sorted(CASES))
 @pytest.mark.parametrize("path", ["sign", "give"])
-def test_fixaf4_a_binding_equal_only_in_python_is_refused_before_anything_is_signed(tmp_path, monkeypatch, case, path):
+def test_a_binding_equal_only_in_python_is_refused_before_anything_is_signed(tmp_path, monkeypatch, case, path):
     mv = E2E._mv()
     rig = E2E.Rig(tmp_path)
     judged, signed, expected = CASES[case]
@@ -81,8 +81,8 @@ def test_fixaf4_a_binding_equal_only_in_python_is_refused_before_anything_is_sig
     assert rig.files.read() == before and len(m.journal()) == units and m.status("job-1") == M.STATUS_REVIEW
 
 
-def test_fixaf4_a_binding_changed_to_a_python_equal_value_before_signing_is_refused_on_give(tmp_path, monkeypatch):
-    """The re-read right before signing (FIX-AF2) returns the same binding with an int field as a Boolean."""
+def test_a_binding_changed_to_a_python_equal_value_before_signing_is_refused_on_give(tmp_path, monkeypatch):
+    """The re-read right before signing returns the same binding with an int field as a Boolean."""
     mv = E2E._mv()
     rig = E2E.Rig(tmp_path)
     m, result = _patched(rig, monkeypatch, 1, 1)
@@ -112,7 +112,7 @@ def test_fixaf4_a_binding_changed_to_a_python_equal_value_before_signing_is_refu
     assert rig.files.read() == before and len(m.journal()) == units and m.status("job-1") == M.STATUS_REVIEW
 
 
-def test_fixaf4_keep_equal_bindings_are_still_signed(tmp_path, monkeypatch):
+def test_equal_bindings_are_still_signed(tmp_path, monkeypatch):
     mv = E2E._mv()
     rig = E2E.Rig(tmp_path)
     m, result = _patched(rig, monkeypatch, 1, 1)  # the same patched binding, integers on both sides
@@ -122,7 +122,7 @@ def test_fixaf4_keep_equal_bindings_are_still_signed(tmp_path, monkeypatch):
     assert judging == result.finalized_record()["record_sha256"]
 
 
-def test_fixaf4_keep_a_genuine_binding_is_still_signed(tmp_path):
+def test_a_genuine_binding_is_still_signed(tmp_path):
     mv = E2E._mv()
     rig = E2E.Rig(tmp_path)
     m = rig.disputed()

@@ -1,5 +1,5 @@
-"""FLOORFIX (owner item an owner ruling, 2026-11-21): credit + alive floor + Welfare return share ONE
-budget of 0.85 per USD of Treasury fee (Constitution Art 2.5, CN-MI25, doc 09 s10.5).
+"""(owner item, 2026-11-21): credit + alive floor + Welfare return share ONE
+budget of 0.85 per USD of Treasury fee (Constitution Art 2.5, doc 09 s10.5).
 
 Before the fix: floor multiple = 0.85 - 0.63 = 0.22 (credit only) and the Welfare return was
 checked against the credit only (0.63 + 0.16 = 0.79). One fee could bring back
@@ -37,7 +37,7 @@ def _old_floor_fee_multiple(params):
 
 def test_constants_are_the_published_ones() -> None:
     assert I.WELFARE_CAP_WF3 == WF3 and I.WELFARE_CAP_WF8 == WF8
-    assert I.FLOOR_WELFARE_CAP == I.WELFARE_CAP_WF8 == WF8  # owner decision an owner ruling: the strictest bound
+    assert I.FLOOR_WELFARE_CAP == I.WELFARE_CAP_WF8 == WF8  # the strictest bound
     assert I.EXTENDED_LIMIT == LIMIT == AD.FLOOR_INVARIANT_LIMIT
     assert (I.LAWFUL_TE_MIN_BP, I.LAWFUL_TE_MAX_BP, I.FLOOR_TE_BASIS_BP) == (500, 1500, 500)
     # the derived Welfare term is the published 0.535 at the launch numbers (doc 09 s10.5)
@@ -57,7 +57,7 @@ def test_lawful_te_bounds_are_the_bounds_the_parameters_enforce() -> None:
 
 # (te bp, c) -> (credit, Welfare return, floor room), launch kappa 0.70
 EXACT = [
-    # te 5%: the Welfare figure is max(0.535, 1/2 x (1 + 0.05 x 0.70) = 0.5175) = 0.535 (fix round 2)
+    # te 5%: the Welfare figure is max(0.535, 1/2 x (1 + 0.05 x 0.70) = 0.5175) = 0.535
     (500, WF3, F(133, 200), F(321, 2000), F(49, 2000)),  # 0.665 + 0.1605 -> 0.0245
     (1000, WF3, F(63, 100), F(321, 2000), F(119, 2000)),  # 0.63 + 0.1605 -> 0.0595
     (1500, WF3, F(119, 200), F(663, 4000), F(357, 4000)),  # 0.595 + 0.16575 -> 0.08925
@@ -105,7 +105,7 @@ def test_combined_total_at_the_live_te_as_shipped(live_te_bp, total) -> None:
 
 
 def test_option_a_a_live_te_below_915_bp_refuses_to_start() -> None:
-    """low_te_rule "refuse" (option A, only by explicit parameter since an owner ruling). With the Welfare
+    """low_te_rule "refuse" (option A, only by explicit parameter since). With the Welfare
     figure max(0.535, formula) the safe point is 0.70 x (1 - te) <= 0.636: te >= 9.15%."""
     p = replace(launch_params(), low_te_rule=LOW_TE_REFUSE)
     I.require_combined_invariant(replace(p, emission_tax_bp=915))
@@ -193,7 +193,7 @@ def test_the_old_rule_was_022_and_broke_the_line() -> None:
     assert "alive floor 11/50" in total and "= 2021/2000" in total and "above 17/20" in total
     with pytest.raises(ConfigError, match="refusing to start"):
         I.require_combined_invariant(a, floor=old, c=WF3)
-    # option B (default). FIX ROUND 3 (an owner ruling): credit 0.63 + floor 0.22 = 0.85 does not pass
+    # option B (default).: credit 0.63 + floor 0.22 = 0.85 does not pass
     # 0.85, and before the drift guard this was accepted with a Welfare cap in force of 0. It
     # is refused now: 0.22 is above the room the rule leaves for a fee-bought floor (0 under WF8).
     (drift,) = I.combined_problems(p, floor=old)
@@ -213,8 +213,8 @@ def test_the_start_up_check_reads_the_rule_the_pipeline_uses(monkeypatch) -> Non
     the OLD FORMULA is max(0, 0.85 - credit) at the live te, so credit + floor is EXACTLY 0.85 at
     every te. It is never 'above 0.85 before any Welfare return'. What happens instead:
     - option A (refuse): refused at every te, because the full Welfare return no longer fits;
-    - option B (default, an owner ruling): the scaling alone would put the Welfare cap in force at 0 at
-      every te (total exactly 17/20). FIX ROUND 3 (an owner ruling): the drift guard refuses it, because
+    - option B (default): the scaling alone would put the Welfare cap in force at 0 at
+      every te (total exactly 17/20).: the drift guard refuses it, because
       the multiple is above floor_room (0 under WF8);
     - a CONSTANT 0.22 (a floor that does not follow te) is refused under B at every te as well:
       below 10% for two reasons (the guard, and credit + 0.22 above 0.85), at 10% by the guard."""
@@ -230,7 +230,7 @@ def test_the_start_up_check_reads_the_rule_the_pipeline_uses(monkeypatch) -> Non
     assert I.max_credit_after_allocation(low, 999) + _old_floor_fee_multiple(low) == LIMIT
     with pytest.raises(ConfigError, match="alive floor 21993/100000"):  # option A still refuses
         I.require_combined_invariant(replace(low, low_te_rule=LOW_TE_REFUSE))
-    # FIX ROUND 3 (an owner ruling): option B refuses it too. The total is exactly 0.85, but the floor
+    # option B refuses it too. The total is exactly 0.85, but the floor
     # would be paid for by Welfare; the drift guard names the multiple.
     (drift,) = I.combined_problems(low)
     assert "in use, 21993/100000" in drift and "drifted" in drift
@@ -244,7 +244,7 @@ def test_the_start_up_check_reads_the_rule_the_pipeline_uses(monkeypatch) -> Non
     monkeypatch.setattr(AD, "floor_fee_multiple", lambda params: F(22, 100))
     with pytest.raises(ConfigError, match="alive floor 11/50.*before any Welfare return"):
         I.require_combined_invariant(low)
-    # FIX ROUND 3 (an owner ruling): at te 10% the constant gives exactly 0.85. Round 2 let it start with
+    # at te 10% the constant gives exactly 0.85. Round 2 let it start with
     # a Welfare cap in force of 0; the drift guard refuses it.
     with pytest.raises(ConfigError, match="in use, 11/50.*drifted from the budget"):
         I.require_combined_invariant(p)

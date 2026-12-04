@@ -1,4 +1,4 @@
-"""FIX-Y part 2, finding 3 (rel1 audits 4 review H / 6 review H; an owner ruling): the acceptance time of
+"""the acceptance time of
 every person's PART-dispute decision (PART_ACCEPTED_KEY) stays in the Desk file through the close, the saves after the
 outbox confirmation and the age pruning - as the held-judges decision's acceptance time (HOLD_ACCEPTED_KEY) does - and a
 part decision that REPLACES its lapsed one (replaces_sha256) is replayed.
@@ -9,7 +9,7 @@ Written to FAIL on the frozen tree (merged/roa/economy/market.py):
   record ('the Desk file holds no acceptance time of this part-dispute decision');
 - _replay_one (L6639) admitted replaces_sha256 only for HOLD_DECISION_SCHEMA: a part replacement STOPPED every start on
   its field set.
-Real files and real restarts (_fixY2_util). NOT run on the writing host (no pytest): the test server decides.
+Real files and real restarts (_fixY2_util). NOT run on the writing host (no pytest): the test suite decides.
 """
 
 from __future__ import annotations
@@ -26,7 +26,7 @@ FINAL = {M.PART_PAY: M.STATUS_SETTLED, M.PART_REFUND: M.STATUS_REFUNDED}
 
 
 @pytest.mark.parametrize("outcome", [M.PART_PAY, M.PART_REFUND])
-def test_merge_fixY2_f3_a_part_decisions_acceptance_time_survives_close_confirmation_age_and_two_restarts(tmp_path, outcome):
+def test_a_part_decisions_acceptance_time_survives_close_confirmation_age_and_two_restarts(tmp_path, outcome):
     world, files, _deadline = U.held(tmp_path)
     m = world.market
     signed = m.apply_part_decision(I._part(m, outcome, world.clock.now))  # settled at once
@@ -46,7 +46,7 @@ def test_merge_fixY2_f3_a_part_decisions_acceptance_time_survives_close_confirma
     assert world.market.status("job-1") == FINAL[outcome]
 
 
-def test_merge_fixY2_f3_a_reopen_then_a_second_hold_refunded_replays_both_decisions(tmp_path):
+def test_a_reopen_then_a_second_hold_refunded_replays_both_decisions(tmp_path):
     world, files, deadline = U.held(tmp_path)
     m = world.market
     world.clock.now = M.add_hours(deadline, 1)
@@ -69,7 +69,7 @@ def test_merge_fixY2_f3_a_reopen_then_a_second_hold_refunded_replays_both_decisi
     assert world.market.status("job-1") == M.STATUS_REFUNDED
 
 
-def test_merge_fixY2_f3_the_one_replacement_of_a_lapsed_part_decision_is_replayed(tmp_path, monkeypatch):
+def test_the_one_replacement_of_a_lapsed_part_decision_is_replayed(tmp_path, monkeypatch):
     world, files, _deadline = U.held(tmp_path)
     m = world.market
     first, decided = I._unused_pay(monkeypatch, world, M.PART_PAY)  # in force, unused (its settle failed)

@@ -69,7 +69,7 @@ class Members:
     def __init__(self, members: Iterable[Member] = ()) -> None:
         self._by_hotkey: dict[str, Member] = {}
         self._by_uid: dict[int, Member] = {}
-        # DEFS fix5 (review H2 / review H1): the same members by raw 32-byte public key (hotkey,
+        # the same members by raw 32-byte public key (hotkey,
         # and coldkey -> members), so any SS58 encoding of a member key is found
         self._by_pub: dict[bytes, Member] = {}
         self._by_cold_pub: dict[bytes, list[Member]] = {}
@@ -104,12 +104,12 @@ class Members:
         return self._by_uid.get(uid)
 
     def by_hotkey_key(self, address: Any) -> Member | None:
-        """DEFS fix5: the member whose hotkey is this account (any SS58 encoding), or None."""
+        """the member whose hotkey is this account (any SS58 encoding), or None."""
         key = account_id(address)
         return None if key is None else self._by_pub.get(key)
 
     def member_of_key(self, address: Any) -> Member | None:
-        """DEFS fix5 (review H2 / review H1): the member whose hotkey OR coldkey is this account,
+        """: the member whose hotkey OR coldkey is this account,
         compared as raw 32-byte public keys (any SS58 prefix). None for any other address."""
         key = account_id(address)
         if key is None:
@@ -133,7 +133,7 @@ class Members:
     def related(self, a: str, b: str) -> str | None:
         """Why two addresses are the same party by the list's own facts, or None.
 
-        DEFS fix5 (review H2 / review H1): addresses are compared as raw 32-byte public keys, so
+        : addresses are compared as raw 32-byte public keys, so
         another SS58 encoding of the same key is the same party."""
         if same_account(a, b):
             return RELATED_SAME_HOTKEY

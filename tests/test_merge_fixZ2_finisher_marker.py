@@ -1,20 +1,18 @@
-"""FIX-Z part 2, finding Z2-3 (RC2 audit review H4; an owner ruling 'save the judges job finished marker BEFORE the
-closing journal entry', v15 S1b): the ledger-only finisher (_finish_ledger_only_close) of a
+"""the ledger-only finisher (_finish_ledger_only_close) of a
 REFUND must not write the refund record's journal unit while its finished-job marker is not on disk.
 
 The case: a person's REFUND_WHOLE decision on a held Rail E part dispute; settle() staged its plan, the escrow ledger
 committed the refund, and the process died at the first step after the commit (the outbox / _publish). The next start
 finds the kept plan matching the close and the recovery sweep finishes it. Here the finisher's marker save FAILS (a Desk
-save refused before its rename: _mark_terminal returns False, the file is as it was, no STOP). On CANDIDATE-RELEASE-2
+save refused before its rename: _mark_terminal returns False, the file is as it was, no STOP). On an earlier release
 (an earlier candidate tree roa/economy/market.py _close_refunded L9398-9399) the False was ignored and the refund unit went to
-the journal ahead of its marker, and the finisher dropped the owed plan: the first test FAILS on fixY. Now the finisher
+the journal ahead of its marker, and the finisher dropped the owed plan: the first test FAILS on an earlier release. Now the finisher
 raises: no journal unit, the plan and the publication debt are kept, the job is listed; the next tick writes the marker
 FIRST (checked on disk at the moment the unit is appended), then the unit, once; two restarts change nothing.
 The second test (keep guard, both trees): a crash between that marker save and the refund unit is finished at the next
 start from the marker's copy, once.
 
 Set-up copied from tests/_fixY2_util.py (all three files, real restarts) and tests/test_merge_fixY3_ledger_commit_seam.py.
-Written on a host without pytest: NOT run here; the test server decides.
 """
 
 from __future__ import annotations
@@ -56,7 +54,7 @@ def _marker_on_disk(files, job_id="job-1"):
     return (json.loads(files.desk.read_bytes()).get(M.TERMINAL_KEY) or {}).get(job_id)
 
 
-def test_fixZ2_3_a_failed_finisher_marker_save_writes_no_refund_unit_keeps_the_debt_and_the_retry_writes_marker_first(
+def test_a_failed_finisher_marker_save_writes_no_refund_unit_keeps_the_debt_and_the_retry_writes_marker_first(
         tmp_path, monkeypatch):
     world, files, close, head = _refund_committed_then_cut(tmp_path, monkeypatch)
     journal_before = files.journal.read_bytes()
@@ -97,7 +95,7 @@ def test_fixZ2_3_a_failed_finisher_marker_save_writes_no_refund_unit_keeps_the_d
     assert len(_refunds(world.market)) == 1 and world.ledger.head_hash() == head
 
 
-def test_fixZ2_3_keep_guard_a_second_crash_after_the_finisher_marker_is_finished_from_the_marker_once(
+def test_a_second_crash_after_the_finisher_marker_is_finished_from_the_marker_once(
         tmp_path, monkeypatch):
     world, files, close, head = _refund_committed_then_cut(tmp_path, monkeypatch)
     real_append = M.Marketplace._journal_append

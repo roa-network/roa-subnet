@@ -112,8 +112,8 @@ def _write_json(path: Path, data: Any) -> None:
 
 def _params(path: str | None, *, check: bool = True) -> EconomyParams:
     params = launch_params() if path is None else EconomyParams.from_dict(_read_json(path, "parameters"))
-    # FLOORFIX (an owner ruling): fail closed. Credit + alive floor + Welfare return + Introduction share
-    # must stay at or below 0.85 per USD of Treasury fee (Art 2.5, CN-MI25), else ConfigError. A
+    # fail closed. Credit + alive floor + Welfare return + Introduction share
+    # must stay at or below 0.85 per USD of Treasury fee (Art 2.5), else ConfigError. A
     # parameter file from before the fix (no invariant_rule) is refused here too: it is only ever
     # re-checked for published days. check=False is for the validator command alone, which runs
     # the same check itself once it knows the day is an earned one (a burn-all day pays nobody).
@@ -125,7 +125,7 @@ def _params(path: str | None, *, check: bool = True) -> EconomyParams:
 
 
 def _cutover_day(config: Any, typed: str | None = None) -> str | None:
-    """FIX ROUND 2: the reader's cut-over day of the rule floorfix/2: the one typed on the
+    """the reader's cut-over day of the rule floorfix/2: the one typed on the
     command line, else the network file's invariant_rule_from_day. Both given: they must agree."""
     named = getattr(config, "invariant_rule_from_day", None) if config is not None else None
     if typed is not None and named is not None and typed != named:
@@ -134,7 +134,7 @@ def _cutover_day(config: Any, typed: str | None = None) -> str | None:
 
 
 def _vetted_independent(folder: Path) -> dict[str, dict[str, Any]]:
-    """FIX ROUND 2 (#9321), FIX ROUND 3 (#9351 e): vetted-independence.json {vetted job id: the
+    """,: vetted-independence.json {vetted job id: the
     Clerk-signed independence entry of that job (economy/independence.py)}. Optional; without
     it every vetted job is capped by its fee like open work. Each entry is checked by
     pipeline.run_epoch against the job, the network and the Clerk of the network file."""
@@ -145,13 +145,13 @@ def _vetted_independent(folder: Path) -> dict[str, dict[str, Any]]:
 
 
 def _posted_before_cutover(folder: Path) -> dict[str, str]:
-    """FIX ROUND 3 (#9351 d): posted-before-cutover.json {escrow job id: the day it was posted},
+    """: posted-before-cutover.json {escrow job id: the day it was posted},
     for jobs posted before the cut-over day and settled on or after it. Optional; such a job
     keeps the old rule's terms (pipeline EpochInputs.posted_before_cutover checks every entry)."""
     raw = _read_optional(folder, "posted-before-cutover.json", {})
-    # FIX ROUND 4 (R3): each value is a Clerk-signed posting record (economy/posting.py), checked by
+    # each value is a Clerk-signed posting record (economy/posting.py), checked by
     # pipeline.run_epoch against its job, the network, the Clerk and the cut-over day. A bare day
-    # string (the FIX ROUND 3 form) is refused here, before anything is computed.
+    # string (the form) is refused here, before anything is computed.
     if not isinstance(raw, dict) or not all(isinstance(k, str) and isinstance(v, dict) for k, v in raw.items()):
         raise ConfigError("posted-before-cutover.json must map job ids to their signed posting record (a bare day is refused)")
     return dict(raw)
@@ -211,7 +211,7 @@ class _LazyFeeSource:
 
 
 def _chain_fee_source(chain: Any, config: Any = None) -> Any:
-    """The chain's fee transfer reader. Rail F FIX-2 (RF-03): wrapped so fee blocks older than the
+    """The chain's fee transfer reader. Rail F: wrapped so fee blocks older than the
     network file's fee_archive_after_blocks are read from its fee_archive_endpoint, and each
     transfer is read once per run."""
     from roa.economy import fee_reader as FR
@@ -219,7 +219,7 @@ def _chain_fee_source(chain: Any, config: Any = None) -> Any:
     opener = getattr(chain, "fee_source", None)
     try:
         recent = opener() if callable(opener) else None
-    except Exception:  # FIX-3 (RF2-04): a backend that cannot open its fee reader credits nothing
+    except Exception:  # (RF2-04): a backend that cannot open its fee reader credits nothing
         recent = None
     if recent is None:
         return None
@@ -229,7 +229,7 @@ def _chain_fee_source(chain: Any, config: Any = None) -> Any:
         archive_opener = getattr(chain, "fee_archive_source", None)
         archive_open = (lambda: archive_opener(endpoint)) if callable(archive_opener) else (lambda: None)
     elif getattr(config, "network", None) in FR.STRICT_NETWORKS:
-        # FIX-3 (RF2-02): explicit and fail closed: on test/finney with no archive named, a fee block
+        # (RF2-02): explicit and fail closed: on test/finney with no archive named, a fee block
         # older than the recent window is NOT read from a node that may have pruned it.
         def archive_open() -> Any:
             raise FR.FeeReadError("the fee block is older than the recent window and the network file names no "
@@ -241,7 +241,7 @@ def _chain_fee_source(chain: Any, config: Any = None) -> Any:
 def _rebuild_pins(config: NW.NetworkConfig | None, chain_factory: ChainFactory | None,
                   settings: Any = None) -> dict[str, Any]:
     """Rail F build: what a rebuild pins from the reader's OWN network file: the network name, the
-    treasury_fee_address, a (lazy) chain source to re-read fee transfers, and (FIX-5) the reader's own
+    treasury_fee_address, a (lazy) chain source to re-read fee transfers, and the reader's own
     TAO/USD reader over the fixed public sources that file names (it opens nothing until asked)."""
     if config is None:
         return {}
@@ -257,7 +257,7 @@ def cmd_verify(args: argparse.Namespace, out: TextIO, chain_factory: ChainFactor
     legacy_before = getattr(args, "legacy_before", None)
     clerk = args.clerk
     config = None
-    # FIX ROUND 5 (F4, an owner ruling): the switch of the vetted-buyer rule is read from the network file (--config),
+    # the switch of the vetted-buyer rule is read from the network file (--config),
     # never from the evidence file. Without a network file it is off: a file that states the approval is refused.
     approved = False
     if getattr(args, "config", None):
@@ -272,7 +272,7 @@ def cmd_verify(args: argparse.Namespace, out: TextIO, chain_factory: ChainFactor
         return _verify_chain(Path(args.evidence_dir), clerk, out, legacy_before, approved, config, pins)
     evidence = _read_json(args.evidence, "evidence")
     if config is not None:
-        NW.require_evidence_of_network(evidence, config)  # FIX ROUND 6 (G2): before the file is rebuilt with this network's rules
+        NW.require_evidence_of_network(evidence, config)  # before the file is rebuilt with this network's rules
     result = PL.rebuild(evidence, clerk_ss58=clerk, legacy_before_day=legacy_before, vetted_rule_approved=approved, **pins)
     row = result.row.vector
     named = (evidence.get("inputs") or {}).get("network") or "not named in the file"
@@ -285,7 +285,7 @@ def cmd_verify(args: argparse.Namespace, out: TextIO, chain_factory: ChainFactor
     return EXIT_OK
 
 
-#: FIX-3 (RF2-05b): a check of one file cannot see a fee transfer credited again on another day
+#: (RF2-05b): a check of one file cannot see a fee transfer credited again on another day
 SINGLE_FILE_FEE_NOTE = ("note: this file holds Rail F fee rows; a check of one file cannot see a fee transfer "
                         "reused on another day: verify --evidence-dir checks the whole chain of days\n")
 
@@ -293,7 +293,7 @@ SINGLE_FILE_FEE_NOTE = ("note: this file holds Rail F fee rows; a check of one f
 def _verify_chain(folder: Path, clerk: str | None, out: TextIO, legacy_before: str | None = None,
                   vetted_rule_approved: bool = False, config: NW.NetworkConfig | None = None,
                   pins: dict[str, Any] | None = None) -> int:
-    """Fix pass 6 (F6-C-2, GLM6-3): check a whole chain of evidence files, from its first
+    """Check a whole chain of evidence files, from its first
     day: the links, one start day, the Lane A history, the replacement evidence, the Lane B
     carry (check_chain_of_days), then rebuild every file (with the Clerk's address, when
     given, a near-copy finding must carry her signature)."""
@@ -303,7 +303,7 @@ def _verify_chain(folder: Path, clerk: str | None, out: TextIO, legacy_before: s
     files = [_read_json(path, "evidence file") for path in paths]
     if config is not None:
         for item in files:
-            NW.require_evidence_of_network(item, config)  # FIX ROUND 6 (G2): every file of the folder, before any check
+            NW.require_evidence_of_network(item, config)  # every file of the folder, before any check
     PL.check_chain_of_days(files, legacy_before)  # Rail F build: also refuses a fee transfer credited to two jobs across days
     for index, item in enumerate(files):
         PL.rebuild(item, clerk_ss58=clerk, legacy_before_day=legacy_before, vetted_rule_approved=vetted_rule_approved,
@@ -332,7 +332,7 @@ def cmd_sign(args: argparse.Namespace, out: TextIO) -> int:
 
 
 def _carry_previous_bond_fill(previous: Any, activities: dict[str, Any] | None, params: EconomyParams) -> dict[str, Any] | None:
-    """G10 (external G8 deepseek G-03, zai G-09; S5): yesterday's bond fill is CARRIED into today's
+    """G10 (S5): yesterday's bond fill is CARRIED into today's
     activities. From the previous evidence file (inputs.activities + inputs.unit_price_micro +
     outputs.bond_fill) the carried activities are rebuilt with pipeline.carry_bond_fill; each
     filled member's bond fields in today's activities are raised to at least the carried values
@@ -356,12 +356,12 @@ def _carry_previous_bond_fill(previous: Any, activities: dict[str, Any] | None, 
     except TypeError as exc:
         raise ConfigError(f"previous-evidence.json activities hold an unknown field: {exc}") from None
     if not all(isinstance(item, dict) and isinstance(item.get("hotkey"), str) for item in fill):
-        raise ConfigError("previous-evidence.json: every bond_fill item names its hotkey")  # G11 (review G10-04 s3)
+        raise ConfigError("previous-evidence.json: every bond_fill item names its hotkey")
     carried = PL.carry_bond_fill(before, fill, price, previous.get("day"), params)
     out = dict(activities or {})
 
     def pick(today: int, yesterday: int, want: int) -> int:
-        # G11 (review G10-02): a value today reports LOWER than yesterday's (pre-fill) value is a real
+        # a value today reports LOWER than yesterday's (pre-fill) value is a real
         # drop (released, withdrawn, reduced, corrected): today's value is used and nothing is
         # carried over it. Otherwise the fill is carried (a field-wise maximum, never twice).
         return today if today < yesterday else max(today, want)
@@ -394,11 +394,11 @@ def _epoch_inputs(folder: Path, config: NW.NetworkConfig, params: EconomyParams,
     bonds = _read_optional(folder, "bonds.json", None)  # hotkeys with a full posted bond (AF2)
     if bonds is not None and (not isinstance(bonds, list) or not all(isinstance(item, str) for item in bonds)):
         raise ConfigError("bonds.json must be a list of hotkey addresses")
-    # Fix pass 6 (F6-C-2): Lane B months count from the validation start day in the network
+    # Lane B months count from the validation start day in the network
     # file; the Lane B facts come from the evidence chain itself (see _lane_b_facts).
     start_day = None if burn_all or config.validation_start is None else config.validation_start["day"]
     lane_b = _lane_b_facts(evidence_folder, folder, previous, start_day, day)
-    # Fix pass 6 (F6-B-2): the Clerk's copy-check inputs (private texts: this folder is never published).
+    # the Clerk's copy-check inputs (private texts: this folder is never published).
     copy_raw = _read_optional(folder, "copy-items.json", [])
     if not isinstance(copy_raw, list):
         raise ConfigError("copy-items.json must be a list of delivery items")
@@ -406,7 +406,7 @@ def _epoch_inputs(folder: Path, config: NW.NetworkConfig, params: EconomyParams,
     if not isinstance(task_texts, dict):
         raise ConfigError("task-texts.json must map job ids to task texts")
     near_signature = _read_optional(folder, "near-audit-signature.json", None)
-    # GFIX X10 (S5/S6, N11, an owner ruling): activities.json {hotkey: admission.Activity fields},
+    # GFIX X10 (S5/S6, N11): activities.json {hotkey: admission.Activity fields},
     # price-7d.json {"daily_usd_micro": [7 daily prices]} (the 7-day average is computed here)
     # and held.json {hotkey: decision id} (PenaltyBook.held(day)). Each is optional; absent =
     # the older behaviour.
@@ -429,14 +429,14 @@ def _epoch_inputs(folder: Path, config: NW.NetworkConfig, params: EconomyParams,
         from roa.economy.params import price_7d_from_readings
 
         try:
-            # GFIX2 review GF-09: dated readings of the named asset, 7 consecutive days ending the day
+            # dated readings of the named asset, 7 consecutive days ending the day
             # before (or on) this day: {"asset": "alpha", "readings": [{"day", "usd_micro"} x 7]}
             if not isinstance(price_raw, dict) or "daily_usd_micro" in price_raw:
                 raise ValueError('give {"asset": "alpha", "readings": [{"day": YYYY-MM-DD, "usd_micro": n} x 7]} (undated lists are refused)')
             unit_price = price_7d_from_readings(price_raw.get("readings"), asset=price_raw.get("asset"), want_asset="alpha", fix_day=day)
         except (AttributeError, TypeError, ValueError) as exc:
             raise ConfigError(f"price-7d.json: {exc}") from None
-    # GFIX2 (review GF-05, review GF-02): the held list is BUILT from the PenaltyBook's published
+    # the held list is BUILT from the PenaltyBook's published
     # signed records (penalty-records.json {"record_key": ss58, "records": [...]}), never typed.
     # A held.json, if present, must equal it; a held.json without the records is refused.
     built = _held_from_penalty_records(folder, config, day)
@@ -444,9 +444,9 @@ def _epoch_inputs(folder: Path, config: NW.NetworkConfig, params: EconomyParams,
     typed_held = _read_optional(folder, "held.json", None)
     if typed_held is not None:
         if held is None:
-            raise ConfigError("held.json without penalty-records.json is refused: the held list is built from the penalty records (#6836)")
+            raise ConfigError("held.json without penalty-records.json is refused: the held list is built from the penalty records")
         if typed_held != held:
-            raise ConfigError("held.json disagrees with the held list built from penalty-records.json (#6836)")
+            raise ConfigError("held.json disagrees with the held list built from penalty-records.json")
     held = held or {}
     return PL.EpochInputs(
         netuid=config.netuid,
@@ -460,7 +460,7 @@ def _epoch_inputs(folder: Path, config: NW.NetworkConfig, params: EconomyParams,
         treasury_uid=config.treasury_uid,
         burn_uid=config.burn_uid,
         miner_row_usd_micro=emission.get("miner_row_usd_micro"),
-        # G9 (review G-02, review G-12): [a, b] or [a, b, utc] kept as given (a timed edge was cut to
+        # G9: [a, b] or [a, b, utc] kept as given (a timed edge was cut to
         # (a, b) before); the pipeline checks the one form (selfdeal.normalise_edge) and refuses others
         funding_edges=_funding_edges(_read_optional(folder, "funding-edges.json", [])),
         rate_card=dict(_read_optional(folder, "rate-card.json", {})),
@@ -481,8 +481,8 @@ def _epoch_inputs(folder: Path, config: NW.NetworkConfig, params: EconomyParams,
         held_also=dict(held_also),
         vetted_independent=_vetted_independent(folder),
         posted_before_cutover=_posted_before_cutover(folder),
-        vetted_rule_approved=config.vetted_record_rule_approved,  # FIX ROUND 4 (R1): the network file's approval
-        # G9: finney refuses a floor-cap day without the row USD value. G11 (review G10-06): the CLI
+        vetted_rule_approved=config.vetted_record_rule_approved,  # the network file's approval
+        # G9: finney refuses a floor-cap day without the row USD value. the CLI
         # always passes the network file's own name (no permissive default on this path)
         network=_network_of(config),
         **lane_b,
@@ -498,7 +498,7 @@ def _with_fee_reads(inputs: PL.EpochInputs, folder: Path, config: NW.NetworkConf
     """Rail F build (the daily run): read the fee of every Rail F job of the day from the chain.
 
     Inputs folder: fee-claims.json (a list of fee claims signed by the buyers, domain
-    ROA-FEE-CLAIM/1: {schema, job_id, block, tx_hash}). Rail F FIX-5: no price file is read; each fee
+    ROA-FEE-CLAIM/1: {schema, job_id, block, tx_hash}). Rail F: no price file is read; each fee
     is priced at its OWN payment block from the fixed public TAO/USD sources the network file names
     (roa.economy.tao_usd: the spot at the block time and the 7 UTC days before the payment day).
     Those dated readings are published per row (inputs.fee_prices[job_id]) and every rebuild reads
@@ -518,7 +518,7 @@ def _with_fee_reads(inputs: PL.EpochInputs, folder: Path, config: NW.NetworkConf
     claims_raw = _read_optional(folder, FEE_CLAIMS_FILE, [])
     if not isinstance(claims_raw, list):
         raise ConfigError(f"{FEE_CLAIMS_FILE} must be a list of signed fee claims")
-    # Rail F FIX-2 (RF-02): every well-formed claim is kept per job; the claim used is the first whose
+    # Rail F: every well-formed claim is kept per job; the claim used is the first whose
     # SIGNATURE opens for the job's buyer (fee_reader.open_fee_claim), so a junk claim listed first
     # cannot shadow the buyer's real one, and no unverified block or hash ever drives a chain read.
     claims: dict[str, list[Any]] = {}
@@ -530,7 +530,7 @@ def _with_fee_reads(inputs: PL.EpochInputs, folder: Path, config: NW.NetworkConf
             out.write("note: a fee claim is malformed and was skipped\n")
             continue
         claims.setdefault(job_id, []).append(item)
-    # FIX-5: the fixed public TAO/USD sources of the network file. FIX-6: no cache on the daily run,
+    # the fixed public TAO/USD sources of the network file.: no cache on the daily run,
     # so every later rebuild's reading stays its own
     reader = TU.reader_for(config)
     source = _chain_fee_source(chain, config)
@@ -539,7 +539,7 @@ def _with_fee_reads(inputs: PL.EpochInputs, folder: Path, config: NW.NetworkConf
     evidence_folder.parent.mkdir(parents=True, exist_ok=True)
     try:
         registry = FR.FeeTxRegistry(evidence_folder.parent / FEE_REGISTRY_FILE)
-    except (ValueError, OSError) as exc:  # FIX-3 (RF2-04): a clean error, never a traceback
+    except (ValueError, OSError) as exc:  # (RF2-04): a clean error, never a traceback
         raise ConfigError(f"REFUSED: the fee transfer registry {FEE_REGISTRY_FILE} is damaged or unreadable "
                           f"({type(exc).__name__}); no evidence and no weights were written today. Restore the "
                           f"file from its backup (kept with the evidence folder) and run the day again") from None
@@ -573,11 +573,11 @@ def _with_fee_reads(inputs: PL.EpochInputs, folder: Path, config: NW.NetworkConf
         if source is not None:
             try:
                 transfer = source.transfer(block, str(tx_hash))
-            except Exception as exc:  # Rail F FIX-2 (RF-02/RF-03): one row, never the whole day
+            except Exception as exc:  # Rail F: one row, never the whole day
                 read_error = f"the fee transfer could not be read from the chain ({type(exc).__name__}): not credited today"
         values, spot = [], None
         if transfer is not None and read_error is None:
-            # FIX-5: the TAO/USD of THIS fee's payment block, read from the public sources (never a file)
+            # the TAO/USD of THIS fee's payment block, read from the public sources (never a file)
             try:
                 dated = reader.dated(transfer.block_utc)
                 values = [int(r["usd_micro"]) for r in dated["readings"]]
@@ -585,7 +585,7 @@ def _with_fee_reads(inputs: PL.EpochInputs, folder: Path, config: NW.NetworkConf
                 prices_by_job[job_id] = dated
             except Exception as exc:  # one row, never the whole day; and never a fallback number
                 why = str(exc) if isinstance(exc, RoaError) else type(exc).__name__
-                if TU.OUTAGE not in why:  # FIX-6: an outage is always named as one (retry later)
+                if TU.OUTAGE not in why:  # an outage is always named as one (retry later)
                     why = f"{TU.OUTAGE}: {why}"
                 read_error = (f"the TAO/USD price at the payment block could not be read from enough public "
                               f"sources ({why}): not credited today - run the day again later")
@@ -596,10 +596,10 @@ def _with_fee_reads(inputs: PL.EpochInputs, folder: Path, config: NW.NetworkConf
                 treasury_holder=config.treasury_holder, params=inputs.params, tao_prices_7d=values,
                 members=inputs.members, registry=registry, network=network, claim=claim, tao_spot_usd_micro=spot,
             )
-        except OSError as exc:  # FIX-3 (RF2-04): the registry file could not be written
+        except OSError as exc:  # (RF2-04): the registry file could not be written
             raise ConfigError(f"the fee transfer registry {FEE_REGISTRY_FILE} could not be written "
                               f"({type(exc).__name__}): no evidence was written") from None
-        except Exception as exc:  # FIX-6: a row that cannot be read is this row's, never the day's
+        except Exception as exc:  # a row that cannot be read is this row's, never the day's
             row = FR.refused_row({"job_id": job_id, "tx_hash": str(tx_hash)},
                                  [f"the fee row could not be read ({type(exc).__name__}): not credited today"])
             prices_by_job.pop(job_id, None)
@@ -614,7 +614,7 @@ def _with_fee_reads(inputs: PL.EpochInputs, folder: Path, config: NW.NetworkConf
                     job, row, network=network, treasury_fee_address=config.treasury_fee_address, members=inputs.members,
                     params=inputs.params, prices=prices_by_job, source=source, prior_txs=prior, price_reader=reader,
                 )
-            except Exception as exc:  # Rail F FIX-2 (RF-02): a failing check is this row's, not the day's
+            except Exception as exc:  # Rail F: a failing check is this row's, not the day's
                 problems = [f"the fee row could not be checked ({type(exc).__name__}): not credited today"]
         if problems:
             row = FR.refused_row(row, problems)
@@ -629,7 +629,7 @@ def _with_fee_reads(inputs: PL.EpochInputs, folder: Path, config: NW.NetworkConf
 
 
 def _network_of(config: Any) -> str:
-    """G11 (review G10-06): the network name from the network file; a config without one is refused
+    """the network name from the network file; a config without one is refused
     (the fail-closed switches hang on it)."""
     network = getattr(config, "network", None)
     if network not in ("local", "test", "finney"):
@@ -650,9 +650,9 @@ def _funding_edges(raw: Any) -> list[tuple[Any, ...]]:
 
 
 def _held_from_penalty_records(folder: Path, config: Any, day: str) -> tuple[dict[str, str], dict[str, tuple[str, ...]]] | None:
-    """GFIX2: PenaltyBook.held(day) recomputed from penalty-records.json; None = file absent.
+    """PenaltyBook.held(day) recomputed from penalty-records.json; None = file absent.
 
-    GFIX3 (review GF2-02, review GF2-06): the record key is the validator's key from the network
+    : the record key is the validator's key from the network
     configuration (penalty_record_key), never the key the file names for itself. A file naming
     another key is refused. On mainnet the configured key is required; on testnet/local, when
     it is not configured yet, the file's key is used (marked in the CHANGE-LOG as testnet-only).
@@ -681,7 +681,7 @@ def _held_from_penalty_records(folder: Path, config: Any, day: str) -> tuple[dic
 
 
 def _lane_b_facts(evidence_folder: Path | None, folder: Path, previous: Any, start_day: str | None, day: str) -> dict:
-    """Fix pass 6 (F6-C-2): the Lane B facts a validator command must give run_epoch.
+    """: the Lane B facts a validator command must give run_epoch.
 
     - lane_b_cuts_before and lane_b_cut_month_before carry from the previous evidence file;
     - lane_a_bp_by_month claims EVERY month that has ended (1 .. M-1), recomputed exactly as
@@ -728,13 +728,13 @@ def _lane_b_facts(evidence_folder: Path | None, folder: Path, previous: Any, sta
 
 
 def _jobs_due_today(folder: Path, params: EconomyParams, day: str) -> int:
-    """Fix pass 6 (F6-B-2): how many settled jobs are credited today (their hold ends today)."""
+    """: how many settled jobs are credited today (their hold ends today)."""
     jobs = [SettledJob.from_dict(item) for item in _read_json(folder / "settled-jobs.json", "settled jobs")]
     return sum(1 for job in jobs if C.days_between(job.settled_day, day) == params.hold_days)
 
 
 def _previous_carry(previous: Any) -> dict:
-    """v3.1 fix pass (EC-1): the rounding carry ledger continues from the previous evidence
+    """The rounding carry ledger continues from the previous evidence
     file (outputs.row.carry_out); none when there is no previous file."""
     if not isinstance(previous, dict):
         return {}
@@ -791,7 +791,7 @@ def cmd_validator(args: argparse.Namespace, out: TextIO, chain_factory: ChainFac
             out.write("REFUSED: the configuration names a validation start, but validation-start-bundle.json in the inputs does not match it\n")
             return EXIT_REFUSED
         out.write(f"mode: earned (validation started {config.validation_start['day'] if config.validation_start else '?'}; start record {start_sha256})\n")
-        # FIX ROUND 2 (an owner ruling): an earned day runs only under parameters that keep credit +
+        # an earned day runs only under parameters that keep credit +
         # floor + Welfare return + Introduction share at or below 0.85. Refused here, before the
         # inputs are read: no evidence file is written and nothing is sent. (pipeline.run_epoch
         # holds the same gate for every other caller.)
@@ -807,7 +807,7 @@ def cmd_validator(args: argparse.Namespace, out: TextIO, chain_factory: ChainFac
         from roa.economy.params import RULE_LEGACY
 
         if params.invariant_rule == RULE_LEGACY and (cutover is None or args.day >= cutover):
-            # FIX ROUND 4 (R2): a parameter file with no rule fields reads as the OLD rule (from_dict). Such a
+            # a parameter file with no rule fields reads as the OLD rule (from_dict). Such a
             # file runs for no new day: a day on or after the network's cut-over is refused here, whatever its
             # parameter file says (a new-rule day with its rule fields stripped is caught by this line).
             out.write(f"REFUSED: the parameter file carries the old rule {RULE_LEGACY} (no rule fields), and {args.day} is not before "
@@ -817,7 +817,7 @@ def cmd_validator(args: argparse.Namespace, out: TextIO, chain_factory: ChainFac
             out.write(f"REFUSED: the day {args.day} is before the start day of the rule in the parameter file ({params.invariant_rule_from_day})\n")
             return EXIT_REFUSED
         # G9 (review): the floor fee cap needs the row's dollar value and the bond list.
-        # FIX ROUND 2 (an owner ruling): missing data fails closed on EVERY network. Mainnet refuses the day (as
+        # missing data fails closed on EVERY network. Mainnet refuses the day (as
         # before). Elsewhere the day runs and pays NO floor that the missing data would have had to
         # justify: no bond list = no alive floor at all; no row value = every fee-capped floor is 0
         # (pipeline.run_epoch, rule floorfix/2). The old v3 floor for every member is gone.
@@ -834,21 +834,21 @@ def cmd_validator(args: argparse.Namespace, out: TextIO, chain_factory: ChainFac
                 out.write("REFUSED: bonds.json is missing: on mainnet the floor pool goes only to bonded members with recent accepted work (AF2)\n")
                 return EXIT_REFUSED
             out.write("WARNING: no bonds.json: no alive floor is paid today (no bond data); mainnet refuses this\n")
-        # Fix pass 6 (F6-B-2): the copied-delivery check (an owner ruling item 3) runs on every job
+        # the copied-delivery check runs on every job
         # credited today. On mainnet a day with credited jobs and no copy-items.json is refused.
         if not (Path(args.inputs) / "copy-items.json").exists() and _jobs_due_today(Path(args.inputs), params, args.day):
             if config.network == "finney":
-                out.write("REFUSED: copy-items.json is missing: on mainnet every job credited today is checked for copies first (#6387 item 3)\n")
+                out.write("REFUSED: copy-items.json is missing: on mainnet every job credited today is checked for copies first\n")
                 return EXIT_REFUSED
             out.write("WARNING: no copy-items.json: today's credited jobs are not checked for copies; mainnet refuses this\n")
-        # GFIX2 (review GF-05, review GF-02): without the penalty records nothing would be held and a
+        # without the penalty records nothing would be held and a
         # waiting member (sanction off) would be paid in full; mainnet refuses that day.
         if not (Path(args.inputs) / "penalty-records.json").exists():
             if config.network == "finney":
-                out.write("REFUSED: penalty-records.json is missing: on mainnet the held list (#6836) is built from the penalty records\n")
+                out.write("REFUSED: penalty-records.json is missing: on mainnet the held list is built from the penalty records\n")
                 return EXIT_REFUSED
-            out.write("WARNING: no penalty-records.json: nothing is held today (#6836); mainnet refuses this\n")
-        # GFIX2 (review GF-12 / review): without activities.json the older Entrant rule runs unmarked
+            out.write("WARNING: no penalty-records.json: nothing is held today; mainnet refuses this\n")
+        # without activities.json the older Entrant rule runs unmarked
         if not (Path(args.inputs) / "activities.json").exists():
             if config.network == "finney":
                 out.write("REFUSED: activities.json is missing: on mainnet the Entrant and bond-fill rules (S5/S6) need it\n")
@@ -862,8 +862,8 @@ def cmd_validator(args: argparse.Namespace, out: TextIO, chain_factory: ChainFac
 
 def _locked_day(args: argparse.Namespace, out: TextIO, config: NW.NetworkConfig, settings: Any, chain: Any,
                 view: Any, block: int, params: EconomyParams, burn_all: bool, folder: Path) -> int:
-    """FIX ROUND 4 (R5): one run at a time per day. A live run takes the lock of the day in the evidence
-    folder, exactly as before. FIX ROUND 5 (F3, option A): a dry run takes its lock in the dry-run folder,
+    """: one run at a time per day. A live run takes the lock of the day in the evidence
+    folder, exactly as before. a dry run takes its lock in the dry-run folder,
     so it leaves nothing, not even a lock file, in the evidence folder."""
     lock_folder = _lock_folder(config, folder, bool(args.live))
     try:
@@ -876,9 +876,9 @@ def _locked_day(args: argparse.Namespace, out: TextIO, config: NW.NetworkConfig,
 
 def _validator_day(args: argparse.Namespace, out: TextIO, config: NW.NetworkConfig, settings: Any, chain: Any,
                    view: Any, block: int, params: EconomyParams, burn_all: bool, folder: Path) -> int:
-    """FIX ROUND 4 (R5): the day's compute, check, write, sent record and send. Called only under _day_lock.
+    """: the day's compute, check, write, sent record and send. Called only under _day_lock.
 
-    FIX ROUND 5 (F3, option A): the evidence folder holds only the record of LIVE days. A dry run reads it
+    the evidence folder holds only the record of LIVE days. A dry run reads it
     (the one-evidence-per-day check still refuses a dry run whose inputs differ from a stored day) and
     writes its own evidence to the dry-run folder. A live run writes the day's evidence only after the
     burn-row check and the send plan pass, immediately before the sent record and the send: a refused
@@ -898,12 +898,12 @@ def _validator_day(args: argparse.Namespace, out: TextIO, config: NW.NetworkConf
     vector = result.row.vector
 
     def make_sender() -> Any:
-        # Fix pass 4 (CG4-8): no chain read here. The sender reads the chain's weights settings
+        # no chain read here. The sender reads the chain's weights settings
         # itself (NullWeightSender._checks) and check_chain refuses a mismatch with the rules below.
         return N.NullWeightSender(
             settings,
             chain,
-            # an owner ruling item 1: the expectation comes from the network file (the law), never from
+            # the expectation comes from the network file (the law), never from
             # the chain itself; check_chain then refuses a send when the chain differs.
             rules=SendRules(expect_commit_reveal=config.expect_commit_reveal),
             allow_direct_hotkey=config.allow_direct_hotkey,
@@ -943,10 +943,10 @@ def cmd_miner(args: argparse.Namespace, out: TextIO, chain_factory: ChainFactory
     out.write(f"This hotkey is registered as UID {uid}.\n")
     if args.evidence:
         evidence = _read_json(args.evidence, "evidence")
-        # check the file before believing it (fix pass 6: and its Clerk; FIX ROUND 2: and its rule)
-        # FIX ROUND 5 (F4): and the owner-ruled switch, from the network file (never from the evidence file)
+        # check the file before believing it (and its Clerk;: and its rule)
+        # and the owner-ruled switch, from the network file (never from the evidence file)
         # Rail F build: and its fee rows
-        NW.require_evidence_of_network(evidence, config)  # FIX ROUND 6 (G2): the file must be of this network (its netuid)
+        NW.require_evidence_of_network(evidence, config)  # the file must be of this network (its netuid)
         result = PL.rebuild(evidence, clerk_ss58=config.clerk_ss58, legacy_before_day=_cutover_day(config),
                             vetted_rule_approved=config.vetted_record_rule_approved, network=_network_of(config),
                             treasury_fee_address=config.treasury_fee_address,
@@ -967,7 +967,7 @@ def cmd_miner(args: argparse.Namespace, out: TextIO, chain_factory: ChainFactory
 
 
 def cmd_launch_gate(args: argparse.Namespace, out: TextIO, chain_factory: ChainFactory) -> int:
-    """The start-call and pow-open gates (v3.1 fix pass, audits C4, C6, X1, X2). Reads the
+    """The start-call and pow-open gates. Reads the
     chain, prints the owner's command only when the gate passes. Never signs."""
     config = NW.load_config(args.config)
     if config.netuid is None:
@@ -990,7 +990,7 @@ def cmd_launch_gate(args: argparse.Namespace, out: TextIO, chain_factory: ChainF
             recycle_or_burn=reader.recycle_or_burn(config.netuid),
             gates=gates,
             fallback_burn_uid_checked=args.fallback_burn_uid_checked,
-            today=_dt.datetime.now(_dt.timezone.utc).date().isoformat(),  # GFIX2 review GF-07: no future usd_value_on
+            today=_dt.datetime.now(_dt.timezone.utc).date().isoformat(),  # no future usd_value_on
         )
     else:
         if args.expected_row:
@@ -1095,20 +1095,20 @@ def cmd_weekly(args: argparse.Namespace, out: TextIO, chain_factory: ChainFactor
             args.week_of,
             legacy_before_day=_cutover_day(config),
             clerk_ss58=config.clerk_ss58,
-            vetted_rule_approved=config.vetted_record_rule_approved,  # FIX ROUND 5 (F4)
+            vetted_rule_approved=config.vetted_record_rule_approved,
             rebuild_kwargs=pins,
         )
     else:
         if config.netuid is None:
             out.write("The subnet has no netuid on this network yet.\n")
             return EXIT_ERROR
-        # G9 (review G-09): N02 is computed from the week's evidence (outputs.lane_a_scaled); a typed
+        # G9: N02 is computed from the week's evidence (outputs.lane_a_scaled); a typed
         # value in the readings is only checked against it
         flag = readings.get("lane_a_over_budget")
         if flag is not None and not isinstance(flag, bool):
             out.write("REFUSED: lane_a_over_budget in the readings must be true or false\n")
             return EXIT_REFUSED
-        # G11 (review G10-06): compare on the SAME checked list split_step uses (that week's files only)
+        # compare on the SAME checked list split_step uses (that week's files only)
         if flag is not None and flag != W.lane_a_over_budget_from(W._checked(files, args.week_of, _cutover_day(config), config.clerk_ss58,
                                                                            config.vetted_record_rule_approved, rebuild_kwargs=pins)):
             out.write("REFUSED: N02: lane_a_over_budget is computed from the week's evidence; the readings disagree\n")
@@ -1126,7 +1126,7 @@ def cmd_weekly(args: argparse.Namespace, out: TextIO, chain_factory: ChainFactor
             price_line=readings.get("price_line"),
             legacy_before_day=_cutover_day(config),
             clerk_ss58=config.clerk_ss58,
-            vetted_rule_approved=config.vetted_record_rule_approved,  # FIX ROUND 5 (F4)
+            vetted_rule_approved=config.vetted_record_rule_approved,
             rebuild_kwargs=pins,
         )
     target = Path(config.data_dir) / "weekly" / f"{args.command}-{args.week_of}.json"
@@ -1168,7 +1168,7 @@ def build_parser() -> argparse.ArgumentParser:
     verify.add_argument("--legacy-before", metavar="DAY", help="the network's cut-over day of the alive-floor rule (network file: invariant_rule_from_day): "
                         "an earned day published under the old rule is re-checked only when it lies before this day")
     verify.add_argument("--config", help="your own network file: the Clerk, the cut-over day and the switch of the vetted-buyer "
-                        "rule (#9370) are read from it (without it that switch is off, whatever the evidence file says); it also pins "
+                        "rule are read from it (without it that switch is off, whatever the evidence file says); it also pins "
                         "the network and the treasury_fee_address, and re-reads credited Rail F fee transfers from that chain "
                         "(needed for files with credited fee rows)")
 

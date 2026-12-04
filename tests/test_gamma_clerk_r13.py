@@ -1,7 +1,6 @@
-"""R13 rules of the Gamma Clerk (papers frozen at R13; rulings after R8, after R9, G5 correction).
+"""Settlement, hold, and appeal rules of the Gamma Clerk.
 
-Every test here must FAIL on the G-B2 Clerk of 23 November (patch 252b9a8c) and pass
-on the R13 Clerk.  Fake read-only chain, no network, no keys.  Time is in seconds.
+Fake read-only chain, no network, no keys. Time is in seconds.
 """
 
 from __future__ import annotations
@@ -82,7 +81,7 @@ def closed(hk):
 
 
 # ------------------------------------------------------------ Option A appeal
-def test_r13_optA_median_of_five_upheld_only_when_median_moved():
+def test_median_of_five_upheld_only_when_median_moved():
     ck = disputed()  # accepted 20, verdict 50, Supplier stated 100
     appeal(ck, "supplier", 100)
     s = ck.decide_appeal("j1", votes([50, 50, 75, 75, 100]), now=hours(3))
@@ -97,7 +96,7 @@ def test_r13_optA_median_of_five_upheld_only_when_median_moved():
     assert ck.balance("p1")["backing"] + behind + ck.s["cancelled_backing"] == 1000 * U
 
 
-def test_r13_optA_two_of_five_is_lost_and_verdict_stands():
+def test_two_of_five_is_lost_and_verdict_stands():
     ck = disputed()
     appeal(ck, "supplier", 100)
     s = ck.decide_appeal("j1", votes([50, 50, 50, 75, 100]), now=hours(3))
@@ -108,7 +107,7 @@ def test_r13_optA_two_of_five_is_lost_and_verdict_stands():
     assert s["lock_cancelled"] == 0 and ck.balance("p1")["credit"] == 1950 * U
 
 
-def test_r13_optA_vote_outside_verdict_to_request_is_not_valid():
+def test_vote_outside_verdict_to_request_is_not_valid():
     for bad in ([75, 75, 75, 75, 100], [25, 75, 75, 75, 75]):  # beyond the request / below the verdict
         ck = disputed()
         appeal(ck, "supplier", 75)
@@ -117,7 +116,7 @@ def test_r13_optA_vote_outside_verdict_to_request_is_not_valid():
         assert s["appeal"] == "NO_DECISION" and s["panel_share"] == 50  # no partial median of 75
 
 
-def test_r13_optA_payer_appeal_moves_down_and_lock_is_returned():
+def test_payer_appeal_moves_down_and_lock_is_returned():
     ck = disputed()
     r = appeal(ck, "payer", 0)
     assert r["amount"] == 5 * U and r["lock_free"] == 5 * U
@@ -129,7 +128,7 @@ def test_r13_optA_payer_appeal_moves_down_and_lock_is_returned():
 
 
 # ----------------------------------------------------------------------- G1
-def test_r13_g1_upheld_appeal_never_worsens_the_share():
+def test_upheld_appeal_never_worsens_the_share():
     grid = (25, 50, 75)
     for combo in combinations_with_replacement(grid, 5):
         ck = disputed(share=25)
@@ -145,7 +144,7 @@ def test_r13_g1_upheld_appeal_never_worsens_the_share():
         assert (s["appeal"] == "UPHELD") == (med != 75)
 
 
-def test_r13_g1_protects_the_share_only_credit_follows_the_marks():
+def test_protects_the_share_only_credit_follows_the_marks():
     late = hours(168) + 1
     # no appeal: verdict 25 on a median mark of 95; the accepted 20 is released and counted on it
     ck = disputed(share=25, median=95)
@@ -164,7 +163,7 @@ def test_r13_g1_protects_the_share_only_credit_follows_the_marks():
 
 
 # ----------------------------------------------------------------------- G2
-def test_r13_g2_equal_or_wrong_side_request_refused_at_filing_nothing_touched():
+def test_equal_or_wrong_side_request_refused_at_filing_nothing_touched():
     ck = disputed()  # verdict 50
     before = ck.state()
     for party, req in (("supplier", 50), ("supplier", 25), ("supplier", 0),
@@ -174,7 +173,7 @@ def test_r13_g2_equal_or_wrong_side_request_refused_at_filing_nothing_touched():
         assert ck.state() == before  # no lock, no draw, the one appeal not used
     assert ck.s["jobs"]["j1"]["appeal"] is None
     # the 72 hours run on unchanged, and inside them the party may still file its one appeal
-    # (an owner ruling: the last instant in time is one second before the 72-hour mark)
+    # (the last instant in time is one second before the 72-hour mark)
     r = ck.file_appeal("j1", "supplier", 75, now=VT + hours(72) - 1, deadline=VT + hours(80))
     assert r["amount"] == 5 * U
     raises(ClerkError, ck.file_appeal, "j1", "payer", 25, VT + hours(72) - 1, VT + hours(80))  # one in all
@@ -184,7 +183,7 @@ def test_r13_g2_equal_or_wrong_side_request_refused_at_filing_nothing_touched():
 
 
 # ----------------------------------------------------------------------- G3
-def test_r13_g3_four_valid_votes_is_no_decision_lock_returned_verdict_stands():
+def test_four_valid_votes_is_no_decision_lock_returned_verdict_stands():
     ck = disputed()
     appeal(ck, "payer", 0)
     four = votes([0, 0, 0, 0]) + votes([0], at=DL + 1, judges=["J4"])  # the fifth comes late
@@ -197,7 +196,7 @@ def test_r13_g3_four_valid_votes_is_no_decision_lock_returned_verdict_stands():
     raises(ClerkError, ck.file_appeal, "j1", "payer", 0, DL + 2, DL + 9)  # final for the job
 
 
-def test_r13_g3_five_different_families_and_one_vote_per_seated_judge():
+def test_five_different_families_and_one_vote_per_seated_judge():
     ck = disputed()
     ck.file_appeal("j1", "supplier", 100, now=AT, deadline=DL)
     twice = panel()
@@ -213,7 +212,7 @@ def test_r13_g3_five_different_families_and_one_vote_per_seated_judge():
     assert s["appeal"] == "NO_DECISION" and s["panel_share"] == 50 and s["supplier_withheld"] == 5 * U
 
 
-def test_r13_g3_one_replacement_draw_only():
+def test_one_replacement_draw_only():
     ck = disputed()
     appeal(ck, "supplier", 100)
     raises(ClerkError, ck.redraw_appeal_panel, "j1", ["J4"], [{"judge": "J5", "family": FAMS[0]}], AT)
@@ -227,7 +226,7 @@ def test_r13_g3_one_replacement_draw_only():
     assert s["appeal"] == "UPHELD" and s["panel_share"] == 100
 
 
-def test_r13_g3_moved_median_needs_five_valid_marks_by_the_deadline():
+def test_moved_median_needs_five_valid_marks_by_the_deadline():
     ck = disputed()
     appeal(ck, "supplier", 100)
     v = votes([100] * 5, marks=[80, 80, 80, 80, None])
@@ -248,7 +247,7 @@ def test_r13_g3_moved_median_needs_five_valid_marks_by_the_deadline():
 
 
 # -------------------------------------------------------- G4 + Verifier hold
-def test_r13_g4_first_usd_1_gets_the_full_hold_no_exception():
+def test_first_usd_1_gets_the_full_hold_no_exception():
     ch, ck = T.funded()
     ck.reserve(T.intent(v=U), 0)  # a first job of USD 1
     s = ck.settle("j1", U, BIG, now=1000)
@@ -264,7 +263,7 @@ def test_r13_g4_first_usd_1_gets_the_full_hold_no_exception():
     assert GC.HOLD == hours(72)
 
 
-def test_r13_hold_closes_72h_after_the_later_of_settlement_and_score_entry():
+def test_hold_closes_72h_after_the_later_of_settlement_and_score_entry():
     ch, ck = T.funded()
     ck.reserve(T.intent(v=100 * U), 0)
     s = ck.settle("j1", 100 * U, None, now=1000)  # ledger settlement; the credit is entered later
@@ -284,7 +283,7 @@ def test_r13_hold_closes_72h_after_the_later_of_settlement_and_score_entry():
 
 
 # ------------------------------------------------------------- 24 h timeout
-def test_r13_24h_timeout_settles_in_the_ledger_and_pays_nothing_yet():
+def test_24h_timeout_settles_in_the_ledger_and_pays_nothing_yet():
     ch, ck = T.funded()
     ck.reserve(T.intent(v=100 * U), 0)
     ck.open_dispute("j1", 20 * U, now=0)
@@ -304,7 +303,7 @@ def test_r13_24h_timeout_settles_in_the_ledger_and_pays_nothing_yet():
 
 
 # ------------------------------------------------------------------ G5, cutoff
-def test_r13_g5_mark_cutoff_is_refusal_filing_plus_168h_cutoff_included():
+def test_mark_cutoff_is_refusal_filing_plus_168h_cutoff_included():
     def timed_out():
         ch, ck = T.funded()
         ck.reserve(T.intent(v=100 * U), 0)
@@ -328,7 +327,7 @@ def test_r13_g5_mark_cutoff_is_refusal_filing_plus_168h_cutoff_included():
     assert GC.MARK_WAIT == hours(168)
 
 
-def test_r13_g5_timeout_pays_no_co_result():
+def test_timeout_pays_no_co_result():
     ck = seeded()  # lead 50, co-results 30 and 20
     assert ck.s["jobs"]["j1"]["lead_value"] == 50 * U
     ck.open_dispute("j1", 10 * U, now=0)
@@ -341,7 +340,7 @@ def test_r13_g5_timeout_pays_no_co_result():
     assert sorted(ck.s["jobs"]["j1"]["parts"]) == ["accepted"]
 
 
-def test_r13_g5_co_result_mark_waits_168h_from_plain_acceptance():
+def test_co_result_mark_waits_168h_from_plain_acceptance():
     ck = seeded()
     t0 = 1000
     ck.settle("j1", 50 * U, BIG, now=t0)  # the requester accepts the lead's delivery
@@ -362,7 +361,7 @@ def test_r13_g5_co_result_mark_waits_168h_from_plain_acceptance():
     assert c["state"] == "RETURNED"  # a mark of exactly 50: credit 0, nothing used up
 
 
-def test_r13_g5_leftovers_are_rounded_down_and_never_paid_out():
+def test_leftovers_are_rounded_down_and_never_paid_out():
     ch, ck = T.setup()
     ch.add(T.mint("p1", 7, 3 * U))
     ch.add(T.spend("p1", T.PUB, 3 * U))
@@ -379,7 +378,7 @@ def test_r13_g5_leftovers_are_rounded_down_and_never_paid_out():
     assert ck.s["treasury_alpha"] == 0  # 10% of 1, rounded down
 
 
-def test_r13_caps_are_per_slice_no_slice_uses_room_another_leaves():
+def test_caps_are_per_slice_no_slice_uses_room_another_leaves():
     ck = disputed(accepted=50 * U, share=25, median=30)  # 25 released, 25 accepted but not released
     e = ck.enter_score("j1", "accepted", hours(168) + 1, BIG, BIG, basis="day7")
     sl = {x["slice"]: x for x in e["slices"]}
@@ -389,7 +388,7 @@ def test_r13_caps_are_per_slice_no_slice_uses_room_another_leaves():
 
 
 # ------------------------------------------------- ONE STEP, locks, open fee
-def test_r13_disputed_part_is_held_then_settled_in_one_step():
+def test_disputed_part_is_held_then_settled_in_one_step():
     ck = disputed()
     j = ck.s["jobs"]["j1"]
     assert j["parts"]["accepted"]["settled_at"] == VT and "disputed" not in j["parts"]
@@ -412,7 +411,7 @@ def test_r13_disputed_part_is_held_then_settled_in_one_step():
     assert ck.balance("p1")["credit"] == 1950 * U
 
 
-def test_r13_lost_payer_appeal_fee_first_appeal_lock_second_then_open_fee():
+def test_lost_payer_appeal_fee_first_appeal_lock_second_then_open_fee():
     ck = disputed(accepted=0, share=75, sp=100 * U)  # a payer with no free service credit
     r = appeal(ck, "payer", 50)
     assert r["lock_free"] == 0 and r["lock_job"] == 5 * U and r["uncovered"] == 0
@@ -436,7 +435,7 @@ def test_r13_lost_payer_appeal_fee_first_appeal_lock_second_then_open_fee():
 
 
 # ------------------------------------ payout: after the close, over 20 tempos
-def test_r13_payout_only_after_close_in_20_equal_parts_leftover_never_paid():
+def test_payout_only_after_close_in_20_equal_parts_leftover_never_paid():
     ch, ck = T.funded()
     ck.reserve(T.intent(v=100 * U), 0)
     s = ck.settle("j1", 100 * U, 1_000_000_007, now=0)
@@ -467,10 +466,10 @@ def test_r13_payout_only_after_close_in_20_equal_parts_leftover_never_paid():
 
 
 # ------------------------- recovered verdict: appeal window from the notice
-def test_r13_recovered_verdict_appeal_window_runs_from_notice_of_both_parties():
-    # R13b: the times below were moved (written at 30 h, notices at 32 h / 40 h) so that the
+def test_recovered_verdict_appeal_window_runs_from_notice_of_both_parties():
+    # the times below were moved (written at 30 h, notices at 32 h / 40 h) so that the
     # recovered window ends before the refusal-filing + 168 h cutoff; with the old times
-    # (notices after 100 h) the job is HELD for a person (an owner ruling O-G1b, tested further down)
+    # (notices after 100 h) the job is HELD for a person (tested further down)
     # signed at 20 h (inside the 24 h), written by the Clerk at 30 h, after a restart
     ch, ck = recovered_job()
     j = ck.s["jobs"]["j1"]
@@ -483,8 +482,8 @@ def test_r13_recovered_verdict_appeal_window_runs_from_notice_of_both_parties():
     raises(ClerkError, ck.notify_verdict, "j1", "payer", hours(29))  # a notice comes after the restart
     raises(ClerkError, ck.notify_verdict, "j1", "verifier", hours(32))
     assert ck.notify_verdict("j1", "payer", hours(32))["appeal_base"] is None
-    # one party notified is not both (R13e: probed before 96 h; later, the missing notice
-    # can no longer fit and the job goes on hold, see the O-G1b tests)
+    # one party notified is not both (probed before 96 h; later, the missing notice
+    # can no longer fit and the job goes on hold, see the tests)
     raises(ClerkError, ck.close_dispute, "j1", hours(93))
     n = ck.notify_verdict("j1", "supplier", hours(40))
     assert n["appeal_base"] == hours(40) and n["appeal_until"] == hours(112)  # the later notice
@@ -517,7 +516,7 @@ def test_r13_recovered_verdict_appeal_window_runs_from_notice_of_both_parties():
 
 
 # --------------------------------- CN-JB9 day 7: the record that stood (T4)
-def test_r13_day7_reads_the_record_that_stood_at_filing_plus_168h():
+def test_day7_reads_the_record_that_stood_at_filing_plus_168h():
     def upheld(decided_at, dated=None):
         ck = disputed(accepted=50 * U, share=25, median=95)
         ck.file_appeal("j1", "supplier", 75, now=AT, deadline=hours(200))
@@ -549,8 +548,8 @@ def test_r13_day7_reads_the_record_that_stood_at_filing_plus_168h():
     raises(ClerkError, ck.decide_appeal, "j1", votes([100] * 5), hours(3), AT - 1)
 
 
-# ------------------------------ an owner ruling O-G1a: exactly 72 hours is LATE
-def test_r13_og1a_appeal_filed_at_exactly_the_72_hour_mark_is_late():
+# ------------------------------: exactly 72 hours is LATE
+def test_og1a_appeal_filed_at_exactly_the_72_hour_mark_is_late():
     end = VT + hours(72)  # the verdict was written at VT
     assert GC.APPEAL_WINDOW == hours(72)
     ck = disputed()
@@ -579,8 +578,8 @@ def test_r13_og1a_appeal_filed_at_exactly_the_72_hour_mark_is_late():
             assert ck.s["jobs"]["j1"]["appeal"] is None
 
 
-# ----------- an owner ruling O-G1b: recovered window past refusal + 168 h = HELD
-def test_r13_og1b_recovered_window_past_refusal_plus_168h_is_held_for_a_person():
+# -----------: recovered window past refusal + 168 h = HELD
+def test_og1b_recovered_window_past_refusal_plus_168h_is_held_for_a_person():
     cut = hours(168)  # the refusal was filed at 0
     edge = cut - hours(72)  # a later notice at 96 h: the window ends at the cutoff itself
     # the window ends one second before the cutoff: an ordinary window
@@ -630,7 +629,7 @@ def test_r13_og1b_recovered_window_past_refusal_plus_168h_is_held_for_a_person()
     ck2 = D.arm(GammaClerk(ch, [], 0, state=ck.state()))  # a restart: still held, same record
     nothing_moves(ck2)
     assert ck2.notify_verdict("j1", "payer", hours(160))["held_for_person"]
-    # only a SIGNED, verified decision record of a person ends the hold (R13e, an owner ruling)
+    # only a SIGNED, verified decision record of a person ends the hold
     good = D.record(ck2, "j1", hours(600), "ruling-1")
     raises(ClerkError, ck2.record_person_decision, "j1", dict(good, decision="pay_supplier"), hours(600))
     raises(ClerkError, ck2.record_person_decision, "j1", dict(good, record_id=" "), hours(600))
@@ -646,7 +645,7 @@ def test_r13_og1b_recovered_window_past_refusal_plus_168h_is_held_for_a_person()
     ck = D.arm(disputed())  # a job that is not held takes no person's decision
     raises(ClerkError, ck.record_person_decision, "j1", dict(good), hours(5))
     # a payout released BEFORE the hold is not reopened; nothing more is released or refunded.
-    # R13e: written at 10 h so the part's hold closes (82 h) before the missing notice
+    # written at 10 h so the part's hold closes (82 h) before the missing notice
     # forces the job's hold (96 h); the instalments named while held are those due AT the
     # hold: (96 h + 1 s - 82 h) // tempo = 11 tempos of 72 min
     ch, ck = recovered_job(written=10, signed=5)
@@ -658,12 +657,12 @@ def test_r13_og1b_recovered_window_past_refusal_plus_168h_is_held_for_a_person()
     assert ck.notify_verdict("j1", "supplier", hours(96) + 1)["held_for_person"]
     again = ck.release_payout("j1", "accepted", hours(300))  # the record stands, unchanged
     assert again["replay"] and again["payout_released_at"] == hours(82)
-    # an owner ruling: no NEW instalment while held; those due at the hold stay
+    # no NEW instalment while held; those due at the hold stay
     assert ck.payout_due("j1", "accepted", 4)["due"] == 4 * 360_000_000
     assert ck.payout_due("j1", "accepted", 99)["due"] == 11 * 360_000_000  # not grown past the hold
     raises(ClerkError, ck.close_dispute, "j1", hours(300))  # the held part: no refund
     assert ck.balance("p1")["credit"] == 1895 * U and "disputed" not in ck.s["jobs"]["j1"]["parts"]
-    # R13d (an owner ruling): while the job is held the WHOLE job freezes, co-results
+    # while the job is held the WHOLE job freezes, co-results
     # included; nothing settles, nothing returns; the lead's held part does not move
     ch, ck = T.funded()
     ck.reserve(JobIntent("j1", "p1", 100 * U, 0, 500_000, "v1", (30 * U, 20 * U)), 0)
@@ -684,7 +683,7 @@ def test_r13_og1b_recovered_window_past_refusal_plus_168h_is_held_for_a_person()
 
 
 # ------------------------------------- plan v4 Clerk gate G1.1 (index side)
-def test_r13_g11a_over_index_spend_at_a_listed_service_earns_no_credit():
+def test_g11a_over_index_spend_at_a_listed_service_earns_no_credit():
     ch, ck = T.setup()
     ch.add(T.mint("p1", 50 * U, 100 * U))
     n = ch.add(T.spend("p1", T.PUB, 500 * U))  # finalized GammaSpent above the indexed 100
@@ -706,7 +705,7 @@ def test_r13_g11a_over_index_spend_at_a_listed_service_earns_no_credit():
     assert ck.balance("p1")["credit"] == 0
 
 
-def test_r13_g11b_spend_at_a_non_allowlisted_service_is_quarantined_and_flagged():
+def test_g11b_spend_at_a_non_allowlisted_service_is_quarantined_and_flagged():
     ch, ck = T.setup()
     ch.add(T.mint("p1", 1000 * U, 2000 * U))
     n = ch.add(dict(T.spend("p1", T.OTHER, 200 * U), phase="ApplyExtrinsic(3)"))
@@ -728,7 +727,7 @@ def test_r13_g11b_spend_at_a_non_allowlisted_service_is_quarantined_and_flagged(
     assert len(ck.quarantine_journal()) == 1
 
 
-def test_r13_g11c_nonzero_deposit_close_is_frozen_and_quarantined_never_dust():
+def test_g11c_nonzero_deposit_close_is_frozen_and_quarantined_never_dust():
     ch, ck = T.setup()
     ch.add(T.mint("p1", 1000 * U, 2000 * U))
     ch.add(T.spend("p1", T.PUB, 500 * U))
@@ -754,7 +753,7 @@ def test_r13_g11c_nonzero_deposit_close_is_frozen_and_quarantined_never_dust():
     assert ck.balance("p1") == {"credit": 2000 * U, "backing": 1000 * U}
 
 
-def test_r13_g11f_restart_replay_and_crash_before_commit_never_count_twice():
+def test_g11f_restart_replay_and_crash_before_commit_never_count_twice():
     ch, ck = T.setup()
     ch.add(T.mint("p1", 1000 * U, 2000 * U))
     a = ch.add(T.spend("p1", T.PUB, 500 * U), T.spend("p1", T.OTHER, 100 * U))
@@ -796,7 +795,7 @@ def test_r13_g11f_restart_replay_and_crash_before_commit_never_count_twice():
     assert ck.s["deposits"]["p1"] == {"g": 1400 * U, "a": 700 * U} and ck.checkpoint()["ok"]
 
 
-def test_r13_g11g_quarantine_release_only_after_a_full_replay_once_by_event_id():
+def test_g11g_quarantine_release_only_after_a_full_replay_once_by_event_id():
     # a true over-index spend: the full replay shows it over the balance again: never released
     ch, ck = T.setup()
     ch.add(T.mint("p1", 50 * U, 100 * U))
@@ -833,7 +832,7 @@ def test_r13_g11g_quarantine_release_only_after_a_full_replay_once_by_event_id()
 
 if __name__ == "__main__":
     fails = 0
-    tests = [(n, f) for n, f in sorted(globals().items()) if n.startswith("test_r13_") and callable(f)]
+    tests = [(n, f) for n, f in sorted(globals().items()) if n.startswith("test_") and callable(f)]
     for n, f in tests:
         try:
             f(); print("PASS", n)

@@ -1,18 +1,18 @@
-"""The one shared monthly sales cap, read from the pool (v3.1 fix pass: audits O1, O2, O3, OA-5, X6).
+"""The one shared monthly sales cap, read from the pool.
 
-Owner decision #5947 Q1: ONE shared monthly cap for every sale and conversion of ROA alpha by the
+ONE shared monthly cap for every sale and conversion of ROA alpha by the
 Republic's own accounts. The Miner Welfare Fund has the first claim; the owner side uses
 the rest. The cap is the amount of alpha that would move the pool price by 5% in the
-month (CANONICAL-V31 rows 19 and 45). By the fix pass, transfers of owner alpha IN KIND to
+month (CANONICAL-V31 rows 19 and 45). Transfers of owner alpha IN KIND to
 persons (Verifiers, outside Suppliers, vendors) count on the owner side of the same cap,
-in the same records: a recipient may sell what it receives (audit O2).
+in the same records: a recipient may sell what it receives.
 
 The pool is constant-product: holding x alpha, a sale of d alpha leaves the price at
 (x / (x + d))^2 of what it was. A fall of m (500 basis points = 5%) needs
 d = x (1 / sqrt(1 - m) - 1), about 2.598% of the alpha reserve. The reading (block,
 alpha reserve, TAO reserve) is published each month as a cap entry in the mission book;
 each month is checked against its own entry, so a later, smaller pool never makes an
-earlier month's record fail (audit O1).
+earlier month's record fail.
 
 [A] The pool's alpha reserve is read live on the first day of each month (SubnetAlphaIn
 of the subnet, SDK 11.3.2 storage name); the number in any document is an illustration.

@@ -1,4 +1,4 @@
-"""The independence record of a vetted buyer's job (FIX ROUND 3, owner item #9351 e).
+"""The independence record of a vetted buyer's job.
 
 Under the rule floorfix/2 the supplier of a vetted buyer's job keeps the normal (uncapped)
 alive floor only when the job has ONE record of this exact form, signed by the Clerk the

@@ -1,7 +1,7 @@
-"""FIX-AC1 H1 (RC4 audit finding H1, carried in the RC5 audits; an owner ruling: a no-journal recovery carries out
+"""H1 (finding H1, carried in the;: a no-journal recovery carries out
 ONLY the person's SIGNED decision, through the same 72 h + notice-wait admission as settle()).
 
-RC5 checked that the staged entry's proof is the person's signed decision and its hold, but not that the staged MOVEMENT
+earlier release checked that the staged entry's proof is the person's signed decision and its hold, but not that the staged MOVEMENT
 is the one that decision leads to: a part pay decision whose staged movement was rewritten into a whole refund (plan,
 plan hash and decision hash recomputed: all of them are unkeyed) was carried out; the held-judges wait was checked only
 as a lower bound (notice + 72 h), never against the verdict time. Now settle() keeps, beside the proof, this Desk's own
@@ -11,7 +11,7 @@ max(verdict time, notice time) + 72 h. Any mismatch, or no statement at all, = n
 
 Set-up: tests/test_merge_fixAA1_recovery_signed_binding.py (part dispute, Desk-only restart) and
 tests/test_merge_fixAA1_recovery_signed_binding_held.py (held judges job k). Every test except the keep guards FAILS on
-RC5 (no movement statement is kept; the rewritten movement / the later verdict is not seen). Throwaway keys only.
+earlier release (no movement statement is kept; the rewritten movement / the later verdict is not seen). Throwaway keys only.
 """
 
 from __future__ import annotations
@@ -35,10 +35,10 @@ def _rehash(entry, job_id):
 # ------------------------------------------------------------------ part dispute (no journal file)
 
 @pytest.mark.parametrize("outcome", [M.PART_PAY, M.PART_REFUND])
-def test_fixAC1_h1_the_staged_entry_keeps_this_desks_signed_movement(tmp_path, monkeypatch, outcome):
+def test_the_staged_entry_keeps_this_desks_signed_movement(tmp_path, monkeypatch, outcome):
     world, path, _decided = A._part_cut(tmp_path, monkeypatch, outcome)
     entry = json.load(open(path, encoding="utf-8"))[M.REVIEW_DUE_KEY]["job-1"]
-    raw = entry[PROOF_KEY][MOVE_KEY]  # RC5: KeyError (no statement kept)
+    raw = entry[PROOF_KEY][MOVE_KEY]  # earlier release: KeyError (no statement kept)
     signed = S.parse(raw)
     assert signed.domain == S.DOMAIN_RECOVERY_MOVEMENT and signed.signer == world.market.desk_address
     record = signed.record()
@@ -49,9 +49,9 @@ def test_fixAC1_h1_the_staged_entry_keeps_this_desks_signed_movement(tmp_path, m
     assert record["lock"] == [asset, units]
 
 
-def test_fixAC1_h1_a_part_pay_rewritten_into_a_refund_moves_nothing(tmp_path, monkeypatch):
+def test_a_part_pay_rewritten_into_a_refund_moves_nothing(tmp_path, monkeypatch):
     """The signed decision says PAY the accepted part; the staged movement, its plan and every unkeyed hash are rewritten
-    into a whole refund. RC5 refunded (it lets a part pay refund); now the movement is not the one this Desk signed."""
+    into a whole refund. earlier release refunded (it lets a part pay refund); now the movement is not the one this Desk signed."""
     world, path, decided = A._part_cut(tmp_path, monkeypatch, M.PART_PAY)
 
     def to_refund(raw):
@@ -74,13 +74,13 @@ def test_fixAC1_h1_a_part_pay_rewritten_into_a_refund_moves_nothing(tmp_path, mo
 
 
 @pytest.mark.parametrize("outcome", [M.PART_PAY, M.PART_REFUND])
-def test_fixAC1_h1_a_staged_entry_without_the_signed_movement_moves_nothing(tmp_path, monkeypatch, outcome):
-    """An entry in the RC5 form (proof without the movement statement, hashes consistent): RC5 moved it; now held."""
+def test_a_staged_entry_without_the_signed_movement_moves_nothing(tmp_path, monkeypatch, outcome):
+    """An entry in the earlier release form (proof without the movement statement, hashes consistent): earlier release moved it; now held."""
     world, path, decided = A._part_cut(tmp_path, monkeypatch, outcome)
 
     def rc5(raw):
         entry = raw[M.REVIEW_DUE_KEY]["job-1"]
-        entry[PROOF_KEY].pop(MOVE_KEY)  # RC5: KeyError (never there)
+        entry[PROOF_KEY].pop(MOVE_KEY)  # earlier release: KeyError (never there)
         _rehash(entry, "job-1")
 
     A._edit_desk(path, rc5)
@@ -91,7 +91,7 @@ def test_fixAC1_h1_a_staged_entry_without_the_signed_movement_moves_nothing(tmp_
     assert "signed statement of its movement" in A._errors(market)
 
 
-def test_fixAC1_h1_a_movement_statement_signed_by_another_key_moves_nothing(tmp_path, monkeypatch):
+def test_a_movement_statement_signed_by_another_key_moves_nothing(tmp_path, monkeypatch):
     from roa.common.testing import throwaway_keypair
 
     world, path, decided = A._part_cut(tmp_path, monkeypatch, M.PART_PAY)
@@ -112,7 +112,7 @@ def test_fixAC1_h1_a_movement_statement_signed_by_another_key_moves_nothing(tmp_
 
 
 @pytest.mark.parametrize("outcome", [M.PART_PAY, M.PART_REFUND])
-def test_fixAC1_h1_keep_guard_the_signed_part_movement_is_carried_out(tmp_path, monkeypatch, outcome):
+def test_the_signed_part_movement_is_carried_out(tmp_path, monkeypatch, outcome):
     world, path, decided = A._part_cut(tmp_path, monkeypatch, outcome)
     moment = A._plus(decided, 3600)
     market = A._restart(world, path, moment)

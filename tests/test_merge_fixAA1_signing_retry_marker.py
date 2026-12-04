@@ -1,17 +1,17 @@
-"""FIX-AA part 1, finding AA1-4 (RC3 audit review H3; an owner ruling 'the job finished marker BEFORE the closing
-journal entry', an owner ruling 'a failed live marker save with a journal = STOP'; v15 S1b).
+"""part 1, finding AA1-4 ('the job finished marker BEFORE the closing
+journal entry', 'a failed live marker save with a journal = STOP').
 
 A payment COMMITS in the escrow ledger and then fails while its closing records are signed (_presign_closing, before the
-finished-job marker is saved). On CANDIDATE-RELEASE-3 (an earlier candidate tree roa/economy/market.py _settle_saved) the
+finished-job marker is saved). On an earlier release (an earlier candidate tree roa/economy/market.py _settle_saved) the
 in-process retry (settle() again; also the seeded review-timeout retry of the next tick) called _publish directly: the
 settlement reached the journal with NO durable marker. Now the retry keeps the first try's order: sign, save the marker
 with its copy (a failed save STOPS with a journal file), then publish. And a live refund whose record cannot be signed
-now applies the live stop rule to its marker save too (fixZ ignored that save's result).
+now applies the live stop rule to its marker save too (earlier release ignored that save's result).
 
 Set-up copied from tests/test_merge_fixZ3_marker_stop.py (judges Host, all three files); the review-timeout retry is in
-tests/test_merge_fixAA1_signing_retry_timeout.py. Every test FAILS on fixZ (the settlement unit was appended with no
+tests/test_merge_fixAA1_signing_retry_timeout.py. Every test FAILS on an earlier release (the settlement unit was appended with no
 marker on disk / the refund signing failure did not stop). Written on a host
-without pytest: NOT run here; the test server decides.
+without pytest: NOT run here; the test suite decides.
 """
 
 from __future__ import annotations
@@ -25,7 +25,7 @@ from roa.economy import market as M
 from roa.economy import signed as S
 
 CLOSE = s1c.CLOSE
-ROA_JUDGES_OPEN_CATEGORIES = True  # conftest (FIX-M): this module drives the judges' Host (s1c)
+ROA_JUDGES_OPEN_CATEGORIES = True  # conftest: this module drives the judges' Host (s1c)
 end_every_process = s1c.end_every_process
 AFTER_DEADLINE = "2026-11-20T00:00:01Z"
 STOPPED = getattr(M, "MARKER_SAVE_STOP", "the finished-job marker of a closing job could not be saved")[:60]
@@ -63,7 +63,7 @@ def _marker(desk_path, job_id):
     return (json.loads(desk_path.read_text()).get(M.TERMINAL_KEY) or {}).get(job_id)
 
 
-def test_fixAA1_4_a_settle_retry_after_a_signing_failure_saves_the_marker_before_the_settlement_unit(tmp_path, monkeypatch):
+def test_a_settle_retry_after_a_signing_failure_saves_the_marker_before_the_settlement_unit(tmp_path, monkeypatch):
     host, _w = s1c._accepted(tmp_path)
     new = host.boot(CLOSE)
     units = len(host.units())
@@ -76,7 +76,7 @@ def test_fixAA1_4_a_settle_retry_after_a_signing_failure_saves_the_marker_before
         assert len(host.units()) == units and _marker(host.desk, "j") is None  # nothing journaled, no marker yet
         head = new.ledger.head_hash()
         seen = _watch_settlement_appends(patch, lambda: _marker(host.desk, "j"))
-        assert new.market.settle("j") is not None  # the in-process retry (fixZ: _settle_saved -> _publish)
+        assert new.market.settle("j") is not None  # the in-process retry (earlier release: _settle_saved -> _publish)
     assert len(seen) == 1 and seen[0] is not None and seen[0]["status"] == M.STATUS_SETTLED  # marker FIRST
     assert seen[0].get("records")  # with the copy of the signed settlement record
     assert new.ledger.head_hash() == head and new.market.status("j") == M.STATUS_SETTLED  # never moved again
@@ -84,7 +84,7 @@ def test_fixAA1_4_a_settle_retry_after_a_signing_failure_saves_the_marker_before
     assert again.market.status("j") == M.STATUS_SETTLED and again.ledger.head_hash() == head
 
 
-def test_fixAA1_4_a_live_refund_whose_record_cannot_be_signed_and_whose_marker_save_fails_stops(tmp_path, monkeypatch):
+def test_a_live_refund_whose_record_cannot_be_signed_and_whose_marker_save_fails_stops(tmp_path, monkeypatch):
     host, w = s1c._first(tmp_path)
     s1c._post(w, "lapsed", ())  # no bid: refunded at its deadline
     w.clock.now = AFTER_DEADLINE
@@ -108,7 +108,7 @@ def test_fixAA1_4_a_live_refund_whose_record_cannot_be_signed_and_whose_marker_s
         except M.MarketError:
             pass  # MarketStopped is a MarketError
     assert host.ledger.read_bytes() != ledger_before  # the ledger refunded the lock
-    assert w.market._write_stop is not None and STOPPED in w.market._write_stop  # fixZ: not stopped
+    assert w.market._write_stop is not None and STOPPED in w.market._write_stop  # earlier release: not stopped
     assert len(host.units()) == units  # no refund unit
     with pytest.raises(M.MarketStopped):
         w.market.expire()

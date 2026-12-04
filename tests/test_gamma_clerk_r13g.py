@@ -1,9 +1,9 @@
-"""R13g rules of the Gamma Clerk (an owner ruling,
-an owner ruling).
+"""rules of the Gamma Clerk (
+).
 
-Every test here must FAIL on the R13f Clerk and pass on the R13g Clerk, except the one
-marked COVERAGE; each docstring says why.  Only names that exist in R13f are imported;
-R13g behaviour is reached inside the test bodies, so a run on the R13f Clerk fails test
+Every test here must FAIL on the Clerk and pass on the Clerk, except the one
+marked COVERAGE; each docstring says why. Only names that exist in are imported;
+behaviour is reached inside the test bodies, so a run on the Clerk fails test
 by test.  Fake read-only chain, no network, no keys: the decision verifier is the
 test-only stand-in in _gamma_decider.py.  Time is in seconds.
 """
@@ -45,11 +45,11 @@ def tampered(ck, path, val):
     return st
 
 
-# ------------------------------- (1) an owner ruling: a failing record is structural
-def test_r13g_failing_stored_decision_stops_the_clerk_at_startup():
-    """R13f started the Clerk and froze only the job (bad_records) when a stored decision
-    failed its check.  Owner ruling: it is STRUCTURAL, the Clerk stops with an
-    incident until a person repairs it.  Also covers more digest inputs (review L2)."""
+# ------------------------------- (1): a failing record is structural
+def test_failing_stored_decision_stops_the_clerk_at_startup():
+    """started the Clerk and froze only the job (bad_records) when a stored decision
+    failed its check.: it is STRUCTURAL, the Clerk stops with an
+    incident until a person repairs it. Also covers more digest inputs."""
     ch, ck = decided()
     for path, val in ((("held_for_person", "decision", "signed_at"), hours(150)),
                       (("held_for_person", "decision", "signature"), "00" * 64),
@@ -66,9 +66,9 @@ def test_r13g_failing_stored_decision_stops_the_clerk_at_startup():
     assert ok.verify_person_records() == []
 
 
-# --------------------------- (2) review H1: a settlement names the decision that made it
-def test_r13g_settlement_by_a_decision_needs_that_stored_decision():
-    """R13f skipped a job with no hold: a state edit that removed the hold AND its index
+# --------------------------- (2): a settlement names the decision that made it
+def test_settlement_by_a_decision_needs_that_stored_decision():
+    """skipped a job with no hold: a state edit that removed the hold AND its index
     entry started cleanly with no decision left to verify, and a settlement naming
     another record id was not checked."""
     ch, ck = decided()
@@ -82,19 +82,19 @@ def test_r13g_settlement_by_a_decision_needs_that_stored_decision():
     assert "settlement-names-another-record" in str(e)
 
 
-def test_r13g_malformed_hold_or_record_is_an_incident_not_a_crash():
-    """R13f compared and hashed stored fields without type checks: a hold that is not a
+def test_malformed_hold_or_record_is_an_incident_not_a_crash():
+    """compared and hashed stored fields without type checks: a hold that is not a
     dict, a non-integer hold time or a list as record id raised AttributeError/TypeError
-    instead of ClerkIncident (review L1)."""
+    instead of ClerkIncident."""
     ch, ck = decided()
     for path, val in ((("held_for_person",), "junk"), (("held_for_person", "since"), "x"),
                       (("held_for_person", "decision", "record_id"), ["rec-A"])):
         raises(ClerkIncident, GammaClerk, ch, [], 0, state=tampered(ck, path, val), **ARMED)
 
 
-# ------------------------------------------- (3) configuration (review L1, review M3)
-def test_r13g_decider_list_is_read_once_and_must_be_iterable():
-    """R13f iterated the decider list twice: a generator came out empty (refused as 'no
+# ------------------------------------------- (3) configuration
+def test_decider_list_is_read_once_and_must_be_iterable():
+    """iterated the decider list twice: a generator came out empty (refused as 'no
     decider list') and an int raised TypeError instead of ClerkError."""
     ch, ck = T.funded()
     st = ck.state()
@@ -106,17 +106,17 @@ def test_r13g_decider_list_is_read_once_and_must_be_iterable():
     assert c.deciders == D.DECIDERS
 
 
-def test_r13g_strict_refuses_one_reader_twice_and_uncallable_parts():
-    """R13f strict checked presence only: the same reader object in both slots, or a clock
+def test_strict_refuses_one_reader_twice_and_uncallable_parts():
+    """strict checked presence only: the same reader object in both slots, or a clock
     or verifier that cannot be called, was accepted."""
     a, b = T.FakeChain(), T.FakeChain()
     for ch in (a, b):
         ch.add(T.mint("p1", 10 * U, 20 * U))
         ch.finalize()
-    # R13h vector change: the positive case passes the strict start-up self-test (endpoints,
+    # vector change: the positive case passes the strict start-up self-test (endpoints,
     # a plausible UTC clock, a verifier test vector)
     a.endpoint, b.endpoint = "own-node-1", "own-node-2"
-    vec = (D.DECIDERS[0], D.DECIDERS[1], b"strict-self-test",  # FIX-N: R13i form (a second, different address)
+    vec = (D.DECIDERS[0], D.DECIDERS[1], b"strict-self-test",  # form (a second, different address)
            bytes.fromhex(D.fake_sig(D.DECIDERS[0], b"strict-self-test")))
     full = {"peer_reader": b, "clock": lambda: 1_800_000_000, "decision_verifier": D.fake_verifier,
             "deciders": D.DECIDERS, "verifier_vector": vec}
@@ -125,9 +125,9 @@ def test_r13g_strict_refuses_one_reader_twice_and_uncallable_parts():
     assert isinstance(GammaClerk(a, [T.PUB], a.enable, strict=True, **full).reader, GC.TwoReaders)
 
 
-# ------------------------------------- (4) review H2: one fixed cap, bounded by time
-def test_r13g_payout_cap_is_fixed_at_the_first_impossible_instant_and_bounded_by_time():
-    """R13f capped a job that must be held at the time of each query (the cap grew from
+# ------------------------------------- (4): one fixed cap, bounded by time
+def test_payout_cap_is_fixed_at_the_first_impossible_instant_and_bounded_by_time():
+    """capped a job that must be held at the time of each query (the cap grew from
     97 h to 150 h with no sweep in between), wrote the sweep's cap at the sweep time, and
     named 20 tempos at 96 h when only 11 had elapsed since the 82 h release."""
     ch, ck = E.recovered_job(written=10, signed=5)
@@ -150,9 +150,9 @@ def test_r13g_payout_cap_is_fixed_at_the_first_impossible_instant_and_bounded_by
     assert c.payout_due("j1", "accepted", 99)["due"] == n * per
 
 
-# ----------------------------- (5) review M1: clock regression after a moving write
-def test_r13g_moving_write_at_an_earlier_clock_time_is_refused():
-    """R13f checked moving paths only against the notice/hold/decision write time: after a
+# ----------------------------- (5): clock regression after a moving write
+def test_moving_write_at_an_earlier_clock_time_is_refused():
+    """checked moving paths only against the notice/hold/decision write time: after a
     co-result settled at clock 200 h, a second co-result at clock 190 h was written.
     Older evidence (a mark received at 100 h) is still taken at a later commit time."""
     ch, ck = T.funded()
@@ -172,21 +172,21 @@ def test_r13g_moving_write_at_an_earlier_clock_time_is_refused():
     assert r["state"] == "USED" and r["decided_at"] == t0 + hours(210)
 
 
-# ---------------------------------------------------------- (6) citation (an owner ruling)
-def test_r13g_signed_decision_cites_11136_11204():
-    """R13f cited an owner ruling alone, and its notes moved the source to an owner ruling.  Owner ruling
-    an owner ruling: "cite 'an owner ruling' in code + papers"."""
+# ---------------------------------------------------------- (6) citation
+def test_signed_decision_docstrings_document_person_decision():
+    """cited alone, and its notes moved the source to.
+    "cite '' in code + papers"."""
     for doc in (GC.person_decision_payload.__doc__, GammaClerk.record_person_decision.__doc__,
                 GC.__doc__):
-        assert "#11136/#11204" in (doc or "")
-    assert "#10795" not in (GC.__doc__ or "")
+        assert "person's decision" in (doc or "")
+    assert "unsigned person decision" not in (GC.__doc__ or "")
 
 
 # --------------------------------------------- (7) COVERAGE: digest after later writes
-def test_r13g_coverage_stored_decision_still_verifies_after_later_writes():
-    """COVERAGE (review L4), expected to pass on R13f too: the job digest reads fields that no
+def test_coverage_stored_decision_still_verifies_after_later_writes():
+    """COVERAGE, expected to pass on too: the job digest reads fields that no
     later writer changes, so score entries and a payout release after the decision leave
-    the stored record valid at a restart.  Under an owner ruling a writer that changed one of them
+    the stored record valid at a restart. Under a writer that changed one of them
     would turn every restart into a structural stop; this guards against that."""
     ch, ck = decided()
     ck.enter_score("j1", "accepted", hours(200), BIG, BIG, basis="mark", mark_at=hours(120))
@@ -199,7 +199,7 @@ def test_r13g_coverage_stored_decision_still_verifies_after_later_writes():
 
 if __name__ == "__main__":
     fails = 0
-    tests = [(n, f) for n, f in sorted(globals().items()) if n.startswith("test_r13g_") and callable(f)]
+    tests = [(n, f) for n, f in sorted(globals().items()) if n.startswith("test_") and callable(f)]
     for n, f in tests:
         try:
             f(); print("PASS", n)

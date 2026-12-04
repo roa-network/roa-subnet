@@ -1,4 +1,4 @@
-"""v3.1 (BUILD-NOTES item 8): the target-mode monthly record, signed by several keys.
+"""v3.1: the target-mode monthly record, signed by several keys.
 
 Target mode: the record signer, the Operator and at least 2 Verifiers sign the same
 record; the hash is then anchored on chain by their multisig (an unsigned instruction;

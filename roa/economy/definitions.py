@@ -1,10 +1,10 @@
-"""Definitions J1-J7 and the two keys (an owner ruling J1-J7 approved as recommended, #7010 b).
+"""Definitions J1-J7 and the two keys (J1-J7 approved as recommended).
 
-Source: memory/r99/v31/definitions/FINAL-RECOMMENDATIONS.md (17 Nov), Part 1 items 1, 4, 9, 11,
+Source: the design specification (17 Nov), Part 1 items 1, 4, 9, 11,
 18, 25 and Part 4 J1-J7. This module holds the rules as plain functions; roa.economy.market,
 roa.economy.selfdeal and roa.judges.budget call them.
 
-Two keys (principle 6, #7010 b). Work earns credit only when two independent parties have both
+Two keys (principle 6). Work earns credit only when two independent parties have both
 said yes: the customer, by accepting the work (signed, or 72 hours of silence), and a valid
 judge panel or program, by a mark at or above the gate. The customer's acceptance never sets
 the mark. A mark never creates credit, and never moves a customer's money, on its own.
@@ -15,12 +15,12 @@ J2 (a). Every seeded task names a requester; the requester accepts (or silence a
         customer. The requester never chooses the supplier (the public draw stays). The
         requester must be a key apart from the Desk key that signs the verdict (two independent
         parties) and must not be a member. SEEDED_REQUESTER_REQUIRED says whether a seeded post
-        without a requester is refused (True: ruled required, an owner ruling).
+        without a requester is refused (True: ruled required).
 J3 (a). A judge call whose job's own paid judge fee covers it is booked in the fee lane, outside
         the day and month caps (per-call and per-job caps still bind). See roa.judges.budget.
 J4 (a). The six categories are the closed list; a category opens on its checklist by a signed
         decision (a ROA-CATEGORIES/1 record from the category signer). It fails closed: with no
-        signed decision EVERY category is closed (owner ruling Q1: nothing opens until one
+        signed decision EVERY category is closed (Q1: nothing opens until one
         signed decision opens it; the interim Council signer signs data, research, evaluation
         and translation = TIER1_CATEGORIES; code/1 also needs the sandbox security review).
         An empty signed list closes all.
@@ -37,16 +37,16 @@ verdict"); a seeded task is refunded to the Treasury (it pays only on a mark at 
 job stays locked forever, and a late mark never back-dates credit: a mark at or after the due
 time is refused whether or not the sweep has run (the outcome is a function of the record).
 
-Review deadline (owner ruling Q3). A disputed job or a refused / part-accepted job (review) gets its
+Review deadline (Q3). A disputed job or a refused / part-accepted job gets its
 panel verdict within REVIEW_DUE_HOURS of entering review; with no verdict by then the lock goes
 back to the customer (the poster's escrow, or the Treasury for a seeded task) with no credit and
-no incident. an owner ruling B3: on a part acceptance with no panel mark / verdict by then, the
+no incident. B3: on a part acceptance with no panel mark / verdict by then, the
 supplier is paid the part the customer accepted itself (its signed accept_bp) and only the rest
 goes back, still with no credit. No escrow is locked forever.
 
-Seeded refusal (owner ruling Q2). A requester's refusal of a seeded task is final unless an appeal
+Seeded refusal (Q2). A requester's refusal of a seeded task is final unless an appeal
 is upheld by the five-judge tier-S appeal panel (appeal_upheld). A judges' mark alone never
-releases money against the refusal. an owner ruling: an appeal is possible only after the
+releases money against the refusal.: an appeal is possible only after the
 refusal was judged by the review panel's ordinary mark; an appeal never closes a seeded review
 before that.
 """
@@ -70,14 +70,14 @@ SHARE_HOWS = (HOW_SIGNED, HOW_SILENCE, HOW_DISPUTE)
 
 CREDIT_SCHEMA = "roa.credit/1"
 
-#: J2: a seeded post must name its requester (True) or is refused. Ruled REQUIRED (an owner ruling).
+#: J2: a seeded post must name its requester (True) or is refused. Ruled REQUIRED.
 SEEDED_REQUESTER_REQUIRED = True
 
 #: the mark is due this many hours after the customer's key turns (acceptance or silence)
 VERDICT_DUE_HOURS = 24
 #: Q3: a job in review (dispute, refusal, part acceptance) gets its panel verdict within this
 #: many hours of entering review, else the lock is refunded to the customer with no credit
-#: (an owner ruling: a part acceptance then pays the customer's signed part, the rest back)
+#: (a part acceptance then pays the customer's signed part, the rest back)
 REVIEW_DUE_HOURS = 24
 #: a signed acceptance or dispute names its time within this many seconds of the market clock
 ANSWER_SKEW_SECONDS = 600
@@ -87,7 +87,7 @@ APPEAL_PANEL_SIZE = 5
 APPEAL_MIN_UPHELD = 3
 
 
-#: DEFS fix4 (review H1): one appeal answer = the judge's id, tier, local-seat flag, its answer, the
+#: one appeal answer = the judge's id, tier, local-seat flag, its answer, the
 #: job and the appeal it answers (appeal_sha256), and the hash of the judge's own published answer
 APPEAL_ANSWER_FIELDS = frozenset({"judge", "tier", "local", "upheld", "job_id", "appeal_sha256", "proof_sha256"})
 _HEX64 = re.compile(r"[0-9a-f]{64}")
@@ -97,7 +97,7 @@ def appeal_upheld(answers: Iterable[object], *, job_id: str, appeal_sha256: str,
     """Q2: is the appeal against a seeded requester's refusal upheld? Upheld when APPEAL_MIN_UPHELD
     (3) of exactly APPEAL_PANEL_SIZE (5) answers uphold it.
 
-    DEFS fix4 (review H1 / review L2 / review M3 / review M1): the five answers come from five DISTINCT
+    : the five answers come from five DISTINCT
     judges, every one in authorised (the subnet's tier-S, non-local appeal judges, from the
     network config), tier S, not the local seat, and every answer is bound to THIS job and THIS
     appeal (appeal_sha256) and names the hash of the judge's own published answer. Anything
@@ -132,8 +132,8 @@ def appeal_upheld(answers: Iterable[object], *, job_id: str, appeal_sha256: str,
     return upheld >= APPEAL_MIN_UPHELD
 
 
-#: DEFS fix5 (review H1 / review L1 / review M1 / review M1): the signed refusal an appeal answers
-#: DEFS fix7 (L1): plus the whole signed context: the subnet, the requester who signed, the dispute
+#: the signed refusal an appeal answers
+#: plus the whole signed context: the subnet, the requester who signed, the dispute
 #: reason (None for an acceptance) and the hash of the signed envelope itself
 APPEAL_RECORD_FIELDS = frozenset({"job_id", "delivery_sha256", "accept_bp", "criterion", "answer_utc", "answer",
                                   "netuid", "requester", "reason_sha256", "signed_sha256"})
@@ -146,9 +146,9 @@ def _canonical_sha256(value: object) -> str:
 
 
 def appeal_record_sha256(record: object) -> str:
-    """DEFS fix5: appeal_sha256 = hash (canonical JSON) of the requester's signed refusal: the job,
+    """appeal_sha256 = hash (canonical JSON) of the requester's signed refusal: the job,
     the delivery it refused, the accepted part (accept_bp), the failed criterion, the signed answer
-    time and the answer kind (acceptance or dispute); DEFS fix7 (L1): and the netuid, the requester
+    time and the answer kind (acceptance or dispute);: and the netuid, the requester
     (signer), the dispute reason_sha256 and the signed envelope's payload hash. The market derives
     it itself; a caller's value must match it."""
     if not isinstance(record, dict) or set(record) != APPEAL_RECORD_FIELDS:
@@ -157,14 +157,14 @@ def appeal_record_sha256(record: object) -> str:
 
 
 def appeal_answer_sha256(answer: object) -> str:
-    """DEFS fix5: the hash of a judge's own published (signed) appeal answer = its row's proof."""
+    """the hash of a judge's own published (signed) appeal answer = its row's proof."""
     if not isinstance(answer, dict):
         raise ValueError("a judge's appeal answer is a mapping")
     return _canonical_sha256(answer)
 
 
 def verify_appeal_proofs(answers: Iterable[object], answer_of: object) -> None:
-    """DEFS fix5 (review H1): every row's proof_sha256 is the hash of the judge's own signed answer,
+    """: every row's proof_sha256 is the hash of the judge's own signed answer,
     read back by answer_of(judge, job_id, appeal_sha256) (the producer verifies the judge's
     signature before it returns an answer), and the answer says what the row says. No reader, no
     answer or any mismatch raises ValueError (fail closed: the refusal stands)."""
@@ -187,7 +187,7 @@ def verify_appeal_proofs(answers: Iterable[object], answer_of: object) -> None:
 
 
 def appeal_proof_sha256(answers: Iterable[object]) -> str:
-    """DEFS fix4 (review H1): the hash of the appeal panel's five answers (canonical JSON, sorted by
+    """: the hash of the appeal panel's five answers (canonical JSON, sorted by
     judge id), stated in the signed verdict so anyone can check the published answers."""
     rows = sorted((dict(row) for row in answers), key=lambda row: str(row.get("judge")))  # type: ignore[arg-type]
     return hashlib.sha256(json.dumps(rows, sort_keys=True, separators=(",", ":")).encode("utf-8")).hexdigest()
@@ -202,7 +202,7 @@ def credited_share_bp(how: str | None, accepted_bp: int | None, customer_part_bp
     dispute -> only what the customer itself accepted, never the part won through the verdict.
     """
     if how is None or accepted_bp is None:
-        return 0  # the customer's key never turned: no credit (an owner ruling)
+        return 0  # the customer's key never turned: no credit
     if how not in SHARE_HOWS:
         raise ValueError("how is signed, silence or dispute")
     if not 0 <= accepted_bp <= BP or not 0 <= customer_part_bp <= BP:
@@ -387,7 +387,7 @@ def wrong_category_effect(kind: str, flagged: bool, enforced: Iterable[str]) -> 
 
 # ---------------------------------------------------------------- J6 windows
 
-#: J6 (a): the same windows as open jobs (an owner ruling) for every seeded and Entrant task
+#: J6 (a): the same windows as open jobs for every seeded and Entrant task
 DESK_MIN_APPLY_HOURS = 24
 DESK_MIN_DELIVERY_HOURS = 24
 

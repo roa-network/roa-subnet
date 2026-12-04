@@ -1,21 +1,19 @@
-"""FIX-AF3: _panel_snapshot validates and hashes the ORIGINAL finalized record before it takes its owned copy.
+"""_panel_snapshot validates and hashes the ORIGINAL finalized record before it takes its owned copy.
 
-RC10 (FIX-AF2) took the JSON round-trip copy first and hashed the copy: ordinary JSON encoding turns an integer, Boolean or
+earlier release took the JSON round-trip copy first and hashed the copy: ordinary JSON encoding turns an integer, Boolean or
 null dict key into a string and a tuple into a list, so a record that is not plain JSON, carrying a record_sha256 that
-matches its NORMALIZED form, passed the own-hash check and was signed. RC9 hashed the original first (canonical_sha256
-refuses a non-string key). FIX-AF3: (1) canonical_sha256 of the original body (any error refuses); (2) then the owned copy;
+matches its NORMALIZED form, passed the own-hash check and was signed. earlier release hashed the original first (canonical_sha256
+refuses a non-string key). (1) canonical_sha256 of the original body (any error refuses); (2) then the owned copy;
 (3) the copy must equal the original and give the same hash. Every later check, the signing and the verdict use only the
 copy.
 
-The four non-JSON cases (int key, bool key, None key, tuple value) x (sign, give) FAIL on CANDIDATE-RELEASE-10: there they
+The four non-JSON cases (int key, bool key, None key, tuple value) x (sign, give) FAIL on an earlier release: there they
 are signed. The keep guard (a genuine record is still signed, and its answers carry the record's marks) passes on both.
-Set-up: the Rig of tests/test_merge_fixAA2_panel_verdict_e2e.py. Throwaway keys only. Written on a host without pytest: the
-test server decides.
 
-FIX-AF4: each case asserts the exact refusal of its branch (a non-string key: "is not plain JSON (a non-string key ..."
+each case asserts the exact refusal of its branch (a non-string key: "is not plain JSON (a non-string key..."
 at the first traversal; a tuple: "is not plain JSON (its owned copy differs from it)" at the copy). Added: a shared dict
 that changes size while the first traversal reads it (RuntimeError) is the same not-plain-JSON refusal, and a live
-record without its record_sha256 is refused (never a KeyError). Both added cases FAIL on CANDIDATE-RELEASE-11 (the
+record without its record_sha256 is refused (never a KeyError). Both added cases FAIL on an earlier release (the
 RuntimeError / KeyError escaped). A store whose parent folder is missing reports a problem line.
 """
 
@@ -65,7 +63,7 @@ CHANGES = {
     "tuple value": lambda record: record.__setitem__("extra", (1, 2)),
 }
 
-# FIX-AF4: the exact refusal of each branch
+# the exact refusal of each branch
 NOT_PLAIN_FIRST = (r"the finalized judging record is not plain JSON \(a non-string key or a value that is not JSON, or "
                    r"it changed while it was read\): nothing is signed")
 NOT_PLAIN_COPY = r"the finalized judging record is not plain JSON \(its owned copy differs from it\): nothing is signed"
@@ -75,7 +73,7 @@ EXPECTED = {"int key": NOT_PLAIN_FIRST, "bool key": NOT_PLAIN_FIRST, "None key":
 
 @pytest.mark.parametrize("change", sorted(CHANGES))
 @pytest.mark.parametrize("path", ["sign", "give"])
-def test_fixaf3_a_record_that_is_not_plain_json_is_refused_before_anything_is_signed(tmp_path, monkeypatch, change,
+def test_a_record_that_is_not_plain_json_is_refused_before_anything_is_signed(tmp_path, monkeypatch, change,
                                                                                     path):
     mv = E2E._mv()
     rig = E2E.Rig(tmp_path)
@@ -119,7 +117,7 @@ def _refused_with_nothing_written(rig, m, mv, result, path, monkeypatch, match):
 
 
 @pytest.mark.parametrize("path", ["sign", "give"])
-def test_fixaf4_a_record_that_changes_while_it_is_read_is_refused_as_not_plain_json(tmp_path, monkeypatch, path):
+def test_a_record_that_changes_while_it_is_read_is_refused_as_not_plain_json(tmp_path, monkeypatch, path):
     mv = E2E._mv()
     rig = E2E.Rig(tmp_path)
     m = rig.disputed()
@@ -140,7 +138,7 @@ def test_fixaf4_a_record_that_changes_while_it_is_read_is_refused_as_not_plain_j
 
 
 @pytest.mark.parametrize("path", ["sign", "give"])
-def test_fixaf4_a_live_record_without_its_record_sha256_is_refused(tmp_path, monkeypatch, path):
+def test_a_live_record_without_its_record_sha256_is_refused(tmp_path, monkeypatch, path):
     mv = E2E._mv()
     rig = E2E.Rig(tmp_path)
     m = rig.disputed()
@@ -151,7 +149,7 @@ def test_fixaf4_a_live_record_without_its_record_sha256_is_refused(tmp_path, mon
     _refused_with_nothing_written(rig, m, mv, result, path, monkeypatch, "changed after its judging completed")
 
 
-def test_fixaf3_keep_a_genuine_record_is_still_signed_from_its_own_marks(tmp_path):
+def test_a_genuine_record_is_still_signed_from_its_own_marks(tmp_path):
     mv = E2E._mv()
     rig = E2E.Rig(tmp_path)
     m = rig.disputed()
@@ -166,7 +164,7 @@ def test_fixaf3_keep_a_genuine_record_is_still_signed_from_its_own_marks(tmp_pat
     assert all(a["panel_sha256"] == binding["panel_sha256"] for a in answers)
 
 
-def test_fixaf3_problems_on_an_answer_store_not_yet_created_or_empty_reports_nothing(tmp_path):
+def test_problems_on_an_answer_store_not_yet_created_or_empty_reports_nothing(tmp_path):
     import os
 
     rig = E2E.Rig(tmp_path)
@@ -179,7 +177,7 @@ def test_fixaf3_problems_on_an_answer_store_not_yet_created_or_empty_reports_not
     assert rig.store.problems() == []
 
 
-def test_fixaf4_problems_reports_a_missing_answer_store_folder(tmp_path):
+def test_problems_reports_a_missing_answer_store_folder(tmp_path):
     mv = E2E._mv()
     rig = E2E.Rig(tmp_path)
     store = mv.PanelAnswerStore(tmp_path / "no-such-folder" / "panel-answers.jsonl", rig.judges)

@@ -1,4 +1,4 @@
-"""Code-gap fixes, fourth pass (CG4-1 .. CG4-8; owner decisions an owner ruling option A, an owner ruling).
+"""Code-gap fixes, fourth pass (..; option A).
 
 Every guard added in this pass has a test here that FAILS when the guard is taken out.
 """
@@ -30,7 +30,7 @@ def _day(days):
     return (_dt.date.fromisoformat(S) + _dt.timedelta(days=days)).isoformat()
 
 
-# =============================================================== CG4-1 =====
+# =============================================================== =====
 def _public_vote(**changes):
     results = [{"number": 17, "kind": "law", "yes": 1, "no": 0, "abstain": 0, "valid_ballots": 1, "roll_size": 1, "advisory_yes": 0,
                 "advisory_no": 0, "advisory_abstain": 0, "threshold_met": True, "turnout_met": True, "outcome": "passed"}]
@@ -44,7 +44,7 @@ def _public_vote(**changes):
                          "line": "ROA1|P17:Y", "choices": {"17": "Y"}, "valid": True, "void_reason": None, "advisory": False}]}
 
 
-def test_cg4_1_counted_vote_without_void_counts_is_refused_never_zero():
+def test_counted_vote_without_void_counts_is_refused_never_zero():
     assert views.ballots_view(_public_vote())["ballots_void"] == 0  # an explicit empty count is 0
     assert views.ballots_view(_public_vote(void_counts={"the ballot could not be opened": 2}))["ballots_void"] == 2
     vote = _public_vote()
@@ -59,7 +59,7 @@ def test_cg4_1_counted_vote_without_void_counts_is_refused_never_zero():
             views.ballots_view(_public_vote(void_counts=bad))
 
 
-# =============================================================== CG4-2 =====
+# =============================================================== =====
 def _record(**changes):
     inner = {"netuid": 7, "week_of": "2026-11-09", "proposals": [{"number": 17, "sha256": "17" * 32, "kind": "law"}],
              "roll_root": "ab" * 32, "roll_size": 1, "roll_block": 9_400_000, "reveal_round": 28_000_000,
@@ -68,14 +68,14 @@ def _record(**changes):
     return {"record": inner}
 
 
-def test_cg4_2_whole_served_document_is_scanned_including_the_record():
+def test_whole_served_document_is_scanned_including_the_record():
     view = views.ballots_view(_public_vote(), _record())
     assert view["record"] is not None and VOTER not in json.dumps(view)
     with pytest.raises(BadPublication, match="names a voter"):
         views.ballots_view(_public_vote(), _record(roll_root="root-" + VOTER))
 
 
-def test_cg4_2_record_field_formats_are_validated():
+def test_record_field_formats_are_validated():
     for proposal in (
         {"number": 17, "sha256": VOTER, "kind": "law"},  # not 64-hex
         {"number": 17, "sha256": "AB" * 32, "kind": "law"},  # upper-case hex
@@ -89,11 +89,11 @@ def test_cg4_2_record_field_formats_are_validated():
     assert ok["record"] is not None
 
 
-# =============================================================== CG4-3 =====
+# =============================================================== =====
 SECRET = "privateworkmarker"
 WORK = " ".join(f"{SECRET}{i} alpha beta" for i in range(40))  # 120 words
 NEAR = WORK.replace(f"{SECRET}20 ", "changedword ")  # one word changed: Jaccard about 0.92
-# Fix pass 6 (F6-B-2): with copy evidence every job credited today needs its delivery item,
+# with copy evidence every job credited today needs its delivery item,
 # so the pipeline tests below give the third job of the busy world an unrelated text.
 OTHER = " ".join(f"unrelatedwork{i} gamma delta" for i in range(40))
 
@@ -117,7 +117,7 @@ def _sign(signer, root):
             "signature": keys.signature_to_hex(keys.sign_message(signer, CP.near_audit_message(root)))}
 
 
-def test_cg4_3_near_findings_carry_hashes_and_a_root():
+def test_near_findings_carry_hashes_and_a_root():
     a, b = _items([type("J", (), {"job_id": "j0", "supplier": "hka"}), type("J", (), {"job_id": "j1", "supplier": "hkb"})], [WORK, NEAR])
     report = CP.find_copies([a, b])
     finding = report.zeroed["r1"]
@@ -138,12 +138,12 @@ def test_cg4_3_near_findings_carry_hashes_and_a_root():
         CP.report_from_public([a.public(), b.public()], no_hashes)
 
 
-def test_cg4_3_public_rebuild_needs_the_clerk_signed_root():
+def test_public_rebuild_needs_the_clerk_signed_root():
     from roa.common.testing import throwaway_keypair
     from roa.economy import pipeline as PL
 
     inputs, jobs = _world_inputs()
-    items = _items(jobs, [WORK, NEAR, OTHER])  # fix pass 6: one item per credited job
+    items = _items(jobs, [WORK, NEAR, OTHER])  # one item per credited job
     with pytest.raises(PL.EvidenceError, match="signed audit root"):
         PL.run_epoch(replace(inputs, copy_items=tuple(items)))  # the Clerk must sign before the file exists
     clerk, other = throwaway_keypair(), throwaway_keypair()
@@ -169,13 +169,13 @@ def test_cg4_3_public_rebuild_needs_the_clerk_signed_root():
         PL.rebuild(trimmed, clerk_ss58=clerk.ss58_address)
 
 
-def test_cg4_3_a_fabricated_near_finding_does_not_pass_a_public_rebuild():
+def test_a_fabricated_near_finding_does_not_pass_a_public_rebuild():
     from roa.common.testing import throwaway_keypair
     from roa.economy import pipeline as PL
 
     inputs, jobs = _world_inputs()
     other_work = " ".join(f"distinct{i} gamma delta" for i in range(40))
-    items = _items(jobs, [WORK, other_work, OTHER])  # different works: nothing to zero (fix pass 6: one item per job)
+    items = _items(jobs, [WORK, other_work, OTHER])  # different works: nothing to zero (one item per job)
     result = PL.run_epoch(replace(inputs, copy_items=tuple(items)))
     clerk = throwaway_keypair()
     fake = json.loads(json.dumps(result.evidence))
@@ -194,8 +194,8 @@ def test_cg4_3_a_fabricated_near_finding_does_not_pass_a_public_rebuild():
         PL.rebuild(fake, private_copy_items=items)  # the texts show no copy
 
 
-# =============================================================== CG4-4 =====
-def test_cg4_4_deterministic_findings_name_the_exact_original():
+# =============================================================== =====
+def test_deterministic_findings_name_the_exact_original():
     same = [CP.DeliveryItem(f"r{i}", f"j{i}", f"h{i}", "c0" if i < 2 else f"c{i}", f"2026-12-01T10:0{i}:00Z", H, None, deterministic=True)
             for i in range(4)]
     report = CP.find_copies(same, deterministic_cap=2).to_dict()
@@ -210,12 +210,12 @@ def test_cg4_4_deterministic_findings_name_the_exact_original():
             CP.report_from_public(publics, bad, deterministic_cap=2)
 
 
-# =============================================================== CG4-5 =====
+# =============================================================== =====
 def _plain(rid, hotkey, text, utc):
     return CP.DeliveryItem(rid, "job-" + rid, hotkey, "c-" + rid, utc, sha256_hex(text.encode()), text)
 
 
-def test_cg4_5_a_copy_padded_three_times_is_caught():
+def test_a_copy_padded_three_times_is_caught():
     padded = WORK + " " + " ".join(f"filler{i} padding{i}" for i in range(120))  # 120 + 240 words
     assert len(CP.shingles(padded)) >= 3 * len(CP.shingles(WORK))
     assert CP.containment_bp(CP.shingles(WORK), CP.shingles(padded)) == 0  # the comparable-length guard alone misses it
@@ -226,7 +226,7 @@ def test_cg4_5_a_copy_padded_three_times_is_caught():
     assert "r2" in report.zeroed
 
 
-def test_cg4_5_a_quoted_block_in_a_long_original_is_not_a_copy():
+def test_a_quoted_block_in_a_long_original_is_not_a_copy():
     block = " ".join(f"quoted{i}" for i in range(60))
     long_original = " ".join(f"long{i}" for i in range(400)) + " " + block
     report = CP.find_copies([_plain("r0", "a", long_original, "2026-12-01T10:00:00Z"), _plain("r1", "b", block, "2026-12-01T11:00:00Z")])
@@ -239,13 +239,13 @@ def test_cg4_5_a_quoted_block_in_a_long_original_is_not_a_copy():
     assert report.zeroed == {}
 
 
-# =============================================================== CG4-6 =====
+# =============================================================== =====
 def _cand(cid, cluster):
     return CE.Candidate(candidate_id=cid, cluster=cluster, work_cycles=(True,) * 6, declaration_day="2027-02-20",
                         bond_posted_usd=100, bond_wallet_sha256=H, human_check_passed=True)
 
 
-def test_cg4_6_zero_contribution_clusters_are_void_and_never_count():
+def test_zero_contribution_clusters_are_void_and_never_count():
     real = [f"real-cluster-{i}" for i in range(2)]
     empty = [f"empty-cluster-{i}" for i in range(10)]
     contribution = {c: 100 for c in real} | {c: 0 for c in empty[:7]} | {empty[7]: -5, empty[8]: "100", empty[9]: True}
@@ -256,7 +256,7 @@ def test_cg4_6_zero_contribution_clusters_are_void_and_never_count():
     assert result.counts[0].clusters == 2  # the empty clusters added nothing to the candidate's cluster count
 
 
-# =============================================================== CG4-7 =====
+# =============================================================== =====
 def _file(day, lane_a_bp, claims=None, previous=None):
     item = {"day": day, "previous_evidence_sha256": None if previous is None else hash_canonical(previous),
             "inputs": {"start_day": S, **({"lane_a_bp_by_month": {str(m): v for m, v in claims.items()}} if claims else {})},
@@ -273,10 +273,10 @@ def _chain(month1, claim):
     return files
 
 
-def test_cg4_7_lane_a_history_must_equal_the_months_own_evidence():
+def test_lane_a_history_must_equal_the_months_own_evidence():
     from roa.economy import pipeline as PL
 
-    # fix pass 5 (CG5-4): a claimed month needs all 30 of its days in the chain
+    # a claimed month needs all 30 of its days in the chain
     PL.check_chain_of_days(_chain([400, 600, 500] * 10, 500))
     with pytest.raises(PL.EvidenceError, match="that month's evidence gives 500"):
         PL.check_chain_of_days(_chain([400, 600, 500] * 10, 10_000))  # inflated to force a cut
@@ -288,7 +288,7 @@ def test_cg4_7_lane_a_history_must_equal_the_months_own_evidence():
         PL.check_chain_of_days(gap)
 
 
-def test_cg4_7_every_evidence_file_records_its_lane_a_bp():
+def test_every_evidence_file_records_its_lane_a_bp():
     from roa.economy import pipeline as PL
 
     inputs, _ = _world_inputs()
@@ -298,8 +298,8 @@ def test_cg4_7_every_evidence_file_records_its_lane_a_bp():
 
 
 
-# =============================================================== CG4-8 =====
-def test_cg4_8_council_cut_after_the_floor_is_refused():
+# =============================================================== =====
+def test_council_cut_after_the_floor_is_refused():
     full = {m: 10_000 for m in range(1, 30)}
     assert C.lane_b_state(S, _day(30 * 11), P, full).b_bp == P.lane_b_floor_bp  # month 12, floor reached at month 9
     with pytest.raises(C.ScoreError, match="at its floor in month 11"):
@@ -308,7 +308,7 @@ def test_cg4_8_council_cut_after_the_floor_is_refused():
         C.lane_b_state(S, _day(30 * 11), P, full, {12: "wait"})
 
 
-def test_cg4_8_chain_commit_reveal_off_while_the_config_expects_on_is_refused():
+def test_chain_commit_reveal_off_while_the_config_expects_on_is_refused():
     from test_eco_nullweights import Stage
 
     from roa.economy import nullweights as N
@@ -323,7 +323,7 @@ def test_cg4_8_chain_commit_reveal_off_while_the_config_expects_on_is_refused():
         sender.send(vector)
 
 
-def test_cg4_8_the_validator_command_has_no_dead_chain_read():
+def test_the_validator_command_has_no_dead_chain_read():
     from pathlib import Path
 
     import roa.economy.__main__ as M

@@ -86,7 +86,7 @@ there is one, `treasury_uid`. The command says what is missing.
 
 | File | Holds |
 |---|---|
-| `members.json` | the member list (UID, hotkey, coldkey, operator group) |
+| `members.json` | the member list (`uid`, `hotkey`, `coldkey`, `key_type`, `operator_group`, `admitted_day`); see `docs/MEMBERS.md` and `config/schemas/roa-member-v1.schema.json` |
 | `settled-jobs.json` | every settled job that may still count |
 | `standing.json` | weight factors of members under a penalty (optional) |
 | `emission.json` | `{"miner_row_usd_micro": ...}`: the dollar value of the epoch's miner emission (needed when there is open trade) |
@@ -95,7 +95,7 @@ there is one, `treasury_uid`. The command says what is missing.
 **What is not built yet.** The service that keeps the marketplace running day and
 night and writes these files, the reader that watches deposits on chain, and the
 scheduler that runs the epoch every day are not built. Today the epoch is one command
-on files. See BUILD-NOTES.
+on files.
 
 ## 5. The epoch
 

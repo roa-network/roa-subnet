@@ -1,8 +1,8 @@
-"""R13i rules of the Gamma Clerk (an owner ruling).
+"""rules of the Gamma Clerk.
 
-Every test here must FAIL on the R13h Clerk and pass on the R13i Clerk, except the one
-marked COVERAGE; each docstring says why.  Only names that exist in R13h are imported;
-R13i behaviour is reached inside the test bodies, so the file loads on R13h and fails
+Every test here must FAIL on the Clerk and pass on the Clerk, except the one
+marked COVERAGE; each docstring says why. Only names that exist in are imported;
+behaviour is reached inside the test bodies, so the file loads on and fails
 test by test.  Fake read-only chain, no network, no keys: the decision verifier is the
 test-only stand-in in _gamma_decider.py.  Time is in seconds.
 """
@@ -51,10 +51,10 @@ def boom(*_a):
     raise RuntimeError("down")
 
 
-# ------------------- (1) review M1: the verifier must bind the signature to the address
-def test_r13i_self_test_refuses_a_verifier_that_ignores_the_address():
-    """R13h checked a flipped signature byte and an added payload byte only: a verifier
-    that checks every signature against one fixed address passed.  On R13h the 4-part
+# ------------------- (1): the verifier must bind the signature to the address
+def test_self_test_refuses_a_verifier_that_ignores_the_address():
+    """checked a flipped signature byte and an added payload byte only: a verifier
+    that checks every signature against one fixed address passed. On the 4-part
     vector is also refused as a bad shape, so the message check and the positive
     construction fail there."""
     a, b = two_readers()
@@ -69,8 +69,8 @@ def test_r13i_self_test_refuses_a_verifier_that_ignores_the_address():
     assert isinstance(GammaClerk(a, [T.PUB], a.enable, **strict_kw(b)).reader, GC.TwoReaders)
 
 
-def test_r13i_three_part_vector_and_one_address_twice_are_refused():
-    """R13h took the 3-part vector (address, bytes, signature), which gives no second
+def test_three_part_vector_and_one_address_twice_are_refused():
+    """took the 3-part vector (address, bytes, signature), which gives no second
     address to test the binding with: it constructed a strict Clerk from it."""
     a, b = two_readers()
     for vec in ((VEC[0], VEC[2], VEC[3]), (VEC[0], VEC[0], VEC[2], VEC[3]),
@@ -79,9 +79,9 @@ def test_r13i_three_part_vector_and_one_address_twice_are_refused():
         assert "second" in str(e), vec
 
 
-# ------------- (2) review M: strict restore must not mask the owner structural incident
-def test_r13i_strict_restore_with_an_uncheckable_stored_decision_is_an_incident():
-    """R13h raised a plain ClerkError from the generic strict set-up check before its
+# ------------- (2) strict restore must not mask the owner structural incident
+def test_strict_restore_with_an_uncheckable_stored_decision_is_an_incident():
+    """raised a plain ClerkError from the generic strict set-up check before its
     ClerkIncident branch could run (no verifier), and a plain ClerkError for a verifier
     with no decider list or a verifier that cannot be called."""
     ch, ck = E.held_job()
@@ -96,12 +96,12 @@ def test_r13i_strict_restore_with_an_uncheckable_stored_decision_is_an_incident(
             assert "stored person decisions" in str(e), (over, strict)
 
 
-# --------------------- (3) review H (in-Clerk part): each reader answers a first read
-def test_r13i_strict_readers_must_answer_a_first_read_and_agree_on_genesis():
-    """R13h never read through the readers in its self-test: a reader whose genesis read
+# --------------------- (3) each reader answers a first read
+def test_strict_readers_must_answer_a_first_read_and_agree_on_genesis():
+    """never read through the readers in its self-test: a reader whose genesis read
     raises or whose finalized number is negative was not refused with a clear set-up
     error, and a restored strict Clerk did not compare the two genesis hashes at all.
-    On R13h the 4-part vector is refused first, so the messages below differ."""
+    On the 4-part vector is refused first, so the messages below differ."""
     a, b = two_readers()
     b.genesis_hash = boom
     e = raises(ClerkError, GammaClerk, a, [T.PUB], a.enable, **strict_kw(b))
@@ -117,10 +117,10 @@ def test_r13i_strict_readers_must_answer_a_first_read_and_agree_on_genesis():
     assert "genesis" in str(e)
 
 
-# --------------------------- (4) review L1 / review L1: one endpoint spelt two ways
-def test_r13i_endpoints_are_compared_without_spaces_or_a_trailing_slash():
-    """R13h compared raw strings: 'ws://n:1' and 'ws://n:1/' or ' ws://n:1 ' passed as two
-    endpoints.  On R13h the 4-part vector is refused first (message without 'endpoints')
+# --------------------------- (4) /: one endpoint spelt two ways
+def test_endpoints_are_compared_without_spaces_or_a_trailing_slash():
+    """compared raw strings: 'ws://n:1' and 'ws://n:1/' or ' ws://n:1 ' passed as two
+    endpoints. On the 4-part vector is refused first (message without 'endpoints')
     and the positive construction fails."""
     a, b = two_readers()
     for ea, eb in (("ws://n:1", "ws://n:1/"), ("ws://n:1", " ws://n:1 "),
@@ -133,8 +133,8 @@ def test_r13i_endpoints_are_compared_without_spaces_or_a_trailing_slash():
 
 
 # ------------------------------------------------------------------- COVERAGE
-def test_r13i_coverage_notice_at_the_commit_time_and_a_stale_replay():
-    """COVERAGE (review L), expected to pass on R13h too: a notice WRITTEN at exactly the
+def test_coverage_notice_at_the_commit_time_and_a_stale_replay():
+    """Boundary coverage: a notice WRITTEN at exactly the
     last moving write time is accepted (its evidence time may be earlier), and a replay
     of that notice at an earlier clock time writes nothing and moves no appeal base."""
     ch, ck = E.recovered_job(written=10, signed=5)
@@ -154,7 +154,7 @@ def test_r13i_coverage_notice_at_the_commit_time_and_a_stale_replay():
 
 if __name__ == "__main__":
     fails = 0
-    tests = [(n, f) for n, f in sorted(globals().items()) if n.startswith("test_r13i_") and callable(f)]
+    tests = [(n, f) for n, f in sorted(globals().items()) if n.startswith("test_") and callable(f)]
     for n, f in tests:
         try:
             f(); print("PASS", n)

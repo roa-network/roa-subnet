@@ -1,4 +1,4 @@
-"""CLERK FIX ROUND 4 (GO an owner ruling): the live transport (SdkTransport) uses only bittensor + websockets
+"""CLERK (GO): the live transport (SdkTransport) uses only bittensor + websockets
 (the live venv has no async_substrate_interface). Fake SDK module + fake websocket over the same
 WORLD as test_intro_l0_plugins; no network, no keys."""
 

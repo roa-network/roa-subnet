@@ -1,14 +1,13 @@
-"""FIX-AB part 1, item 5 (RC4 audits review M1, review M, review M2; RC3 review M1 carried; an owner ruling): the quality
+""": the quality
 gate pre-check (gate_change_blockers) refuses on ANY record that is not in its form and refuses to answer without the
 whole Desk file copy.
 
-On CANDIDATE-RELEASE-4 (an earlier candidate tree) roa/economy/market.py gate_change_blockers accepted desk_file=None and
+On an earlier release (an earlier candidate tree) roa/economy/market.py gate_change_blockers accepted desk_file=None and
 then skipped every Desk-only blocker (open review / lock plans, pending copies, outbox items, finished-job markers);
 _marks_between parsed a mapping naming the envelope schema only when it had a 'payload' (one without it was walked as a
 plain mapping: no marks); a job lane of another kind was skipped; a journal item of any other mapping kind was walked;
 and with no band (old gate = new gate) nothing was read at all. Each of those returned an answer (often []) that could
-be taken as a clearance. Every test below except the keep guard FAILS on fixAA.
-Set-up: tests/test_merge_fixZ3_gate_preflight.py (defs in-memory world). Written on a host without pytest: NOT run here.
+be taken as a clearance. Every test below except the keep guard FAILS on an earlier release.
 """
 
 from __future__ import annotations
@@ -41,16 +40,16 @@ def _open_review_plan():
     return m
 
 
-def test_fixAB1_5_no_answer_without_the_whole_desk_file_copy():
+def test_no_answer_without_the_whole_desk_file_copy():
     m = _open_review_plan()
     for desk in (None, {}, {M.REVIEW_DUE_KEY: m._review_due}):  # no Desk copy / one without its job lanes
         with pytest.raises(M.MarketError, match=NO_DESK):
             M.gate_change_blockers(m._job_lanes, 6000, journal=[], old_gate_bp=5000, desk_file=desk)
-    # the Desk-only blocker is found once the Desk copy is given (fixAA answered [] without it)
+    # the Desk-only blocker is found once the Desk copy is given (earlier release answered [] without it)
     assert M.gate_change_blockers(m._job_lanes, 6000, journal=[], old_gate_bp=5000, desk_file=_desk(m)) == ["job-1"]
 
 
-def test_fixAB1_5_a_signed_envelope_without_its_payload_is_refused_wherever_it_is():
+def test_a_signed_envelope_without_its_payload_is_refused_wherever_it_is():
     m = _open_review_plan()
     journal = m.journal()
     hollow = {name: value for name, value in journal[0].items() if name != "payload"}
@@ -66,7 +65,7 @@ def test_fixAB1_5_a_signed_envelope_without_its_payload_is_refused_wherever_it_i
         M.gate_change_blockers(m._job_lanes, 6000, journal=journal, old_gate_bp=5000, desk_file=desk)
 
 
-def test_fixAB1_5_a_journal_item_or_lane_of_another_kind_is_refused():
+def test_a_journal_item_or_lane_of_another_kind_is_refused():
     m = _open_review_plan()
     journal = m.journal()
     for odd in ({"job_id": "job-x", "quality_bp": 5500}, {"schema": "something/1", "records": []},
@@ -82,15 +81,15 @@ def test_fixAB1_5_a_journal_item_or_lane_of_another_kind_is_refused():
         M.gate_change_blockers(m._job_lanes, 6000, journal=journal, old_gate_bp=5000, desk_file=desk)
 
 
-def test_fixAB1_5_no_band_still_reads_every_record_before_answering():
+def test_no_band_still_reads_every_record_before_answering():
     m = _open_review_plan()
     journal = m.journal()
     hollow = {name: value for name, value in journal[0].items() if name != "payload"}
-    with pytest.raises(M.MarketError, match=UNREADABLE):  # fixAA: [] (with no band nothing was read)
+    with pytest.raises(M.MarketError, match=UNREADABLE):  # earlier release: [] (with no band nothing was read)
         M.gate_change_blockers(m._job_lanes, 5000, journal=[*journal, hollow], old_gate_bp=5000, desk_file=_desk(m))
 
 
-def test_fixAB1_5_keep_guard_the_marketplace_preflight_answers_as_before():
+def test_the_marketplace_preflight_answers_as_before():
     m = _open_review_plan()
     assert m.gate_change_preflight(6000) == ["job-1"]
     assert m.gate_change_preflight(5000) == []

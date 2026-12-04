@@ -80,7 +80,7 @@ def test_row_scales_the_largest_share_to_65535_and_keeps_ratios() -> None:
 
 
 def test_a_tiny_share_is_carried_never_rounded_up() -> None:
-    """v3.1 fix pass (EC-1): a share below one unit is not rounded up to a unit; it goes to
+    """A share below one unit is not rounded up to a unit; it goes to
     the carry ledger and is paid when the carried amount reaches a unit."""
     stage = Stage()
     tiny = Fraction(1, 10**9)
@@ -103,7 +103,7 @@ def _floor_stage(floor_uids: int = 2000):
 
 
 def test_the_alive_floor_costs_its_cap_on_every_row_and_is_paid_in_full_over_time() -> None:
-    """v3.1 fix pass (EC-1): 2,000 floor UIDs at 1/320,000 of the row each. Rounding each up
+    """2,000 floor UIDs at 1/320,000 of the row each. Rounding each up
     to one unit made the floor about 2.26% of the row (cap 1%); with the carry ledger every
     entry is within one unit of what it is owed, each row's floor stays within a few units
     of 0.625% (under the 1% cap), the burn keeps 65,535 units, and over ten rows every UID's

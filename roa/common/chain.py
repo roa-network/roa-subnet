@@ -24,7 +24,7 @@ SDK calls used here, each read in the installed package source on 2026-11-12:
 - bt.calls.Commitments.set_commitment(netuid=, info=) with client.compose(call)
   and client.submit_call(call, signer, signer="hotkey", policy=Policy(allow_raw_calls=True))
 
-Block reader (R5-05/R7-04; added 2026-11-15):
+Block reader (added 2026-11-15):
 BittensorBackend.commitments_in_range() returns EVERY successful commitment call of a
 hotkey on one subnet in a block range, read from the extrinsics of FINALISED blocks, each
 with its block number and extrinsic index. bittensor 11.3.2's Subtensor exposes NO substrate
@@ -32,16 +32,16 @@ interface (proven 2026-11-15), so the backend opens its own SubstrateInterface
 (async_substrate_interface) on the same explicit endpoint (block_source()), and sends
 chain_getFinalizedHead, chain_getHeader, chain_getBlockHash and state_getRuntimeVersion with
 substrate.rpc_request, get_block once per block and get_events for a block that holds a target
-call. PROVEN for direct set_commitment calls (CR3-FIX (13)): the marked-ballot proof on the
+call. PROVEN for direct set_commitment calls: the marked-ballot proof on the
 private ARCHIVE chain (127.0.0.1:19945, 2026-11-15) passed 54/54 through this normal repo path.
-NOT proven: wrapped/carried calls and their event names at spec 490 (CR2-03, OPEN: the operator
+NOT proven: wrapped/carried calls and their event names at spec 490 (OPEN: the operator
 proves it on chain). The first private-chain proof's slot reader commitment() returned 1 of 6
 commitments, because the slot holds only the LAST write.
 So commitment() is kept for "latest" displays and head/oath lookups only, and nothing that
 counts or audits a count reads it.
 
-Fix pass 2 of the block reader (2026-11-15, #6604/#6616; review CR-02..CR-10, review CR-03..CR-12;
-the carried-call part is NOT proven on a chain - CR2-03 OPEN): a target call carried by any other call (proxy, batch, multisig,
+of the block reader (2026-11-15,;..CR-10,..CR-12;
+the carried-call part is NOT proven on a chain - OPEN): a target call carried by any other call (proxy, batch, multisig,
 derived account, sudo, scheduler - any pallet) is listed for every signer and matched by
 block, with the carried call's own outcome read from the block's events (the Commitments
 pallet's write events name the slot written); a missing or unreadable netuid, an unknown
@@ -80,13 +80,13 @@ READER_CALLS = {
     CALL_SET_COMMITMENT: ("Commitments", "set_commitment"),
     CALL_COMMIT_WEIGHTS: ("SubtensorModule", "commit_weights"),
 }
-#: Pallets the first reader searched for carried calls. Fix pass 2 (review CR-03, review CR-06): the
+#: Pallets the first reader searched for carried calls.: the
 #: reader now searches EVERY extrinsic that is not a target call, whatever its pallet, so this
 #: set is informational only (the usual carriers). A carried target call is listed in
 #: CommitmentPage.wrapped, never returned as a commitment.
 WRAPPER_PALLETS = frozenset({"Proxy", "Utility", "Multisig", "Sudo"})
 #: Calls of the Commitments pallet the reader knows [confirm against the metadata of every proven
-#: spec version]. Any other Commitments call, direct or carried, stops the read (fix pass 2).
+#: spec version]. Any other Commitments call, direct or carried, stops the read.
 KNOWN_COMMITMENTS_CALLS = frozenset({"set_commitment", "set_rate_limit", "set_max_space"})
 #: The Commitments pallet's own events for a slot write, as (pallet, event); their 'who' names the
 #: account whose slot was written [confirm the names and fields on the proven spec].
@@ -98,7 +98,7 @@ CARRIED_RESULT_EVENTS = frozenset(
     {("Proxy", "ProxyExecuted"), ("Multisig", "MultisigExecuted"), ("Sudo", "Sudid"), ("Sudo", "SudoAsDone"),
      ("Utility", "DispatchedAs")}
 )
-#: Runtime spec versions the reader is proven on (fix pass 2, review CR-04). 490: the private-chain
+#: Runtime spec versions the reader is proven on. 490: the private-chain
 #: ballot proof ran at mainnet spec 490 (exact mode, kept as the historical record). 497: the full
 #: 54-check marked proof ran on a private archive-mode chain on the official v497 runtime (same code
 #: hash as mainnet), and a range read across that chain's 490 -> 497 upgrade read both versions,
@@ -185,7 +185,7 @@ class ChainBackend(Protocol):
     ) -> "CommitmentPage":
         """Every successful commitment in finalised blocks (scan_commitments). after_hash: the
         hash of block first_block - 1 as read by the page before (parent-hash continuity).
-        CR7 (review CR6-09): anchor, an explicit finalised (number, hash) (check_anchor), is part of the
+        : anchor, an explicit finalised (number, hash) (check_anchor), is part of the
         contract, so every backend takes it (read_all_commitments passes it when given).
         The backends also give finalised_head() (not part of this protocol, so that other
         implementations keep passing isinstance)."""
@@ -338,7 +338,7 @@ def timelocked_field(encrypted: bytes, reveal_round: int) -> dict:
 
 
 # ----------------------------------------------------------------------------
-# The block reader (R5-05/R7-04): every commitment, from finalised blocks
+# The block reader: every commitment, from finalised blocks
 # ----------------------------------------------------------------------------
 
 
@@ -361,17 +361,17 @@ class BlockNotFinalisedError(BlockReadError):
 
 
 class PruningNodeError(MissingBlockError):
-    """CR3-FIX (3): the node is not an archive node (it cannot give the state of an old block).
+    """the node is not an archive node (it cannot give the state of an old block).
     Every count and every audit of a count refuses such a node before it reads a ballot."""
 
 
-# CR3-FIX (3): the block whose state an archive node must still give. A pruning node keeps only
+# the block whose state an archive node must still give. A pruning node keeps only
 # the state of recent blocks (about 256 by default), so the runtime version of block 1 - read
 # from that block's state - is the probe. [to be proven on chain: one archive node answers it,
 # one pruning node refuses it.]
 ARCHIVE_PROBE_BLOCK = 1
 
-# CR5 (review CR4-03, review CR4-02, review CR4-02): a range that ends below the finalised head is tied
+# a range that ends below the finalised head is tied
 # to the finalised chain BY HASH: the reader walks parent hashes from the finalised head (re-read after
 # the range) down to the block after the range end. The walk is bounded: a range that ends more than
 # MAX_ANCHOR_WALK blocks below the finalised head is refused unless the caller gives an explicit
@@ -382,7 +382,7 @@ MAX_ANCHOR_WALK = 14_400
 
 
 def check_anchor(anchor: Any) -> Optional[tuple]:
-    """CR6 (review CR5-02/CR5-06, review CR5-01/CR5-04): the shape of an explicit finalised anchor,
+    """: the shape of an explicit finalised anchor,
     checked AT ENTRY of every public read, count, audit and Oath check, before anything is read.
 
     None (no anchor), or (block number, block hash): a whole number zero or more and a 32-byte hash in
@@ -395,7 +395,7 @@ def check_anchor(anchor: Any) -> Optional[tuple]:
     (the node's hash at that number must be the anchor's hash), so a mistyped or forked anchor stops
     the read with a clear refusal.
 
-    CR7 (review CR6-03, review CR6-04, review CR6-01): the RANGE of a usable anchor is fixed by the range it
+    : the RANGE of a usable anchor is fixed by the range it
     ties: when the range ends below the finalised head, the anchor's number must be at least end + 1 and at
     most end + MAX_ANCHOR_WALK. Both bounds are checked by scan_commitments at entry, before any block is
     read. So record the anchor once the head has PASSED the end of the range it will tie (for an Oath:
@@ -430,7 +430,7 @@ def _hash_equal(left: Any, right: Any) -> bool:
 
 
 def read_finalised_head(source: Any) -> tuple:
-    """CR6 (review CR5-05, review CR5-05): the finalised head as ONE reading, (number, hash or None).
+    """: the finalised head as ONE reading, (number, hash or None).
 
     A source with finalised_head_pair() gives both from one header: the hash first, then the number
     from THAT hash's header (SubstrateBlockSource), so finality moving on between two calls can never
@@ -457,7 +457,7 @@ def read_finalised_head(source: Any) -> tuple:
         raise BlockReadError("the finalised head gives no readable block number")
     if head_hash is None or (isinstance(head_hash, (str, bytes, bytearray)) and not head_hash):
         return value, None
-    # CR7 (review CR6-04, review CR6-09): one shape for the head hash - "0x" + lower-case hex - whatever the
+    # one shape for the head hash - "0x" + lower-case hex - whatever the
     # source gives (hex text, bare hex, bytes, a scale object); a value that is not a 32-byte hash is refused
     # here, never turned into text such as "b'...'" and refused later as a false mismatch.
     try:
@@ -467,7 +467,7 @@ def read_finalised_head(source: Any) -> tuple:
 
 
 def _verify_anchor(source: Any, anchor: tuple, head: int, end: int) -> None:
-    """CR6 (review CR5-06, review CR5-04): an explicit anchor must be at or below the finalised head, and
+    """: an explicit anchor must be at or below the finalised head, and
     the node's hash at the anchor's number must be the anchor's hash (one cheap read). Fails closed."""
     top, top_hash = anchor
     if top > head:
@@ -488,7 +488,7 @@ def _verify_anchor(source: Any, anchor: tuple, head: int, end: int) -> None:
 
 
 def require_archive_node(source: BlockSource) -> None:
-    """CR3-FIX (3): refuse a pruning node, clearly, before any count: the block hash and the
+    """refuse a pruning node, clearly, before any count: the block hash and the
     runtime version (state) of ARCHIVE_PROBE_BLOCK must both be readable. Fails closed: any error,
     or no answer, is a PruningNodeError."""
     number = ARCHIVE_PROBE_BLOCK
@@ -543,7 +543,7 @@ class WrappedCommitment:
     without a trace; never returned as a commitment (a ballot is a direct call signed by the
     hotkey, and that rule is published with the audit procedure).
 
-    Fix pass 2 (review CR-02/CR-03/CR-04, review CR-06/CR-07): every carried target call for the
+    (CR-03/CR-04, /CR-07): every carried target call for the
     subnet is listed, whoever signed it (no key filter: a multisig, derived or sudo-as account
     matches neither the signer nor 'real'). Its outcome comes from the block's events:
     outer_success is the carrier's System event; inner_success is True when the Commitments
@@ -589,12 +589,12 @@ class CommitmentPage:
     #: Where to resume (the first block not read yet); None when the range is complete.
     next_block: Optional[int]
     finalised_head: int
-    #: Fix pass 2 (review CR-09): the hash of block last_scanned. The next page is asked with it as
+    #: the hash of block last_scanned. The next page is asked with it as
     #: after_hash, so the parent-hash continuity check runs across pages too.
     last_hash: Optional[str] = None
-    #: Fix pass 2 (review CR-04): the runtime spec versions of the blocks read (each one proven).
+    #: the runtime spec versions of the blocks read (each one proven).
     spec_versions: tuple = ()
-    #: CR7 (review CR6-08): the finalised (number, hash) the range end was tied to (_anchor_end: the anchor
+    #: the finalised (number, hash) the range end was tied to (_anchor_end: the anchor
     #: given, else the re-read finalised head), in check_anchor's shape; None when the range ends at the
     #: finalised head (nothing to tie). A count keeps it with its record, so a later audit can pass it as
     #: 'anchor' (it is then checked against the auditor's own node).
@@ -607,7 +607,7 @@ class CommitmentPage:
 
 @dataclass(frozen=True)
 class BlockBody:
-    """One block as the node gave it, fetched ONCE (fix pass 2, review CR-10): the number and parent
+    """One block as the node gave it, fetched ONCE: the number and parent
     hash from its header, the decoded extrinsics, and their hashes when the decoder gives them
     (informational; None when it does not)."""
 
@@ -619,7 +619,7 @@ class BlockBody:
 
 @runtime_checkable
 class BlockSource(Protocol):
-    """Raw access to blocks: decoded extrinsics and events as plain dicts. Fix pass 2: each block
+    """Raw access to blocks: decoded extrinsics and events as plain dicts.: each block
     body is fetched once, with its header (read_block)."""
 
     def finalised_head(self) -> int: ...
@@ -627,7 +627,7 @@ class BlockSource(Protocol):
     def finalised_head_hash(self) -> Optional[str]:
         """The hash of the head that the last finalised_head() call returned.
 
-        CR6 (review CR5-05) - the CONTRACT: this is the hash OF THE HEAD THAT THIS SOURCE'S LAST
+        - the CONTRACT: this is the hash OF THE HEAD THAT THIS SOURCE'S LAST
         finalised_head() CALL RETURNED, kept from that call; never a fresh read of the node's
         finalised head (a fresh read could name a newer head and pair a number with another block's
         hash). A source that cannot keep it gives finalised_head_pair() instead (see
@@ -692,7 +692,7 @@ def normalise_address(address: Any) -> Optional[str]:
         if len(address) != 1:
             raise BlockReadError(f"cannot read a signer from a dict with keys {sorted(map(str, address))}")
         return normalise_address(next(iter(address.values())))
-    # CR3-FIX (10): a malformed key (non-hex '0x' text, a byte value above 255, a non-number item)
+    # a malformed key (non-hex '0x' text, a byte value above 255, a non-number item)
     # is a BlockReadError like every other unreadable signer, never a raw ValueError or TypeError.
     try:
         if isinstance(address, (bytes, bytearray)) and len(address) == 32:
@@ -770,7 +770,7 @@ def extrinsic_outcomes(events: Any, block: int) -> dict:
 
 def _hash_hex(value: Any) -> str:
     """A 32-byte hash as decoders give it ('0x' hex, bare hex, bytes, ints) -> lower-case hex.
-    Fix pass 2 (review CR-12): a value that is not exactly 32 bytes is a ValueError."""
+    : a value that is not exactly 32 bytes is a ValueError."""
     value = _plain(value)
     if isinstance(value, (list, tuple)) and len(value) == 1 and isinstance(value[0], (list, tuple, bytes, bytearray, str)):
         return _hash_hex(value[0])
@@ -804,7 +804,7 @@ def flatten_fields(fields: Any) -> list:
 def view_from_call_info(block: int, info: Any) -> CommitmentView:
     """The fields of one decoded set_commitment call, as a CommitmentView at that block.
 
-    Fix pass 2 (review CR-03, review CR-05): every field must be a variant name or a one-key variant
+    : every field must be a variant name or a one-key variant
     dict; any other shape is an error, never a field that silently disappears (a ballot is exactly
     the marker and one hash, so a lost field could make another write look like a ballot)."""
     info = _plain(info)
@@ -856,13 +856,13 @@ def _hotkey_filter(hotkeys: Any) -> Optional[frozenset]:
         return frozenset({hotkeys})
     keys = frozenset(hotkeys)
     if not keys:
-        # fix pass 2 (review CR-11): an empty collection would silently read nothing
+        # an empty collection would silently read nothing
         raise ValueError("hotkeys is None (every signer), one address, or at least one address")
     return keys
 
 
 def _check_known_call(module: Any, function: Any, number: int, index: int) -> None:
-    """Fix pass 2 (review CR-04): a Commitments call the reader does not know stops the read, so a
+    """: a Commitments call the reader does not know stops the read, so a
     renamed call never makes the reader silently see nothing."""
     if module == "Commitments" and function not in KNOWN_COMMITMENTS_CALLS:
         raise BlockReadError(
@@ -873,7 +873,7 @@ def _check_known_call(module: Any, function: Any, number: int, index: int) -> No
 
 
 def _target_netuid(args: dict, number: int, index: int, name: str) -> int:
-    """The netuid of a target call. Fix pass 2 (review CR-07, review CR-03): a missing or unreadable
+    """The netuid of a target call.: a missing or unreadable
     netuid stops the read; it is never skipped as 'another subnet'."""
     if "netuid" not in args:
         raise BlockReadError(
@@ -910,7 +910,7 @@ def events_by_extrinsic(events: Any, block: int) -> dict:
 
 
 def _event_index(value: Any, block: int) -> int:
-    """CR3-FIX (10): the extrinsic index an event names, as a whole number zero or more; anything
+    """the extrinsic index an event names, as a whole number zero or more; anything
     else is a BlockReadError that names the block (never a raw ValueError or TypeError)."""
     index = _as_int(value)
     if index is None or index < 0:
@@ -962,9 +962,9 @@ def _is_err(value: Any) -> bool:
 
 
 def _carried_outcome(events: list, outer_success: bool, netuid: int, number: int, carried: int = 1) -> tuple:
-    """(inner_success, written) of a carrier extrinsic, from the events it applied (fix pass 2).
+    """(inner_success, written) of a carrier extrinsic, from the events it applied.
 
-    CR3-FIX (9): 'carried' is how many target calls for this subnet the extrinsic carries. With one,
+    'carried' is how many target calls for this subnet the extrinsic carries. With one,
     a Commitments write event for the subnet means it wrote (True), a failure event with no write
     means it failed (False), and silence is unknown (None). With several, one outcome holds for all
     of them only when it is the same for each: a write event for every one and no failure (True), or
@@ -1001,7 +1001,7 @@ def _carried_outcome(events: list, outer_success: bool, netuid: int, number: int
 
 
 def _same_hash(left: Any, right: Any) -> bool:
-    """CR7 (review CR6-04, review CR6-09): ONE hash comparison for the whole reader (parent hashes, the head
+    """: ONE hash comparison for the whole reader (parent hashes, the head
     hash, the anchor walk). Two 32-byte hashes compare by value whatever the shape a decoder gives ('0x' or
     bare hex, any case, bytes): the same rule as _hash_equal. Only a value that is not a 32-byte hash (a
     hand-made test source) falls back to the plain text compare, case-insensitive."""
@@ -1031,7 +1031,7 @@ def _read_block(
     source: BlockSource, number: int, netuid: int, keys: Optional[frozenset], wanted: dict
 ) -> tuple:
     """(entries, wrapped, block hash, parent hash) of one block. The body is fetched once
-    (read_block, fix pass 2); the events only when the block holds a target call."""
+    (read_block); the events only when the block holds a target call."""
     block_hash = _source_call(number, "the block hash", source.block_hash, number, missing=True)
     if not block_hash:
         raise MissingBlockError(
@@ -1041,10 +1041,10 @@ def _read_block(
     body = _source_call(number, "the block", source.read_block, block_hash, missing=True)
     if body is None or body.extrinsics is None:
         raise MissingBlockError(f"block {number}: the node returned no block body", number)
-    # CR3-FIX (10): a block number that is not a whole number is a BlockReadError, never a raw error.
+    # a block number that is not a whole number is a BlockReadError, never a raw error.
     body_number = _as_int(body.number)
     if body_number is None:
-        # CR2-05: the hash-to-block check needs the number; a body without one is refused.
+        # the hash-to-block check needs the number; a body without one is refused.
         raise BlockReadError(f"block {number}: the node gave no block number (the hash-to-block check needs it)", number)
     if body_number != number:
         raise BlockReadError(f"block {number}: the node returned block {body.number} for its hash", number)
@@ -1062,7 +1062,7 @@ def _read_block(
     def load_events() -> None:
         nonlocal outcomes, applied
         if outcomes is None:
-            # missing=True (fix pass 2, review CR-06): events lost to state pruning are a missing block
+            # missing=True: events lost to state pruning are a missing block
             events = _source_call(number, "the events", source.events, block_hash, missing=True)
             if events is None:
                 raise MissingBlockError(f"block {number}: the node returned no events", number)
@@ -1085,7 +1085,7 @@ def _read_block(
             if _target_netuid(args, number, index, f"{module}.{function}") != netuid:
                 continue
             if signer is None:
-                # fix pass 2 (review CR-05, review CR-04): checked before the key filter, never a silent drop
+                # checked before the key filter, never a silent drop
                 raise BlockReadError(f"block {number}: extrinsic {index} is an unsigned {module}.{function}", number)
             if keys is not None and signer not in keys:
                 continue
@@ -1113,7 +1113,7 @@ def _read_block(
                 )
             )
             continue
-        # Fix pass 2 (review CR-02/CR-03, review CR-06): every other extrinsic is searched for carried
+        # (CR-03): every other extrinsic is searched for carried
         # target calls, whatever its pallet, and none is filtered by key (a multisig or derived
         # account matches neither the signer nor 'real').
         carried = []
@@ -1144,7 +1144,7 @@ def _read_block(
 
 
 def _page_specs(source: BlockSource, first: int, stop: int, proven: frozenset) -> tuple:
-    """Fix pass 2 (review CR-04): the runtime spec versions of one page, each in the proven set, so
+    """: the runtime spec versions of one page, each in the proven set, so
     a runtime whose call metadata may differ (a renamed pallet, call or argument) stops the read
     instead of giving zero entries. Read at the first and the last block: spec versions only
     grow, so when the two are equal every block between has that version; when they differ,
@@ -1205,13 +1205,13 @@ def scan_commitments(
     - a target call carried by any other call is listed in page.wrapped (for every signer,
       with its inner outcome), never returned as a commitment.
 
-    Fix pass 2: an unsigned target call, a target call with a missing or unreadable netuid,
+    an unsigned target call, a target call with a missing or unreadable netuid,
     an unknown Commitments call and a block whose runtime spec version is not in proven_specs
     stop the read; each block's parent hash must be the hash of the block read before it
     (after_hash: the hash of block first_block - 1 as the page before read it), and a page that
     ends at the finalised head must end on that head's hash.
 
-    CR5: a page that ends the range below the finalised head is tied to the finalised chain by hash
+    a page that ends the range below the finalised head is tied to the finalised chain by hash
     (_anchor_end: a bounded parent-hash walk from the re-read finalised head, or from 'anchor', an
     explicit finalised (number, hash) the caller holds, when the range ends more than MAX_ANCHOR_WALK
     blocks below the head).
@@ -1230,13 +1230,13 @@ def scan_commitments(
     proven = frozenset(int(value) for value in (proven_specs or ()))
     if not proven:
         raise ValueError("proven_specs names at least one runtime spec version")
-    anchor = check_anchor(anchor)  # CR6: a malformed anchor is refused here, before any read
+    anchor = check_anchor(anchor)  # a malformed anchor is refused here, before any read
     wanted = {READER_CALLS[name]: name for name in calls}
     keys = _hotkey_filter(hotkeys)
     netuid = int(netuid)
-    head, head_hash = read_finalised_head(source)  # CR6: one reading (number and hash of one block)
+    head, head_hash = read_finalised_head(source)  # one reading (number and hash of one block)
     if not head_hash:
-        # CR3-FIX (4): the end anchor is never skipped because a source gives no head hash.
+        # the end anchor is never skipped because a source gives no head hash.
         raise BlockReadError(
             f"the node gave no hash for the finalised head (block {head}): the range cannot be tied to the "
             "finalised chain, so the reader stops"
@@ -1249,7 +1249,7 @@ def scan_commitments(
             raise BlockNotFinalisedError(f"block {first_block} is not finalised yet (finalised head {head})", first_block)
         raise ValueError("first_block is after last_block")
     if end < head:
-        # CR7 (review CR6-03, review CR6-04): the anchor's range is known here, so it is checked here, before
+        # the anchor's range is known here, so it is checked here, before
         # any block is read (it was found only after the last page): at least end + 1, at most
         # MAX_ANCHOR_WALK above the end. Without an anchor, a range that ends too far below the head is
         # refused here too (the head can only move up, so the walk at the end would refuse it anyway).
@@ -1282,9 +1282,9 @@ def scan_commitments(
                 end,
             )
     if anchor is not None:
-        # CR6 (review CR5-06, review CR5-04): an explicit anchor is checked against the node EARLY (before
+        # an explicit anchor is checked against the node EARLY (before
         # the range is read): at or below the finalised head, and the node's hash at its number. When the
-        # range ends AT the head (CR7, review CR6-09 test 11) the anchor is checked the same way, then unused.
+        # range ends AT the head (test 11) the anchor is checked the same way, then unused.
         _verify_anchor(source, anchor, head, end)
     stop = min(end, first_block + max_blocks - 1)
     specs = _page_specs(source, first_block, stop, proven)
@@ -1328,11 +1328,11 @@ def scan_commitments(
 
 
 def _anchor_end(source: BlockSource, end: int, end_hash: Optional[str], *, anchor: Optional[tuple] = None) -> tuple:
-    """CR3-FIX (4) + CR5: tie a range that ends BELOW the finalised head to the finalised chain BY HASH.
+    """+: tie a range that ends BELOW the finalised head to the finalised chain BY HASH.
 
     1. The block after the end (end + 1) must name the end's hash as its parent.
     2. The node's finalised head is read again (number AND hash) and must be at or past end + 1.
-    3. CR5 (review CR4-03, review CR4-02, review CR4-02): the parent hashes are walked from that
+    3.: the parent hashes are walked from that
        finalised head's hash (or from 'anchor', see below) down to height end + 1, and the hash
        reached there must be the hash of end + 1 that step 1 read. So a coherent fork served for the
        range AND its successor, with a finalised head answered from the canonical chain, is refused.
@@ -1342,14 +1342,14 @@ def _anchor_end(source: BlockSource, end: int, end_hash: Optional[str], *, ancho
     anchor: an explicit (number, hash) of a finalised block that the caller holds (for example the
     finalised head recorded when the window closed). It must be at or past end + 1, at or below the
     finalised head, and at most MAX_ANCHOR_WALK blocks above the end; the walk then starts from it.
-    CR6 (review CR5-06, review CR5-04): the anchor is no longer trusted as given - the node's hash at the
+    : the anchor is no longer trusted as given - the node's hash at the
     anchor's number must be the anchor's hash (_verify_anchor), else the read stops with that reason.
-    CR6 (review CR5-05): the finalised head is re-read as one reading (read_finalised_head).
+    : the finalised head is re-read as one reading (read_finalised_head).
 
     Every check fails closed (BlockReadError or MissingBlockError): parent-hash continuity inside the
     range then makes every block of the range an ancestor of a finalised block.
 
-    CR7 (review CR6-08): returns the finalised (number, hash) the end was tied to (CommitmentPage.anchor)."""
+    : returns the finalised (number, hash) the end was tied to (CommitmentPage.anchor)."""
     after = end + 1
     next_hash = _source_call(after, "the block hash", source.block_hash, after, missing=True)
     if not next_hash:
@@ -1367,7 +1367,7 @@ def _anchor_end(source: BlockSource, end: int, end_hash: Optional[str], *, ancho
             "finalised chain (a fork, or a node behind a load balancer); read the whole range again from one archive node",
             end,
         )
-    # CR6 (review CR5-05): the head is read again as ONE reading (number and hash of the same block).
+    # the head is read again as ONE reading (number and hash of the same block).
     again, again_hash = read_finalised_head(source)
     if again < after:
         raise BlockReadError(
@@ -1381,7 +1381,7 @@ def _anchor_end(source: BlockSource, end: int, end_hash: Optional[str], *, ancho
             raise BlockReadError(
                 f"the finalised anchor {top} is not between block {after} and the finalised head {again}", end
             )
-        _verify_anchor(source, (top, top_hash), again, end)  # CR6: the node's hash at the anchor's number
+        _verify_anchor(source, (top, top_hash), again, end)  # the node's hash at the anchor's number
     else:
         top, top_hash = again, again_hash
         if not top_hash:
@@ -1401,7 +1401,7 @@ def _anchor_end(source: BlockSource, end: int, end_hash: Optional[str], *, ancho
 
 
 def _parent_of(source: Any, number: int, block_hash: str) -> tuple:
-    """CR5: (number, parent hash) of the block with this hash - a header read when the source gives
+    """(number, parent hash) of the block with this hash - a header read when the source gives
     one (parent_of), else the block itself (read_block). Fails closed."""
     reader = getattr(source, "parent_of", None)
     if callable(reader):
@@ -1419,7 +1419,7 @@ def _parent_of(source: Any, number: int, block_hash: str) -> tuple:
 
 
 def _walk_to(source: Any, top: int, top_hash: str, target: int, target_hash: Any, end: int) -> None:
-    """CR5: walk parent hashes from (top, top_hash) down to height 'target'; the hash reached must be
+    """walk parent hashes from (top, top_hash) down to height 'target'; the hash reached must be
     target_hash (the hash of the block after the range end, as the range read gave it)."""
     number, current = top, top_hash
     while number > target:
@@ -1446,21 +1446,21 @@ def read_all_commitments(
     anchor: Optional[tuple] = None,
 ) -> CommitmentPage:
     """Every page of reader.commitments_in_range() for one range, joined into one complete
-    page. CR5: anchor (an explicit finalised (number, hash), see _anchor_end) is passed to the
+    page.: anchor (an explicit finalised (number, hash), see _anchor_end) is passed to the
     reader only when given, so readers without it keep working for ranges near the head.
     The end is fixed by the first page, so a finalised head that moves on while the
     pages are read does not change the range.
 
-    Fix pass 2 (review CR-09, review CR-09): every page must start where it was asked to, the
+    : every page must start where it was asked to, the
     pages must follow each other without a gap, and each page after the first is asked with the
     hash of the last block before it (after_hash), so the joined page is one chain.
-    CR8 (review CR7-06): with last_block None the anchor goes to the first page only.
-    CR9 (review CR8-02, review CR8-03): a later page of a read to the head is asked with the fixed end and no anchor
+    : with last_block None the anchor goes to the first page only.
+    : a later page of a read to the head is asked with the fixed end and no anchor
     (an anchor at or below the first page's head cannot tie a later end). When the finalised head has moved more
     than MAX_ANCHOR_WALK blocks past that end while the pages were read, the reader refuses (fail closed) and this
     function re-raises the refusal with an achievable step: run the read again with last_block set to the fixed
     end and a finalised anchor recorded at most MAX_ANCHOR_WALK blocks after it."""
-    anchor = check_anchor(anchor)  # CR6: refused at entry, before the first page is read
+    anchor = check_anchor(anchor)  # refused at entry, before the first page is read
     if hotkeys is not None and not isinstance(hotkeys, str):
         hotkeys = tuple(hotkeys)
     extra = {} if anchor is None else {"anchor": anchor}
@@ -1483,13 +1483,13 @@ def read_all_commitments(
         if page.range_last != end or page.next_block != page.last_scanned + 1 or page.next_block <= page.first_block:
             raise BlockReadError("the block reader did not move on through the range without a gap")
         if not page.last_hash or str(page.last_hash) == "None":
-            # CR3-FIX (4): the next page's parent-hash check is never skipped for want of a hash.
+            # the next page's parent-hash check is never skipped for want of a hash.
             raise BlockReadError(
                 f"the block reader gave no hash for block {page.last_scanned}: the next page cannot be tied to it"
             )
         expected = page.next_block
         if last_block is None:
-            # CR8 (review CR7-06): the end was fixed by the first page (the head then), and the anchor was checked
+            # the end was fixed by the first page (the head then), and the anchor was checked
             # there; a later page is asked with that fixed end, which a head that moved on leaves below the
             # anchor's range, so the anchor is not passed again (the end is within reach of the head just read).
             extra = {}
@@ -1499,7 +1499,7 @@ def read_all_commitments(
                 **extra
             )
         except BlockReadError as exc:
-            # CR9 (review CR8-02, review CR8-03): the reader's "give an explicit finalised anchor" cannot be done
+            # the reader's "give an explicit finalised anchor" cannot be done
             # through a read to the head; name the step that can.
             if last_block is not None or "explicit finalised anchor" not in str(exc):
                 raise
@@ -1521,7 +1521,7 @@ def read_all_commitments(
         finalised_head=page.finalised_head,
         last_hash=page.last_hash,
         spec_versions=tuple(sorted(specs)),
-        anchor=getattr(page, "anchor", None),  # CR7: the last page ties the end
+        anchor=getattr(page, "anchor", None),  # the last page ties the end
     )
 
 
@@ -1530,10 +1530,10 @@ class SubstrateBlockSource:
     endpoint: bittensor 11.3.2's client holds none).
 
     Proven for direct calls by the 54/54 marked-ballot proof on the archive chain (2026-11-15;
-    CR3-FIX (13)): get_block's 'header' keys parentHash and number, and rpc_request returning
+    ): get_block's 'header' keys parentHash and number, and rpc_request returning
     {"result": ...}, are what that run read. Calls: rpc_request for chain_getFinalizedHead,
     chain_getHeader, chain_getBlockHash and state_getRuntimeVersion; get_block(block_hash=)
-    ONCE per block, which gives the header and the decoded extrinsics (fix pass 2, review CR-10:
+    ONCE per block, which gives the header and the decoded extrinsics (
     the raw chain_getBlock is no longer fetched a second time); get_events(block_hash=) only
     for a block that holds a target call. Still open: each decoded extrinsic's extrinsic_hash
     (informational only; never used to count)."""
@@ -1551,7 +1551,7 @@ class SubstrateBlockSource:
         return reply
 
     def finalised_head_pair(self) -> tuple:
-        """CR6 (review CR5-05): (number, hash) of the finalised head as ONE reading: the hash first
+        """: (number, hash) of the finalised head as ONE reading: the hash first
         (chain_getFinalizedHead), the number from THAT hash's header (chain_getHeader)."""
         head_hash = self._rpc("chain_getFinalizedHead", [])
         header = self._rpc("chain_getHeader", [head_hash]) if head_hash else None
@@ -1572,7 +1572,7 @@ class SubstrateBlockSource:
         return str(result) if result else None
 
     def parent_of(self, block_hash: str) -> tuple:
-        """CR5: (number, parent hash) from the header only (chain_getHeader): one light read per step
+        """(number, parent hash) from the header only (chain_getHeader): one light read per step
         of the end-anchor walk (chain._anchor_end)."""
         header = self._rpc("chain_getHeader", [block_hash])
         if not isinstance(header, dict):
@@ -1600,7 +1600,7 @@ class SubstrateBlockSource:
         parent = header.get("parentHash")
         number = _as_int(header.get("number"))
         if number is None or not parent:
-            # CR2-05: a header without a readable number or parent hash is refused, never passed on
+            # a header without a readable number or parent hash is refused, never passed on
             # (the hash-to-block check and the continuity check both need them).
             raise BlockReadError(f"block {block_hash}: the header gives no readable block number or parent hash")
         return BlockBody(
@@ -1639,12 +1639,12 @@ class BittensorBackend:
         self._settings = settings
         self._client = client
         self._block_source = block_source
-        #: CR2-07: a block source given by the caller is the caller's; close() keeps it.
+        #: a block source given by the caller is the caller's; close() keeps it.
         self._source_injected = block_source is not None
-        #: CR2-07: the substrate interface block_source() opened itself (bittensor 11.3.2 has none on
+        #: the substrate interface block_source() opened itself (bittensor 11.3.2 has none on
         #: the client); close() closes it.
         self._own_substrate: Any = None
-        #: Fix pass 2 (review CR-04): the runtime spec versions the block reader accepts.
+        #: the runtime spec versions the block reader accepts.
         self._proven_specs = frozenset(int(value) for value in proven_spec_versions)
 
     # -- connection -----------------------------------------------------------
@@ -1659,7 +1659,7 @@ class BittensorBackend:
         return self._client
 
     def close(self) -> None:
-        """Close the client and (CR2-07) the substrate interface block_source() opened itself. A block
+        """Close the client and the substrate interface block_source() opened itself. A block
         source the caller gave is kept (it is the caller's to close)."""
         own, self._own_substrate = self._own_substrate, None
         try:
@@ -1739,21 +1739,21 @@ class BittensorBackend:
                 try:
                     substrate = SubstrateInterface(url=endpoint)
                 except Exception as exc:
-                    # CR3-FIX (11): a node that cannot be reached is ChainUnavailable, never a raw error.
+                    # a node that cannot be reached is ChainUnavailable, never a raw error.
                     raise ChainUnavailable(
                         f"the block reader could not connect to its endpoint: {type(exc).__name__}: {exc}"
                     ) from exc
-                self._own_substrate = substrate  # CR2-07: ours to close (close())
+                self._own_substrate = substrate  # ours to close (close())
             self._block_source = SubstrateBlockSource(substrate)
         return self._block_source
 
     def finalised_head(self) -> int:
-        """The finalised head as the block reader's node gives it (fix pass 2: the fixed end of
+        """The finalised head as the block reader's node gives it (the fixed end of
         the timelock path's rewritten check is read from here)."""
         return int(self.block_source().finalised_head())
 
     def finalised_anchor(self) -> tuple:
-        """CR6: the finalised head as (number, hash), one reading - what the Clerk records when a window
+        """the finalised head as (number, hash), one reading - what the Clerk records when a window
         closes, so that a later count or audit can pass it as 'anchor' (check_anchor)."""
         number, head_hash = read_finalised_head(self.block_source())
         if not head_hash:
@@ -1761,7 +1761,7 @@ class BittensorBackend:
         return check_anchor((number, head_hash))
 
     def require_archive_node(self) -> None:
-        """CR3-FIX (3): refuse a pruning node before any count (PruningNodeError)."""
+        """refuse a pruning node before any count (PruningNodeError)."""
         require_archive_node(self.block_source())
 
     def commitments_in_range(
@@ -1777,8 +1777,8 @@ class BittensorBackend:
         anchor: Optional[tuple] = None,
     ) -> CommitmentPage:
         """Every successful commitment in finalised blocks (scan_commitments): the reader
-        for every count and every audit of a count (R5-05/R7-04). Proven for direct calls on the
-        archive chain (54/54, 2026-11-15); carried calls: CR2-03 OPEN."""
+        for every count and every audit of a count. Proven for direct calls on the
+        archive chain (54/54, 2026-11-15); carried calls: OPEN."""
         return scan_commitments(
             self.block_source(),
             netuid,

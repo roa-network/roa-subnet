@@ -1,10 +1,10 @@
-"""FIX-T (release merge 27 Nov; an owner ruling, Q-2, R-1; judges S1b decision 10).
+"""Five-senior-panel verdict checks and closing settlement record ordering.
 
-Q-1  a restart checks the panel of 5 senior (tier-S) judges on the verdict of a reopened / appealed task.
-Q-2  EVERY dispute verdict and every appeal verdict gets the same 5-judge check (an owner ruling), live and at every start.
-R-1  a recovered judges' verdict with no payer acceptance stays waiting: nothing is paid and nothing is refunded.
+- A restart checks the panel of 5 senior (tier-S) judges on the verdict of a reopened / appealed task.
+- Every dispute verdict and every appeal verdict gets the same 5-judge check, live and at every start.
+- A recovered judges' verdict with no payer acceptance stays waiting: nothing is paid and nothing is refunded.
 S1b  the closing record is signed BEFORE the finished-job marker is saved, and its copy is kept with the marker: a
-     journal cut after the marker never loses the payment record (FIX-R R-1)."""
+     journal cut after the marker never loses the payment record."""
 from __future__ import annotations
 
 import json
@@ -19,10 +19,10 @@ from roa.judges import panel as P
 
 CLOSE = s1c.CLOSE
 T1 = r2.T1
-ROA_JUDGES_OPEN_CATEGORIES = True  # the judges' Host (s1c) with the conftest category set-up (DEFS J4), as FIX-N
+ROA_JUDGES_OPEN_CATEGORIES = True  # the judges' Host (s1c) with the conftest category set-up (DEFS J4), as
 end_every_process = s1c.end_every_process  # no lock is left held after a test of this file
 
-Q2 = "Q-2 \\(#11737\\)"
+Q2 = "five-senior-panel required"
 
 
 def _three_seats(*_args, **_kwargs):
@@ -44,9 +44,9 @@ def _disputed(tmp_path):
     return host, w
 
 
-# ---------------------------------------------------------------- Q-2: live, every dispute and appeal verdict
+# ---------------------------------------------------------------- live, every dispute and appeal verdict
 
-def test_fixT_q2_a_dispute_verdict_without_the_five_senior_panel_is_refused_and_changes_nothing(tmp_path, monkeypatch):
+def test_a_dispute_verdict_without_the_five_senior_panel_is_refused_and_changes_nothing(tmp_path, monkeypatch):
     host, w = _disputed(tmp_path)
     m = w.market
     files, journal = host.files(), m.journal()
@@ -59,7 +59,7 @@ def test_fixT_q2_a_dispute_verdict_without_the_five_senior_panel_is_refused_and_
     assert m.status("k") == M.STATUS_ACCEPTED and m._jobs["k"].accept_bp == 0
 
 
-def test_fixT_q2_an_appeal_verdict_without_the_five_senior_panel_is_refused(tmp_path, monkeypatch):
+def test_an_appeal_verdict_without_the_five_senior_panel_is_refused(tmp_path, monkeypatch):
     host, w = r2._judged(tmp_path)  # the payer accepted in full; the verdict is the mark
     m = w.market
     m.verdict("k", 9000, M.METHOD_JUDGES, H)
@@ -76,7 +76,7 @@ def test_fixT_q2_an_appeal_verdict_without_the_five_senior_panel_is_refused(tmp_
     assert m.status("k") == M.STATUS_ACCEPTED
 
 
-def test_fixT_q2_the_rule_itself_gives_five_tier_s_to_every_dispute_and_appeal():
+def test_the_rule_itself_gives_five_tier_s_to_every_dispute_and_appeal():
     for dispute, appeal in ((True, False), (False, True), (True, True)):
         for value in (1, 50 * 10**6, 900 * 10**6):
             assert M.Marketplace._five_senior_problem(value, None, dispute, appeal) is None
@@ -84,9 +84,9 @@ def test_fixT_q2_the_rule_itself_gives_five_tier_s_to_every_dispute_and_appeal()
     assert M.Marketplace._five_senior_problem(50 * 10**6, None, False, False) is not None  # neither flag: refused
 
 
-# ---------------------------------------------------------------- Q-1: every start checks it too
+# ---------------------------------------------------------------- every start checks it too
 
-def test_fixT_q1_a_restart_checks_the_five_senior_panel_of_an_appeal_verdict(tmp_path, monkeypatch):
+def test_a_restart_checks_the_five_senior_panel_of_an_appeal_verdict(tmp_path, monkeypatch):
     host, w = r2._judged(tmp_path)
     m = w.market
     m.verdict("k", 9000, M.METHOD_JUDGES, H)
@@ -102,7 +102,7 @@ def test_fixT_q1_a_restart_checks_the_five_senior_panel_of_an_appeal_verdict(tmp
     assert again.market.status("k") == M.STATUS_ACCEPTED and again.market.replay_notes() == []
 
 
-def test_fixT_q1_a_restart_checks_the_five_senior_panel_of_a_dispute_verdict(tmp_path, monkeypatch):
+def test_a_restart_checks_the_five_senior_panel_of_a_dispute_verdict(tmp_path, monkeypatch):
     host, w = _disputed(tmp_path)
     w.market.verdict("k", 3000, M.METHOD_JUDGES, H)
     with monkeypatch.context() as patch:
@@ -112,9 +112,9 @@ def test_fixT_q1_a_restart_checks_the_five_senior_panel_of_a_dispute_verdict(tmp
     assert again.market.status("k") == M.STATUS_ACCEPTED and again.market._jobs["k"].accept_bp == 0
 
 
-# ---------------------------------------------------------------- R-1: a recovered verdict with no payer key waits
+# ---------------------------------------------------------------- a recovered verdict with no payer key waits
 
-def test_fixT_r1_a_recovered_judges_verdict_without_the_payer_key_stays_waiting(tmp_path, monkeypatch):
+def test_a_recovered_judges_verdict_without_the_payer_key_stays_waiting(tmp_path, monkeypatch):
     host, w = s1c._first(tmp_path)
     m = w.market
     s1c._post(w, "k", ("bob", "cy", "dee"), check=M.CHECK_JUDGES)
@@ -143,7 +143,7 @@ def test_fixT_r1_a_recovered_judges_verdict_without_the_payer_key_stays_waiting(
 
 # ---------------------------------------------------------------- S1b decision 10: the record is signed first
 
-def test_fixT_r1_the_closing_record_is_signed_before_the_marker_and_kept_with_it(tmp_path, monkeypatch):
+def test_the_closing_record_is_signed_before_the_marker_and_kept_with_it(tmp_path, monkeypatch):
     host, w = s1c._accepted(tmp_path)
     m = w.market
     seen = {}

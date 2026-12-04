@@ -269,7 +269,7 @@ STEP_V_FLOOR_BP = 3500
 STEP_V_MARGIN_BP = 50  # V = max(0.35, baseline + 0.005, rounded up to 0.01)
 STEP_M_MIN_BP = 3300
 STEP_M_MAX_BP = 5000
-# N02 (an owner ruling, approved an owner ruling): the lead above last week's earned share is g = 0.02, or
+# N02 (approved): the lead above last week's earned share is g = 0.02, or
 # g = 0.05 in the week after Lane A demand was above its budget (credits were scaled by s).
 # It replaces the fixed + 0.10: every point of lead that is not earned is counted by the
 # chain as MinerBurned (09 s3.6), so the lead is kept small on purpose.
@@ -312,8 +312,8 @@ def step_vector(
     the rest. V rises at once when the latest baseline needs it; it is lowered only when
     the last 7 consecutive daily readings all allow the lower value.
 
-    earned_share_last_week is earned alpha over ALL of last week's emission (v3.1 fix pass,
-    audits C3/EC-2; economy/weekly.py earned_total_share), not over the miner row. M =
+    earned_share_last_week is earned alpha over ALL of last week's emission
+    (economy/weekly.py earned_total_share), not over the miner row. M =
     clamp(0.33, min(0.50, 1 - 0.15 - V), earned share + g), g = 0.02, or 0.05 when
     lane_a_over_budget (N02; the fixed + 0.10 is withdrawn)."""
     if not daily_baselines:

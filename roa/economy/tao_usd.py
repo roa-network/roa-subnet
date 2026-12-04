@@ -1,4 +1,4 @@
-"""Rail F FIX-5: the TAO/USD price of a fee, read by the verifier itself from fixed public sources.
+"""Rail F: the TAO/USD price of a fee, read by the verifier itself from fixed public sources.
 
 A Rail F fee row is valued at the TAO/USD price of its OWN payment block: the lower of the price at
 the block time (the spot) and the average of the 7 UTC days before the payment day (the reading of
@@ -24,7 +24,7 @@ or gives a price of 0 or less is left out. The median of the answers is taken; a
 from it is left out as an outlier, and the median of the rest is the reading. Fewer than
 min_sources answers left = PriceSourcesUnavailable: the row is NOT credited (fail closed).
 
-FIX-6 (availability, still fail closed):
+(availability, still fail closed):
 - every real GET keeps a minimum gap per host (HOST_MIN_GAP_SECONDS) and waits 2 s, 5 s, 10 s
   before asking a busy server again (429, 5xx, timeout; a Retry-After of up to 30 s is honoured);
 - Kraken's rate-limit and busy errors inside an HTTP 200 body are asked again with the same waits;
@@ -67,7 +67,7 @@ HTTP_RETRY_WAIT_SECONDS = (2, 5, 10)
 RETRY_AFTER_MAX_SECONDS = 30
 #: the least time between two real GETs to the same host
 HOST_MIN_GAP_SECONDS = 1.0
-#: a source is skipped for the rest of a run after this many failed times in a row ...
+#: a source is skipped for the rest of a run after this many failed times in a row...
 SOURCE_SKIP_AFTER_FAILURES = 3
 #: ... or once it has used this many seconds of the run
 SOURCE_TIME_BUDGET_SECONDS = 120
@@ -294,7 +294,7 @@ def _median(values: Sequence[int]) -> int:
 
 
 class ReadingCache:
-    """FIX-6: the reader's OWN past answers on its own disk: {"source:unix seconds": usd micro}.
+    """the reader's OWN past answers on its own disk: {"source:unix seconds": usd micro}.
     Only times at least CACHE_MIN_AGE_SECONDS old; at most CACHE_MAX_ENTRIES (the oldest times go
     first). A missing, damaged or unwritable file is never an error: the sources are asked."""
 
@@ -343,7 +343,7 @@ class ReadingCache:
 class TaoUsdReader:
     """The verifier's own TAO/USD: the median of the agreeing answers of the given sources (USD micro
     per whole TAO). Each time is read once per run (memo), so a day and its re-check use one answer.
-    FIX-6: a source that keeps failing or stalls is skipped for the rest of the run; an optional
+    a source that keeps failing or stalls is skipped for the rest of the run; an optional
     ReadingCache keeps this reader's own answers for older times."""
 
     def __init__(self, sources: Sequence[Any], min_sources: int = DEFAULT_MIN_SOURCES,
@@ -432,7 +432,7 @@ class TaoUsdReader:
 
 def reader_for(config: Any, cache_dir: Any = None) -> TaoUsdReader:
     """The reader a network file asks for (fee_price_sources, fee_price_min_sources; absent = all
-    three sources, 2 needed). Opens nothing until a price is asked for. cache_dir (FIX-6, rebuilds
+    three sources, 2 needed). Opens nothing until a price is asked for. cache_dir (rebuilds
     only) = keep this reader's own older answers in cache_dir/CACHE_FILE."""
     names = getattr(config, "fee_price_sources", None)
     names = list(DEFAULT_SOURCES) if names is None else list(names)

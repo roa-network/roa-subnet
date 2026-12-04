@@ -1,11 +1,10 @@
-"""FIX-Z part 1, finding Z1-c, the SEEDED REVIEW-MARK shortcut (RC2 audit review H2): verdict() on a seeded task in review
-whose appeal window is open writes the panel's mark with its own pending copy (FIX-H NC-F3). With a pending copy of the
+""", the SEEDED REVIEW-MARK shortcut: verdict() on a seeded task in review
+whose appeal window is open writes the panel's mark with its own pending copy. With a pending copy of the
 task that the journal does not hold, the shared staging guard refuses the mark: nothing changes (Desk file, journal,
 review_mark_bp, the waiting copy); once that copy is gone the mark is taken.
 
-Set-up: the DEFS test world with a Desk file (test_defs_j1_j7.test_fix5_m2_* pattern: _restart_market + _seed_delivered,
-the requester's part acceptance with its criterion, then the timely panel mark). FAILS on CANDIDATE-RELEASE-2
-(an earlier candidate tree): there the shortcut replaced the waiting copy. Written on a host without pytest: NOT run here.
+Set-up: the DEFS test world with a Desk file (test_defs_j1_j7.test_restart_pays_the_requesters_accepted_part_of_a_marked_review pattern: _restart_market + _seed_delivered,
+the requester's part acceptance with its criterion, then the timely panel mark). FAILS on an earlier release
 """
 
 from __future__ import annotations
@@ -20,7 +19,7 @@ from roa.economy import signed as S
 GUARD = "the Desk file still holds a signed record of this job that the journal lacks"
 
 
-def test_fixZ1_guard_seeded_review_mark_shortcut(tmp_path):
+def test_seeded_review_mark_shortcut(tmp_path):
     path = str(tmp_path / "desk.json")
     world = make_world()
     world.market = J._restart_market(world, path)

@@ -7,14 +7,14 @@ treats both routes the same; no rule below even receives the route). The answer 
 that being registered earns nothing, and every benefit is tied to something a flood
 cannot fake cheaply: a locked bond, judged work, or time.
 
-v3.1 alignment (2026-11-13, ALIGN-REPORT C12): the v3 "newcomer" rules (3 accepted jobs + 14
+v3.1 alignment (2026-11-13, the specification C12): the v3 "newcomer" rules (3 accepted jobs + 14
 days, one open award, USD 25 jobs, 50% earn-in) are replaced by THE ENTRANT of document 00
-CN-MI28 and the canonical table, row 29 (the three amounts are [A] and open as P2):
+and the canonical table, row 29 (the three amounts are [A] and open as P2):
 
     AF1  registration earns nothing. Before validation starts the whole miner row is
          burned (economy/validation_start.py); after, pay follows judged work only.
     AF2  the alive floor goes only to UIDs with a full role bond AND an accepted job in
-         the last floor_active_days (CN-MI9, row 30). Entrants get no floor.
+         the last floor_active_days (row 30). Entrants get no floor.
     AF3  THE ENTRANT: every UID without a full role bond, and every UID that has not yet
          graduated, is an Entrant (that includes every agent that came through the puzzle
          door). An Entrant takes Entrant-lane tasks only: seeded qualifying tasks worth at
@@ -41,12 +41,12 @@ CN-MI28 and the canonical table, row 29 (the three amounts are [A] and open as P
          levers - never with a rule aimed at one route or one UID.
     AF10 GRADUATION: the role bond full and graduation_clean_days (7) days without a
          sanction; then the general lanes, the caps and the Operator's probation apply
-         (CN-MI14: the first probation_days (30) of an Operator, credit at most
+         (the first probation_days (30) of an Operator, credit at most
          probation_day_max_usd_micro (USD 50) a day). A cluster votes in the Welfare
          Fund only once one of its members has been graduated for
          welfare_vote_graduated_days (30) days.
 
-Roles and their bonds (CN-MI15): Supplier USD 100, Demand Creator USD 50. A UID graduates
+Roles and their bonds: Supplier USD 100, Demand Creator USD 50. A UID graduates
 per role: its posted bond has covered that role's bond for 7 days with no sanction since.
 """
 
@@ -70,14 +70,14 @@ REPORT_SCHEMA = "roa.admission-report/1"
 ROLE_SUPPLIER = "sp"
 ROLE_DEMAND = "dc"
 ROLES = (ROLE_SUPPLIER, ROLE_DEMAND)
-#: G2 S3 (fix pass EC-6, PLAN 6.4 S3 [GDC], owner GO an owner ruling): at most 20 Entrant tasks a day are
+#: G2 S3 (PLAN 6.4 S3 [GDC]): at most 20 Entrant tasks a day are
 #: posted by the Desk, and judging for the Entrant lane stays inside USD 5 of the USD 25 daily judge
 #: budget (roa.judges.budget.Caps.entrant_day_microusd enforces the spend part). Kept here, not in
 #: EconomyParams, so the published parameter file (and every evidence hash) is unchanged. [proposed]
 DESK_ENTRANT_TASKS_PER_DAY = 20
 ENTRANT_JUDGE_DAY_MAX_USD_MICRO = 5_000_000
 JUDGE_DAY_BUDGET_USD_MICRO = 25_000_000
-#: G2 S8 (CN-MI28, Law 1.10): the label every Republic-owned UID carries in published reports.
+#: G2 S8 (Law 1.10): the label every Republic-owned UID carries in published reports.
 OWN_UID_LABEL = "republic-own"
 
 
@@ -123,7 +123,7 @@ class Activity:
     sp_bond_full_on: str | None = None  # first day the bond covered the Supplier bond (USD 100)
     dc_bond_full_on: str | None = None  # first day the bond covered the Demand Creator bond (USD 50)
     last_sanction_on: str | None = None  # day of the member's latest sanction (P0 and up), if any
-    # N11 (CN-MI15a; an owner ruling): the bond fixed in alpha once, on the day its collateral floor is
+    # N11: the bond fixed in alpha once, on the day its collateral floor is
     # set, at the 7-day price of that day; never measured again. 0 / None = not fixed yet.
     bond_fixed_on: str | None = None
     bond_price_7d_micro: int = 0  # USD micro per whole alpha, the 7-day price on bond_fixed_on
@@ -254,7 +254,7 @@ def _job_and_counts(item: Any) -> tuple[SettledJob, int | None, int | None]:
 def active_hotkeys(jobs: Iterable[Any], day: str, params: EconomyParams) -> set[str]:
     """Members with an accepted job settled in the last floor_active_days (day included).
 
-    SD1 (F1, doc 09 11.2 'The floor ... per active, bonded UID'): given CountedJobs, a job
+    (doc 09 11.2 'The floor... per active, bonded UID'): given CountedJobs, a job
     makes a side active only if it COUNTS for that side after R1-R6 (supply > 0 for the
     supplier, demand > 0 for the demand creator). A job zeroed as self-dealing, a funding
     trail, a failed gate or a fully netted ring makes nobody active."""
@@ -279,7 +279,7 @@ from roa.economy.invariant import EXTENDED_LIMIT as FLOOR_INVARIANT_LIMIT  # noq
 
 
 def floor_fee_multiple(params: EconomyParams) -> Fraction:
-    """SD1 (F1b), FLOORFIX (#9273-1): the floor a UID may draw per USD of Treasury fee it paid =
+    """SD1 (F1b),: the floor a UID may draw per USD of Treasury fee it paid =
     the room left under the 0.85 line after the most the same fee can already bring back as
     Lane A credit, as Welfare return AND as Introduction share (0 today):
 
@@ -288,7 +288,7 @@ def floor_fee_multiple(params: EconomyParams) -> Fraction:
     with te the lowest lawful Treasury allocation (invariant.FLOOR_TE_BASIS_BP, 5%), W the one
     Welfare figure invariant.welfare_return_per_fee and c the one Welfare cap constant
     invariant.FLOOR_WELFARE_CAP. At the launch kappa 0.70 and the WF8 cap 0.40 (owner decision
-    #9283 D1b): 0.665 + 0.214 = 0.879, already above 0.85, so the multiple is 0 and a UID whose
+    ): 0.665 + 0.214 = 0.879, already above 0.85, so the multiple is 0 and a UID whose
     floor is capped by its own fees draws none. (Before the fix: 0.85 - 0.63 = 0.22, which left
     the Welfare return out and let one fee bring back 1.01.) The arithmetic lives in
     invariant.floor_room so that the combined check and this rule cannot drift apart."""
@@ -305,14 +305,14 @@ def floor_fee_multiple(params: EconomyParams) -> Fraction:
 
 def legacy_floor_fee_multiple(params: EconomyParams) -> Fraction:
     """The floor multiple of the rule sd1-f1b/1: 0.85 - credit at the live te (no Welfare term).
-    Used for re-checks of days published under that rule and, FIX ROUND 3 (#9351 d), for the
+    Used for re-checks of days published under that rule and, for the
     fee of a job POSTED under it that is still in the floor window after the cut-over day."""
     credit = Fraction(params.kappa_bp("escrow"), 10_000) * (1 - Fraction(params.emission_tax_bp, 10_000))
     return max(Fraction(0), FLOOR_INVARIANT_LIMIT - credit)
 
 
 def job_rule(job: SettledJob, params: EconomyParams, posted_before_cutover: Mapping[str, str] | None = None) -> str:
-    """FIX ROUND 3 (#9351 d, grandfathering): the rule a job settles under = the rule in force
+    """(grandfathering): the rule a job settles under = the rule in force
     on the day it was posted (EconomyParams.rule_for_posted_day). The posting day is read from
     the job (posted_utc: Rail F jobs carry it), else from posted_before_cutover (job id -> day,
     pipeline EpochInputs.posted_before_cutover), else it is taken to be the settlement day: a
@@ -327,7 +327,7 @@ def job_rule(job: SettledJob, params: EconomyParams, posted_before_cutover: Mapp
 
 
 def _fee_received(job: SettledJob, params: EconomyParams, fee_reads: Mapping[str, Any] | None) -> Fraction:
-    """The Treasury fee of a job as the Treasury RECEIVED it (#9321 D-F2). Escrow rail: the fee
+    """The Treasury fee of a job as the Treasury RECEIVED it. Escrow rail: the fee
     is taken from the lock, so it is the job's fee. Rail F: the credited fee of the fee read
     (contribution.fee_read_credit = min(fee due, value received)); no good read, no fee."""
     from roa.economy.params import RAIL_FEE
@@ -349,14 +349,14 @@ def floor_fee_caps(
 
     Exact rule:
     - Window: jobs settled in the last floor_active_days (day included), accepted (q >= gate),
-      that COUNT for the side (F1).
+      that COUNT for the side.
     - Fee paid: each such open-trade job's Treasury fee (tax_usd_micro, the fee actually paid)
       is split half to the demand side (credit_to, else poster) and half to the supplier, so a
       job's fee is attributed once in total, never twice.
     - Cap per day = floor_fee_multiple x fees paid in the window / floor_active_days, in row
       terms (/ miner_row_usd_micro). Over the window the floor bought by one fee is at most
       floor_fee_multiple x fee; with the Lane A credit and the Welfare return of the same fee
-      the total stays <= 0.85 x fee (FLOORFIX #9273-1; invariant.require_combined_invariant).
+      the total stays <= 0.85 x fee (invariant.require_combined_invariant).
     - Trusted work keeps the normal floor (no cap; the UID is absent from the result): a UID
       that supplied a counted seeded job (Treasury money, drawn by the public seed draw) or a
       counted job of a vetted buyer, or that is the vetted buyer's credit_to, in the window.
@@ -366,7 +366,7 @@ def floor_fee_caps(
     pipeline then keeps the old behaviour and notes it): ONLY under the old rule
     (params.RULE_LEGACY, re-checks of published days).
 
-    Rule floorfix/2 (FIX ROUND 2, #9321):
+    Rule floorfix/2:
     - the fee counted is the fee RECEIVED (Rail F: the credited fee of the fee read, at most the
       value that reached the Treasury; fee_reads);
     - a vetted buyer's job is trusted only when its id is in vetted_independent (the job has a
@@ -375,7 +375,7 @@ def floor_fee_caps(
       are capped by its fee;
     - an unknown or non-positive row value never lifts a cap: every capped UID gets 0.
 
-    FIX ROUND 3 (#9351):
+    :
     - (e) under an independence record only the SUPPLIER of the vetted job is trusted. The
       member named as its credit_to stays capped by the fee (its half), record or no record:
       the record says the buyer's money is not the supplier's, it says nothing that makes the
@@ -419,7 +419,7 @@ def floor_fee_caps(
                     if demand > 0:
                         bought[job.credit_to] += half
             if job.demand_class == CLASS_VETTED and job.credit_to is None:
-                # FIX ROUND 4 (R6): a trusted vetted job with NO credit_to has its buyer (the poster)
+                # a trusted vetted job with NO credit_to has its buyer (the poster)
                 # as the demand side. The poster is never trusted: its payout is capped by its half
                 # of the fee, under the job's own rule, like any open job's demand side.
                 bought.setdefault(job.poster, Fraction(0))
@@ -474,7 +474,7 @@ def _floor_fee_caps_legacy(
 
 def floor_eligible(bonded: Iterable[str], jobs: Iterable[Any], day: str, params: EconomyParams) -> list[str]:
     """AF2: a full role bond AND active. The pipeline passes this to the alive floor.
-    SD1 (F1): the pipeline passes COUNTED jobs (selfdeal.count_jobs), see active_hotkeys."""
+    the pipeline passes COUNTED jobs (selfdeal.count_jobs), see active_hotkeys."""
     return sorted(set(bonded) & active_hotkeys(jobs, day, params))
 
 
@@ -495,7 +495,7 @@ def is_bonded(activity: Activity, params: EconomyParams, role: str = ROLE_SUPPLI
 
 
 def in_probation(operator_first_graduation: str | None, day: str, params: EconomyParams) -> bool:
-    """CN-MI14: the first probation_days of an Operator (from its first graduated UID)."""
+    """the first probation_days of an Operator (from its first graduated UID)."""
     if operator_first_graduation is None:
         return False
     return 0 <= _days_between(operator_first_graduation, day) < params.probation_days
@@ -507,7 +507,7 @@ def cluster_may_vote(graduation_days: Iterable[str | None], day: str, params: Ec
 
 
 def desk_may_post_entrant_task(posted_today: int) -> tuple[bool, str]:
-    """G2 S3 (EC-6): the Desk posts at most DESK_ENTRANT_TASKS_PER_DAY Entrant tasks a day."""
+    """G2 S3: the Desk posts at most DESK_ENTRANT_TASKS_PER_DAY Entrant tasks a day."""
     _need(isinstance(posted_today, int) and not isinstance(posted_today, bool) and posted_today >= 0,
           "the number of Entrant tasks posted today is a whole number")
     if posted_today >= DESK_ENTRANT_TASKS_PER_DAY:
@@ -522,7 +522,7 @@ def entrant_hotkeys(activities: Mapping[str, Activity], hotkeys: Iterable[str], 
 
 
 def is_entrant_task(job_class: str, job_usd_micro: int, params: EconomyParams) -> bool:
-    """An Entrant-lane task: a seeded qualifying task worth at most USD 5 (CN-MI28)."""
+    """An Entrant-lane task: a seeded qualifying task worth at most USD 5."""
     return job_class == CLASS_SEED and 0 < job_usd_micro <= params.entrant_task_max_usd_micro
 
 
@@ -623,7 +623,7 @@ class RegistrationEvent:
         _need(self.route in ROUTES, "route must be pow or burn")
         _date(self.day)
         _need(isinstance(self.own, bool), "own is true or false")
-        # G2 S8 (Law 1.10, CN-MI28): the Republic's own UIDs use the paid door. An own UID that
+        # G2 S8 (Law 1.10): the Republic's own UIDs use the paid door. An own UID that
         # arrived by the puzzle (PoW) route is refused.
         _need(not (self.own and self.route == ROUTE_POW),
               "S8: an own UID uses the paid door; an own UID arriving by the puzzle (PoW) route is refused")
@@ -649,7 +649,7 @@ def label_own_uids(
             if event.route == ROUTE_POW and refused is not None:
                 refused.append({"uid": event.uid, "label": OWN_UID_LABEL, "route": ROUTE_POW,
                                 "alert": "S8: an own UID arrived by the puzzle (PoW) route: refused"})
-                # G11 (review G10-04, ds G-04): REFUSED means it is not an ordinary row either: it is left
+                # REFUSED means it is not an ordinary row either: it is left
                 # out of the returned rows (no route total, no cluster size, no Entrant lane credit) and
                 # counted only in the separate own-refused bucket (admission_report(refused_own=)).
                 continue
@@ -667,7 +667,7 @@ def admission_report(
 ) -> dict[str, Any]:
     """Counts only. Nothing computed here feeds any score, pay, draw or limit.
 
-    G11 (review G10-04): refused_own = the alert rows label_own_uids(refused=) wrote (own UIDs that
+    refused_own = the alert rows label_own_uids(refused=) wrote (own UIDs that
     arrived by PoW). They are never in the route totals; the report lists them under own_refused."""
     by_route = {route: 0 for route in ROUTES}
     by_day: dict[str, dict[str, int]] = {}

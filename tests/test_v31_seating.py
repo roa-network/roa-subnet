@@ -1,4 +1,4 @@
-"""v3.1 (BUILD-NOTES item 4): seating the Verifier bench, the Council and juries."""
+"""v3.1: seating the Verifier bench, the Council and juries."""
 
 from __future__ import annotations
 
@@ -59,11 +59,11 @@ def test_bench_and_council_are_drawn_disjoint_one_per_cluster_and_reproducible()
     cluster_of = {item.hotkey: item.coldkey for item in people}
     assert len({cluster_of[hotkey] for hotkey in seated}) == len(seated)  # one seat per cluster
     SE.check_seating(record, people, P)
-    # MERGE: judges' helper (a forgery in every run) + the DEFS fix8 check that the council really differs
+    # MERGE: judges' helper (a forgery in every run) + the check that the council really differs
     # (both sides fixed the same rare flake; the judges helper covers it, the defs assert is kept)
     forged = _forged_council(record, people)
     assert forged != record and len(forged["council"]) == 5  # a forgery, in every run
-    assert forged["council"] != record["council"]  # DEFS fix8
+    assert forged["council"] != record["council"]  #
     with pytest.raises(SE.SeatingError, match="does not follow"):
         SE.check_seating(forged, people, P)
     assert SE.seat_bench(people, bytes(32), DAY, "2026-12", P) != record  # another seed, another draw

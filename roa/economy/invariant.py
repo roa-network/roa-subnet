@@ -16,8 +16,8 @@ At lambda 10%, kappa 0.70, tau 10%: -3.7% at c = 0, -2.1% at c = 0.30, -1.6% at
 c = 0.40; the judge fee takes another 0.5%. Burn rail: at most 0.80 N back, 0.72 N after
 tax (Rail G is not built: the scorer refuses a burn-rail job, contribution.score_members).
 
-THE EXTENDED INVARIANT (Art 2.5, CN-MI25), rule "floorfix/2" (owner items #9273-1, #9283 D1b,
-#9321). ONE budget, per USD of Treasury fee RECEIVED, escrow rail and Rail F:
+THE EXTENDED INVARIANT (Art 2.5), rule "floorfix/2" (
+). ONE budget, per USD of Treasury fee RECEIVED, escrow rail and Rail F:
 
     credit after the Treasury allocation   kappa x (1 - te)
     + alive floor bought by the fee        floor multiple (admission.floor_fee_multiple)
@@ -30,7 +30,7 @@ max(0.535, 1/2 x (1 + te x kappa)). 1/2 x (1 + te x kappa) is the derivation of 
 Fund); 0.535 is its value at launch and the only figure the papers print, so the budget never
 counts less than the published number.
 
-c is ONE named constant, FLOOR_WELFARE_CAP = WF8 0.40 (owner decision #9283 D1b). WF3 caps
+c is ONE named constant, FLOOR_WELFARE_CAP = WF8 0.40. WF3 caps
 the activity-linked return to the payer at 0.30 of the month's spending; WF8 caps
 activity-linked + grants + voter-linked vendors TOGETHER at 0.40. WF8 is the larger number,
 so counting it reserves more room for Welfare and leaves less for the floor: it is the
@@ -42,7 +42,7 @@ The floor multiple is the room left at the LOWEST lawful te (FLOOR_TE_BASIS_BP, 
 because credit + Welfare falls as te rises. At kappa 0.70: 0.665 + 0.214 = 0.879 > 0.85, so
 the fee-bought floor multiple is 0.
 
-Low te (params.low_te_rule, an owner ruling D-F1 = B). At kappa 0.70, credit + the full
+Low te (params.low_te_rule). At kappa 0.70, credit + the full
 Welfare cap pass 0.85 when te is below 9.15%.
     "scale-welfare" (B, default): the Welfare cap IN FORCE for the day is scaled down to
         (0.85 - credit - floor - Introduction share) / W(te), never above 0.40, so the total is
@@ -56,7 +56,7 @@ The cap in force is ENFORCED where Welfare money is spent: welfare_vote.build_pr
 welfare_vote.count take the month's evidence and hold the linked spending to the lower of
 welfare_cap_in_force(params) and welfare.month_linked_max(that evidence).
 
-Grandfathering (owner item #9351 d). The budget above is the budget of a job POSTED on or after
+Grandfathering. The budget above is the budget of a job POSTED on or after
 the cut-over day (params.invariant_rule_from_day). A job posted before it settles under the
 rule published when it was posted (admission.job_rule): its fee buys floor at the old multiple
 while the job is in the floor window, so for those jobs the total is the old rule's, not 0.85.
@@ -97,7 +97,7 @@ JUDGE_FEE = Fraction(5, 1000)
 #: The two Welfare caps, read from the Welfare rules themselves (one source: economy/welfare.py).
 WELFARE_CAP_WF3 = WF.WF3_ACTIVITY_MAX
 WELFARE_CAP_WF8 = WF.WF8_AGGREGATE_MAX
-#: THE Welfare cap the budget counts. The ONLY place it is chosen (owner decision an owner ruling).
+#: THE Welfare cap the budget counts. The ONLY place it is chosen.
 FLOOR_WELFARE_CAP = WELFARE_CAP_WF8
 #: Constitution Art 7.4 (CN-TX6): the Treasury allocation stays between 5% and 15%.
 LAWFUL_TE_MIN_BP = 500
@@ -243,7 +243,7 @@ def welfare_cap_in_force(params: EconomyParams, *, floor: Fraction | None = None
                          referral: Fraction | None = None) -> Fraction:
     """The Welfare cap that applies to money raised under these parameters (live te).
 
-    low_te_rule "refuse" (A): the full cap c. "scale-welfare" (B, #9321): the lower of c and
+    low_te_rule "refuse" (A): the full cap c. "scale-welfare" (B): the lower of c and
     (0.85 - credit - floor - Introduction share) / W(te), so the four terms never pass 0.85.
     Raises ConfigError when even a Welfare return of 0 would not fit."""
     full = _welfare_cap(c)
@@ -282,7 +282,7 @@ def combined_problems(params: EconomyParams, *, floor: Fraction | None = None, c
     full = _welfare_cap(c)
     room = floor_room(params, c=c, referral=referral)
     if floor > room:
-        # FIX ROUND 3 (an owner ruling, drift guard), under BOTH low-te rules: the fee-bought floor may
+        # (drift guard), under BOTH low-te rules: the fee-bought floor may
         # never be above the room this rule leaves for it. Without this line a floor rule that
         # drifted back to 0.85 - credit would start under "scale-welfare" and take its room by
         # pushing the Welfare cap in force to 0.

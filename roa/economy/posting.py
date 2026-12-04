@@ -1,5 +1,5 @@
-"""The posting record of an escrow job posted before the cut-over day (FIX ROUND 4, R3; owner item
-#9351 d). Replaces the bare day list (FIX ROUND 3: job id -> posted day), which was an operator's
+"""The posting record of an escrow job posted before the cut-over day (R3; owner item
+). Replaces the bare day list (job id -> posted day), which was an operator's
 word and let any escrow job settle on the old terms.
 
 Under the rule floorfix/2 a job keeps the OLD rule's terms (admission.job_rule) only when it has
@@ -12,7 +12,7 @@ ONE record of this exact form, signed by the Clerk the reader names (network fil
                JSON of the record>"
 
 posting_sha256 is the hash of the Desk's posting record of the job (the signed demand posting);
-the Clerk attests it together with the posting day read from that record. FIX ROUND 5 (F2): it must
+the Clerk attests it together with the posting day read from that record. it must
 equal the job_sha256 of the Desk's settlement of the job (SettledJob.job_sha256, the posting hash the
 signed settlement commits to); a job whose settlement gives no such hash, or another one, is refused.
 The record is bound to
@@ -78,7 +78,7 @@ def check_entry(entry: Any, job: Any, netuid: int, day: str, clerk_ss58: str | N
           and record["settlement_sha256"] == job.settlement_sha256, "the posting record is for another job or settlement")
     _need(record["poster"] == job.poster, "the posting record names another poster than the job")
     _need(is_sha256_hex(record["posting_sha256"]), "the posting record names no hash of the Desk's posting record")
-    # FIX ROUND 5 (F2): the attested posting is the one the Desk settled. No hash on the job = no comparison = refused.
+    # the attested posting is the one the Desk settled. No hash on the job = no comparison = refused.
     settled_posting = getattr(job, "job_sha256", None)
     _need(isinstance(settled_posting, str) and is_sha256_hex(settled_posting),
           "the settlement of the job gives no hash of its posting (job_sha256): the posting record cannot be checked against the Desk")

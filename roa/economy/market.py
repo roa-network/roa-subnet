@@ -39,7 +39,7 @@ import os
 import re
 import threading
 from dataclasses import dataclass, field, replace
-from types import SimpleNamespace  # FIX-AE1 (review-03 L): a module import, not one inside a method
+from types import SimpleNamespace  # FIX- (review-03 L): a module import, not one inside a method
 from fractions import Fraction
 from typing import Any, Callable, Iterable, Mapping, Sequence
 
@@ -69,10 +69,10 @@ ACCEPT_SCHEMA = "roa.accept/1"
 DISPUTE_SCHEMA = "roa.dispute/1"
 VERDICT_SCHEMA = "roa.verdict/1"
 SETTLEMENT_SCHEMA = "roa.settlement/1"
-CANCEL_SCHEMA = "roa.cancel/1"  # G11 (an owner ruling)
-#: v14 (judges audit V13): the Desk's signed record that an appeal REOPENED a judges' verdict (journal)
+CANCEL_SCHEMA = "roa.cancel/1"  # G11
+#: v14: the Desk's signed record that an appeal REOPENED a judges' verdict (journal)
 APPEAL_REOPEN_SCHEMA = "roa.appeal-reopen/1"
-#: v15r3 (audit V15R2 review F1 / review L1): two Desk-signed records about a FIRST
+#: two Desk-signed records about a FIRST
 #: judges' verdict that a start took from the Desk file's pending copy (a "recovered" verdict: the parties may
 #: never have heard of it, and the time in it may be long past). Both are of the verdict kind (the Desk signs
 #: them alone) and name the verdict record they belong to.
@@ -80,13 +80,13 @@ APPEAL_REOPEN_SCHEMA = "roa.appeal-reopen/1"
 #: - notice: written when the Desk records that BOTH parties were told (record_verdict_notice).
 VERDICT_RECOVERED_SCHEMA = "roa.verdict-recovered/1"
 VERDICT_NOTICE_SCHEMA = "roa.verdict-notice/1"
-# v15 S1b (judges audit V14; owner decisions): the Desk's own journal records. Each is signed by
+# : the Desk's own journal records. Each is signed by
 # the Desk alone and lives in an existing signing domain (signed.py is unchanged).
 #: at post (ROA-JOB): the market's own time of the post, the job's value at posting and its lane
 JOB_RECEIPT_SCHEMA = "roa.job-receipt/1"
 #: at delivery (ROA-DELIVERY): the market's own time of the delivery (the review window runs from it)
 DELIVERY_RECEIPT_SCHEMA = "roa.delivery-receipt/1"
-#: at bid close (ROA-AWARD): the award by rule to the drawn bidder (G11, an owner ruling)
+#: at bid close (ROA-AWARD): the award by rule to the drawn bidder (G11)
 AUTO_AWARD_SCHEMA = "roa.auto-award/1"
 #: after accept_hours without an answer (ROA-ACCEPT): acceptance by silence
 ACCEPT_SILENCE_SCHEMA = "roa.accept-silence/1"
@@ -95,12 +95,11 @@ REFUND_SCHEMA = "roa.refund/1"
 REFUND_REFUSED = "refused"
 REFUND_NONE_PASSED = "none-passed"
 REFUND_EXPIRED = "expired"
-#: v15r5 (an owner ruling, JH1): a held job the person decided to refund (HOLD_REFUND); never a judges' refusal
+#: a held job the person decided to refund (HOLD_REFUND); never a judges' refusal
 REFUND_PERSON_DECISION = "person-decision"
-#: MERGE FIX-E (an owner ruling QA): an undecided Rail E part-acceptance dispute past the judges' decision deadline
+#: MERGE (QA): an undecided Rail E part-acceptance dispute past the judges' decision deadline
 PART_DISPUTE_HELD = ("HELD for a signed person decision: a part acceptance on Rail E is a dispute and the judges did not "
-                     "decide it by their decision deadline; nothing is paid, refunded or credited (owner rulings "
-                     "#11680 Q2, #11687; pattern #10687 / #10795)")
+                     "decide it by their decision deadline; nothing is paid, refunded or credited")
 REFUND_REASONS = (REFUND_REFUSED, REFUND_NONE_PASSED, REFUND_EXPIRED, REFUND_PERSON_DECISION)
 
 CLASS_SEED = "seed"
@@ -133,64 +132,64 @@ STATUS_REFUNDED = "refunded"
 INCIDENT_NON_DELIVERY = "non-delivery"
 INCIDENT_JUNK = "junk-delivery"
 INCIDENT_AUDIT_FAIL = "audit-fail"
-#: v15 S1c (an owner ruling on S1b note 10): at a start the escrow ledger holds a lock for a job the journal does not
+#: : at a start the escrow ledger holds a lock for a job the journal does not
 #: hold (a crash between the ledger file and the journal file). Never a STOP: a note (replay_notes()) AND this
 #: incident, named for the payer of the lock, for a person to review. Policing has no offence for this kind.
 INCIDENT_ORPHAN_LOCK = "orphan-escrow-lock"
-#: FIX-Y (an owner ruling; rel1 audits 1/3/4/5/6): ONE book of record with ONE writer = the escrow ledger's own file
+#: Ledger authority: ONE book of record with ONE writer = the escrow ledger's own file
 #: (EscrowLedger.persist_to / load(durable=True), written on every entry). The marketplace never writes that file: its
-#: ledger_path must be the ledger's durable path, and a mismatch at start is a structural stop (an owner ruling).
-LEDGER_ONE_WRITER = ("the marketplace's ledger_path must be the escrow ledger's own durable file (one book of record, one writer: "
-                     "owner ruling #11680 Q3); the marketplace never writes the ledger file, and a second copy STOPS the start")
-#: FIX-Y (an owner ruling; rel1 audits 1/4/6): at a start the Desk file holds a pending acceptance of a job the journal
+#: ledger_path must be the ledger's durable path, and a mismatch at start is a structural stop.
+LEDGER_ONE_WRITER = ("the marketplace's ledger_path must be the escrow ledger's own durable file (one book of record, one writer); "
+                     "the marketplace never writes the ledger file, and a second copy STOPS the start")
+#: Pending acceptance at start: the Desk file holds a pending acceptance of a job the journal
 #: does not hold. It is HELD (not taken, not dropped, the id stays used) and reported at every start: a note AND this incident,
 #: named for the signer of the acceptance, evidence = the signed record's hash. Policing has no offence for this kind.
 INCIDENT_PENDING_HELD = "pending-acceptance-held"
-#: FIX-Y (an owner ruling): why the sweeps move nothing for a held pending acceptance's job id
+#: why the sweeps move nothing for a held pending acceptance's job id
 PENDING_HELD_TEXT = ("the Desk file holds a pending acceptance of this job id while the journal does not hold the job: "
                      "HELD, nothing moves for it (no review, lock or saved plan is applied) until a start whose journal "
-                     "holds the job (owner ruling #11758 X-1; a person must review)")
+                     "holds the job (a person must review)")
 
 _UTC = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$")
-#: DEFS fix11 (info): ends with \Z, not "$" ("$" also matches before a trailing newline), so every use
+#: (info): ends with \Z, not "$" ("$" also matches before a trailing newline), so every use
 #: (match as well as fullmatch: post_job, SettledJob.from_dict, saved draws, outbox job ids) checks the whole id
 #: MERGE: the stricter defs form is kept; judges' _DRAW_ID is added (its "$" kept as judges wrote it)
 _ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._/-]{0,119}\Z")
-#: v15 S1b (an owner decision): <job>/draw-N is the id of a seeded task's drawn result N (its mark and its
+#: : <job>/draw-N is the id of a seeded task's drawn result N (its mark and its
 #: settlement). A NEW job id of that form is refused at post; replay looks for the exact job id first.
 _DRAW_ID = re.compile(r"^(.+)/draw-([0-9]{1,4})$")
 _KIND = re.compile(r"^[a-z0-9][a-z0-9._-]{0,39}/[0-9]{1,4}$")
 _REF = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$")
 MAX_TITLE = 160
 MAX_SUMMARY = 400
-#: GFIX2: the key in the Desk counter file under which job lanes are persisted (never a day)
+#: the key in the Desk counter file under which job lanes are persisted (never a day)
 JOB_LANES_KEY = "_job_lanes"
 #: WIRE2: the key in the Desk counter file under which open-job award draws are persisted
 OPEN_DRAWS_KEY = "_open_draws"
-#: G13 (review G12-03, review G12-06): Rail F fees owed after a cancel survive a restart (Desk file)
+#: Rail F fees owed after a cancel survive a restart (Desk file)
 FEES_OWED_KEY = "_fees_owed"
-#: DEFS fix4 (review M3): the open review deadlines in the Desk file (survive a restart)
+#: the open review deadlines in the Desk file (survive a restart)
 REVIEW_DUE_KEY = "_review_due"
-# DEFS r13 (M1): the open escrow locks' deadlines, kept BEFORE the lock moves (a restart can refund an orphan lock)
+# the open escrow locks' deadlines, kept BEFORE the lock moves (a restart can refund an orphan lock)
 LOCK_DUE_KEY = "_lock_due"
-# DEFS r13 (M1): an orphan lock (no live job, no kept review) is refunded this many hours after its deadline
+# an orphan lock (no live job, no kept review) is refunded this many hours after its deadline
 ORPHAN_LOCK_GRACE_HOURS = 24
-# DEFS r13 (M2): every Rail F job id, kept FOR EVER (durable, never pruned): a retired id is refused on every rail
+# every Rail F job id, kept FOR EVER (durable, never pruned): a retired id is refused on every rail
 RETIRED_RAIL_F_KEY = "_retired_rail_f"
-# DEFS r14 (H1): the form of a lock record that carries its job's life (delivery, keys, the saved default decision)
+# the form of a lock record that carries its job's life (delivery, keys, the saved default decision)
 LOCK_LIFE_SCHEMA = "roa.lock-life/1"
-# DEFS r14 (H1): the states of a delivered job's life in its lock record. "delivered": the record carries what the
+# the states of a delivered job's life in its lock record. "delivered": the record carries what the
 # owner rules do with the lock when no further answer comes. "review": the job's review deadline (_review_due) owns
 # the lock. "held": a migrated lock the operator did not attest as never delivered: no sweep ever moves it
 LIFE_DELIVERED = "delivered"
 LIFE_REVIEW = "review"
 LIFE_HELD = "held"
-# DEFS r15 (L2): "awarded": the lead has NOT delivered, but a drawn supplier's own result (a co-result) or its mark
+# "awarded": the lead has NOT delivered, but a drawn supplier's own result (a co-result) or its mark
 # was taken. The record keeps that as evidence (who, which delivery, which mark). The money rule is the one of a
 # job with no lead delivery (refund after the deadline), but the record no longer reads as "nothing was received"
 LIFE_AWARDED = "awarded"
 LIFE_STATES = (LIFE_DELIVERED, LIFE_REVIEW, LIFE_HELD, LIFE_AWARDED)
-# DEFS r16 (an owner ruling): the DECISION at the end of a seeded requester's window, kept in the lock record
+# the DECISION at the end of a seeded requester's window, kept in the lock record
 # (life.boundary_decision) BEFORE any money moves from it: eligible (silence turned the key) or not (J2: the
 # Treasury's lock goes back). "process": a running process observed the window end and read the member list then.
 # "person": no process observed it and the record held no eligibility from before it (the lock was HELD); a
@@ -198,32 +197,32 @@ LIFE_STATES = (LIFE_DELIVERED, LIFE_REVIEW, LIFE_HELD, LIFE_AWARDED)
 # keeps no payout decision and every later sweep, live or after a restart, may only make the J2 refund
 BOUNDARY_BY_PROCESS = "process"
 BOUNDARY_BY_PERSON = "person"
-# DEFS r16: the signed decision of a person on a held lock (signing domain ROA-HELD-LOCK-DECISION/1)
+# the signed decision of a person on a held lock (signing domain ROA-HELD-LOCK-DECISION/1)
 HELD_DECISION_SCHEMA = "roa.held-lock-decision/1"
 HELD_ELIGIBLE = "requester-eligible"
 HELD_INELIGIBLE = "requester-ineligible"
 HELD_DECISIONS = (HELD_ELIGIBLE, HELD_INELIGIBLE)
 HELD_DECISION_FIELDS = frozenset({"schema", "netuid", "network", "job_id", "signer", "decision", "lock_sha256",
                                   "decided_utc"})
-# DEFS r17: the same signed path also resolves a MIGRATED held lock (life "held": an open lock of an older Desk file
+# the same signed path also resolves a MIGRATED held lock (life "held": an open lock of an older Desk file
 # that the migration did not attest as never delivered). Its record names no supplier, no delivery and no payout
 # decision, so the one fact a signed decision can supply is the attestation the migration itself takes:
 # "never-delivered". The lock then follows the never-delivered rule (back to its payer after deadline + 24 h).
 # Nothing else is offered: a migrated lock whose work WAS delivered stays held
 HELD_NEVER_DELIVERED = "never-delivered"
 HELD_MIGRATED_DECISIONS = (HELD_NEVER_DELIVERED,)
-# DEFS r17: a signed held-lock decision is taken only while it is fresh: decided not after the market time (no
+# a signed held-lock decision is taken only while it is fresh: decided not after the market time (no
 # skew: not one second ahead) and not more than this many hours before it. An older one is signed again
 HELD_DECISION_MAX_AGE_HOURS = 72
-# DEFS r18d (review V18C M2; an owner ruling as answered by an owner ruling): the 72-hour limit is checked at BOTH
+# (as answered by): the 72-hour limit is checked at BOTH
 # points, and the limit itself is out of time: a decision 72 hours old OR MORE (or future-dated) is refused
 #   (a) when it is RECORDED (resolve_held_lock; the stored forms: _life_ok, _held_proof_problem), and
 #   (b) when it is USED to move money (_held_proof_kept -> _held_use_problem: the refund or the settle of the sweep).
-# 71:59:59 is accepted, exactly 72:00:00 is refused. (r18c: recording only, and exactly 72 h was accepted: a
+# 71:59:59 is accepted, exactly 72:00:00 is refused. (recording only, and exactly 72 h was accepted: a
 # decision recorded in time moved money any number of days later.) A decision that has expired before its use moves
 # nothing: the lock is held again and listed with the reason (held_reasons()). It is NOT an activation problem
 # (time alone must not stop the market from taking jobs).
-# DEFS r18d follow-up (an owner ruling): the way out for a decision that EXPIRED UNUSED. A kept signed decision
+# follow-up: the way out for a decision that EXPIRED UNUSED. A kept signed decision
 # that is 72 hours old or more, whose lock is still open (the money never moved) and which is otherwise a good
 # decision of this marketplace, may be REPLACED ONCE by one fresh signed decision on the SAME hold (the same
 # lock_sha256: the hash of the lock record as it was held), under the same signer rules and the same checks as a
@@ -232,20 +231,20 @@ HELD_DECISION_MAX_AGE_HOURS = 72
 # replacement while the kept decision is still valid (less than 72 hours old), and a SECOND replacement (a row that
 # already replaces one is never replaced: if it expires unused too, the lock stays held and listed). Listed in the
 # daily report: held_decisions_replaced (every replacement, for ever) and held_decisions_lapsed (the expired ones
-# of now, with whether a replacement is still open to them). Same design as judges v15r5f hold_lapsed
-# DEFS r18d (an owner ruling): the networks on which a marketplace starts WITHOUT a Council signer
+# of now, with whether a replacement is still open to them). Same design as judges hold_lapsed
+# the networks on which a marketplace starts WITHOUT a Council signer
 # (held_lock_signer): no network name (unit tests, the demo) and the local test network. On every other network,
 # and in live mode, the start is refused outright when the signer is missing (Marketplace.__init__)
-# DEFS r18l (review V18K L1): the ONE definition of "local" in this module: the constructor, funded_problems() and
-# _local_testing() all test membership of LOCAL_NETWORKS (r18k compared the label with "local" in _local_testing)
+# the ONE definition of "local" in this module: the constructor, funded_problems() and
+# _local_testing() all test membership of LOCAL_NETWORKS (compared the label with "local" in _local_testing)
 LOCAL_NETWORK = "local"
 LOCAL_NETWORKS = (None, LOCAL_NETWORK)
-# DEFS r18l (an owner ruling: "a LIVE (mainnet) start refuses a network file from outside the repo's own
+# ("a LIVE (mainnet) start refuses a network file from outside the repo's own
 # config/networks folder"): that folder, as a real path (symlinks resolved), found from this file's place in the repo
 # (<repo>/roa/economy/market.py -> <repo>/config/networks). A live start takes a network file only when the file's
 # REAL path lies directly in this folder; a symlink in the folder that points out of it is refused. If the code runs
 # outside its repo the folder does not exist and every live start is refused (fail closed)
-# DEFS r18n (review V18M H, review V18M M): the folder is NOT resolved through symlinks any more. The repo root is
+# (H, M): the folder is NOT resolved through symlinks any more. The repo root is
 # resolved once; the folder is that root + the literal names "config" and "networks". live_networks_dir() refuses
 # a live start when either name is a symlink or the folder's real path is not this exact path, so a redirected
 # config or config/networks can no longer make an outside folder the trusted one
@@ -254,7 +253,7 @@ NETWORKS_DIR = os.path.join(REPO_ROOT, "config", "networks")
 
 
 def _dir_identity(path: str) -> tuple[int, int] | None:
-    """DEFS r18q: (device, inode) of a directory, not following a symlink; None when it is not one or cannot be read."""
+    """(device, inode) of a directory, not following a symlink; None when it is not one or cannot be read."""
     import stat as _stat
     try:
         st = os.stat(path, follow_symlinks=False)
@@ -263,16 +262,16 @@ def _dir_identity(path: str) -> tuple[int, int] | None:
     return (st.st_dev, st.st_ino) if _stat.S_ISDIR(st.st_mode) else None
 
 
-#: DEFS r18q (review V18P H): the identity of the repo's own config/networks folder when this code was loaded. A live
+#: (H): the identity of the repo's own config/networks folder when this code was loaded. A live
 #: start refuses if the folder found later is another directory (replaced since the program started).
 NETWORKS_DIR_ID = _dir_identity(NETWORKS_DIR)
 _NETWORKS_DIR_AT_LOAD = NETWORKS_DIR
 
 
 def live_networks_dir(folder: str | None = None) -> str:
-    """DEFS r18n (review V18M H, review V18M M): the repo's own config/networks folder for a live start, checked at every
+    """(H, M): the repo's own config/networks folder for a live start, checked at every
     live load: neither "config" nor "networks" may be a symlink and the folder's real path must equal the path itself.
-    Any doubt (an OS error included) refuses the start with a text that names no host path (an owner ruling)."""
+    Any doubt (an OS error included) refuses the start with a text that names no host path."""
     folder = NETWORKS_DIR if folder is None else folder
     try:
         bad = (not os.path.isabs(folder) or os.path.islink(folder) or os.path.islink(os.path.dirname(folder))
@@ -281,35 +280,35 @@ def live_networks_dir(folder: str | None = None) -> str:
         bad = True
     if bad:
         raise MarketError("the marketplace refuses a live start: its config/networks folder is not the repo's own "
-                          "folder (a symlinked or moved config or networks folder): owner ruling #11252")
+                          "folder (a symlinked or moved config or networks folder)")
     return folder
 
 
 def live_networks_identity(folder: str | None = None) -> tuple[str, tuple[int, int]]:
-    """DEFS r18q (review V18P H): the checked folder AND its identity (device, inode), taken in the same check. The
+    """(H): the checked folder AND its identity (device, inode), taken in the same check. The
     loader then compares the folder descriptor it reached by the walk with this identity, so the folder read is the
     folder approved. For the shipped folder the identity must also equal the one taken when the code was loaded
-    (NETWORKS_DIR_ID): a folder replaced since the program started is refused. Path-free refusals (#11252)."""
+    (NETWORKS_DIR_ID): a folder replaced since the program started is refused. Path-free refusals."""
     shipped = folder is None
     folder = live_networks_dir(folder)
     ident = _dir_identity(folder)
     # the load-time identity applies to the load-time path only (a test that points NETWORKS_DIR elsewhere is checked
     # by the folder rule, not by an identity it never had)
-    # DEFS r18r (audits V18Q review M + review M): no load-time identity (folder missing, a symlink or unreadable when the
+    # No load-time identity (folder missing, a symlink or unreadable when the
     # code loaded) is NOT a reason to skip the pin: None never equals a real identity, so such a start is refused
     pinned = shipped and folder == _NETWORKS_DIR_AT_LOAD
     if ident is None or (pinned and ident != NETWORKS_DIR_ID):
         raise MarketError("the marketplace refuses a live start: its config/networks folder was replaced since this "
-                          "program started (or cannot be identified): owner ruling #11252")
+                          "program started (or cannot be identified)")
     return folder, ident
-# DEFS r18m (review V18L L4): the daily report's network_file.real_path is an absolute path of this host (where the repo
+# the daily report's network_file.real_path is an absolute path of this host (where the repo
 # lives; not a secret). Publish gate: a public copy of a daily report shows it repo-relative or not at all
 NETWORK_FILE_NAME_SHOWN_MAX = 80
 
 
 def _shown_file_name(network_file: Any) -> str:
-    """DEFS r18m (review V18L L): the network file's own name as shown in a refusal: no control characters (each becomes
-    "?"), at most NETWORK_FILE_NAME_SHOWN_MAX characters (then "..."). DEFS r18n (review V18M L): a path object whose
+    """(L): the network file's own name as shown in a refusal: no control characters (each becomes
+    "?"), at most NETWORK_FILE_NAME_SHOWN_MAX characters (then "..."). (L): a path object whose
     os.fspath() fails is shown as "?" (the sanitized refusal is never replaced by that object's own error)."""
     try:
         base = os.path.basename(os.fspath(network_file))
@@ -321,61 +320,61 @@ def _shown_file_name(network_file: Any) -> str:
     if len(name) > NETWORK_FILE_NAME_SHOWN_MAX:
         name = name[:NETWORK_FILE_NAME_SHOWN_MAX] + "..."
     return name
-# DEFS r18h (an owner ruling; review V18G L1): the ONE key type of a held-lock decision signer. A held-lock
+# the ONE key type of a held-lock decision signer. A held-lock
 # decision whose envelope declares any other key type (ed25519) is refused at intake, at reconciliation and when a
 # kept row is read back from the Desk file
 HELD_DECISION_KEY_TYPE = SR25519
-# DEFS r18h (review V18G L3): the SS58 address format of the Council signer named by a network file (every network this
+# the SS58 address format of the Council signer named by a network file (every network this
 # code runs on writes the generic format 42; roa.economy.networks.SS58_FORMATS, not imported here)
 HELD_SIGNER_SS58_FORMAT = SS58_FORMAT_GENERIC
-# DEFS r18d (an owner ruling): what a REOPEN-ONLY hold answers. A seeded task that is, or
+# what a REOPEN-ONLY hold answers. A seeded task that is, or
 # was, HELD for a person and has NO passing result (every drawn result failed, or none was drawn) is reopen only:
 # no refund of any kind (never-delivered, J2, no-verdict, a saved refund outcome) and no Treasury money moves
 # without a fresh verdict. The Definitions marketplace has no reopen step of its own: the lock stays held and listed
-REOPEN_ONLY_TEXT = ("reopen only (owner rulings #10868, #10894): a held seeded task with no passing result (every drawn "
+REOPEN_ONLY_TEXT = ("reopen only: a held seeded task with no passing result (every drawn "
                     "result failed, or none was drawn) is never refunded and no Treasury money moves without a fresh "
                     "verdict")
-# DEFS r17: the ledger entry kinds that move the money of a job (its lock, its settlement, its refund). None of
+# the ledger entry kinds that move the money of a job (its lock, its settlement, its refund). None of
 # them is entered while a write of the Desk file is renamed but not flushed (_ledger_gate)
 _JOB_MONEY_KINDS = (E.KIND_LOCK, E.KIND_SETTLE, E.KIND_REFUND)
-# DEFS r18: a bond entry (posted, returned; "slashed" is refused by the ledger itself) waits for an owed Desk flush
+# a bond entry (posted, returned; "slashed" is refused by the ledger itself) waits for an owed Desk flush
 # too. The marketplace makes no bond entry of its own; the rule is here so that no entry that stands for a
 # member's standing is made on a Desk file that a power loss could still take back. Deposits, withdrawals and
 # Treasury movements follow from no Desk record and are not held by an owed flush (a collision refuses them all)
 _FLUSH_FIRST_KINDS = _JOB_MONEY_KINDS + (E.KIND_BOND_POST, E.KIND_BOND_RETURN, E.KIND_BOND_SLASH)
-# DEFS r18 / r18b: what a replaced marketplace answers to every use (its ledger, its Desk file, every public method)
+# /: what a replaced marketplace answers to every use (its ledger, its Desk file, every public method)
 _STALE_TEXT = "this marketplace was replaced by a newer one on the same ledger: it is stale and changes nothing"
-_NO_LOCK = contextlib.nullcontext()  # DEFS r18b: for a ledger object that offers no book_lock (a test double)
-_NO_GATE = object()  # DEFS r18b: a ledger object that offers no gate to read (a test double) makes nobody stale
-# DEFS r18: the signed held-lock decisions that this Desk has taken (all three decision words), kept in the Desk
+_NO_LOCK = contextlib.nullcontext()  # for a ledger object that offers no book_lock (a test double)
+_NO_GATE = object()  # a ledger object that offers no gate to read (a test double) makes nobody stale
+# the signed held-lock decisions that this Desk has taken (all three decision words), kept in the Desk
 # file FOR EVER (never pruned): job id -> the row of the decision with the whole signed envelope. The lock record
 # keeps only the hash of the signed record and is pruned when its lock is closed; this key is what still proves,
 # after the money has moved, WHO authorised it. Written in the same Desk write as the decision (durable before any
 # money); read back and checked in full at every start (the signature too); and no lock is moved on a person's
 # decision whose signed record is not kept here with the same hash (_recover_lock)
 HELD_PROOFS_KEY = "_held_lock_proofs"
-# DEFS r18b (review V18 M3): the row also keeps held_record, the WHOLE lock record as it was held when the decision was
+# the row also keeps held_record, the WHOLE lock record as it was held when the decision was
 # taken. Its hash is the lock_sha256 the person signed, so the signature covers it: a restart can work out again,
 # from the signed hold alone, the exact lock record the decision leads to, and move money only from that one
 HELD_PROOF_FIELDS = frozenset({"job_id", "decision", "decision_sha256", "signer", "decided_utc", "recorded_utc",
                                "lock_sha256", "envelope", "held_record"})
-# DEFS r18: the note of the ledger refund that follows such a decision: this text, then the hash of the signed
+# the note of the ledger refund that follows such a decision: this text, then the hash of the signed
 # record (64 hex). The escrow ledger is the durable, hash-chained journal: its refund entry names the decision
 # that authorised it, and a restart checks every such entry against the kept signed record (_replay_held_refunds)
 HELD_REFUND_NOTE = "migrated held lock: never delivered by the signed decision "
-# DEFS r18b (review V18 L1): the J2 refund that follows a PERSON's decision "requester-ineligible" names that signed
+# the J2 refund that follows a PERSON's decision "requester-ineligible" names that signed
 # record too (this text, then its hash), and the replay at start checks it like the refund above. The J2 refund
 # of a window end that a process observed keeps its old note (no signed record stands behind it)
 HELD_J2_REFUND_NOTE = "J2: the requester was not eligible at the window end by the signed decision "
-# DEFS r18b (review V18 L-D): the note r17 gave the refund of a migrated held lock. It names no signed record (r17
+# the note gave the refund of a migrated held lock. It names no signed record (
 # kept none). The replay at start lists every such refund that has no kept signed record for its job; the record
 # is brought back with reconcile_held_proof (the signed envelope and the lock record as it was held)
 HELD_REFUND_NOTE_R17 = "migrated held lock: never delivered by a signed decision, deadline passed (DEFS r17)"
-# DEFS r18d (review V18C L1): the close that follows a PERSON's decision "requester-eligible" (the settle of the saved
+# the close that follows a PERSON's decision "requester-eligible" (the settle of the saved
 # plan) names that signed record too: this text, then its hash, then ": " and the ordinary note of the close (which
 # still ends with the plan hash). The replay at start checks it like the two refund notes above
 HELD_ELIGIBLE_CLOSE_NOTE = "by the signed decision requester-eligible "
-# DEFS r18d (review V18C M4): a kept row that was brought back AFTER the fact (reconcile_held_proof) says so, for ever:
+# a kept row that was brought back AFTER the fact (reconcile_held_proof) says so, for ever:
 # "reconciled" = {"utc": when it was brought back, "basis": RECONCILED_OPEN | RECONCILED_CLOSED, "close_sha256": the
 # hash of the ledger close it stands behind, or None}. Such a row is ARCHIVAL: it shows that a configured signer
 # signed this decision for this hold and that the books fit it; it does not prove that the older version saw this
@@ -383,60 +382,60 @@ HELD_ELIGIBLE_CLOSE_NOTE = "by the signed decision requester-eligible "
 RECONCILED_OPEN = "open-lock"
 RECONCILED_CLOSED = "ledger-close"
 HELD_PROOF_RECONCILED_FIELDS = HELD_PROOF_FIELDS | {"reconciled"}
-# DEFS r18d follow-up (an owner ruling): a refund or close of an older version (r17) that was linked to its signed
+# follow-up: a refund or close of an older version that was linked to its signed
 # record AFTER the fact clears the activation problem (activation_problems()), and EVERY such row is listed in the
 # daily report under "held_proof_reconciled_after_the_fact" (held_proof_reconciled_after_the_fact()), for ever,
-# with the ledger entry it stands behind. A kept row that stands behind an r17 note and carries NO mark (a row of the
-# r18b / r18c form: r17 itself kept no record, so it can only have been brought back later) is listed too, with
+# with the ledger entry it stands behind. A kept row that stands behind an note and carries NO mark (a row of the
+# / form: itself kept no record, so it can only have been brought back later) is listed too, with
 # this basis: a row can not leave the list by losing its mark
 RECONCILED_UNMARKED = "unmarked (r17 note: the older version kept no record)"
-# DEFS r18d follow-up (an owner ruling): the row of a fresh decision that REPLACED an expired unused one also
+# follow-up: the row of a fresh decision that REPLACED an expired unused one also
 # carries "replaces" = {"decision_sha256": the hash of the expired signed record, "utc": when it was replaced (the
 # row's own recorded_utc)}. The expired row itself is kept for ever under HELD_REPLACED_KEY (job id -> the whole
 # row with its envelope and its hold): one per job, because a decision is replaced ONCE. Written only when a
 # decision was replaced (older files keep their exact form)
 HELD_PROOF_REPLACING_FIELDS = HELD_PROOF_FIELDS | {"replaces"}
 HELD_REPLACED_KEY = "_held_lock_proofs_replaced"
-HELD_REPLACE_RULING = "owner ruling #10939"
-# DEFS r14 (M2, review): a job's deadline is at most this far after its post (one year). Without a horizon a
+HELD_REPLACE_RULING = "lapsed decision replaced once"
+# (M2, review): a job's deadline is at most this far after its post (one year). Without a horizon a
 # deadline at the end of the calendar passed every check and then overflowed in the recovery sweep
 MAX_DEADLINE_HOURS = 24 * 366
-# DEFS r14 (M legacy state): the Desk file's own mark that its history was migrated or attested (one shot)
+# (M legacy state): the Desk file's own mark that its history was migrated or attested (one shot)
 DESK_SCHEMA_KEY = "_desk_schema"
 DESK_SCHEMA_VERSION = 14
 DESK_MIGRATION_SCHEMA = "roa.desk-migration/1"
-#: DEFS fix9 (M1): the durable outbox in the Desk file. Every signed settlement envelope (with its
+#: the durable outbox in the Desk file. Every signed settlement envelope (with its
 #: scoring row) and every incident batch is written here BEFORE it is emitted; an item leaves only
 #: when its delivery is confirmed (confirm_delivered); a restart emits again whatever is still in it
 OUTBOX_KEY = "_outbox"
 OUTBOX_SETTLEMENT = "settlement"
 OUTBOX_INCIDENTS = "incidents"
-#: DEFS fix10 (M1): the tail of an incident batch's outbox key, <ledger close hash>:#incidents. "#" is
+#: the tail of an incident batch's outbox key, <ledger close hash>:#incidents. "#" is
 #: not in the job id alphabet (_ID), so no settled id (a job id, or <job id>/draw-N) can ever be it:
 #: a settlement and an incident batch of one close can never share a key
 OUTBOX_INCIDENTS_TAIL = "#incidents"
-#: DEFS fix10 (M1): job ids no poster may take: the word the v9 outbox used as its incident key and,
+#: job ids no poster may take: the word the v9 outbox used as its incident key and,
 #: by _RESULT_ID, the form of a seeded task's own result ids (<job id>/draw-N), so a job can never
 #: carry the id of another job's result (signed verdicts, settlements and scoring rows are named by it)
 RESERVED_JOB_IDS = frozenset({"incidents"})
 _RESULT_ID = re.compile(r"/draw-[0-9]+$")
-#: DEFS fix10 (M2): the longest id _ID allows (a job id, and every settled id made from one)
+#: the longest id _ID allows (a job id, and every settled id made from one)
 MAX_ID_CHARS = 120
 
 
 def _own_settled_id(job_id: str, sid: Any) -> bool:
-    """DEFS fix10 (M2): sid is a settled id of this job: the job's own id or one of its results
+    """: sid is a settled id of this job: the job's own id or one of its results
     (<job id>/draw-N), AND a valid id in full (the whole text, at most MAX_ID_CHARS), so that
     SettledJob.from_dict accepts it after the ledger commit. Checked before the commit, so no
     payout is ever committed for a row that cannot be written afterwards."""
     if not isinstance(sid, str) or _ID.fullmatch(sid) is None:
         return False
     return sid == job_id or (sid.startswith(job_id + "/draw-") and _RESULT_ID.fullmatch(sid[len(job_id):]) is not None)
-#: DEFS fix9 (L2/L3): a ledger close names, at the end of its note, the hash of the plan it was
+#: (L2/L3): a ledger close names, at the end of its note, the hash of the plan it was
 #: committed for, so a kept plan is checked against the hash-chained ledger before it is used
 _NOTE_PLAN = re.compile(r" plan=([0-9a-f]{64})$")
 def _outcome_ok(outcome: Any) -> bool:
-    """DEFS fix5: a persisted review outcome is a refund, a settle to one supplier, or a split."""
+    """a persisted review outcome is a refund, a settle to one supplier, or a split."""
     def whole(v: Any) -> bool:
         return isinstance(v, int) and not isinstance(v, bool) and v >= 0
     if not isinstance(outcome, dict):
@@ -454,7 +453,7 @@ def _outcome_ok(outcome: Any) -> bool:
 
 
 def _same_file_as_any(path: str, others: Iterable[str]) -> bool:
-    """FIX-AC1 R2: True when the file at path exists and is the very file (device and inode) of one of others that
+    """R2: True when the file at path exists and is the very file (device and inode) of one of others that
     exists. Reads only; a lookup that fails for any other reason than 'not there' counts as the same file (fail
     closed)."""
     try:
@@ -476,7 +475,7 @@ def _same_file_as_any(path: str, others: Iterable[str]) -> bool:
 
 
 def _person_decision_ok(value: Any) -> bool:
-    """FIX-Z1-b: the person's decision a staged settlement plan executes (PERSON_DECISION_KEY of a review-deadline
+    """-b: the person's decision a staged settlement plan executes (PERSON_DECISION_KEY of a review-deadline
     entry): a part-dispute or a held-judges pay/refund decision with its signed time, its record's hash, whether it is
     itself the one replacement, and (held-judges only) the instant the notice wait of its verdict ends."""
     if not isinstance(value, dict) or set(value) != PERSON_DECISION_FIELDS:
@@ -491,11 +490,11 @@ def _person_decision_ok(value: Any) -> bool:
 
 
 def _person_decision_proof_ok(value: Any) -> bool:
-    """FIX-AA1-1: the FORM of PERSON_DECISION_PROOF_KEY (the person's signed decision envelope and the inputs of the hold id it
+    """the FORM of PERSON_DECISION_PROOF_KEY (the person's signed decision envelope and the inputs of the hold id it
     names). Its content is verified against the signer and the binding by Marketplace._person_decision_proof_problem."""
     if not isinstance(value, dict) or set(value) not in (set(PERSON_DECISION_PROOF_FIELDS),
                                                          set(PERSON_DECISION_PROOF_FIELDS_AC1)):
-        return False  # FIX-AC1 H1: "movement" may be there (written by this build); its absence is refused at recovery
+        return False  # H1: "movement" may be there (written by this build); its absence is refused at recovery
     if PERSON_DECISION_MOVEMENT_KEY in value and not isinstance(value[PERSON_DECISION_MOVEMENT_KEY], dict):
         return False
     hold = value["hold"]
@@ -504,8 +503,8 @@ def _person_decision_proof_ok(value: Any) -> bool:
 
 
 def entry_decision_sha256(job_id: str, entry: Mapping[str, Any]) -> str:
-    """FIX-AA1-1 (RC3 audit review H1 'the saved-decision hash omits that field'): the decision hash of a staged Desk entry. An
-    entry with neither PERSON_DECISION_KEY nor PERSON_DECISION_PROOF_KEY keeps the DEFS fix12 hash (decision_sha256)
+    """('the saved-decision hash omits that field'): the decision hash of a staged Desk entry. An
+    entry with neither PERSON_DECISION_KEY nor PERSON_DECISION_PROOF_KEY keeps the hash (decision_sha256)
     unchanged; an entry with either hashes that value TOGETHER with both (absent = null), so an entry that loses its
     binding or its proof after it was staged no longer matches its own hash (_check_decision: nothing moves)."""
     base = decision_sha256(job_id, entry["outcome"], entry["plan"], entry["due_utc"], entry.get("decided"), entry["payer"])
@@ -518,7 +517,7 @@ def entry_decision_sha256(job_id: str, entry: Mapping[str, Any]) -> str:
 
 
 def _plan_ok(plan: Any) -> bool:
-    """DEFS fix6: a persisted settlement plan: the signed settlement records (without their ledger
+    """a persisted settlement plan: the signed settlement records (without their ledger
     fields) and the incidents the live settle would write, so a restart writes the same."""
     if not isinstance(plan, dict) or set(plan) != {"records", "incidents"}:
         return False
@@ -526,25 +525,25 @@ def _plan_ok(plan: Any) -> bool:
         return False
     for t in plan["records"]:
         if not (isinstance(t, dict) and set(t) == {"record", "settled", "split"} and isinstance(t["record"], dict)
-                and isinstance(t["settled"], dict) and isinstance(t["settled"].get("job_id"), str) and type(t["split"]) is bool):  # DEFS r15 (L4): a real boolean
+                and isinstance(t["settled"], dict) and isinstance(t["settled"].get("job_id"), str) and type(t["split"]) is bool):  # a real boolean
             return False
     return all(isinstance(i, list) and len(i) == 3 and isinstance(i[0], str) and isinstance(i[1], str)
                and (i[2] is None or isinstance(i[2], str)) for i in plan["incidents"])
 
 
 def plan_sha256(plan: Mapping[str, Any]) -> str:
-    """DEFS fix9 (L2): the hash of a settlement plan (canonical JSON). It is kept beside the plan in
+    """: the hash of a settlement plan (canonical JSON). It is kept beside the plan in
     the Desk entry and named in the ledger close the plan is committed for."""
     return sha256_hex(canonical_json(json.loads(json.dumps(plan))))
 
 
-#: DEFS fix11 (L2): the form of the staged decision that decision_sha256 hashes (versioned)
-DECISION_SCHEMA = "roa.settle-decision/2"  # DEFS fix12 (L2): due_utc, decided, payer bound
+#: the form of the staged decision that decision_sha256 hashes (versioned)
+DECISION_SCHEMA = "roa.settle-decision/2"  # due_utc, decided, payer bound
 
 
 def decision_sha256(job_id: str, outcome: Mapping[str, Any], plan: Mapping[str, Any], due_utc: Any,
                     decided: Any, payer: Any) -> str:
-    """DEFS fix11 (L2): the hash of a WHOLE staged settlement decision (canonical JSON): the job, the
+    """: the hash of a WHOLE staged settlement decision (canonical JSON): the job, the
     ledger outcome (refund; or supplier, gross units and tax_bp; or every split payout with its units)
     and the plan. plan_sha256 covers the plan only (record templates, whose ledger fields are still
     empty), so before the commit nothing bound the amounts and the tax to it. This hash is kept beside
@@ -552,12 +551,12 @@ def decision_sha256(job_id: str, outcome: Mapping[str, Any], plan: Mapping[str, 
     plan_sha256 it is unkeyed: it finds damage and inconsistent snapshots, not a deliberate rewrite."""
     return sha256_hex(canonical_json(json.loads(json.dumps(
         {"schema": DECISION_SCHEMA, "job_id": job_id, "outcome": outcome, "plan": plan,
-         # DEFS fix12 (L2): the schedule and the payer of the entry are part of the decision too
+         # the schedule and the payer of the entry are part of the decision too
          "due_utc": due_utc, "decided": decided, "payer": payer}))))
 
 
 def _async_sink(sink: Any) -> bool:
-    """DEFS fix10 (M3): sink is an async function or an async generator function, or a
+    """: sink is an async function or an async generator function, or a
     functools.partial, a bound method or an object whose call is one. Calling such a sink only makes
     a coroutine: its body does not run, so nothing is delivered. (A plain function that RETURNS an
     awaitable cannot be seen here; drain_outbox refuses that return.)"""
@@ -569,7 +568,7 @@ def _async_sink(sink: Any) -> bool:
 
 
 def _close_unrun(taken: Any) -> None:
-    """DEFS fix10 (M3) / fix11 (info): close what a sink returned instead of delivering, so it can never
+    """Close what a sink returned instead of delivering, so it can never
     run later: a coroutine is closed; an async generator is closed through aclose() driven by hand (a
     generator that never started closes at once and its body never runs). Any other awaitable (a
     future, a task) has no body of ours to close and is left alone. Never raises."""
@@ -588,24 +587,24 @@ def _close_unrun(taken: Any) -> None:
         pass
 
 
-#: DEFS fix6: the ledger fields of a signed settlement record (filled from the ledger result)
+#: the ledger fields of a signed settlement record (filled from the ledger result)
 _LEDGER_RECORD_FIELDS = ("asset", "gross_units", "supplier_units", "tax_units", "refund_units", "gross_usd_micro",
                          "tax_usd_micro", "quote", "escrow_entry_hash", "settled_utc")
 
-#: DEFS fix4 (review L3): at most this many jobs are kept in overdue_errors() (one row per job)
+#: at most this many jobs are kept in overdue_errors() (one row per job)
 OVERDUE_ERRORS_MAX = 256
-#: DEFS fix4 (review L4 / review L1): the market part of the daily report
-# DEFS r18h (review V18G M2, L1): /2 = activation_problems, structural_problems and held_jobs_frozen added; the duplicate
+#: the market part of the daily report
+# (L1): /2 = activation_problems, structural_problems and held_jobs_frozen added; the duplicate
 # held_proofs_reconciled removed (held_proof_reconciled_after_the_fact lists every such row, with its mark)
 MARKET_REPORT_SCHEMA = "roa.market-report/2"
-#: v15 S1b (an owner decision): the key in the Desk counter file under which FINISHED jobs are marked (never a
+#: : the key in the Desk counter file under which FINISHED jobs are marked (never a
 #: day): status, posted value, award factor and - until the journal holds them - a copy of the closing records.
-#: ROLLBACK (v15 S1c + an owner decision): v15 adds TWO keys to the Desk file: this one and JOURNAL_HEAD_KEY.
+#: ROLLBACK: v15 adds TWO keys to the Desk file: this one and JOURNAL_HEAD_KEY.
 #: v14 code reads a key it does not know as a day and refuses the file ("the Desk counter file is
-#: malformed"): a v14 process needs a COPY of the file without these two keys (runbook v15, rollback note;
+#: malformed"): a v14 process needs a COPY of the file without these two keys (rollback note;
 #: the rollback tool strips both). v14 keeps no journal file and cannot replay a v15 journal.
 TERMINAL_KEY = "_terminal"
-#: v15 (an owner decision, S1c open point O1): the key in the Desk counter file under which the Desk file says
+#: v15: the key in the Desk counter file under which the Desk file says
 #: how much of the journal file it has SEEN: {"units": N, "hash": the hash of unit N} = "at my last save
 #: the journal file held at least N units, and unit N was this one" (N = 0: the genesis hash). A LOWER BOUND,
 #: never the exact end: the Desk file is written BEFORE the journal file in every step, and it names only
@@ -615,7 +614,7 @@ TERMINAL_KEY = "_terminal"
 #: does not start: the file was cut at a line end, lost, or replaced (a cut at a line end leaves the journal's
 #: own hash chain whole, so the chain alone cannot see it).
 JOURNAL_HEAD_KEY = "_journal_head"
-#: v15r2 (audit V15: review H1 / review H1 / review H1 / review H1 + review L5): the key in the Desk counter file
+#: the key in the Desk counter file
 #: under which the Desk file keeps, per job, a COPY of the SIGNED record of a step whose flags that very save
 #: takes: a dispute, a part acceptance or a refusal (flag "dispute"), a verdict (verdict_utc, appeal_open
 #: closed). The order on disk stays ledger, Desk file, journal; the copy closes the gap between the last two:
@@ -623,55 +622,55 @@ JOURNAL_HEAD_KEY = "_journal_head"
 #: and the next start takes it through the very same checks as any journal record (signer, signature, step)
 #: and appends it to the journal file. So a flag in the Desk file is never without its signed record, and a
 #: record is never inferred. The copy goes with the first save after the journal holds the record.
-#: ROLLBACK: a THIRD key v14 and v15r1 code do not know (they refuse the file as malformed); the rollback tool
-#: of v15r2 strips it and says how many copies it held (a copy the journal lacks is a step v14 would lose).
+#: ROLLBACK: a THIRD key v14 and code do not know (they refuse the file as malformed); the rollback tool
+#: of strips it and says how many copies it held (a copy the journal lacks is a step v14 would lose).
 PENDING_KEY = "_pending"
-#: FIX-Y3 finding 11 (rel1 audit 4 review M; an owner ruling QA, an owner ruling hold ids): the Desk's signed INTAKE
+#: (QA, hold ids): the Desk's signed INTAKE
 #: receipt of every answer that opens a review (a dispute, a part acceptance, a refusal on the escrow rail): the market's
 #: own clock at the answer, kept in the Desk file under this key from the answer's FIRST durable save and never pruned.
 #: Live and replay both take review_utc (the judges' decision deadline, the part-dispute hold and its hold_id) from it;
 #: the signed filing time stays the refusal filing (refusal_utc: the 168 h appeal cutoff). Before, live used its clock
 #: and replay the signed time (up to ANSWER_SKEW_SECONDS apart): a valid signed part decision bound to the live hold id
 #: stopped the next start, and review deadlines moved across a restart.
-#: FIX-Z4-3 (RC2 audits review M3, review L3, review L): the receipt is ALSO a Desk-signed JOURNAL record, in the answer's
+#: the receipt is ALSO a Desk-signed JOURNAL record, in the answer's
 #: own unit, right AFTER the answer (as the Desk's receipt of a job / a delivery follows its record): live accept() /
 #: dispute() keep [answer, receipt] as ONE unit; replay takes review_utc from the journal's receipt, so a start no longer
 #: depends on the Desk snapshot (a Desk file put back from an older copy, or without the key, still starts). The Desk
 #: copy stays (it is the crash copy of the FIRST durable save, taken with the pending answer when the journal lacks both);
 #: when the Desk file holds a copy it must be the very receipt the journal holds (else STOP). An answer that opens a
-#: review with no receipt right after it in the journal STOPS (no legacy form: FIX-Z1-a, no marketplace journal exists).
+#: review with no receipt right after it in the journal STOPS (no legacy form: -a, no marketplace journal exists).
 #: One schema per kind (the replay table's rule): roa.answer-intake/1 under the acceptance domain, roa.dispute-intake/1
 #: under the dispute domain (the receipt is signed in the answer's domain: no cross-use).
-#: ROLLBACK: (a) the Desk key: RC1 (and older) code refuses a Desk file holding ANSWER_INTAKE_KEY (an unknown key is read
-#: as a day); (b) the journal records: RC2 (and older) code refuses a journal holding either intake schema (its replay
+#: ROLLBACK: (a) the Desk key: earlier release (and older) code refuses a Desk file holding ANSWER_INTAKE_KEY (an unknown key is read
+#: as a day); (b) the journal records: earlier release (and older) code refuses a journal holding either intake schema (its replay
 #: table lists neither). Rollback to such code = abort and restore the matching pre-upgrade backup of all three files
-#: (RUNBOOK-JUDGES-V15R5T.md section 4: never strip a key). The receipts are never pruned (one small envelope per
+#: (RUNBOOK-JUDGES-.md section 4: never strip a key). The receipts are never pruned (one small envelope per
 #: review-opening answer, in the Desk file and in the journal).
 ANSWER_INTAKE_KEY = "_answer_intake"
 ANSWER_INTAKE_SCHEMA = "roa.answer-intake/1"
-DISPUTE_INTAKE_SCHEMA = "roa.dispute-intake/1"  # FIX-Z4-3
-#: FIX-Z4-3: the intake receipt's schema under the domain of the answer it receipts (the acceptance or the dispute)
+DISPUTE_INTAKE_SCHEMA = "roa.dispute-intake/1"  # -3
+#: the intake receipt's schema under the domain of the answer it receipts (the acceptance or the dispute)
 ANSWER_INTAKE_SCHEMAS = {S.DOMAIN_ACCEPT: ANSWER_INTAKE_SCHEMA, S.DOMAIN_DISPUTE: DISPUTE_INTAKE_SCHEMA}
 ANSWER_INTAKE_FIELDS = frozenset({"schema", "netuid", "job_id", "validator", "answer_sha256", "received_utc"})
 ANSWER_INTAKE_MISSING = ("an answer that opened a review has no Desk intake receipt right after it in the journal (its "
                          "review time cannot be proved)")
 ANSWER_INTAKE_BAD = "the Desk intake receipt of this answer does not hold"
-#: FIX-AB1 item 6 (RC4 audits review M3, review M; RC3 review M3 carried): live writes [answer, intake receipt] as ONE journal
+#: Atomic intake journal unit: live writes [answer, intake receipt] as ONE journal
 #: unit; a journal FILE whose answer and receipt sit in two units (each unit valid, hash-linked) was written by no live path
 ANSWER_INTAKE_SPLIT = ("an answer that opened a review and its Desk intake receipt are in two journal units (live writes "
                        "the two as ONE unit): the start STOPS, nothing was changed (a person must review)")
-#: FIX-Z3-4 (RC2 audit review H4; an owner ruling): why a marketplace with a journal file STOPPED on a live close
+#: why a marketplace with a journal file STOPPED on a live close
 MARKER_SAVE_STOP = ("the finished-job marker of a closing job could not be saved: no closing record goes to the journal "
-                    "ahead of its marker (owner ruling #11717 M-2); the marketplace STOPS and the next start finishes "
+                    "ahead of its marker; the marketplace STOPS and the next start finishes "
                     "the close from the files")
-#: FIX-Z3-3 (RC2 audit review M1, backward clock step): the live refusal of an answer whose intake time (the market clock)
+#: (backward clock step): the live refusal of an answer whose intake time (the market clock)
 #: lies more than ANSWER_SKEW_SECONDS before the delivery's receipt time; within that bound it is taken, live and at replay
 INTAKE_BEFORE_DELIVERY = ("the market clock at this answer is more than ANSWER_SKEW_SECONDS before the delivery's receipt "
                           "time (the clock stepped back too far): the answer is refused, nothing changed; send it again "
                           "once the clock is right")
-#: v15r2: the one text of the three guards that keep a disputed job away from every acceptance but the judges'
+#: the one text of the three guards that keep a disputed job away from every acceptance but the judges'
 DISPUTED_WAITS = "this job is disputed: only a verdict of the judges decides it"
-#: v15 S1c (audit V14 C1): the market's OWN journal file. One line = one UNIT = everything ONE _keep() call keeps
+#: (C1): the market's OWN journal file. One line = one UNIT = everything ONE _keep() call keeps
 #: (a record with its Desk receipt; the settlements of one split), written in ONE write, then fsync of the file
 #: and of its folder. A line is the canonical JSON of exactly {"hash", "prev", "records", "schema", "seq"}: seq
 #: counts from 1; prev is the hash of the line before it (the first line names JOURNAL_GENESIS_HASH); records are
@@ -680,46 +679,46 @@ DISPUTED_WAITS = "this job is disputed: only a verdict of the judges decides it"
 JOURNAL_UNIT_SCHEMA = "roa.market-journal-unit/1"
 JOURNAL_GENESIS_HASH = "0" * 64
 JOURNAL_UNIT_FIELDS = frozenset({"schema", "seq", "prev", "records", "hash"})
-#: v15 S1c: how every unit line starts (canonical JSON sorts the keys). What follows the last line end of the
+#: how every unit line starts (canonical JSON sorts the keys). What follows the last line end of the
 #: file must be nothing, or the start of a unit whose write never finished (a crash): only that is ever removed.
 JOURNAL_UNIT_START = b'{"hash":"'
-#: v15 S1c (an owner ruling): what a journal from before v15 is told. 615 starts v15 clean; there is no migration.
+#: what a journal from before v15 is told. 615 starts v15 clean; there is no migration.
 PRE_V15_JOURNAL = ("a journal written before v15 has no Desk receipts and no unit lines and cannot be replayed; "
                    "there is no migration: start v15 with a new, empty journal file and a new Desk file")
-#: v15 (an owner decision, S1c open point O2): ONE process per set of files. A marketplace with a journal file
+#: v15: ONE process per set of files. A marketplace with a journal file
 #: holds an exclusive lock on <journal file>.lock from BEFORE it reads any of its three files until close()
 #: (or the end of its process). A second start on the same files is refused at its start, not at its first
 #: write. The lock file is made empty when missing, holds nothing and is never removed (so it is the ONE file
 #: a start that fails may leave behind; the three stores are untouched by such a start, as before). A
 #: marketplace that is dropped WITHOUT close() keeps the lock for as long as its process lives: call close().
 WRITER_LOCK_SUFFIX = ".lock"
-#: v15 (an owner decision): why a closed marketplace takes nothing more (Marketplace.close())
+#: v15: why a closed marketplace takes nothing more (Marketplace.close())
 CLOSED_REASON = "it was closed: close() gave its files back"
 #: G13 [proposed]: a poster with a Rail F fee owed for longer than this may not post again
 FEE_OWED_GRACE_HOURS = 24
-#: G13 (review G12-08) [proposed]: a Rail F job's posted_utc (the start of its fee window) may be
+#: [proposed]: a Rail F job's posted_utc (the start of its fee window) may be
 #: at most this many seconds before the market's own clock at post
 RAIL_F_POSTED_SKEW_SECONDS = 600
 #: WIRE2: the fields of a persisted open draw (one form)
 OPEN_DRAW_FIELDS = frozenset({"job_id", "seed_hex", "clusters", "eligible", "drawn", "direct", "factor_bp",
                               "poster_cluster", "excluded", "bid_close_utc", "awarded", "short_window"})
-#: S3 (EC-6): the judge-ledger lane of an Entrant task (the same text as judges.budget.LANE_ENTRANT).
+#: S3: the judge-ledger lane of an Entrant task (the same text as judges.budget.LANE_ENTRANT).
 ENTRANT_LANE = "entrant"
-#: N09 / RAIL-F (an owner ruling): the rails this market settles. A job record carries its rail (set at
+#: N09 / RAIL-F: the rails this market settles. A job record carries its rail (set at
 #: post; absent = escrow). Rail F (fee only) takes jobs only where the network names a
-#: treasury_fee_address (and, on mainnet, the published treasury_holder, an owner ruling).
+#: treasury_fee_address (and, on mainnet, the published treasury_holder).
 MARKET_RAILS = (RAIL_ESCROW, RAIL_FEE)
 DESK_COUNTER_KEEP_DAYS = 40
-#: G9 (an owner ruling): bidding on an open job stays open at least 24 hours: it closes at the later of
+#: G9: bidding on an open job stays open at least 24 hours: it closes at the later of
 #: half way post -> deadline and post + 24 h.
 OPEN_MIN_BID_HOURS = 24
-#: G9 (an owner ruling): the delivery time an open job must still have after its bid close for the draw.
-#: APPROVED by the owner (an owner ruling): 24 hours. A job whose bid close is not before deadline - this
+#: G9: the delivery time an open job must still have after its bid close for the draw.
+#: APPROVED by the owner: 24 hours. A job whose bid close is not before deadline - this
 #: has no draw and is a direct award at a = 0.5.
 OPEN_MIN_DELIVERY_HOURS = 24
 #: G9: the seed field of a no-draw (short-window) record: no public random value is read for it
 NO_DRAW_SEED_HEX = "00" * 32
-#: G9 (review G-03, review G-04): the network on which an open award without seed_at_close is refused
+#: G9: the network on which an open award without seed_at_close is refused
 MAINNET = "finney"
 
 
@@ -728,13 +727,13 @@ class MarketError(RoaError):
 
 
 class DeskFlushError(MarketError):
-    """DEFS fix10 (L2): the Desk file was replaced by the new snapshot (the rename happened), but its
+    """: the Desk file was replaced by the new snapshot (the rename happened), but its
     directory entry could not be flushed. Unlike every other MarketError, something DID change: the
     file holds the new state, so the Desk state in memory is kept in line with it (no caller rolls
     it back). The operation still stops here and raises; the flush is owed and is retried by the
     next Desk write, before the next outbox drain and at the next tick.
 
-    DEFS fix11 (M1): where the Desk write belongs to an ANSWER on a live job (accept, dispute,
+    : where the Desk write belongs to an ANSWER on a live job (accept, dispute,
     verdict, seed_coverdict, award, and the award by rule at bid close) the job follows the file as
     well: its state change and the signed record in the journal are completed BEFORE this error is
     raised, so the file, the Desk state and the job always say the same thing (v10 left the job
@@ -742,7 +741,7 @@ class DeskFlushError(MarketError):
     then raise with applied = True and result = what the call would have returned: the answer
     STANDS and must not be sent again; only the flush is owed. applied = False: the call as a whole
     did not finish (a settle refused before the ledger moved; a draw frozen but not yet awarded; a
-    seeded post whose quota count is in the file but whose post is not made). DEFS fix12 (L2):
+    seeded post whose quota count is in the file but whose post is not made).:
     applied = False is NOT a promise that a repeat is safe: a step may already stand (the quota count
     above, a fee debt cleared, an auto-award). Each site says what stands; a repeat is read against the
     state the file holds."""
@@ -752,7 +751,7 @@ class DeskFlushError(MarketError):
 
 
 def _answer_taken(exc: DeskFlushError, result: Any) -> DeskFlushError:
-    """DEFS fix11 (M1): mark the flush-owed error of an answer that was taken in full (job state and
+    """: mark the flush-owed error of an answer that was taken in full (job state and
     journal completed): applied = True, result = the value the call would have returned."""
     exc.applied = True
     exc.result = result
@@ -760,46 +759,46 @@ def _answer_taken(exc: DeskFlushError, result: Any) -> DeskFlushError:
 
 
 def _not_taken(exc: DeskFlushError) -> DeskFlushError:
-    """DEFS fix12 (L2): a flush-owed error of a STEP inside a call whose own answer is NOT taken. The step
+    """: a flush-owed error of a STEP inside a call whose own answer is NOT taken. The step
     stands in the file and in memory; the call did not finish: applied = False, result None. A repeat of
     that call finds the step already done."""
     exc.applied = False
     exc.result = None
     return exc
 class MarketStopped(MarketError):
-    """v15 S1a (judges audit V14, A3): the journal replay failed. Nothing was changed and the marketplace is
+    """(judges, A3): the journal replay failed. Nothing was changed and the marketplace is
     STOPPED: it takes no record until a replay_journal() call succeeds (a person must review).
 
-    v15 S1c: also raised (a) by a marketplace with a journal file whose START fails - no object is built and no
+    also raised (a) by a marketplace with a journal file whose START fails - no object is built and no
     file was changed - and (b) when one of its files (escrow ledger, journal) cannot be written: memory may then
     be ahead of the disk, so nothing more is taken or written until the process is started again (the start
     replays what the disk holds).
 
-    v15 (an owner decision): also raised (c) by a start on files another marketplace holds (the lock beside
+    v15: also raised (c) by a start on files another marketplace holds (the lock beside
     the journal file), (d) by a start whose journal file holds less than the Desk file has seen of it, and
     (e) by every call that takes a record or changes a job after close()."""
 
 
-#: v13 (judges audit V12): an appeal of a judges' verdict is accepted only within this many hours of the
+#: v13: an appeal of a judges' verdict is accepted only within this many hours of the
 #: verdict, and never once the job is settled, refunded or paid [A: proposal, owner to confirm].
-#: v15r4 (an owner ruling): the window is half open, [start, start + 72 h): an appeal filed at EXACTLY the
+#: the window is half open, [start, start + 72 h): an appeal filed at EXACTLY the
 #: 72-hour mark is LATE (the deadline instant itself is out of time), and from that same instant the job may
 #: be settled. ONE rule (Marketplace._appeal_in_time) for the live call and for replay.
 APPEAL_WINDOW_HOURS = 72
-#: v15r3 (audit V15R2 review F1; an owner ruling) and v15r4 (an owner ruling, a FIXED rule): a
+#: Appeal hold rule: a
 #: verdict the parties saw when it was made counts from its own signed time (verdict_utc); that time is never
 #: changed. A FIRST verdict of the judges that a start RECOVERED from the Desk file counts from the Desk's
 #: signed notice record: the time BOTH parties were told after the restart. Until that record exists the
-#: window has not started and the job cannot be settled. There is no other base and nothing to set: v15r3
+#: window has not started and the job cannot be settled. There is no other base and nothing to set:
 #: still named two alternatives and a constant to choose between them; both are gone from the code.
-#: v15r4 (an owner ruling): the appeal cutoff of a recovered verdict, in hours after the refusal was filed
+#: the appeal cutoff of a recovered verdict, in hours after the refusal was filed
 #: (Marketplace._appeal_cutoff). When the 72 hours from the notice would run PAST that cutoff, the late notice
 #: opens no window: the job is HELD for a person to decide - no payout, no refund and no appeal while it is
 #: held (Marketplace._held_for_person). No call of this code ends that hold: a person decides.
 APPEAL_CUTOFF_HOURS = 168
-#: v15r4: how the refusal of settle(), of mark_appeal() and of replay starts for a held job
+#: how the refusal of settle(), of mark_appeal() and of replay starts for a held job
 HELD_FOR_PERSON = "this job is HELD for a person to decide"
-#: v15r5 (an owner ruling, JH1): a HELD job ends ONLY by a person's signed decision record: pay, refund or reopen.
+#: a HELD job ends ONLY by a person's signed decision record: pay, refund or reopen.
 #: The record is bound to the job and its hold (hold_id), one-shot, journalled and replayed at every start, and signed by
 #: the one signer configured at start (hold_decision_signer; the default None refuses every decision). No operator path
 #: moves money: a decision only lifts the hold; the money then moves through settle() under its normal checks.
@@ -812,26 +811,26 @@ HOLD_OUTCOMES = (HOLD_PAY, HOLD_REFUND, HOLD_REOPEN)
 #: its own for it: the decision reuses DOMAIN_DISPUTE, and its schema and the pinned signer keep it apart from a dispute.
 HOLD_DECISION_DOMAIN = S.DOMAIN_DISPUTE
 HOLD_FIELDS = frozenset({"schema", "netuid", "job_id", "hold_id", "outcome", "decider", "reason_sha256", "decided_utc"})
-#: v15r5d (an owner ruling; audit V15R5C review M2 / review): a signed decision on a held job is valid for LESS than this
-#: many hours after its own signed time (decided_utc). Half open like the appeal window (an owner ruling O-G1a): at
+#: a signed decision on a held job is valid for LESS than this
+#: many hours after its own signed time (decided_utc). Half open like the appeal window: at
 #: 71:59:59 it is taken, at EXACTLY 72 hours it is refused. Checked when the Desk ACCEPTS the decision
 #: (apply_hold_decision, the market's own clock). A restart never checks the ACCEPTANCE against its own clock: a decision
 #: that was accepted in time stays a recorded decision. The acceptance time is kept in the job's judging record
 #: (HOLD_ACCEPTED_KEY).
-#: v15r5f (an owner ruling): the SAME bound is checked a second time, when a pay or a refund decision is USED to move
+#: the SAME bound is checked a second time, when a pay or a refund decision is USED to move
 #: money (settle(), the market's own clock at that call; replay: the closing record's own time): a decision that is 72
 #: hours old or more, or dated in the future, at that point moves nothing. Such a decision has LAPSED unused: the job
 #: takes a NEW signed decision (apply_hold_decision), and hold_decisions_lapsed() lists it.
 HOLD_DECISION_MAX_AGE_HOURS = 72
-#: v15r5f (an owner ruling): how the refusal starts when a pay or refund decision can not (or could not) be used
+#: how the refusal starts when a pay or refund decision can not (or could not) be used
 HOLD_DECISION_UNUSABLE = "the person's decision on this held job cannot be used to move money"
-#: v15r5f (an owner ruling): the key, in the job's judging record (Desk file), of the EARLIER decisions of this job that
+#: the key, in the job's judging record (Desk file), of the EARLIER decisions of this job that
 #: lapsed unused and were replaced by a new signed decision: {hash of the decision record: its acceptance time}. Replay
 #: reads the acceptance time of such an earlier decision record from here (HOLD_ACCEPTED_KEY / HOLD_DECISION_KEY name the
-#: decision in force). Written only when a decision was replaced (other files keep their exact v15r5e form).
-#: ROLLBACK: v15r5e and older code refuse a Desk file that holds this key ("malformed (job lanes)").
+#: decision in force). Written only when a decision was replaced (other files keep their exact form).
+#: ROLLBACK: and older code refuse a Desk file that holds this key ("malformed (job lanes)").
 HOLD_LAPSED_KEY = "hold_lapsed"
-#: v15r5h (an owner ruling): an EXPIRED unused decision may be replaced ONCE by one fresh signed decision, and
+#: an EXPIRED unused decision may be replaced ONCE by one fresh signed decision, and
 #: the replacement is RECORDED as replacing the old one. The new signed record itself names the record it replaces, in
 #: this one extra field (the payload hash of the lapsed decision record); a first decision does not carry the field.
 #: So the journal says which decision replaced which, in a record the person signed. One replacement per hold: once
@@ -839,82 +838,82 @@ HOLD_LAPSED_KEY = "hold_lapsed"
 #: that lapses unused too leaves the job HELD for a person (hold_replacements_lapsed, hold_daily_report): no money
 #: moves and this code takes no third decision.
 HOLD_REPLACES_KEY = "replaces_sha256"
-#: v15r5h (an owner ruling): how the refusal of a further decision starts once a replaced decision is on record
+#: how the refusal of a further decision starts once a replaced decision is on record
 HOLD_REPLACED_ONCE = "the lapsed decision of this held job was already replaced once"
-#: v15r5h (audits V15R5G review L-4 / review): 'pay' pays what the STANDING verdict says. From the person's pay (or refund)
+#: (audits / review): 'pay' pays what the STANDING verdict says. From the person's pay (or refund)
 #: decision until the task is settled no further result of it is marked: a later mark would change the split the
-#: person decided on (v15r5g took such a mark). Live and replay.
+#: person decided on (took such a mark). Live and replay.
 HELD_NO_MARK_DECIDED = ("a person decided this held task on its standing verdict: no further result of it is marked "
                         "before it is settled (a mark would change what the decision pays)")
-#: v15r5i (audit V15R5H review High 1): a signed 'pay' pays EXACTLY what the standing verdict paid when the decision was
+#: (1): a signed 'pay' pays EXACTLY what the standing verdict paid when the decision was
 #: taken: the same way (one payment of the award, or the split of a seeded task by rank), to the same suppliers, the
 #: same units. The market keeps that plan with the decision (_Job.hold_pay_plan; worked out from signed records, by
 #: the live call and by replay alike) and settle() pays by it. A drawn supplier's result that is delivered AFTER the
 #: decision is taken and kept as a delivery (it is never marked before the settlement: HELD_NO_MARK_DECIDED), and it
-#: changes nothing of the payment: v15r5h sent such a task through the split, which paid the lead award x quality
+#: changes nothing of the payment: sent such a task through the split, which paid the lead award x quality
 #: instead of the award. Whatever else would make the payment differ from the plan = nothing moves (this text).
 HELD_PAY_AS_SIGNED = ("the person's pay decision on this held job pays exactly what its standing verdict paid when the "
                       "decision was taken, and this settlement would pay something else")
-#: v15r5d: the key of the Desk's acceptance time of a person's decision, in the job's judging record (Desk file)
+#: the key of the Desk's acceptance time of a person's decision, in the job's judging record (Desk file)
 HOLD_ACCEPTED_KEY = "hold_accepted_utc"
-#: v15r5e (audit V15R5D review Medium 2 / review L-2): beside the acceptance time the judging record keeps the hash of the very
+#: (2): beside the acceptance time the judging record keeps the hash of the very
 #: decision record that was accepted (the signed envelope's payload hash), so the acceptance time is bound to ONE record.
 #: A judging record that holds an acceptance time is NEVER pruned (not when the job is paid or refunded, not by age):
 #: replay reads the two keys for as long as the journal holds the decision, and a decision without them stops the start.
-#: ROLLBACK: v15r5d and older code refuse a Desk file that holds this key ("malformed (job lanes)").
+#: ROLLBACK: and older code refuse a Desk file that holds this key ("malformed (job lanes)").
 HOLD_DECISION_KEY = "hold_decision_sha256"
-#: v15r5l (audit V15R5K review L-2): the pay plan of the decision in force is KEPT in the Desk file, beside its
+#: the pay plan of the decision in force is KEPT in the Desk file, beside its
 #: acceptance time and record hash, in the SAME save: {"split", "payouts", "gate_bp", "shares_bp"} = what the
 #: standing verdict paid when the decision was taken AND the quality gate and the rank shares it was worked out
 #: with. settle() pays by that plan (the gate and shares kept in it, never the parameters of a later start), and
 #: replay requires it: the plan worked out again from the signed records with the kept gate and shares must be
 #: exactly the kept plan, else the start stops. A refund or a reopen keeps no plan.
 HOLD_PAY_PLAN_KEY = "hold_pay_plan"
-#: v15r5o (audits V15R5N review M / review M): when a pay decision lapses unused and is replaced, its kept plan stays in the
+#: Lapsed pay decision replacement: when a pay decision lapses unused and is replaced, its kept plan stays in the
 #: Desk file under its record's hash ({sha: plan}, beside HOLD_LAPSED_KEY), so a start judges the lapsed record by the
-#: gate and shares it was taken under, never by the parameters of that start. ROLLBACK: v15r5n and older code refuse a
+#: gate and shares it was taken under, never by the parameters of that start. ROLLBACK: and older code refuse a
 #: Desk file that holds this key ("malformed (job lanes)").
 HOLD_LAPSED_PLAN_KEY = "hold_lapsed_pay_plan"
 HELD_PLAN_MISSING = ("the Desk file holds no pay plan of this person's pay decision (hold_pay_plan in the job's judging "
                      "record, written in the same save as the decision): the decision is not replayed")
 HELD_PLAN_MISMATCH = ("the pay plan the Desk file keeps with this person's pay decision is not the plan of the job as "
                       "its signed records stood at that decision: the decision is not replayed")
-#: v15r5r (audits V15R5Q review L-1 / review L-2 / review L-3): only a lapsed PAY decision keeps a plan (the writer,
+#: (audits): only a lapsed PAY decision keeps a plan (the writer,
 #: apply_hold_decision, writes none for a refund or a reopen). A plan beside a lapsed decision of another kind is a
 #: Desk file and a journal that do not tell one story.
 HELD_LAPSED_PLAN_NOT_PAY = ("the Desk file keeps a pay plan (hold_lapsed_pay_plan) for a lapsed decision that is not a "
                             "pay: the decision is not replayed")
-#: v15r5r (audit V15R5Q review L-2 / review L-1): the gate a kept pay plan names is read from the Desk file at replay;
+#: the gate a kept pay plan names is read from the Desk file at replay;
 #: it may not be below both the published gate (params.QUALITY_GATE_PUBLISHED_BP) and the gate of this start.
 HELD_PLAN_GATE_LOW = ("the pay plan the Desk file keeps with this person's pay decision names a quality gate below the "
                       "published gate and below the gate of this start: the decision is not replayed. Stop and report "
                       "the job id and the decision hash to the owner; do not lower the gate and do not edit the Desk "
-                      "file (owner ruling #11613; RUNBOOK-JUDGES-V15R5T.md sections 1 and 3)")
-#: v15r5s (audits V15R5R review M / review M2): a start that can move money (it has the decision signer, names a network,
+                      "file (RUNBOOK-JUDGES-V15R5T.md sections 1 and 3)")
+#: Funded start check: a start that can move money (it has the decision signer, names a network,
 #: or is live) never judges a lapsed PAY decision by the parameters of this start. Without its kept plan the decision is
-#: refused; the old fallback stays only for old-style marketplaces with no signer, no network and not live (owner ruling
-#: an owner ruling: such a marketplace moves no money).
+#: refused; the old fallback stays only for old-style marketplaces with no signer, no network and not live (
+#: such a marketplace moves no money).
 HELD_LAPSED_PLAN_MISSING = ("the Desk file keeps no pay plan (hold_lapsed_pay_plan) for this lapsed pay decision, and this "
                             "start can move money (decision signer, network or live): the decision is not replayed "
                             "(RUNBOOK-JUDGES-V15R5T.md section 2)")
-#: v15r5s (audit V15R5R review L1): only an in-force PAY decision keeps hold_pay_plan.
-#: v15r5t (an owner ruling): a start that can move money runs at the published gate or higher
+#: only an in-force PAY decision keeps hold_pay_plan.
+#: a start that can move money runs at the published gate or higher
 GATE_BELOW_PUBLISHED = ("this start can move money (decision signer, network or live) and its quality gate is below the "
                         "published gate (5000 bp): a lower gate needs the owner's written approval for that network and "
-                        "a reviewed code change (owner ruling #11613; RUNBOOK-JUDGES-V15R5T.md section 1)")
+                        "a reviewed code change (RUNBOOK-JUDGES-V15R5T.md section 1)")
 
 
-#: FIX-Z3-2 (RC2 audit review M + review M7 + review L1; an owner ruling 'a preflight lists every job that would block
+#: Gate-change preflight (lists every job that would block
 #: a gate change'): the Desk file stores whose marks the preflight reads besides the job lanes' kept plans
 GATE_PREFLIGHT_DESK_KEYS = (JOB_LANES_KEY, REVIEW_DUE_KEY, LOCK_DUE_KEY, PENDING_KEY, OUTBOX_KEY, TERMINAL_KEY)
-GATE_PREFLIGHT_INPUTS = ("gate_change_blockers needs ALL THREE stores (owner ruling #11613 (3)): the Desk file's job "
+GATE_PREFLIGHT_INPUTS = ("gate_change_blockers needs ALL THREE stores: the Desk file's job "
                          "lanes, the whole journal (journal=) and the old gate (old_gate_bp=); give desk_file= too for the "
                          "open review / lock / outbox / marker entries")
-#: FIX-Z5 (test-server run 28 Nov: the journal-only call returned [] for a settled job marked between the gates): a signed
+#: (test-server run 28 Nov: the journal-only call returned [] for a settled job marked between the gates): a signed
 #: envelope in the stores given whose record cannot be read refuses the preflight (never read as 'no marks')
 GATE_PREFLIGHT_UNREADABLE = ("gate_change_blockers: a signed record in the stores given cannot be read (fail closed: "
                              "the preflight never reads an unreadable record as one without marks)")
-#: FIX-AB1 item 5 (RC4 audits review M1, review M, review M2; RC3 review M1 carried): the pre-check refuses to answer without
+#: Gate-change preflight requirement: the pre-check refuses to answer without
 #: the whole Desk file copy (an answer from the job lanes + journal alone is never a clearance) and refuses on ANY
 #: record that is not in its form (a journal item that is neither a signed envelope nor a journal unit of them, a mapping
 #: that names the envelope schema without a readable payload, a job lane or a Desk store of another kind)
@@ -925,7 +924,7 @@ GATE_PREFLIGHT_MALFORMED = "gate_change_blockers: a record in the stores given i
 
 
 def _job_base(job_id: Any) -> str | None:
-    """FIX-Z3-2: the job a record id belongs to (a drawn result <job>/draw-N is its task's)."""
+    """-2: the job a record id belongs to (a drawn result <job>/draw-N is its task's)."""
     if not isinstance(job_id, str) or not job_id:
         return None
     draw = _DRAW_ID.match(job_id)
@@ -933,20 +932,20 @@ def _job_base(job_id: Any) -> str | None:
 
 
 def _marks_between(value: Any, low: int, high: int, job_id: str | None, out: set[str]) -> None:
-    """FIX-Z3-2: every job (base id) with a recorded mark (quality_bp / review_mark_bp) low <= mark < high anywhere in
+    """-2: every job (base id) with a recorded mark (quality_bp / review_mark_bp) low <= mark < high anywhere in
     value: signed envelopes (their payload), settlement plans, lock-life records, finished-job markers. A mark in that
     band passes one gate and fails the other: its credit (DEF.gated_credit_bp), its seeded refund / payout and a replayed
-    settlement's recalculated credit_award_bp (an owner ruling) change with the gate. Reads only.
+    settlement's recalculated credit_award_bp change with the gate. Reads only.
 
-    FIX-Z5: a signed envelope (roa.signed/1: every journal record, a pending copy, a marker's record copy, an outbox
+    a signed envelope (roa.signed/1: every journal record, a pending copy, a marker's record copy, an outbox
     item's record) holds its record as canonical JSON TEXT in 'payload'; the walk reads that record (S.parse: form and
-    payload hash; MarketError GATE_PREFLIGHT_UNREADABLE when it does not hold). Before FIX-Z5 the walk saw only the
+    payload hash; MarketError GATE_PREFLIGHT_UNREADABLE when it does not hold). Before the walk saw only the
     text, so every journaled mark was invisible (the journal-only preflight answered [])). The five senior judges' own
-    rows of a dispute verdict (panel_answers, FIX-Z3-1) are not walked: their median IS the record's quality_bp (walked);
+    rows of a dispute verdict (panel_answers, -1) are not walked: their median IS the record's quality_bp (walked);
     one judge's own mark sets no credit or payout."""
     if isinstance(value, Mapping) and value.get("schema") == S.ENVELOPE_SCHEMA:
-        # FIX-AB1 item 5 (RC4 audits review M1, review M, review M2): EVERY mapping that names the envelope schema is read
-        # through S.parse - one with no payload (RC4 skipped it: walked as a plain mapping, no marks) is refused too
+        # EVERY mapping that names the envelope schema is read
+        # through S.parse - one with no payload (earlier release skipped it: walked as a plain mapping, no marks) is refused too
         try:
             record = S.parse(value).record()
         except (S.SignedError, ValueError, TypeError, KeyError):
@@ -960,7 +959,7 @@ def _marks_between(value: Any, low: int, high: int, job_id: str | None, out: set
             if isinstance(mark, int) and not isinstance(mark, bool) and low <= mark < high and here is not None:
                 out.add(here)
         for name, item in value.items():
-            if name != "panel_answers":  # FIX-Z5: see above
+            if name != "panel_answers":  # see above
                 _marks_between(item, low, high, here, out)
     elif isinstance(value, (list, tuple)):
         for item in value:
@@ -968,7 +967,7 @@ def _marks_between(value: Any, low: int, high: int, job_id: str | None, out: set
 
 
 def _gate_journal_item_form(item: Mapping[str, Any]) -> None:
-    """FIX-AB1 item 5 (RC4 audits review M1, review M, review M2): a journal item the gate pre-check reads is a signed
+    """a journal item the gate pre-check reads is a signed
     envelope (read in full by _marks_between) or a journal unit {schema, seq, prev, records, hash} whose records are
     signed envelopes; anything else is refused (GATE_PREFLIGHT_MALFORMED), never walked as 'no marks'."""
     schema = item.get("schema")
@@ -982,7 +981,7 @@ def _gate_journal_item_form(item: Mapping[str, Any]) -> None:
 
 
 def _gate_journal_chain(journal: Sequence[Any], desk_file: Mapping[str, Any]) -> None:
-    """FIX-AD1 (stricter): a journal copy given as journal UNITS (a copy of the journal file) is read as the start reads
+    """(stricter): a journal copy given as journal UNITS (a copy of the journal file) is read as the start reads
     it: every unit in its one form (exactly its five fields, seq = its place counted from 1, prev = the hash of the unit
     before it, the first naming JOURNAL_GENESIS_HASH, hash = the hash of the other four, at least one record), never
     mixed with bare records; and the Desk copy is of the SAME moment: it names the journal head it has seen
@@ -990,7 +989,7 @@ def _gate_journal_chain(journal: Sequence[Any], desk_file: Mapping[str, Any]) ->
     last save, never lead it). A copy of signed records only (no units: an in-memory journal) is read as before.
     Anything else = GATE_PREFLIGHT_MALFORMED. Asked after the records were read (an unreadable record says so first)."""
     units = [item for item in journal if isinstance(item, Mapping) and item.get("schema") == JOURNAL_UNIT_SCHEMA]
-    # FIX-AF: a journal head the Desk copy names is in its one form (as the start reads it) BEFORE any branch: a copy of
+    # a journal head the Desk copy names is in its one form (as the start reads it) BEFORE any branch: a copy of
     # bare records (or an empty copy) never passes a malformed head unread. null = the Desk has seen no journal yet
     if JOURNAL_HEAD_KEY in desk_file:
         head = desk_file[JOURNAL_HEAD_KEY]
@@ -1000,7 +999,7 @@ def _gate_journal_chain(journal: Sequence[Any], desk_file: Mapping[str, Any]) ->
               f"{GATE_PREFLIGHT_MALFORMED}: the Desk copy's journal head is not in its form")
     if not units:
         if not journal and JOURNAL_HEAD_KEY in desk_file:
-            # FIX-AE1 (K, empty journal copy): an EMPTY journal cannot be the journal a Desk copy names unless that head is the
+            # FIX- (K, empty journal copy): an EMPTY journal cannot be the journal a Desk copy names unless that head is the
             # genesis (zero units); a Desk copy of a journaled book with an empty journal copy is refused
             seen = desk_file[JOURNAL_HEAD_KEY]
             _need(isinstance(seen, Mapping) and type(seen.get("units")) is int and seen["units"] == 0
@@ -1031,24 +1030,24 @@ def _gate_journal_chain(journal: Sequence[Any], desk_file: Mapping[str, Any]) ->
 
 def gate_change_blockers(job_lanes: Mapping[str, Any], new_gate_bp: int, *, journal: Iterable[Any] | None = None,
                          old_gate_bp: int | None = None, desk_file: Mapping[str, Any] | None = None) -> list[str]:
-    """v15r5t (an owner ruling; audit V15R5S review): the jobs that block a change of quality_gate_bp to new_gate_bp:
+    """: the jobs that block a change of quality_gate_bp to new_gate_bp:
     every job whose kept pay plan (in force or lapsed) names a gate below it. Read a COPY of the Desk file's job lanes
-    and change the gate only when this list is empty (RUNBOOK-JUDGES-V15R5T.md section 1).
+    and change the gate only when this list is empty (RUNBOOK-JUDGES-.md section 1).
 
-    FIX-Z3-2 (RC2 audit review M 'run the preflight against all three stores under both settings'; review M7; review L1):
+    Preflight across all three stores under both settings:
     journal (every signed record of a COPY of the journal file, in order) and old_gate_bp (the gate the network runs
     now) are REQUIRED: a job is listed too when any of its marks - in a journaled verdict, settlement, refund, review
     timeout or drawn-result record, or (desk_file = a COPY of the whole Desk file) in an open review / lock plan, a
     pending copy, an outbox item or a finished-job marker - lies between the two gates (min <= mark < max). Such a job's
-    ordinary settlement or credit (DEF.gated_credit_bp; replay recalculates credit_award_bp at the gate, #11687 D-2)
+    ordinary settlement or credit (DEF.gated_credit_bp; replay recalculates credit_award_bp at the gate)
     differs under the new gate: an open one would close by other rules than its staged plan, a closed one would stop
     every later start. A closed job in the band therefore blocks the change FOR GOOD on this build (a gate change then
-    needs a reviewed migration that keeps each closure's gate; #11613: no runtime switch). Reads only; a missing store
+    needs a reviewed migration that keeps each closure's gate;: no runtime switch). Reads only; a missing store
     is refused (MarketError), never read as empty."""
     _need(journal is not None and isinstance(old_gate_bp, int) and not isinstance(old_gate_bp, bool)
           and isinstance(new_gate_bp, int) and not isinstance(new_gate_bp, bool)
           and 0 <= old_gate_bp <= BP and 0 <= new_gate_bp <= BP, GATE_PREFLIGHT_INPUTS)
-    # FIX-AB1 item 5 (RC4 audits review M1, review M, review M2): the whole Desk file copy is REQUIRED (RC4 answered with
+    # The whole Desk file copy is REQUIRED (earlier behavior answered with
     # desk_file=None and skipped every Desk-only blocker); it holds its job lanes (every Desk file the market writes does)
     _need(isinstance(desk_file, Mapping) and JOB_LANES_KEY in desk_file, GATE_PREFLIGHT_NO_DESK)
     assert isinstance(desk_file, Mapping)
@@ -1059,7 +1058,7 @@ def gate_change_blockers(job_lanes: Mapping[str, Any], new_gate_bp: int, *, jour
         store = desk_file.get(name)
         _need(store is None or isinstance(store, (Mapping, list, tuple)),
               f"{GATE_PREFLIGHT_MALFORMED}: the Desk file's {name} is neither a mapping nor a list")
-        # FIX-AD1 (stricter): each store in its own kind - the outbox a list of items, every other store a mapping of
+        # (stricter): each store in its own kind - the outbox a list of items, every other store a mapping of
         # job id -> entry (a mapping)
         if store is not None and name == OUTBOX_KEY:
             _need(isinstance(store, (list, tuple)) and all(isinstance(item, Mapping) for item in store),
@@ -1070,7 +1069,7 @@ def gate_change_blockers(job_lanes: Mapping[str, Any], new_gate_bp: int, *, jour
                   f"{GATE_PREFLIGHT_MALFORMED}: the Desk file's {name} is not a mapping of job entries")
     out: set[str] = set()
     for job_id, lane in (job_lanes or {}).items():
-        # FIX-AB1 item 5: a lane of another kind is refused (RC4 skipped it: its kept plans were never read)
+        # item 5: a lane of another kind is refused (earlier release skipped it: its kept plans were never read)
         _need(isinstance(lane, Mapping), f"{GATE_PREFLIGHT_MALFORMED}: the job lane of {job_id} is not a mapping")
         plans = [lane.get(HOLD_PAY_PLAN_KEY)] + list((lane.get(HOLD_LAPSED_PLAN_KEY) or {}).values())
         if any(isinstance(p, Mapping) and isinstance(p.get("gate_bp"), int) and p["gate_bp"] < new_gate_bp
@@ -1079,19 +1078,19 @@ def gate_change_blockers(job_lanes: Mapping[str, Any], new_gate_bp: int, *, jour
     low, high = min(old_gate_bp, new_gate_bp), max(old_gate_bp, new_gate_bp)
     journal = list(journal)
     if low >= high:
-        # FIX-AB1 item 5: no band, but the stores given must still be in their form (no answer on a malformed store)
+        # item 5: no band, but the stores given must still be in their form (no answer on a malformed store)
         for item in journal:
             _need(isinstance(item, Mapping), GATE_PREFLIGHT_UNREADABLE)
             _gate_journal_item_form(item)
             _marks_between(item, 0, 0, None, set())  # parses every envelope (an empty band collects nothing)
         for name in GATE_PREFLIGHT_DESK_KEYS:
             _marks_between(desk_file.get(name) if name != JOB_LANES_KEY else job_lanes, 0, 0, None, set())
-        _gate_journal_chain(journal, desk_file)  # FIX-AD1
+        _gate_journal_chain(journal, desk_file)  #
     if low < high:
         for item in journal:
-            # FIX-Z5: a journal record is a signed envelope (or a journal unit holding them), never unread text
+            # a journal record is a signed envelope (or a journal unit holding them), never unread text
             _need(isinstance(item, Mapping), GATE_PREFLIGHT_UNREADABLE)
-            _gate_journal_item_form(item)  # FIX-AB1 item 5: nothing else, in its form
+            _gate_journal_item_form(item)  # item 5: nothing else, in its form
             _marks_between(item, low, high, None, out)
         for name in GATE_PREFLIGHT_DESK_KEYS:
             entries = (desk_file or {}).get(name) if name != JOB_LANES_KEY else job_lanes
@@ -1100,27 +1099,27 @@ def gate_change_blockers(job_lanes: Mapping[str, Any], new_gate_bp: int, *, jour
                     _marks_between(entry, low, high, _job_base(job_id) if isinstance(job_id, str) else None, out)
             elif entries is not None:
                 _marks_between(entries, low, high, None, out)
-        _gate_journal_chain(journal, desk_file)  # FIX-AD1
+        _gate_journal_chain(journal, desk_file)  #
     return sorted(out)
 
 
 HELD_PLAN_NOT_PAY = ("the Desk file keeps a pay plan (hold_pay_plan) beside a decision in force that is not a pay: the "
                      "decision is not replayed")
-#: v15r5l (audit V15R5K review M1): ONE moment for a decided escrow movement. The closing record of a person's pay or
+#: ONE moment for a decided escrow movement. The closing record of a person's pay or
 #: refund decision (and the Desk file's finished-job marker) carries the very time the escrow ledger wrote its entry
 #: with (the live settle() writes it so); replay requires the two to be equal, not merely each in time.
 DECIDED_CLOSE_TIME = ("the closing record of a person's decided movement and the escrow ledger entry that moved the "
                       "money name two different times (one movement has one moment)")
-#: v15r5l (audit V15R5K review L-3): the live settle() refunds a job the person decided to refund under that reason only
+#: the live settle() refunds a job the person decided to refund under that reason only
 DECIDED_REFUND_REASON = "a job the person decided to refund is refunded as that decision, under no other reason"
-#: v15r5l (audit V15R5K review L-4): a decided pay never reaches the no-payout refund of a seeded split
+#: a decided pay never reaches the no-payout refund of a seeded split
 HELD_PAY_NEVER_REFUNDED = ("the person decided this held job is paid, and this settlement would refund it as a seeded "
                            "task with no passing result: nothing is moved (a person must review)")
-#: v15r5e (an owner ruling): how the refusal of a pay or a refund decision starts on a hold that takes
+#: how the refusal of a pay or a refund decision starts on a hold that takes
 #: REOPEN ONLY: a Rail F job whose verdict refuses the delivery, and a seeded task with no passing result (drawn results
 #: that all failed, or no drawn result at all). No money moves on such a hold without a fresh verdict.
 HOLD_REOPEN_ONLY = "this hold takes reopen only"
-#: MERGE FIX-G (an owner ruling with an owner ruling): the SIGNED person decision that ends a Rail E part-acceptance
+#: MERGE: the SIGNED person decision that ends a Rail E part-acceptance
 #: dispute HELD past the judges' decision deadline (PART_DISPUTE_HELD). Same signer, key type, domain and field shape
 #: as the held-judges decision (HOLD_FIELDS); its own schema (domain separation by schema) and its own three outcomes.
 PART_DECISION_SCHEMA = "roa.part-dispute-decision/1"
@@ -1128,40 +1127,39 @@ PART_PAY = "PAY_ACCEPTED_PART"  # the payer-accepted part to the supplier, the r
 PART_REFUND = "REFUND_WHOLE"  # the whole held lock back to the payer (poster escrow, or the Treasury)
 PART_REOPEN = "REOPEN"  # back to review: a new judges' decision window runs from the acceptance of the decision
 PART_OUTCOMES = (PART_PAY, PART_REFUND, PART_REOPEN)
-#: MERGE FIX-G: the Desk file keeps the acceptance time of EVERY part decision of a job, under its record's hash
+#: MERGE: the Desk file keeps the acceptance time of EVERY part decision of a job, under its record's hash
 #: (never pruned; a REOPEN can lead to a later hold and a later decision of the same job)
 PART_ACCEPTED_KEY = "part_decisions_accepted"
-#: MERGE FIX-G (an owner ruling): a judges' verdict that comes in while the part dispute is HELD is RECORDED as evidence for the
+#: MERGE: a judges' verdict that comes in while the part dispute is HELD is RECORDED as evidence for the
 #: person (Desk-signed, journalled, replayed) and moves no money; it does not end the hold
 PART_LATE_VERDICT_SCHEMA = "roa.part-dispute-late-verdict/1"
-#: FIX-Z1-a (an owner ruling QB "check 615 journals first"; RC2 audits review H1, review H1, review M3, review M1, review M):
-#: the read-only inventory (615-journal-inventory-20261127.txt: the 615 dirs of the test server and both ops servers) found
+#: Strict verdict replay (no legacy journal exists):
+#: the read-only inventory (615-journal-inventory-20261127.txt: the 615 dirs of the test suite and both ops servers) found
 #: NO marketplace journal, Desk file or escrow ledger anywhere outside pytest temp dirs: there is NO legacy history to keep.
 #: So there is NO release cut-off instant any more (TWO_KEY_RELEASE_UTC / RF1_RELEASE_UTC removed): a money-setting
 #: (non-mark) verdict on a DELIVERED job, a Rail F refusal with no refund record, and a review-opening answer with no Desk
-#: intake receipt each STOP every start (structural, an owner ruling), on every network, whatever their signed time.
-#: FIX-Y3 finding 8 (rel1 audit 4 review H; v15 S1b, an owner ruling): a ledger close with
+#: intake receipt each STOP every start (structural), on every network, whatever their signed time.
+#: : a ledger close with
 #: no closing record whose kept settlement plan (the Desk file's staged/committed plan the close names) does not match it
 LEDGER_PLAN_MISMATCH = ("the escrow ledger closed this job with no closing record, and the settlement plan the Desk file "
                         "kept for that close does not match it (a person must review)")
 RF1_REFUND_MISSING = ("a Rail F refusal in the journal has no refund record anywhere (journal or the Desk file's "
                       "finished-job marker)")
-#: FIX-Z4-1 (RC2 audit review M4; an owner ruling; v15 S1b): the refund record that ends
+#: the refund record that ends
 #: a Rail F job its payer REFUSED is BOUND to that refusal: it carries the payload hash of the signed refusal it closes
 #: (REFUSAL_REF_KEY, written ONLY on that refund, by the close intent _stage_fee_refusal) and its time is the Desk's clock
 #: at the refusal (within ANSWER_SKEW_SECONDS of the refusal's signed time, never more than ANSWER_SKEW_SECONDS before the
-#: delivery's receipt time: the live intake bound of FIX-Z3-3). Replay takes a Rail F refusal's refund ONLY when it names
+#: delivery's receipt time: the live intake bound of -3). Replay takes a Rail F refusal's refund ONLY when it names
 #: that very refusal and keeps that time; any other refund record (none named, another refusal named, the key on any other
-#: refund, another time) STOPS the start (structural, an owner ruling). Before, any Desk refund record 'refused' of the job after
-#: the delivery was taken as the refusal's refund. No legacy form is kept (FIX-Z1-a: no marketplace journal exists).
-#: ROLLBACK: an older build (RC2 and before) refuses a journal holding such a refund record (its exact field set does not
+#: refund, another time) STOPS the start (structural). Before, any Desk refund record 'refused' of the job after
+#: the delivery was taken as the refusal's refund. No legacy form is kept (-a: no marketplace journal exists).
+#: ROLLBACK: an older build (earlier release and before) refuses a journal holding such a refund record (its exact field set does not
 #: list the key): abort and restore the matching pre-upgrade backup of all three files (RUNBOOK section 4).
 REFUSAL_REF_KEY = "refusal_sha256"
 RF1_REFUND_UNBOUND = ("the refund record of a Rail F refusal is not bound to that refusal (it must name the signed "
                       "refusal it closes, and carry the Desk's time at that refusal)")
-TWO_KEY_VERDICT_REFUSED = ("a verdict never fixes the money share of a delivery the customer has not answered (two keys, "
-                           "owner ruling #11687 QB)")
-#: FIX-Z1-b (RC2 audit review H1; an owner ruling notice wait): a staged settlement plan of a
+TWO_KEY_VERDICT_REFUSED = ("a verdict never fixes the money share of a delivery the customer has not answered (two-key rule)")
+#: -b (notice wait): a staged settlement plan of a
 #: job a PERSON decided (part-dispute PAY_ACCEPTED_PART / REFUND_WHOLE, held-judges pay / refund) carries that decision
 #: in its review-deadline entry (PERSON_DECISION_KEY). A restart recovery of such a plan for a job that is not in memory
 #: (recover_deadlines -> _apply_outcome: a marketplace without a journal file, or before replay_journal) moves money ONLY
@@ -1172,7 +1170,7 @@ TWO_KEY_VERDICT_REFUSED = ("a verdict never fixes the money share of a delivery 
 PERSON_DECISION_KEY = "person_decision"
 PERSON_DECISION_FIELDS = frozenset({"kind", "outcome", "decided_utc", "record_sha256", "replaced", "not_before_utc"})
 RECOVERY_DECISION_REFUSED = "a restart recovery moves a person's decision only under the rules settle() asks"
-#: FIX-AA1-1 (RC3 audits review H1 + review H1; an owner ruling): the binding above is the Desk's own summary. Beside it the
+#: the binding above is the Desk's own summary. Beside it the
 #: staged entry keeps the PROOF (PERSON_DECISION_PROOF_KEY): the person's SIGNED decision envelope itself (verified again at
 #: recovery: configured signer, key type, signature, schema, subnet, payload hash = record_sha256, the same job, outcome,
 #: signed time and replacement flag) and the exact inputs of the hold id the person signed (part: review start, accepted
@@ -1180,17 +1178,17 @@ RECOVERY_DECISION_REFUSED = "a restart recovery moves a person's decision only u
 #: decision deadline a recovery asks are bound to the person's signature, not to the Desk's summary. The binding and the
 #: proof are inside the entry's decision hash (entry_decision_sha256): an entry that lost either no longer matches it.
 #: A job whose Desk lane names a person's decision (HOLD_DECISION_KEY / HOLD_LAPSED_KEY / PART_ACCEPTED_KEY) and whose
-#: kept entry has NO binding (an RC2-staged plan, or the binding removed) moves NO money on a restart recovery: held,
-#: listed on every tick and noted at every start (a person must review). ROLLBACK: RC3 and older refuse a Desk file that
+#: kept entry has NO binding (an earlier release-staged plan, or the binding removed) moves NO money on a restart recovery: held,
+#: listed on every tick and noted at every start (a person must review). ROLLBACK: earlier release and older refuse a Desk file that
 #: holds the proof key (strip it only together with the staged entry it belongs to: RUNBOOK section 4).
 PERSON_DECISION_PROOF_KEY = "person_decision_proof"
 PERSON_DECISION_PROOF_FIELDS = frozenset({"signed", "hold"})
-#: FIX-AC1 H1 (RC4 audit finding H1; an owner ruling): the proof also keeps "movement" = this Desk's own SIGNED statement
+#: H1 (finding H1): the proof also keeps "movement" = this Desk's own SIGNED statement
 #: (S.DOMAIN_RECOVERY_MOVEMENT) of the exact movement settle() staged for the person's decision and the job facts it was
 #: worked out from (payee, award, accepted share, mark, class, tax, split rows, the lock, verdict time and hash, notice).
 #: A no-journal recovery verifies it (signer = this Desk, signature), compares it with the staged entry and with the
 #: ledger's open lock, works the movement out again from the signed facts by the live rules, and waits until
-#: max(verdict time, notice time) + APPEAL_WINDOW_HOURS (held judges). Missing (an entry staged by RC5 or older) or any
+#: max(verdict time, notice time) + APPEAL_WINDOW_HOURS (held judges). Missing (an entry staged by earlier release or older) or any
 #: difference = nothing moves, held, listed (a person must review).
 PERSON_DECISION_MOVEMENT_KEY = "movement"
 PERSON_DECISION_PROOF_FIELDS_AC1 = frozenset({"signed", "hold", PERSON_DECISION_MOVEMENT_KEY})
@@ -1200,7 +1198,7 @@ RECOVERY_MOVEMENT_FIELDS = frozenset({"schema", "netuid", "job_id", "validator",
 RECOVERY_MOVEMENT_FACTS = frozenset({"supplier", "award_units", "accept_bp", "quality_bp", "demand_class", "split",
                                      "verdict_missing", "gate_bp", "tax_bp", "pay_payouts", "customer_part_bp",
                                      "verdict_sha256", "verdict_utc", "verdict_recovered", "verdict_notice_utc"})
-#: FIX-AD1 H1: a plan settle() stages WITHOUT a person's decision keeps this Desk's own SIGNED classification of it
+#: H1: a plan settle() stages WITHOUT a person's decision keeps this Desk's own SIGNED classification of it
 #: (STAGE_CLASS_KEY, S.DOMAIN_RECOVERY_STAGE): "no person decision", the job, the entry's kind, due time and decided flag,
 #: the outcome, the plan hash, the payer and the open lock. A restart recovery that has no live job moves money from a
 #: STAGED plan with an open lock only when the plan is classified by a signature: a person's decision by its binding,
@@ -1212,7 +1210,7 @@ STAGE_CLASS_KEY = "stage_class"
 STAGE_CLASS_SCHEMA = "roa.recovery-stage-class/1"
 STAGE_CLASS_FIELDS = frozenset({"schema", "netuid", "job_id", "validator", "person_decision", "kind", "due_utc",
                                 "decided", "outcome", "plan_sha256", "payer", "lock", "phase"})
-#: FIX-AE1 H1: the phase of the entry the statement was made for ("staged", "committed", or None when the entry has no phase).
+#: FIX- H1: the phase of the entry the statement was made for ("staged", "committed", or None when the entry has no phase).
 #: It is signed, so a phase that is removed or changed makes the statement name another entry (held, nothing moves).
 STAGE_CLASS_MISSING = ("a restart recovery without the live job moves no money from a staged plan unless this Desk's "
                        "signed statement classifies it (an ordinary plan; a person's decision is bound by its own proof): "
@@ -1220,7 +1218,7 @@ STAGE_CLASS_MISSING = ("a restart recovery without the live job moves no money f
 PART_HOLD_ID_FIELDS = frozenset({"kind", "job_id", "review_utc", "customer_part_bp", "decision_deadline_utc"})
 HOLD_ID_FIELDS = frozenset({"job_id", "verdict_sha256", "verdict_notice_utc", "appeal_cutoff_utc"})
 PERSON_DECISION_SCHEMA_HASH = "roa.settle-decision-person/1"
-#: FIX-AA2 item 3 (RC3 audit review H-2; an owner ruling): a plan settle() STAGED for a person's
+#: item 3: a plan settle() STAGED for a person's
 #: decision that then LAPSED before the ledger moved (a cut, a refused price, a failed write) is that decision's plan, not
 #: the replacement's. Taking the ONE replacement (or a HOLD_REOPEN) removes that staged plan, its outcome, its hash, its
 #: binding and its proof in the SAME Desk save that takes the new decision (a review entry keeps only its own job / due /
@@ -1232,7 +1230,7 @@ STAGED_OTHER_DECISION = ("the Desk file keeps a settlement plan staged for a per
                          "force nor the lapsed one this decision replaced (or the ledger moved under it): nothing is "
                          "taken over it (a person must review)")
 def _money_setting_entry(entry: Mapping[str, Any]) -> bool:
-    """FIX-AE1 H1: True for a Desk entry that can set money on an open lock: it keeps a plan or an outcome, a phase or a
+    """FIX- H1: True for a Desk entry that can set money on an open lock: it keeps a plan or an outcome, a phase or a
     classification, a decided verdict, or it is a settle. Only a plain review deadline (none of these keys, not decided,
     review kind) keeps the unclassified deadline path of recover_deadlines (runbook section 7). A key that is removed from
     an entry can never switch the check off: the decided flag, the kind and the classification are all read here."""
@@ -1245,36 +1243,36 @@ _STALE_STAGE_KEYS = ("phase", "outcome", "plan", "plan_sha256", "decision_sha256
 RECOVERY_BINDING_MISSING = ("a restart recovery moves no money of a job a person decided (or that waits on a person's "
                             "decision) unless its staged plan is bound to that person's SIGNED decision: held, nothing "
                             "is moved (a person must review)")
-#: FIX-Z1-c (RC2 audit review H2; v15r2 H1, FIX-H NC-F3, FIX-J H-3): ONE staging guard. A job holds at most ONE pending
+#: Staging guard: a job holds at most ONE pending
 #: copy (the Desk file's crash copy of a signed step the journal may still lack). No step - full or part acceptance,
-#: refusal (Rail E or Rail F), dispute, verdict, the seeded review mark - stages its own copy (or goes on without one) over
+#: refusal (Rail E or Rail F), dispute, verdict, the seeded - stages its own copy (or goes on without one) over
 #: a copy whose payload_sha256 the journal does not hold yet: the step is REFUSED (MarketError, nothing changed); the
 #: next start takes that copy through the journal checks (_replay_pending) first.
 PENDING_NOT_JOURNALED = ("the Desk file still holds a signed record of this job that the journal lacks: no further step "
                          "of the job is staged over it; start the marketplace again from its files first")
-#: FIX-Z2-1 (RC2 audit review H2, review M3; an owner ruling 'ONE book of record with ONE writer ... mismatch at start
-#: = structural stop', an owner ruling): the escrow ledger file at a start is compared with the ledger handed in ENTRY BY ENTRY (its
+#: ('ONE book of record with ONE writer... mismatch at start
+#: = structural stop'): the escrow ledger file at a start is compared with the ledger handed in ENTRY BY ENTRY (its
 #: whole content), not by head and length only; an existing file is never written over from memory (bound as it is, or
 #: the start stops); and the three stores' paths (Desk file, escrow ledger, journal file, each with its write path / lock)
 #: are checked for collisions BEFORE anything is read, created or bound.
 LEDGER_BOOK_MISMATCH = ("the escrow ledger handed to the marketplace is not the one in its ledger file: load the ledger "
                         "from that file first (refusing to start: the file is never overwritten by another book)")
 LEDGER_FILE_OTHER_FORM = ("the escrow ledger file holds this very book, but not in the form the ledger writes (another "
-                          "JSON layout): an existing ledger file is never rewritten from memory (owner ruling #11680 Q3)")
-#: FIX-Z2-2 (RC2 audit review H3; an owner ruling with an owner ruling): a ledger-only close of a PART decision
+                          "JSON layout): an existing ledger file is never rewritten from memory")
+#: a ledger-only close of a PART decision
 PART_CLOSE_UNPLANNED = ("the escrow ledger closed a part dispute a person decided, with no closing record and without "
                         "the settlement plan the Desk file keeps for that decision (no live path closes a decided part "
                         "dispute without staging its plan first)")
 PART_CLOSE_NOT_SIGNED = ("the escrow ledger's close of a part dispute a person decided is not the movement the signed "
                          "decision gives (supplier, accepted gross, tax, residual refund)")
-#: FIX-AA1-3 (RC3 audit review M1; an owner ruling): the same rule for a HELD-JUDGES job a person
+#: the same rule for a HELD-JUDGES job a person
 #: decided (HOLD_PAY / HOLD_REFUND): a ledger-only close is taken only with its kept, named, bound plan and the signed payment
 HOLD_CLOSE_UNPLANNED = ("the escrow ledger closed a held job a person decided, with no closing record and without the "
                         "settlement plan the Desk file keeps for that signed decision (no live path closes a decided "
                         "held job without staging its plan first)")
 HOLD_CLOSE_NOT_SIGNED = ("the escrow ledger's close of a held job a person decided is not the movement the signed "
                          "decision pays (the pay plan kept with the decision: payees, units, tax, residual refund)")
-#: FIX-Z2-4 (RC2 audit review H5; DEFS fix4 review M2 appeal timeout, judges v15 S1b 'every step the live market takes has its
+#: (appeal timeout, 'every step the live market takes has its
 #: record'): the Desk's record that the review of a SEEDED task with its panel mark timed out with no upheld appeal (the
 #: refusal stands: the requester's own part at the panel's mark). Journaled BEFORE the money moves, so a restart reaches
 #: the same ACCEPTED state the live sweep settled from. Of the verdict kind (the Desk signs it alone).
@@ -1283,9 +1281,9 @@ REVIEW_TIMEOUT_FIELDS = frozenset({"schema", "netuid", "job_id", "validator", "q
                                    "timeout_utc"})
 PART_LATE_VERDICT_FIELDS = frozenset({"schema", "netuid", "job_id", "validator", "hold_id", "quality_bp", "method",
                                       "proof_sha256", "verdict_utc"})
-#: FIX-Z3-1 (RC2 audit review M + review M5, RC1 carry; an owner ruling 'disputes and appeals keep the FULL panel of 5
-#: tier-S judges', an owner ruling/Q-2 'every dispute and appeal verdict gets the 5-judge check, at every start too', an owner ruling
-#: O-1): a dispute verdict (an ordinary dispute, a reopened task, a seeded review mark) and a late verdict on a held part
+#: Five-senior-panel check (disputes and appeals keep the FULL panel of 5
+#: tier-S judges; every dispute and appeal verdict gets the 5-judge check, live and at every start):
+#: a dispute verdict (an ordinary dispute, a reopened task, a seeded) and a late verdict on a held part
 #: dispute name the FIVE senior judges who actually gave it, not only the panel the market asked for. One row per judge:
 #: the judge's id, tier, local-seat flag, the job, the delivery, the drand round and the phase (dispute / appeal) it
 #: judged, its own mark and the hash of its own signed answer. The answer is read back through the reader of the judges'
@@ -1300,20 +1298,20 @@ PANEL_PHASE_DISPUTE = "dispute"
 PANEL_PHASE_APPEAL = "appeal"
 #: the keys a verdict record (and a late part verdict record) carries for its five senior judges (both or none)
 PANEL_EVIDENCE_KEYS = ("panel_sha256", "panel_answers")
-PANEL_EVIDENCE_MISSING = ("Q-2 (#11737, #10211): a dispute or appeal verdict names the five senior judges who gave it "
+PANEL_EVIDENCE_MISSING = ("panel evidence required: a dispute or appeal verdict names the five senior judges who gave it "
                           "(panel_answers); this one names none")
-PANEL_EVIDENCE_BAD = "Q-2 (#11737, #10211): the five senior judges named for this verdict do not hold"
+PANEL_EVIDENCE_BAD = "panel evidence invalid: the five senior judges named for this verdict do not hold"
 
 
 def panel_binding_sha256(netuid: int, job_id: str, delivery_sha256: Any, drand_round: Any, phase: str,
                          reopen_sha256: str | None = None) -> str:
-    """FIX-Z3-1: the identity of ONE judging of a dispute or appeal: the subnet, the job, the delivery judged, the drand
+    """-1: the identity of ONE judging of a dispute or appeal: the subnet, the job, the delivery judged, the drand
     round the panel was drawn from and the phase. A judge's signed panel answer names it (panel_sha256).
-    FIX-AA2 item 4 (RC3 audit review M-1; owner rulings #10868 (2), #11691 'a reopened review is judged afresh'): a part
+    item 4 ('a reopened review is judged afresh'): a part
     dispute the person REOPENED (PART_REOPEN) is a NEW judging: its binding also names the payload hash of the reopen
     record in force (reopen_sha256), so answers given before the reopen (a late part verdict's, or any earlier judging's)
     can never be read back for a verdict after it, and the answer store's keys (judge, job, binding) never collide across
-    judgings. A job never reopened that way keeps the FIX-Z3-1 binding byte for byte (no key added)."""
+    judgings. A job never reopened that way keeps the -1 binding byte for byte (no key added)."""
     body = {"netuid": netuid, "job_id": job_id, "delivery_sha256": delivery_sha256, "drand_round": drand_round,
             "phase": phase}
     if reopen_sha256 is not None:
@@ -1323,7 +1321,7 @@ def panel_binding_sha256(netuid: int, job_id: str, delivery_sha256: Any, drand_r
 
 def panel_evidence_problem(rows: Any, *, job_id: str, delivery_sha256: Any, drand_round: Any, phase: str,
                            quality_bp: Any, authorised: Iterable[str] | None) -> str | None:
-    """FIX-Z3-1: None when rows are exactly five answers of five DISTINCT tier-S, non-local judges (each in authorised,
+    """-1: None when rows are exactly five answers of five DISTINCT tier-S, non-local judges (each in authorised,
     when authorised is given: the admission check), every one bound to this job, this delivery, this round and this
     phase, each with its own whole mark and the hash of its own signed answer, and the verdict's mark is the MEDIAN of the
     five marks (the judges' rule for a 5 tier-S panel, roa.judges.panel.median_bp). Otherwise why not. Reads only."""
@@ -1365,7 +1363,7 @@ def panel_evidence_problem(rows: Any, *, job_id: str, delivery_sha256: Any, dran
 
 
 def verify_panel_proofs(rows: Sequence[Mapping[str, Any]], answer_of: Any, binding: str) -> None:
-    """FIX-Z3-1 (as DEF.verify_appeal_proofs): every row's proof_sha256 is the hash of the judge's own signed panel
+    """-1 (as DEF.verify_appeal_proofs): every row's proof_sha256 is the hash of the judge's own signed panel
     answer, read back by answer_of(judge, job_id, binding) (the producer verifies the judge's signature before it returns
     an answer); the answer names this binding and says what the row says. No reader, no answer or any mismatch raises
     ValueError (fail closed: the verdict is refused)."""
@@ -1385,25 +1383,25 @@ def verify_panel_proofs(rows: Sequence[Mapping[str, Any]], answer_of: Any, bindi
         if answer.get("panel_sha256") != binding or any(
                 name not in answer or answer[name] != row[name] for name in PANEL_JUDGE_ANSWER_FIELDS):
             raise ValueError(f"the signed answer of {row['judge']} says something else")
-#: v15r5e (an owner ruling): how a live marketplace refuses to start without its network's Council signer
+#: how a live marketplace refuses to start without its network's Council signer
 COUNCIL_SIGNER_NEEDED = "the live marketplace refuses to start without the Council signer of its network"
-#: v15r5f (an owner ruling): the Council signer settings are REQUIRED on every network except local testing. A
-#: marketplace that names a network other than the local one refuses to start without them, live or not (v15r5e started
+#: the Council signer settings are REQUIRED on every network except local testing. A
+#: marketplace that names a network other than the local one refuses to start without them, live or not (started
 #: it and refused every decision). Local testing = network "local", or no network named at all (a library object).
 LOCAL_NETWORK = "local"
 NETWORK_SIGNER_NEEDED = ("a marketplace on a network other than local testing refuses to start without the Council signer "
                          "of its network")
-#: v15r5d (audit V15R5C review Low): the two kinds of notice of a recovered verdict (Marketplace.verdict_notice_kinds)
+#: the two kinds of notice of a recovered verdict (Marketplace.verdict_notice_kinds)
 NOTICE_OPENS_APPEAL = "appeal-window"
 NOTICE_HELD = "held-for-person"
-#: v15r5e (an owner ruling): why no drawn result of a HELD seeded task is marked (live and replay)
+#: why no drawn result of a HELD seeded task is marked (live and replay)
 HELD_NO_MARK = (HELD_FOR_PERSON + ": no further result of it is marked while it is held (a mark could change what its "
                 "standing verdict pays); the person's signed decision comes first")
-#: v15r5 (audit V15R4 review): an appeal of a recovered verdict needs the Desk's notice to both parties first; a refused
+#: an appeal of a recovered verdict needs the Desk's notice to both parties first; a refused
 #: appeal is not used up
 NOT_NOTIFIED = ("this recovered verdict's parties are not recorded as told yet (record_verdict_notice): no appeal is taken "
                 "before that notice, and the appeal is not used up")
-#: v15r3 (audit V15R2 M2): why a marketplace stops when its Desk file was replaced but the folder sync failed
+#: why a marketplace stops when its Desk file was replaced but the folder sync failed
 DESK_SYNC_STOP = "the Desk file was replaced but its folder could not be synced, so what the disk holds is not known"
 
 
@@ -1413,7 +1411,7 @@ def _need(condition: bool, message: str) -> None:
 
 
 def _same_account(one: Any, other: Any) -> bool:
-    """v15r5e (audit V15R5D review High): are two addresses the SAME account (one 32-byte public key)? Two texts of one key
+    """: are two addresses the SAME account (one 32-byte public key)? Two texts of one key
     (another address format) are the same account; a text that is no address is the same only as itself."""
     if not isinstance(one, str) or not isinstance(other, str):
         return False
@@ -1441,7 +1439,7 @@ def _utc(value: Any, what: str) -> str:
 
 
 def _real_utc(value: Any) -> bool:
-    """DEFS r18h (review V18G L4): True when value is EXACTLY one UTC time of the form 2026-11-13T17:00:00Z (the whole
+    """: True when value is EXACTLY one UTC time of the form 2026-11-13T17:00:00Z (the whole
     text: fullmatch) and a real time. The held-lock times are compared as text; that is sound for this form only."""
     if not isinstance(value, str) or _UTC.fullmatch(value) is None:
         return False
@@ -1464,7 +1462,7 @@ def _hash(value: Any, what: str) -> str:
 
 
 def _real_day(value: Any) -> bool:
-    """G11 (review G10-05): a stored day is a real ISO date YYYY-MM-DD (not just 10 characters)."""
+    """a stored day is a real ISO date YYYY-MM-DD (not just 10 characters)."""
     if not isinstance(value, str) or len(value) != 10:
         return False
     try:
@@ -1477,13 +1475,13 @@ def add_hours(utc: str, hours: int) -> str:
     try:
         moment = _dt.datetime.strptime(utc, "%Y-%m-%dT%H:%M:%SZ") + _dt.timedelta(hours=hours)
     except OverflowError:
-        # DEFS r14 (M2, review): a time past the end of the calendar is a clean refusal, never a raw OverflowError
+        # (M2, review): a time past the end of the calendar is a clean refusal, never a raw OverflowError
         raise MarketError(f"the time {utc} plus {hours} hours is out of range") from None
     return moment.strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
 def lock_life_sha256(entry: Mapping[str, Any]) -> str:
-    """DEFS r14 (L2): the hash of a lock record (canonical JSON): the job, its posting hash, the deadline, the payer
+    """: the hash of a lock record (canonical JSON): the job, its posting hash, the deadline, the payer
     and the job's life (delivery, keys, the saved default decision). Kept beside the record in the Desk file and
     checked before the recovery sweep moves a lock from it. Unkeyed, like plan_sha256: it finds damage and
     inconsistent snapshots, not a deliberate rewrite."""
@@ -1493,7 +1491,7 @@ def lock_life_sha256(entry: Mapping[str, Any]) -> str:
 
 
 def _life_ok(job_id: str, payer: str, life: Any) -> bool:
-    """DEFS r14 (H1): the form of a lock record's life. None = never delivered."""
+    """: the form of a lock record's life. None = never delivered."""
     def whole(v: Any) -> bool:
         return isinstance(v, int) and not isinstance(v, bool) and v >= 0
 
@@ -1512,20 +1510,20 @@ def _life_ok(job_id: str, payer: str, life: Any) -> bool:
     if life["state"] == LIFE_HELD:
         if set(life) == {"state"}:
             return True
-        # DEFS r17: a migrated held lock that a signed decision resolved keeps that decision (and the hash of the
+        # a migrated held lock that a signed decision resolved keeps that decision (and the hash of the
         # signed record) in its life: "never-delivered", by a person, decided not after it was recorded
         decision = life.get("decision")
         return (set(life) == {"state", "decision"} and isinstance(decision, dict)
                 and set(decision) == {"decision", "decided_utc", "recorded_utc", "by", "decision_sha256"}
                 and decision["decision"] == HELD_NEVER_DELIVERED and time(decision["decided_utc"])
                 and time(decision["recorded_utc"]) and decision["decided_utc"] <= decision["recorded_utc"]
-                # DEFS r18: the stored record keeps the age rule it was taken under (not older than the limit when
+                # the stored record keeps the age rule it was taken under (not older than the limit when
                 # it was recorded): a record that says otherwise was not written by resolve_held_lock
-                # DEFS r18d (an owner ruling): strictly less than the limit (exactly 72 h was never in time)
+                # strictly less than the limit (exactly 72 h was never in time)
                 and _seconds_between(decision["decided_utc"], decision["recorded_utc"]) < HELD_DECISION_MAX_AGE_HOURS * 3600
                 and decision["by"] == BOUNDARY_BY_PERSON and is_sha256_hex(decision["decision_sha256"]))
     if life["state"] == LIFE_AWARDED:
-        # DEFS r15 (L2): co-results taken while the lead had not delivered (evidence only; no decision, no due time)
+        # co-results taken while the lead had not delivered (evidence only; no decision, no due time)
         co = life.get("co_results")
         return (set(life) == {"state", "co_results"} and isinstance(co, list) and len(co) >= 1
                 and all(isinstance(r, dict)
@@ -1537,10 +1535,10 @@ def _life_ok(job_id: str, payer: str, life: Any) -> bool:
     base = {"state", "supplier", "award_units", "delivery_sha256", "delivered_utc", "window_end_utc", "requester",
             "accept_bp", "share_how", "key_utc", "quality_bp", "silence", "verdict_missing", "decided", "due_utc",
             "plan_entry"}
-    # DEFS r15 (M2): the r15 form also carries silence_realized and requester_seen (the v14 form, without them, is
-    # still read; a seeded record without requester_seen has no snapshot: see _recover_lock, an owner ruling)
-    # DEFS r16: a record whose window end was decided also carries boundary_decision (the key is absent while there
-    # is no decision, so every record without one keeps the exact r15 form and hash)
+    # the form also carries silence_realized and requester_seen (the v14 form, without them, is
+    # still read; a seeded record without requester_seen has no snapshot: see _recover_lock)
+    # a record whose window end was decided also carries boundary_decision (the key is absent while there
+    # is no decision, so every record without one keeps the exact form and hash)
     if set(life) not in (base, base | {"silence_realized"}, base | {"silence_realized", "requester_seen"},
                          base | {"silence_realized", "requester_seen", "boundary_decision"}):
         return False
@@ -1554,13 +1552,13 @@ def _life_ok(job_id: str, payer: str, life: Any) -> bool:
     realized = life.get("silence_realized")
     if realized is not None and not (isinstance(realized, dict) and set(realized) == {"key_utc", "requester_eligible"}
                                      and time(realized["key_utc"]) and realized["requester_eligible"] is True
-                                     # DEFS r16: bound to the life it stands in: it IS that life's customer key,
+                                     # bound to the life it stands in: it IS that life's customer key,
                                      # turned by silence, for the whole share
                                      and realized["key_utc"] == life["key_utc"]
                                      and life["share_how"] == DEF.HOW_SILENCE and life["accept_bp"] == BP):
         return False
     if "boundary_decision" in life:
-        # DEFS r16 (an owner ruling): the decision at the window end. Only on a delivered seeded task that names
+        # the decision at the window end. Only on a delivered seeded task that names
         # its requester; decided at or after the window end it names; a real boolean. "not eligible": the key
         # never turned and the record keeps NO payout decision. "process" + eligible: the realized silence is on
         # record with it. "person": no realization (no process observed the end) and the hash of the signed decision
@@ -1589,7 +1587,7 @@ def _life_ok(job_id: str, payer: str, life: Any) -> bool:
             and life["share_how"] in (None, DEF.HOW_SIGNED, DEF.HOW_SILENCE)
             and (life["key_utc"] is None or time(life["key_utc"]))
             and (life["quality_bp"] is None or (whole(life["quality_bp"]) and life["quality_bp"] <= BP))
-            # DEFS r15 (L4): real booleans only. "1 in (True, False)" is true in Python, so a JSON 1 or 0 passed
+            # real booleans only. "1 in (True, False)" is true in Python, so a JSON 1 or 0 passed
             and type(life["silence"]) is bool and type(life["verdict_missing"]) is bool
             and type(life["decided"]) is bool):
         return False
@@ -1608,8 +1606,8 @@ def _life_ok(job_id: str, payer: str, life: Any) -> bool:
 
 
 def _lock_entry_ok(key: Any, value: Any) -> bool:
-    """DEFS r14: a lock record of the Desk file. Two forms: the r13 form (job_id, deadline_utc, payer: it carries no
-    life, so nothing can be told about a delivery: it is HELD until the migration names it) and the r14 form, which
+    """a lock record of the Desk file. Two forms: the form (job_id, deadline_utc, payer: it carries no
+    life, so nothing can be told about a delivery: it is HELD until the migration names it) and the form, which
     also carries the posting hash, the job's life and the record's own hash. The key is a valid job id in full."""
     if not (isinstance(key, str) and _ID.fullmatch(key) is not None and isinstance(value, dict)):
         return False
@@ -1629,7 +1627,7 @@ def _seconds_between(earlier: str, later: str) -> float:
 
 
 def open_bid_close_utc(registered_utc: str, deadline_utc: str) -> str:
-    """WIRE2 (seed timing) + G9 (#6906): when bidding on an open job closes: the LATER of half
+    """WIRE2 (seed timing) + G9: when bidding on an open job closes: the LATER of half
     way from the moment the market registered the job to its deadline (rounded down to the
     second) and registration + OPEN_MIN_BID_HOURS (24 h). Fixed at posting; the award and the
     delivery happen after it and before the deadline."""
@@ -1642,7 +1640,7 @@ def open_bid_close_utc(registered_utc: str, deadline_utc: str) -> str:
 
 
 def open_job_has_draw(registered_utc: str, deadline_utc: str) -> bool:
-    """G9 (#6906): an open job is awarded by the public draw only when its bid close
+    """G9: an open job is awarded by the public draw only when its bid close
     (open_bid_close_utc) is before deadline - OPEN_MIN_DELIVERY_HOURS. Otherwise it has no
     draw: a direct award at a = 0.5 (no seed is read)."""
     close = _dt.datetime.strptime(open_bid_close_utc(registered_utc, deadline_utc), "%Y-%m-%dT%H:%M:%SZ")
@@ -1675,7 +1673,7 @@ def open_draw_from_dict(raw: Any) -> dict[str, Any]:
         _need(raw[name] is None or isinstance(raw[name], str), f"a saved open draw has a bad {name}")
     _need(raw["direct"] == (raw["drawn"] is None), "a saved open draw has a bad drawn bidder")
     _need(isinstance(raw["short_window"], bool), "a saved open draw has a bad short_window flag")
-    if raw["short_window"]:  # G9 (an owner ruling): no draw, no seed read, a direct award
+    if raw["short_window"]:  # G9: no draw, no seed read, a direct award
         _need(raw["direct"] is True and raw["seed_hex"] == NO_DRAW_SEED_HEX, "a short-window record is a direct award without a seed")
     _utc(raw["bid_close_utc"], "bid_close_utc")
     return {key: (list(raw[key]) if isinstance(raw[key], list) else raw[key]) for key in sorted(OPEN_DRAW_FIELDS)}
@@ -1686,7 +1684,7 @@ def _round_half_up(value: Fraction) -> int:
 
 
 def _fsync_folder(path: str) -> None:
-    """v15 S1c: make the NAME of a new, renamed or grown file durable: fsync the folder that holds it.
+    """make the NAME of a new, renamed or grown file durable: fsync the folder that holds it.
     An OSError is the caller's to handle (a write is not durable until this has succeeded)."""
     handle = os.open(os.path.dirname(os.path.abspath(path)), os.O_RDONLY)
     try:
@@ -1696,7 +1694,7 @@ def _fsync_folder(path: str) -> None:
 
 
 def _write_whole_file(path: str, data: bytes) -> None:
-    """v15 S1c: replace a whole file in one durable step: write beside it, fsync, rename, fsync the folder."""
+    """replace a whole file in one durable step: write beside it, fsync, rename, fsync the folder."""
     temporary = path + ".tmp"
     with open(temporary, "wb") as handle:
         handle.write(data)
@@ -1707,7 +1705,7 @@ def _write_whole_file(path: str, data: bytes) -> None:
 
 
 def _take_writer_lock(journal_path: str) -> int:
-    """v15 (an owner decision): take the single-writer lock of a marketplace's files: an exclusive, non-blocking
+    """v15: take the single-writer lock of a marketplace's files: an exclusive, non-blocking
     lock on <real path of the journal file>.lock. The operating system gives it back when the descriptor is
     closed or the process ends, however it ends (a crash leaves no stale lock). Refused with MarketStopped,
     before anything is read or changed, while another marketplace - in this process or in another one -
@@ -1733,7 +1731,7 @@ def _take_writer_lock(journal_path: str) -> int:
 
 
 def _start_or_free(init: Callable[..., None]) -> Callable[..., None]:
-    """v15 (an owner decision): a start that FAILS holds nothing. Whatever __init__ raises, the single-writer
+    """v15: a start that FAILS holds nothing. Whatever __init__ raises, the single-writer
     lock it had taken is given back before the error leaves (no marketplace was built)."""
     @functools.wraps(init)
     def start(self: "Marketplace", *args: Any, **kwargs: Any) -> None:
@@ -1769,7 +1767,7 @@ class SettledJob:
     quality_bp: int
     settled_utc: str
     settlement_sha256: str
-    # Fix pass 3 (CG3-3): the job spec says whether its answer is fixed (a program-checked job
+    # the job spec says whether its answer is fixed (a program-checked job
     # with one right answer). The copy check takes this flag from the JOB, never from a
     # delivery. Written into the file only when true, so older evidence is unchanged.
     deterministic: bool = False
@@ -1778,21 +1776,21 @@ class SettledJob:
     # clusters) counts a = 0.5 (5,000). Written into the file only when below 10,000, so
     # older evidence is unchanged; the pipeline passes it to selfdeal.count_jobs.
     award_factor_bp: int = BP
-    # RAIL-F (an owner ruling): the job's rail, set at post. Written into the file only for Rail F (with
+    # RAIL-F: the job's rail, set at post. Written into the file only for Rail F (with
     # the posting time, the start of the fee window), so older evidence is unchanged.
     rail: str = RAIL_ESCROW
     posted_utc: str | None = None
-    # FIX ROUND 5 (F2): the hash of the job's signed demand posting, as the Desk's signed settlement
+    # the hash of the job's signed demand posting, as the Desk's signed settlement
     # states it (settlement record: job_sha256). Written into the file only when the settlement gave
     # it, so older evidence is unchanged. A posting record (economy/posting.py) must name this hash.
     job_sha256: str | None = None
-    # DEFS (an owner ruling, J1): the share of the settled gross that earns credit (two keys). Written
+    # DEFS (J1): the share of the settled gross that earns credit (two keys). Written
     # into the file only when below 10,000, so older evidence is unchanged. 0 = money only.
     credit_bp: int = BP
     # DEFS (J7): a wrong-category flag on the verdict: "flag" (credit kept) or "enforced" (the
     # category is enforced by a signed decision: counts for nobody). Written only when set.
     category_flag: str | None = None
-    # DEFS fix3 (review M3): a seeded task's requester (the customer's key), so the related and
+    # a seeded task's requester (the customer's key), so the related and
     # funding-trail checks can see requester <-> supplier links. Written only when set.
     requester: str | None = None
 
@@ -1820,10 +1818,10 @@ class SettledJob:
             **({"deterministic": True} if self.deterministic is True else {}),
             **({"award_factor_bp": self.award_factor_bp} if self.award_factor_bp != BP else {}),
             **({"rail": self.rail, "posted_utc": self.posted_utc} if self.rail != RAIL_ESCROW else {}),
-            **({"job_sha256": self.job_sha256} if self.job_sha256 is not None else {}),  # FIX ROUND 5 (F2)
+            **({"job_sha256": self.job_sha256} if self.job_sha256 is not None else {}),
             **({"credit_bp": self.credit_bp} if self.credit_bp != BP else {}),  # DEFS two keys
             **({"category_flag": self.category_flag} if self.category_flag is not None else {}),  # DEFS J7
-            **({"requester": self.requester} if self.requester is not None else {}),  # DEFS fix3
+            **({"requester": self.requester} if self.requester is not None else {}),  #
         }
 
     @classmethod
@@ -1835,12 +1833,12 @@ class SettledJob:
         }  # fmt: skip
         _need(isinstance(raw, Mapping), "settled job must be an object")
         if "deterministic" in raw:
-            # CG3-3: written only when true; "false" on file is refused so one job has one form
+            # written only when true; "false" on file is refused so one job has one form
             _need(raw["deterministic"] is True, "deterministic is written only as true")
             wanted = wanted | {"deterministic"}
         if "award_factor_bp" in raw:
             # WIRE: written only when below 10,000 (a direct award), so one job has one form.
-            # G9 (review G-10): the only factor below 10,000 is the direct award's 5,000.
+            # G9: the only factor below 10,000 is the direct award's 5,000.
             _need(raw["award_factor_bp"] == 5000 and not isinstance(raw["award_factor_bp"], bool),
                   "award_factor_bp is written only as 5000 (a direct award)")
             wanted = wanted | {"award_factor_bp"}
@@ -1849,7 +1847,7 @@ class SettledJob:
             _need(raw["rail"] == RAIL_FEE, "rail is written only as fee (Rail F)")
             wanted = wanted | {"rail", "posted_utc"}
         if "job_sha256" in raw:
-            # FIX ROUND 5 (F2): written only when the settlement gave it, and then always a hash (one form)
+            # written only when the settlement gave it, and then always a hash (one form)
             _hash(raw["job_sha256"], "job_sha256")
             wanted = wanted | {"job_sha256"}
         if "credit_bp" in raw:
@@ -1861,7 +1859,7 @@ class SettledJob:
             _need(raw["category_flag"] in (DEF.CATEGORY_FLAG_ONLY, DEF.CATEGORY_ENFORCED), "category_flag is flag or enforced")
             wanted = wanted | {"category_flag"}
         if "requester" in raw:
-            # DEFS fix3: written only for a seeded task with a requester (one form)
+            # written only for a seeded task with a requester (one form)
             _need(isinstance(raw["requester"], str) and is_valid_ss58(raw["requester"]), "requester must be an address")
             _need(raw.get("demand_class") == CLASS_SEED, "only a seeded task has a requester")
             wanted = wanted | {"requester"}
@@ -1936,13 +1934,13 @@ class _Job:
     # WIRE2 (seed timing): when bidding closes on an open job (fixed at posting). The draw is
     # frozen ONCE at the first read after it (seed of the close round, clusters of the bids).
     bid_close_utc: str | None = None
-    # G9 (an owner ruling): an open job whose deadline leaves no 24 h bid window plus delivery time has no
+    # G9: an open job whose deadline leaves no 24 h bid window plus delivery time has no
     # draw (no bid close, no seed): it is a direct award at a = 0.5.
     short_window: bool = False
-    # RAIL-F (an owner ruling): the rail set at post. Rail F locks nothing: the buyer pays the supplier
+    # RAIL-F: the rail set at post. Rail F locks nothing: the buyer pays the supplier
     # off-protocol and sends the Treasury fee to the configured treasury_fee_address.
     rail: str = RAIL_ESCROW
-    # DEFS two keys (an owner ruling): accept_bp is the MONEY share (customer key, or a dispute verdict);
+    # DEFS two keys: accept_bp is the MONEY share (customer key, or a dispute verdict);
     # quality_bp is the MARK (program or judges only). share_how = signed / silence / dispute;
     # customer_part_bp = what the customer itself accepted in a part acceptance before a dispute.
     share_how: str | None = None
@@ -1959,67 +1957,67 @@ class _Job:
     verdict_missing: bool = False
     # DEFS J2 / item 1: the numbered criterion a refusal or part acceptance names
     criterion: int | None = None
-    # DEFS fix3 (Q3): when the job entered review (dispute, refusal or part acceptance)
+    # (Q3): when the job entered review (dispute, refusal or part acceptance)
     review_utc: str | None = None
-    # DEFS fix3 (Q2): the appeal panel's answer on a seeded refusal (None = no appeal decided)
+    # (Q2): the appeal panel's answer on a seeded refusal (None = no appeal decided)
     appeal_upheld: bool | None = None
-    # DEFS fix4 (review M2): the review panel's mark on a seeded refusal, kept while the 24 h appeal
+    # the review panel's mark on a seeded refusal, kept while the 24 h appeal
     # window is open (the review does not close on it), and the appeal's evidence once decided
     review_mark_bp: int | None = None
     review_mark_proof: str | None = None
-    # FIX-Z2-4 (RC2 audit review H5): the Desk's signed time at which the review of a marked SEEDED task timed out with no
+    # -4: the Desk's signed time at which the review of a marked SEEDED task timed out with no
     # upheld appeal (REVIEW_TIMEOUT_SCHEMA, journaled BEFORE its money moves; live and replay alike); None = not timed out
     review_timeout_utc: str | None = None
-    # DEFS fix5 (review H1): the requester's signed refusal an appeal answers (appeal_sha256 source)
+    # the requester's signed refusal an appeal answers (appeal_sha256 source)
     refusal: dict[str, Any] | None = None
     appeal_evidence: dict[str, Any] | None = None
-    # DEFS fix4 (review M5): refunded because the requester became a member before its key turned
+    # refunded because the requester became a member before its key turned
     requester_ineligible: bool = False
     # v10 (judges owner rule 3): the drand round fixed for judging this job (fix_judge_round), once.
     judge_round: int | None = None
-    # v11 (judges audit V10 review M1 / review M2 / review M2 / review M4): sticky flags, persisted with the
+    # v11 (judges): sticky flags, persisted with the
     # lane record: the job went to review (dispute) / its verdict was appealed (mark_appeal).
     disputed: bool = False
     appealed: bool = False
-    # v15r5 (an owner ruling, JH1): the person's decision on a HELD job (None = none): pay, refund or reopen
+    # the person's decision on a HELD job (None = none): pay, refund or reopen
     hold_outcome: str | None = None
     hold_decided_utc: str | None = None
-    # v15r5h (an owner ruling): the payload hash of the decision record in force, and the hashes of the
+    # the payload hash of the decision record in force, and the hashes of the
     # decisions of this job that lapsed unused and were replaced (at most ONE). From signed records only: set by the
     # live call and by replay alike, so 'replaced once' is counted the same way in both.
     hold_decision_sha256: str | None = None
     hold_replaced: list[str] = field(default_factory=list)
-    # v15r5i (audit V15R5H review High 1): what the pay decision in force pays (HELD_PAY_AS_SIGNED): {"split": is it the
+    # (1): what the pay decision in force pays (HELD_PAY_AS_SIGNED): {"split": is it the
     # split of a seeded task, "payouts": [[supplier, units], ...]}. Set with a pay decision by the live call and by
     # replay alike, from the job's signed records as they stood at that record; None = no pay decision in force.
     hold_pay_plan: dict[str, Any] | None = None
-    # MERGE FIX-G (an owner ruling): the person's decision on a HELD Rail E part-acceptance dispute (PART_OUTCOMES;
+    # MERGE: the person's decision on a HELD Rail E part-acceptance dispute (PART_OUTCOMES;
     # None = none in force), its signed time and record hash; the hashes of late judges' verdicts kept as evidence
     part_outcome: str | None = None
     part_decided_utc: str | None = None
     part_decision_sha256: str | None = None
     part_late_verdicts: list[str] = field(default_factory=list)
-    # FIX-H G-1 (an owner ruling, like the held-judges decision v15r5f/h): the job's fields as they stood while
+    # Held part-dispute snapshot: the job's fields as they stood while
     # HELD (set when a pay/refund decision takes it; a replacement starts again from them), and the hash of the ONE
     # lapsed decision a replacement replaced (replaced once per hold)
     part_held_state: dict[str, Any] | None = None
     part_replaced: list[str] = field(default_factory=list)
-    # FIX-AA2 item 4 (RC3 audit review M-1): the payload hashes of the PART_REOPEN records taken on this job, in order (set by
+    # item 4: the payload hashes of the PART_REOPEN records taken on this job, in order (set by
     # _part_take, live and at replay alike); the last one is named in the panel binding of the reopened judging
     part_reopened: list[str] = field(default_factory=list)
-    # v13 (judges audit V12 review L3 / review M3 / review M3+L5 / review M4 / review L2): when the judges'
+    # v13 (judges / / +L5): when the judges'
     # verdict was recorded (the appeal window runs from it)
     verdict_utc: str | None = None
-    # v15r3 (audit V15R2 F1): the hash of the job's last verdict record; and, for a FIRST judges' verdict that a
+    # the hash of the job's last verdict record; and, for a FIRST judges' verdict that a
     # start took from the Desk file's pending copy, the Desk's signed time of that start (recovered) and of the
     # notice to both parties (None = not recovered / not yet told). A new verdict clears both.
     verdict_sha256: str | None = None
     verdict_recovered_utc: str | None = None
     verdict_notice_utc: str | None = None
-    # v15r4 (an owner ruling): the signed time of the record that sent the job to the judges (a dispute, a
+    # the signed time of the record that sent the job to the judges (a dispute, a
     # part acceptance or a refusal: the refusal filing); None = the job went to the judges without one
     refusal_utc: str | None = None
-    # v15 S1b (owner decisions): the MARKET's own time of the post (the Desk's receipt), and whether the
+    # : the MARKET's own time of the post (the Desk's receipt), and whether the
     # award was made by rule at bid close (the Desk's auto-award record)
     received_utc: str | None = None
     auto_awarded: bool = False
@@ -2027,7 +2025,7 @@ class _Job:
 
 @dataclass(frozen=True)
 class _PosterOnly:
-    """G13 FIX-3: the poster of an owed fee, for fee_reader.buyer_coldkeys."""
+    """G13: the poster of an owed fee, for fee_reader.buyer_coldkeys."""
 
     poster: str
 
@@ -2041,10 +2039,10 @@ class _NoLock:
 
 def _award_clusters(bids: Mapping[str, int], members: Members, poster: str,
                     funding_edges: Any = (), as_of: str | None = None, *, strict: bool = False) -> tuple[dict[str, str], str]:
-    """G9 (review G-07, review G-05): the bidders' clusters and the poster's, with clusters joined
+    """G9: the bidders' clusters and the poster's, with clusters joined
     by the funding graph (3 hops / 30 days before as_of) merged (selfdeal.funding_clusters).
 
-    G11 (an owner ruling): (1) anti-dust: clusters are merged on STRONG links only (a received
+    G11: (1) anti-dust: clusters are merged on STRONG links only (a received
     transfer links its receiver only when >= USD 25 and spent from); a transfer a bidder MADE
     to the poster (or the poster to it) still puts that bidder in the poster's cluster, but it
     drags nobody else in. (2) frozen exactly at bid close: when as_of is a full UTC time only
@@ -2069,7 +2067,7 @@ def _award_clusters(bids: Mapping[str, int], members: Members, poster: str,
     poster_ids = D._identities(members, poster) or {poster}
     for supplier in bids:
         ids = D._identities(members, supplier) or {supplier}
-        # G13 FIX-3 owner pair rule: a bidder is linked to the poster only by a transfer FROM the
+        # G13 owner pair rule: a bidder is linked to the poster only by a transfer FROM the
         # bidder TO the poster (any amount), or by poster -> bidder transfers of at least USD 25
         # in all. A poster's dust alone never drops a bidder. An unmeasured edge (amount and
         # direction not known) links as before.
@@ -2112,7 +2110,7 @@ def open_award_rule(bids: Mapping[str, int], members: Members, poster: str, seed
 
 def short_window_award_rule(bids: Mapping[str, int], members: Members, poster: str, job_id: str,
                             funding_edges: Any = (), as_of: str | None = None, *, strict: bool = False) -> dict[str, Any]:
-    """G9 (#6906): the award record of an open job WITHOUT a draw (its deadline leaves no 24 h
+    """G9: the award record of an open job WITHOUT a draw (its deadline leaves no 24 h
     bid window plus delivery time). No seed is read; it is a direct award at a = 0.5 to any bid
     outside the poster's (funding-merged) cluster. clusters = the bidding clusters outside it."""
     cluster, poster_cluster = _award_clusters(bids, members, poster, funding_edges, as_of, strict=strict)
@@ -2136,11 +2134,11 @@ def _whole_int(value: Any) -> bool:
 
 
 def _pay_plan_form(plan: Any) -> bool:
-    """v15r5l (audit V15R5K review L-2): the one form of a pay plan kept in the Desk file (HOLD_PAY_PLAN_KEY)."""
+    """: the one form of a pay plan kept in the Desk file (HOLD_PAY_PLAN_KEY)."""
     return (isinstance(plan, dict) and set(plan) == {"split", "payouts", "gate_bp", "shares_bp"}
             and isinstance(plan["split"], bool) and _whole_int(plan["gate_bp"]) and 0 <= plan["gate_bp"] <= BP
             and isinstance(plan["shares_bp"], list)
-            and SEED_DRAW_SHARES_MIN <= len(plan["shares_bp"]) <= SEED_DRAW_SHARES_MAX  # v15r5o: params' own bounds
+            and SEED_DRAW_SHARES_MIN <= len(plan["shares_bp"]) <= SEED_DRAW_SHARES_MAX  # params' own bounds
             and all(_whole_int(share) and 1 <= share <= BP for share in plan["shares_bp"])
             and isinstance(plan["payouts"], list) and len(plan["payouts"]) >= 1
             and all(isinstance(item, list) and len(item) == 2 and isinstance(item[0], str) and _whole_int(item[1])
@@ -2230,7 +2228,7 @@ class Marketplace:
         panel_answer_of: Callable[[str, str, str], Any] | None = None,
         outbox_sink: Callable[[dict[str, Any]], Any] | None = None,
         held_lock_signer: str | None = None,
-        held_lock_past_signers: Sequence[Mapping[str, str]] | None = None,  # DEFS r18f: rows {signer, until_utc}
+        held_lock_past_signers: Sequence[Mapping[str, str]] | None = None,  # rows {signer, until_utc}
         network_config: Any = None,
         network_file: str | os.PathLike | None = None,
         journal_path: str | os.PathLike | None = None,
@@ -2243,7 +2241,7 @@ class Marketplace:
         buyer reference to the one address that may post for it. seed_of(job_id) gives
         the public random value used to break ties on seeded awards.
 
-        G9 (review G-03, review G-04/G-14): live=True (forced on network "finney") is the STRICT
+        live=True (forced on network "finney") is the STRICT
         mode of a running validator: it refuses to start without every setting that otherwise
         fails open - seed_at_close (the draw seed of the bid-close round), desk_counter_path
         (draws, lanes and Desk counts survive a restart), judge_ledger + the average judge
@@ -2251,44 +2249,44 @@ class Marketplace:
         funding edges, so funding-linked clusters count as one in the draw). On mainnet an
         open award is refused without seed_at_close (no seed_of fallback).
 
-        DEFS fix9 (M1): outbox_sink(item) is the durable consumer of the outbox (signed settlement
+        : outbox_sink(item) is the durable consumer of the outbox (signed settlement
         envelopes with their scoring rows, incident batches). It is idempotent on item["key"];
         tick() drains to it. The live marketplace refuses to start without it (without a sink
         nothing would ever be confirmed delivered).
-        DEFS fix10 (M3): the sink is a plain SYNCHRONOUS function and it returns True, and only
+        : the sink is a plain SYNCHRONOUS function and it returns True, and only
         True, once it durably holds the item. Any other return (None, False, a number, text) and any
         error mean the item was NOT taken: it stays queued and is handed over again. An async sink
         is refused here and at the drain; a returned awaitable is a failure (its body never ran).
 
-        DEFS r16: held_lock_signer is the ONE address whose signed decision can resolve a lock held for a person
+        held_lock_signer is the ONE address whose signed decision can resolve a lock held for a person
         (resolve_held_lock): the Council key of the network (on the testnet: the testnet Council key). None = no
         held lock can be resolved (fail closed). The marketplace holds no such key and takes no unsigned word.
 
-        DEFS r18b (review V18 M3): held_lock_past_signers is the pinned list of EARLIER held-lock signers of this
+        : held_lock_past_signers is the pinned list of EARLIER held-lock signers of this
         network (from the network config; None or empty = none). A NEW decision is taken from held_lock_signer
         only. After a restart, a kept decision moves money only when its signer is held_lock_signer or one of
-        these: a valid signature by any other address is history that can be read, never an authority (r18 took
+        these: a valid signature by any other address is history that can be read, never an authority (took
         the address written in the Desk row itself as the anchor). With no signer configured at all, no kept
         decision moves anything.
 
-        DEFS r18d (review V18C M2, M3; owner rulings #10868 (1), #10916 (4)): held_lock_signer is REQUIRED on every network
+        (M3): held_lock_signer is REQUIRED on every network
         except local testing (no network name, or "local") and in live mode: without it the marketplace does not
         start. held_lock_past_signers is a list of rows {"signer": address, "until_utc": the end of its tenure},
         given only beside a current signer: an earlier signer's kept decision counts only when it was decided not
-        after that end. (r18b: a flat list of addresses, with no end, also with no current signer.)
+        after that end. (a flat list of addresses, with no end, also with no current signer.)
 
-        DEFS r18k (an owner ruling Q2: "funded start loads the network file itself through the trusted loader"):
+        ("funded start loads the network file itself through the trusted loader"):
         network_file is the PATH of the network file. The marketplace reads it ITSELF with the trusted loader
         (roa.economy.networks.load_config) and takes network, subnet and Council signer from what it read. That is
         the only start that may hold funds (funded_problems) and the only one a live marketplace accepts.
         network_config (a NetworkConfig object the caller already loaded or built) stays for unfunded tests: it is
         checked the same way, but a marketplace built from it is never funded. Give one or the other, not both.
 
-        DEFS r18l (an owner ruling): the file is read from its REAL path (symlinks followed); its real path and the
+        : the file is read from its REAL path (symlinks followed); its real path and the
         sha256 of the bytes read are recorded (network_file_record(), daily report: network_file). A live start takes
         MERGE (release 27 Nov): both lines' start rules are kept. The judges text follows.
 
-        v15 S1c (judges audit V14 C1): journal_path is the market's OWN journal file and ledger_path the file
+        (judges C1): journal_path is the market's OWN journal file and ledger_path the file
         of the escrow ledger handed in. They are given together and with desk_counter_path (three stores, one
         story), and a live marketplace refuses to start without them. With them, the marketplace
         - writes every step to disk before it counts, in this order: escrow ledger file, Desk file, journal
@@ -2299,14 +2297,14 @@ class Marketplace:
           was taken from the Desk file or the escrow ledger, and the closing records taken from the Desk
           file's markers are in the journal file.
 
-        v15 (an owner decision): such a marketplace is the ONE writer of its files. It takes the lock beside
+        v15: such a marketplace is the ONE writer of its files. It takes the lock beside
         the journal file before it reads any of them and holds it until close(); a second marketplace on the
         same files does not start. And its journal file must hold at least what the Desk file has seen of
         it (JOURNAL_HEAD_KEY): a journal cut at a line end, lost or replaced does not start either."""
-        self._stale = False  # DEFS r18: True once a newer marketplace has taken this ledger (see _take_ledger_binding)
-        self._bound = False  # DEFS r18b: True once THIS marketplace has taken the ledger's binding (see _replaced)
+        self._stale = False  # True once a newer marketplace has taken this ledger (see _take_ledger_binding)
+        self._bound = False  # True once THIS marketplace has taken the ledger's binding (see _replaced)
         _need(isinstance(live, bool), "live is true or false")
-        # FIX-J H-5 (an owner ruling; an owner ruling one Council-signer field): ONE signer input. held_lock_signer is THE
+        # ONE signer input. held_lock_signer is THE
         # name; hold_decision_signer is accepted only as an alias naming the SAME account (public keys compared), else
         # the start is refused. The alias alone fills the one field; with a key type handed in, held_lock_signer alone
         # is the person-decision signer too. From here on both names carry the one text of held_lock_signer.
@@ -2326,18 +2324,18 @@ class Marketplace:
             hold_decision_signer = held_lock_signer
         _need(held_lock_signer is None or (isinstance(held_lock_signer, str) and is_valid_ss58(held_lock_signer)),
               "the held-lock decision signer is an address")
-        # FIX-J NC-I1 (the v15r5d/e council_signer rule, restored on the one field): the Council signer is never the
+        # NC-I1 (the /e council_signer rule, restored on the one field): the Council signer is never the
         # Desk's own account (the Desk never decides a hold). Checked before any file is read or locked; path-free text
         _need(held_lock_signer is None or not _same_account(held_lock_signer, getattr(desk, "ss58_address", None)),
               "the marketplace refuses to start: the Council signer (held_lock_signer) must be an account other than "
               "the Desk's own key (the Desk never decides a hold)")
         self._held_lock_signer = held_lock_signer
-        # DEFS r18d (review V18C M2, M3): the EARLIER signers have no authority of their own and none without limit.
-        # (1) They are named only beside a current signer: r18b made a past-only list an authority (a marketplace
+        # (M3): the EARLIER signers have no authority of their own and none without limit.
+        # (1) They are named only beside a current signer: made a past-only list an authority (a marketplace
         #     with no Council signer still moved money on a former key). Now that is refused at the start.
         # (2) Each one is a row {"signer": address, "until_utc": the end of its tenure}: a kept decision of a former
         #     signer counts only when it was DECIDED (the signed time) not after that end (_held_signer_problem).
-        #     r18b took a flat list of addresses: a former key was an authority for every hold, for ever.
+        # took a flat list of addresses: a former key was an authority for every hold, for ever.
         _need(held_lock_past_signers is None or isinstance(held_lock_past_signers, (list, tuple)),
               "the earlier held-lock decision signers are a list of {signer, until_utc} rows")
         past_rows = list(held_lock_past_signers or ())
@@ -2357,15 +2355,15 @@ class Marketplace:
         self._held_lock_tenure: dict[str, str] = {row["signer"]: row["until_utc"] for row in past_rows}
         self._held_lock_authorities: frozenset[str] = frozenset(
             ([held_lock_signer] + list(self._held_lock_tenure)) if held_lock_signer is not None else [])
-        self._held_decisions: list[dict[str, Any]] = []  # DEFS r16: the signed held-lock decisions taken by this process
+        self._held_decisions: list[dict[str, Any]] = []  # the signed held-lock decisions taken by this process
         _need(isinstance(live, bool), "live is true or false")
-        # v15r5d (audit V15R5C review, signer policy): the person-decision signer and its key type are given TOGETHER, and
-        # the signer is never the Desk's own key (an owner ruling: a person decides a hold, not the Desk). Checked
+        # (signer policy): the person-decision signer and its key type are given TOGETHER, and
+        # the signer is never the Desk's own key (a person decides a hold, not the Desk). Checked
         # before any file is read or locked: a marketplace configured otherwise does not start.
         _need((hold_decision_signer is None) == (hold_decision_key_type is None),
               "give hold_decision_signer and hold_decision_key_type together (or neither: every decision is then refused)")
         if hold_decision_signer is not None:
-            # v15r5e (audit V15R5D review High): a REAL address, a known key type, and another ACCOUNT than the Desk's (the
+            # a REAL address, a known key type, and another ACCOUNT than the Desk's (the
             # public keys are compared, not the two texts: one key has more than one address text)
             _need(isinstance(hold_decision_signer, str) and is_valid_ss58(hold_decision_signer),
                   "the person-decision signer is not a valid address")
@@ -2379,52 +2377,52 @@ class Marketplace:
             missing = [name for name, value in (
                 ("seed_at_close", seed_at_close), ("desk_counter_path", desk_counter_path), ("judge_ledger", judge_ledger),
                 ("seeded_avg_judge_cost_microusd", seeded_avg_judge_cost_microusd), ("seed_of", seed_of),
-                ("funding_edges_of", funding_edges_of), ("outbox_sink", outbox_sink),  # DEFS fix9 (M1)
-                ("journal_path", journal_path), ("ledger_path", ledger_path),  # v15 S1c
+                ("funding_edges_of", funding_edges_of), ("outbox_sink", outbox_sink),  #
+                ("journal_path", journal_path), ("ledger_path", ledger_path),  #
             ) if value is None]
             _need(not missing, "the live marketplace refuses to start without: " + ", ".join(missing))
-            # v15r5e (an owner ruling; audit V15R5D review M-A / review High): the strict mode of a running validator
+            # the strict mode of a running validator
             # (funded use) never starts without the Council signer of its network: with none, a job held for a person
             # could never end. Checked here, before any file is read or locked. The two values come from the network
             # file: Marketplace(..., **NetworkConfig.hold_decision_settings(desk address)).
             self._need_council_signer(network, hold_decision_signer, hold_decision_key_type)
         elif network not in (None, LOCAL_NETWORK):
-            # v15r5f (an owner ruling): REQUIRED on every network except local testing, live or not. A
+            # REQUIRED on every network except local testing, live or not. A
             # marketplace that names testnet (or any network but the local one) and has no Council signer does not
-            # start at all; v15r5e started it and refused each decision. The same gate as above (one function), with
+            # start at all; started it and refused each decision. The same gate as above (one function), with
             # the text of this case. Before any file is read or locked.
             try:
                 self._need_council_signer(network, hold_decision_signer, hold_decision_key_type)
             except MarketError as exc:
                 raise MarketError(str(exc).replace(COUNCIL_SIGNER_NEEDED, NETWORK_SIGNER_NEEDED)
-                                  + " [owner ruling #10916: required on every network except local testing]") from None
-        # DEFS r18d (review V18C M2; an owner ruling, the same rule as the judging service): the
-        # Council signer of the network (held_lock_signer: on testnet 615 the testnet-only Council key an owner ruling, on
-        # mainnet the signer the owner named an owner ruling) is REQUIRED on every network except local testing, and in live
-        # mode. Without it the marketplace does not start at all: r18c took None everywhere, so a funded start on
+                                  + " [required on every network except local testing]") from None
+        # (the same rule as the judging service): the
+        # Council signer of the network (held_lock_signer: on testnet 615 the testnet-only Council key, on
+        # mainnet the signer the owner named) is REQUIRED on every network except local testing, and in live
+        # mode. Without it the marketplace does not start at all: took None everywhere, so a funded start on
         # 615 could run with no address that can resolve a held lock. Checked after the live settings above, so
         # their own refusal keeps its text. LOCAL_NETWORKS (no network name, "local") start without one, as before
         _need(held_lock_signer is not None or (not self._live and network in LOCAL_NETWORKS),
               "the marketplace refuses to start without the Council signer of its network (held_lock_signer): it is "
-              "required on every network except local testing, and in live mode (owner rulings #10868, #10916)")
-        # DEFS r18h (an owner ruling; review V18G M1, review V18G H1): EVERY live marketplace is built from its
-        # network file. r18g took a live marketplace with a signer typed by its caller and no file: only a
+              "required on every network except local testing, and in live mode")
+        # EVERY live marketplace is built from its
+        # network file. took a live marketplace with a signer typed by its caller and no file: only a
         # voluntary require_funded_start() call refused it. Now the constructor refuses it (the file is then
         # checked below: network, subnet, the one signer)
-        # DEFS r18k (an owner ruling: "funded start loads the network file itself through the trusted loader";
-        # review V18I H2): the file is read HERE, by the trusted loader, from its path. r18j took a config object the
+        # ("funded start loads the network file itself through the trusted loader";
+        # ): the file is read HERE, by the trusted loader, from its path. took a config object the
         # caller had loaded (and could have replaced field by field); such an object is now an unfunded test path only
         _need(network_file is None or network_config is None,
               "give the network file (network_file, a path) or, for an unfunded test, a network file object "
               "(network_config), not both")
         self._network_file_loaded = False
-        # DEFS r18l (an owner ruling: "every start records the file real path + sha256 and the daily report shows
+        # ("every start records the file real path + sha256 and the daily report shows
         # them"): {real_path, sha256, in_repo_folder} of the file this marketplace read; None = no file read
         self._network_file_record: dict[str, Any] | None = None
         if network_file is not None:
             _need(isinstance(network_file, (str, os.PathLike)), "network_file is the path of the network file")
             from roa.economy.networks import NetworkFileOutsideFolder, read_network_file  # lazy: SDK settings
-            # DEFS r18o (review V18N M): the path object is converted ONCE, in a guarded step; the shown name and the
+            # (M): the path object is converted ONCE, in a guarded step; the shown name and the
             # loader both use that one string, so a path object cannot answer differently the second time
             try:
                 network_file = os.fspath(network_file)
@@ -2432,21 +2430,21 @@ class Marketplace:
                     network_file = os.fsdecode(network_file)
             except Exception:  # noqa: BLE001 - path-free refusal
                 raise MarketError("the marketplace refuses to start: its network file path cannot be read") from None
-            shown_name = _shown_file_name(network_file)  # DEFS r18n (review V18M L): taken once, before the loader
-            # DEFS r18n: checked at every live load; DEFS r18q (review V18P H): with its identity, pinned for the loader
+            shown_name = _shown_file_name(network_file)  # (L): taken once, before the loader
+            # checked at every live load; (H): with its identity, pinned for the loader
             live_folder, live_identity = live_networks_identity() if self._live else (None, None)
             try:
-                # DEFS r18m (review V18L M, review V18L M1): a live start hands the loader the repo's folder, so a file
+                # (M): a live start hands the loader the repo's folder, so a file
                 # outside it is refused before it is opened or parsed, and the file is opened through the folder
                 network_config, real_path, file_sha256 = read_network_file(
                     network_file, folder=live_folder, folder_identity=live_identity)
             except NetworkFileOutsideFolder:
                 raise MarketError("the marketplace refuses a live start on a network file from outside the repo's own "
-                                  "config/networks folder (real path, symlinks followed): owner ruling #11252"
+                                  "config/networks folder (real path, symlinks followed)"
                                   ) from None
             except Exception as exc:  # noqa: BLE001 - every loader refusal refuses the start
-                # DEFS r18l (review V18K L3): the error type and the file's own name only; never the loader's text or
-                # the full path (r18k repeated both). DEFS r18m (review V18L L): the name is shown printable and capped
+                # the error type and the file's own name only; never the loader's text or
+                # the full path (repeated both). (L): the name is shown printable and capped
                 raise MarketError("the marketplace refuses to start: its network file was refused by the trusted "
                                   f"loader ({type(exc).__name__}; file {shown_name})"
                                   ) from None
@@ -2455,22 +2453,21 @@ class Marketplace:
                                          "in_repo_folder": os.path.dirname(real_path) == NETWORKS_DIR}
         _need(self._network_file_loaded or not self._live,
               "the marketplace refuses a live start without its network file (network_file, read by the marketplace "
-              "itself through the trusted loader; a network file object handed in is not taken): owner rulings "
-              "#10977 (2), #11028, #11204")
-        # DEFS r18l (an owner ruling): a live start takes only a file of the repo's own config/networks folder, by
+              "itself through the trusted loader; a network file object handed in is not taken)")
+        # a live start takes only a file of the repo's own config/networks folder, by
         # its REAL path (a copy elsewhere, or a symlink from the folder to a file outside it, is refused). Non-live
         # starts (tests) may read a file from anywhere; the record shows where (in_repo_folder)
         _need(not self._live or bool((self._network_file_record or {}).get("in_repo_folder")),
               "the marketplace refuses a live start on a network file from outside the repo's own config/networks "
-              "folder (real path, symlinks followed): owner ruling #11252")
-        # DEFS r18f (review V18E M1, review V18E F1; an owner ruling): the signer is THE signer
+              "folder (real path, symlinks followed)")
+        # the signer is THE signer
         # of this network, not "an address". network_config is the loaded network file (roa.economy.networks.
         # NetworkConfig: network, netuid, held_lock_signer; read by name only, this module does not import it).
         # When it is given: (1) it is the file of THIS network and THIS subnet (a testnet file never starts a
         # mainnet marketplace, nor the other way round); (2) it names the Council signer, except on local testing
         # (the local file, not live): a file with no signer, or with a placeholder note in its place, starts
         # nothing; (3) the held_lock_signer handed in IS the one the file names: any other address, however
-        # valid, is refused. r18e took whatever address the caller passed. A funded start goes through
+        # valid, is refused. took whatever address the caller passed. A funded start goes through
         # require_funded_start(), which refuses a marketplace that was built without its network file
         self._network_config = network_config
         if network_config is not None:
@@ -2487,17 +2484,17 @@ class Marketplace:
                   "the marketplace refuses to start: the Council signer of the network file is not an address")
             _need(file_signer is not None or local_file,
                   "the marketplace refuses to start: the network file names no Council signer (held_lock_signer); a "
-                  "placeholder is not a signer (owner rulings #10868, #10916)")
-            # DEFS r18h (review V18G L1): equality WITHOUT exception. r18g let a local file that names no signer start with
+                  "placeholder is not a signer")
+            # equality WITHOUT exception. let a local file that names no signer start with
             # any signer the caller handed in; now such a file starts with none only
             _need(held_lock_signer == file_signer,
                   "the marketplace refuses to start: the held-lock signer handed in is not the Council signer of the "
-                  "network file (owner rulings #10868, #10916)")
-            # DEFS r18h (review V18G L3): and the file's signer is written in the address format of the networks
+                  "network file")
+            # and the file's signer is written in the address format of the networks
             _need(file_signer is None or ss58_prefix(file_signer) == HELD_SIGNER_SS58_FORMAT,
                   "the marketplace refuses to start: the Council signer of the network file is not written in the "
                   "address format (SS58 prefix) of its network")
-            # FIX-J NC-I1 (the old council_signer check, on the one field held_lock_signer): never the validator hotkey,
+            # NC-I1 (the old council_signer check, on the one field held_lock_signer): never the validator hotkey,
             # never the penalty record key of the network file (the loader refuses both; a file object handed in is
             # checked again here). Path-free refusal: no file name, no loader text
             for name in ("validator_hotkey", "penalty_record_key"):
@@ -2507,7 +2504,7 @@ class Marketplace:
                       f"the {'validator hotkey' if name == 'validator_hotkey' else 'penalty record key'} of the network "
                       "(the Desk never decides a hold)")
         # MERGE (release 27 Nov): defs names the Council signer held_lock_signer, judges names it hold_decision_signer.
-        # FIX-H N1/N2 (an owner ruling): the network file has ONE field (held_lock_signer + held_lock_signer_key_type;
+        # N1/N2: the network file has ONE field (held_lock_signer + held_lock_signer_key_type;
         # NetworkConfig.hold_decision_settings hands it in as hold_decision_*). The two keyword names stay for callers,
         # with all their checks; the 'same account' refusal stays while callers migrate, and a key type handed in must be
         # the one the network file names.
@@ -2520,40 +2517,40 @@ class Marketplace:
               or _same_account(held_lock_signer, hold_decision_signer),
               "the marketplace refuses to start: held_lock_signer and hold_decision_signer must be the same Council "
               "signer of the network")
-        # v15 S1c: the three stores go together (a journal on disk with a ledger only in memory would STOP every
+        # the three stores go together (a journal on disk with a ledger only in memory would STOP every
         # restart: "the ledger is older than the journal")
         _need((journal_path is None) == (ledger_path is None),
               "give journal_path and ledger_path together (the escrow ledger file is written before the journal file)")
         _need(journal_path is None or desk_counter_path is not None,
               "a marketplace with a journal file needs desk_counter_path too (finished-job markers, saved draws)")
-        # v15 (an owner decision): ONE process per set of files. The lock beside the journal file is taken HERE,
+        # v15: ONE process per set of files. The lock beside the journal file is taken HERE,
         # before any of the three files is read (the Desk file is read a few lines below), and held until
         # close(). A start that fails gives it back (_start_or_free).
         if journal_path is not None:
             self._writer_lock = _take_writer_lock(os.fspath(journal_path))
         self._funding_edges_of = funding_edges_of
-        # DEFS fix4 (review H1): the authorised tier-S, non-local appeal judges (ids, from the network
+        # the authorised tier-S, non-local appeal judges (ids, from the network
         # config). None or empty = no appeal can be upheld (fail closed: a refusal stands).
         _need(appeal_judges is None or (not isinstance(appeal_judges, str)
                                         and all(isinstance(j, str) and j for j in appeal_judges)),
               "Q2: appeal_judges is a list of judge ids")
         self._appeal_judges: frozenset[str] = frozenset(appeal_judges or ())
-        # DEFS fix5 (review H1): reads a judge's own signed appeal answer (judge, job_id,
+        # reads a judge's own signed appeal answer (judge, job_id,
         # appeal_sha256) -> answer mapping, signature already verified by the producer. None = no
         # appeal can be upheld (fail closed).
         self._appeal_answer_of = appeal_answer_of
-        # FIX-AB1 item 4 (RC4 audits review M1, review M; an owner ruling): the reader of the five senior judges' signed
-        # PANEL answers (judge, job_id, panel binding) is its own setting. RC4 had ONE reader for two record kinds: the
+        # the reader of the five senior judges' signed
+        # PANEL answers (judge, job_id, panel binding) is its own setting. earlier release had ONE reader for two record kinds: the
         # Q2 seeded-refusal appeal answers (judge, job_id, appeal_sha256: DEF.verify_appeal_proofs) and the panel answers
         # (verify_panel_proofs); configuring the panel answer store there (RUNBOOK section 8) refused every Q2 appeal.
         # None = the old single reader (appeal_answer_of, read at each use: _panel_reader) for both, as before
         self._panel_answer_of = panel_answer_of
-        # DEFS fix4 (review L2): reads a recorded judge-fee payment by its hash -> {job_id, fee_microusd}.
+        # reads a recorded judge-fee payment by its hash -> {job_id, fee_microusd}.
         # None = the fee lane is shut (fund_judge_fee refused: fail closed until V-J15 is wired)
         self._judge_fee_payment_of = judge_fee_payment_of
         self._fee_payments_used: set[str] = set()
         # DEFS J4 / J7: the signed category decision (ROA-CATEGORIES/1, pinned to category_signer)
-        # names the open categories and the enforced ones. Fail closed (owner ruling Q1): with no
+        # names the open categories and the enforced ones. Fail closed (Q1): with no
         # decision NO category is open (DEF.DEFAULT_OPEN_CATEGORIES is empty) and every
         # wrong-category flag is a flag only. DEF.TIER1_CATEGORIES is only the set the interim
         # signer signs; it is never a default.
@@ -2568,17 +2565,17 @@ class Marketplace:
                 self._open_categories, self._categories_enforced = DEF.check_category_decision(decided, netuid, category_signer)
             except (S.SignedError, ValueError) as exc:
                 raise MarketError(f"the category decision is refused: {exc}") from None
-        # RAIL-F (an owner ruling): from the network file (NetworkConfig.treasury_fee_address /
+        # RAIL-F: from the network file (NetworkConfig.treasury_fee_address /
         # treasury_holder). None = Rail F refused.
         self._treasury_fee_address = treasury_fee_address
         self._treasury_holder = treasury_holder
         self._netuid = netuid
-        # v15r5 (JH1): the one signer of a person's decision on a held job, and its key type (None = refuse all)
+        # the one signer of a person's decision on a held job, and its key type (None = refuse all)
         self._hold_signer = hold_decision_signer
         self._hold_key_type = hold_decision_key_type
         self._params = params
-        # v15r5t (an owner ruling; audit V15R5S review M): one definition of "can move money" (signer, network - the
-        # local one included, an owner ruling - or live); such a start uses the published gate as a FIXED floor
+        # (M): one definition of "can move money" (signer, network - the
+        # local one included, - or live); such a start uses the published gate as a FIXED floor
         self._moves_money = bool(self._live or network is not None or hold_decision_signer is not None)
         _need(not self._moves_money or params.quality_gate_bp >= QUALITY_GATE_PUBLISHED_BP, GATE_BELOW_PUBLISHED)
         self._members = members
@@ -2601,20 +2598,20 @@ class Marketplace:
         self._judge_ledger = judge_ledger
         self._seeded_avg_cost = seeded_avg_judge_cost_microusd
         # per UTC day: the Desk's seeded posts, Entrant-lane posts, and the day's allowances fixed
-        # at the first post of the day (N05, S3 EC-6). Persisted in desk_counter_path when given,
+        # at the first post of the day (N05, S3). Persisted in desk_counter_path when given,
         # so a restart does not reset the day's counts.
-        # DEFS r18: the Desk file is bound at its REAL absolute path only (E.path_alias_problem, the rule of the escrow
+        # the Desk file is bound at its REAL absolute path only (E.path_alias_problem, the rule of the escrow
         # ledger's bind): a path that is a link, or passes through one, or whose write path (.tmp) is a link, is
         # refused before anything is read. Every Desk write checks the path again (_save_desk_counts)
         if desk_counter_path is not None:
-            # DEFS r18b (review V18 M2): one reading of the path only (no ".." step), as for the escrow ledger's bind
+            # one reading of the path only (no ".." step), as for the escrow ledger's bind
             spelling = E.path_spelling_problem(desk_counter_path)
             _need(spelling is None, f"the Desk counter file is not bound to this path: {spelling}")
         self._desk_counter_path = None if desk_counter_path is None else os.path.abspath(os.fspath(desk_counter_path))
         if self._desk_counter_path is not None:
             alias = E.path_alias_problem(self._desk_counter_path)
             _need(alias is None, f"the Desk counter file is not bound to this path: {alias}")
-        # DEFS r18d (review V18C M1, review V18C L3): the head of the escrow ledger as this construction first sees it. The
+        # the head of the escrow ledger as this construction first sees it. The
         # handover compares it with the head after the swap (_take_ledger_binding): an entry made between the two
         # (by the old marketplace, or by a direct call on the ledger) refuses this start, as a Desk write does.
         # And until the binding is taken this object writes nothing: _starting refuses every Desk write of its own
@@ -2622,45 +2619,45 @@ class Marketplace:
         self._ledger_head_seen: str | None = head_of() if callable(head_of) else None
         self._starting = True
         self._desk_posts: dict[str, dict[str, int | None]] = self._load_desk_counts()
-        # DEFS r18: the handover pre-check runs AFTER the Desk file is read (a read and flush only, nothing is changed)
+        # the handover pre-check runs AFTER the Desk file is read (a read and flush only, nothing is changed)
         handover = self._handover_check(ledger)
         self._jobs: dict[str, _Job] = {}
         self._journal: list[dict[str, Any]] = []
-        # FIX-H NC-F2: settlements the start-up re-sent from the outbox while this marketplace has no journal file of
+        # settlements the start-up re-sent from the outbox while this marketplace has no journal file of
         # its own. They reach the journal only AFTER replay_journal() (or before the first new record when no replay
         # follows), so a fresh marketplace still takes its replay ("replay only into a fresh marketplace").
         self._journal_owed: list[dict[str, Any]] = []
         self._settled: dict[str, SettledJob] = {}
         self._audits: dict[str, tuple[int, str]] = {}
         self._incidents: list[Incident] = []
-        # DEFS fix3 (review M2 / review M2): jobs the overdue sweep could not close this tick
+        # jobs the overdue sweep could not close this tick
         # (job_id, utc, error); the sweep tries them again on the next tick
-        # DEFS fix4 (review L3 / review M4): one row per job (latest error, first seen, tries), at most
+        # one row per job (latest error, first seen, tries), at most
         # OVERDUE_ERRORS_MAX jobs; a job that closes is removed
         self._overdue_errors: dict[str, dict[str, Any]] = {}
         self._overdue_errors_dropped = 0
-        # DEFS fix4: seeded jobs refunded because the requester became a member (hotkey or coldkey)
+        # seeded jobs refunded because the requester became a member (hotkey or coldkey)
         # before its key turned, and review deadlines closed after a restart (daily report)
         self._requester_refunds: list[str] = []
         self._recovered: list[dict[str, Any]] = []
-        # DEFS fix9 (M1): the outputs this process has emitted, by ONE key (the ledger close hash + ":" +
-        # the settled id, or + ":#incidents", fix10 M1), and the optional durable sink that tick() drains the outbox to
+        # the outputs this process has emitted, by ONE key (the ledger close hash + ":" +
+        # the settled id, or + ":#incidents"), and the optional durable sink that tick() drains the outbox to
         # (sink(item) returns True, and only True, once it durably holds the item; idempotent on item["key"];
-        # synchronous: DEFS fix10 M3)
+        # synchronous: M3)
         self._emitted: set[str] = set()
         _need(outbox_sink is None or callable(outbox_sink), "the outbox sink is a function of one outbox item")
-        # DEFS fix10 (M3): an async sink would be "called" without ever running
+        # an async sink would be "called" without ever running
         _need(outbox_sink is None or not _async_sink(outbox_sink),
               "the outbox sink must be a plain synchronous function (an async sink is refused: it would never run)")
         self._outbox_sink = outbox_sink
-        # DEFS fix3 (review L6): jobs whose judge fee was already funded (once per job)
+        # jobs whose judge fee was already funded (once per job)
         self._fee_funded: set[str] = set()
         # G11: Rail F cancels after bid close. G13: loaded from the Desk file by _load_desk_counts
         # MERGE (release 27 Nov): judges' journal/ledger file start first (the replay brings memory up to the
         # files), then the defs start-up reconciliation of the Desk file, the outbox and the ledger gate.
-        # v15 S1b: what the last good replay took from the Desk file or the escrow ledger (replay_notes())
+        # what the last good replay took from the Desk file or the escrow ledger (replay_notes())
         self._replay_notes: list[str] = []
-        # v15 S1c: the market's own journal file (units written, head hash, size in bytes) and the escrow ledger
+        # the market's own journal file (units written, head hash, size in bytes) and the escrow ledger
         # file (the head hash it was last written at). The start from the files comes LAST: everything above is set.
         self._journal_path = None if journal_path is None else os.fspath(journal_path)
         self._ledger_path = None if ledger_path is None else os.fspath(ledger_path)
@@ -2668,52 +2665,52 @@ class Marketplace:
         self._journal_head = JOURNAL_GENESIS_HASH
         self._journal_size = 0
         self._ledger_saved: str | None = None
-        self._pending_held: set[str] = set()  # FIX-Y (an owner ruling): the held pending acceptances; set by _replay
-        # FIX-Y3 finding 8: job id -> ledger close hash of a close the ledger made with no closing record anywhere, whose
+        self._pending_held: set[str] = set()  # the held pending acceptances; set by _replay
+        # job id -> ledger close hash of a close the ledger made with no closing record anywhere, whose
         # kept plan matched it at start: its closing records are still owed (finished by recover_deadlines, plan kept)
         self._publish_owed: dict[str, str] = {}
-        # FIX-Y3 finding 11: job id -> {answer payload sha256: the Desk's signed intake receipt} (ANSWER_INTAKE_KEY)
+        # job id -> {answer payload sha256: the Desk's signed intake receipt} (ANSWER_INTAKE_KEY)
         self._answer_intake: dict[str, dict[str, dict[str, Any]]] = getattr(self, "_answer_intake", {})
         if self._journal_path is not None:
             self._start_from_files()
-        # DEFS fix9 (M1): a restart emits again every output that is not confirmed delivered
+        # a restart emits again every output that is not confirmed delivered
         self._rehydrate_outbox()
         self._incidents.sort(key=lambda incident: incident.utc)  # MERGE 27 Nov: time order, as the live process
-        # DEFS r14 (M ledger durability): start-up reconciliation. Every lock the ledger still holds open must have
+        # (M ledger durability): start-up reconciliation. Every lock the ledger still holds open must have
         # a recovery record in the Desk file (a lock record or a kept review). One that has none (an older Desk
         # file, or a file that forgot its record before the ledger close was on disk) is listed here: it is never
         # moved by a sweep, it is reported (daily report, activation_problems) and the migration gives it a record
         self._untracked_locks: dict[str, dict[str, Any]] = self._find_untracked_locks()
-        self._lock_sweep_dropped = False  # DEFS r14: the last lock sweep dropped a record with no move (save it)
-        # DEFS r18 (replay at start): every ledger refund that names a signed held-lock decision has its signed record
+        self._lock_sweep_dropped = False  # the last lock sweep dropped a record with no move (save it)
+        # (replay at start): every ledger refund that names a signed held-lock decision has its signed record
         # in the Desk file (misses are listed: activation_problems(), the daily report)
-        # DEFS r18h (an owner ruling): kept as (job id, text) rows, so that a problem of ONE job freezes that job only
+        # kept as (job id, text) rows, so that a problem of ONE job freezes that job only
         self._held_refund_rows: list[tuple[str | None, str]] = self._replay_held_refund_rows()
-        # DEFS r17: from here on the escrow ledger asks this marketplace before EVERY entry (_ledger_gate): no money
+        # from here on the escrow ledger asks this marketplace before EVERY entry (_ledger_gate): no money
         # of a job moves while a Desk write is not flushed, and no ledger write is made while the two books collide
         bind_gate = getattr(ledger, "bind_gate", None)
         if callable(bind_gate):
             self._take_ledger_binding(bind_gate, handover)
-        self._starting = False  # DEFS r18d: the start is complete: from here on this marketplace writes its Desk file
+        self._starting = False  # the start is complete: from here on this marketplace writes its Desk file
 
     @staticmethod
     def _need_council_signer(network: str | None, signer: str | None, key_type: str | None) -> None:
-        """v15r5e (an owner ruling): the start gate of a LIVE marketplace: its network's Council signer (the one
+        """: the start gate of a LIVE marketplace: its network's Council signer (the one
         signer of a person's decision on a held job) and its key type are given, or the marketplace does not start.
         A marketplace that is not live (a library use, a test, a demo: no funded use) keeps the default: no signer,
         every decision refused.
-        v15r5f (an owner ruling): __init__ asks this gate also for a marketplace that is NOT live but names a
+        : __init__ asks this gate also for a marketplace that is NOT live but names a
         network other than the local one: only local testing (network "local", or no network named) starts without."""
         _need(signer is not None and key_type is not None,
               f"{COUNCIL_SIGNER_NEEDED}: hold_decision_signer and hold_decision_key_type (the council_signer and "
               f"council_signer_key_type of the network file{'' if network is None else ' of ' + str(network)}); without "
-              "them a job held for a person could never be decided (owner ruling #10868)")
+              "them a job held for a person could never be decided")
 
     # ------------------------------------------------------------------ reading
 
     @property
     def _ledger(self) -> Any:
-        """DEFS r18: the escrow ledger of this marketplace. A replaced (stale) marketplace refuses EVERY use here, so it
+        """the escrow ledger of this marketplace. A replaced (stale) marketplace refuses EVERY use here, so it
         can neither read nor write the ledger or the Desk file after a newer marketplace has taken the binding."""
         if self._replaced():
             raise MarketError(_STALE_TEXT)
@@ -2724,12 +2721,12 @@ class Marketplace:
         self._ledger_book = value
 
     def _replaced(self) -> bool:
-        """DEFS r18b (review V18 M1): True when this marketplace is not the writer of its ledger any more. Staleness is
+        """: True when this marketplace is not the writer of its ledger any more. Staleness is
         read from OWNERSHIP, not from a flag somebody else sets and clears: a marketplace that once took the
         ledger's binding (_bound) is stale from the moment the ledger's gate is not its own gate. The swap of the
         gate (bind_gate, under the ledger's lock) is therefore the handover itself: no step comes before it that
         would have to be undone, and nothing a LOSING construction does can make a replaced marketplace a writer
-        again (r18 marked the old one stale before the swap and cleared the mark when the swap was refused: a
+        again (marked the old one stale before the swap and cleared the mark when the swap was refused: a
         loser that had seen the same old marketplace cleared the mark the winner had set). Once seen, it sticks."""
         state = self.__dict__
         if state.get("_stale"):
@@ -2742,16 +2739,16 @@ class Marketplace:
         return False
 
     def _refuse_if_stale(self) -> None:
-        """DEFS r18: raise MarketError when this marketplace has been replaced on its ledger."""
+        """raise MarketError when this marketplace has been replaced on its ledger."""
         if self._replaced():
             raise MarketError(_STALE_TEXT)
 
     def _handover_check(self, ledger: Any) -> tuple[Any, Any]:
-        """DEFS r18: read only. Returns (the gate bound to the ledger now or None, the marketplace that owns it or None).
+        """read only. Returns (the gate bound to the ledger now or None, the marketplace that owns it or None).
         A ledger bound to a gate that is not a marketplace's is refused. A marketplace may take over a ledger that
         another marketplace holds only when the old one has NO Desk path (it keeps no Desk book), or both have the
         same real Desk path (a restart on the same two books). Any other Desk path is refused, nothing changed.
-        DEFS r18b (review V18 M-A): an old marketplace with no Desk path is replaced only while it holds nothing (no
+        : an old marketplace with no Desk path is replaced only while it holds nothing (no
         open job in its memory, no open lock in the ledger): _refuse_deskless_handover."""
         gate = getattr(ledger, "gate", None)
         if gate is None:
@@ -2769,7 +2766,7 @@ class Marketplace:
         return gate, owner
 
     def _refuse_deskless_handover(self, owner: "Marketplace", ledger: Any) -> None:
-        """DEFS r18b (review V18 M-A): a marketplace with NO Desk path keeps its jobs in memory only. r18 let any new
+        """a marketplace with NO Desk path keeps its jobs in memory only. let any new
         marketplace take its ledger: the open jobs were gone with it and their locks were left with no record,
         and nothing refused it. Now it is replaced only while it holds nothing: no job of its own that is still
         open (not settled, not refunded) and no open lock in the ledger. Otherwise the handover is refused and
@@ -2779,7 +2776,7 @@ class Marketplace:
             return
         open_here = sorted(job_id for job_id, job in owner.__dict__.get("_jobs", {}).items()
                            if job.status not in (STATUS_SETTLED, STATUS_REFUNDED))
-        # DEFS r18d (review V18C M1): fail CLOSED. r18b read "no callable open_jobs" as "no open lock" (locked = []): a
+        # fail CLOSED. read "no callable open_jobs" as "no open lock" (locked = []): a
         # ledger object that cannot list its open locks let the handover through with locks left behind and no
         # record of them. A ledger that cannot be asked is not handed over
         open_jobs = getattr(ledger, "open_jobs", None)
@@ -2796,7 +2793,7 @@ class Marketplace:
                 "replaced (they would be left with no record); nothing is handed over")
 
     def _desk_file_digest(self) -> str | None:
-        """DEFS r18b (review V18 M1): the SHA-256 of the Desk file as it is on disk now; None when this marketplace has no
+        """: the SHA-256 of the Desk file as it is on disk now; None when this marketplace has no
         Desk path or the file does not exist; "unreadable" when it cannot be read. Reads only."""
         path = self.__dict__.get("_desk_counter_path")
         if path is None or not os.path.lexists(path):
@@ -2808,20 +2805,20 @@ class Marketplace:
             return "unreadable"
 
     def _take_ledger_binding(self, bind_gate: Any, handover: tuple[Any, Any]) -> None:
-        """DEFS r18: the LAST step of construction: the ledger's compare-and-swap (bind_gate with replaces=the gate seen
+        """the LAST step of construction: the ledger's compare-and-swap (bind_gate with replaces=the gate seen
         at the pre-check). If the ledger refuses, this construction fails and nothing is handed over.
 
-        DEFS r18b (review V18 M1): the whole step runs under the ledger's lock (EscrowLedger.book_lock), the lock every
+        : the whole step runs under the ledger's lock (EscrowLedger.book_lock), the lock every
         Desk write of a marketplace on this ledger holds too.
         1. The swap comes FIRST and is the handover. Nothing is marked before it, so a refused swap has nothing
-           to undo: the old marketplace's state is never written by a construction that lost. (r18 set the old
+           to undo: the old marketplace's state is never written by a construction that lost. (set the old
            one stale, swapped, and on a refusal cleared the mark again: of two constructions that had seen the
            same old marketplace, the loser cleared the mark the winner had set, and the old marketplace wrote
            the Desk file and moved money again under the winner's gate.) After the swap the old marketplace is
            stale by ownership (_replaced); the flag is set as well.
         2. The rule of a Desk-less old marketplace is asked again here, under the lock (_refuse_deskless_handover).
         3. After the swap the Desk file must still be, byte for byte, the file this marketplace read (or last
-           wrote itself): r18 read the Desk file, and the old marketplace could still finish a write before the
+           wrote itself): read the Desk file, and the old marketplace could still finish a write before the
            swap; the new one then worked on a snapshot that missed it. A Desk write of the old marketplace is
            made under the same lock: it is finished before the swap (and found here) or it starts after it
            (and is refused as stale). If the file has changed this construction FAILS. The binding stays with
@@ -2839,10 +2836,10 @@ class Marketplace:
             self.__dict__["_bound"] = True
             if old is not None:
                 old.__dict__["_stale"] = True
-            # DEFS r18d (review V18C M1, review V18C L1, L3): BOTH books are compared, and a start that fails here leaves an
-            # INERT object behind. (a) The escrow ledger's head must be the head this construction first saw: r18b
+            # (L3): BOTH books are compared, and a start that fails here leaves an
+            # INERT object behind. (a) The escrow ledger's head must be the head this construction first saw:
             # compared the Desk file only, so a ledger entry made between the read and the swap (a lock, a refund,
-            # a deposit) was missed by the start-up reconciliation that had already run. (b) r18b raised with this
+            # a deposit) was missed by the start-up reconciliation that had already run. (b) raised with this
             # object still bound and not stale: its gate went on answering "no reason" to direct ledger calls and
             # its Desk write could still put the rejected snapshot on disk. Now the failed object is marked first:
             # _failed_start makes its gate refuse EVERY entry, bind and save; _stale makes every other use refuse.
@@ -2895,7 +2892,7 @@ class Marketplace:
 
     def journal(self) -> list[dict[str, Any]]:
         """Every signed record the marketplace accepted, in order. Public."""
-        # FIX-H NC-F2: plus the outbox re-sends still owed to the journal (read only; nothing is written here)
+        # plus the outbox re-sends still owed to the journal (read only; nothing is written here)
         return [dict(item) for item in self._journal] + [dict(item) for item in self._journal_owed
                                                          if item not in self._journal]
 
@@ -2903,23 +2900,23 @@ class Marketplace:
         return list(self._incidents)
 
     def outbox(self) -> list[dict[str, Any]]:
-        """DEFS fix9 (M1): the outputs that are durably queued and not yet confirmed delivered (signed
+        """: the outputs that are durably queued and not yet confirmed delivered (signed
         settlement envelopes with their scoring rows, incident batches), oldest first, as detached
         copies. A sink stores each item under its key (so a repeat changes nothing) and then returns
-        True to drain_outbox (DEFS fix10 M3). DEFS fix11: that is the ONLY production delivery path;
+        True to drain_outbox.: that is the ONLY production delivery path;
         a production adapter never calls confirm_delivered itself (see there)."""
         return json.loads(json.dumps(list(self._outbox.values())))
 
     def confirm_delivered(self, keys: Sequence[str]) -> list[str]:
-        """DEFS fix9 (M1): the sink confirms that it durably holds these outbox items. ONLY here is an
+        """: the sink confirms that it durably holds these outbox items. ONLY here is an
         output marked "published" in its job's Desk entry (while that entry is still kept) and removed
         from the outbox, in one Desk write. Idempotent: a key that is not waiting (confirmed before, or
         never queued) is ignored. A failed write changes nothing and raises; confirm again.
         Returns the keys confirmed by this call.
-        DEFS fix10 (L2): when the write was renamed into place but its directory flush failed
+        : when the write was renamed into place but its directory flush failed
         (DeskFlushError) the file already holds the confirmation: memory keeps it too (the items are
         gone from the outbox, the markers are set) and the error is raised; the flush is retried.
-        DEFS fix11 (info): NOT A PRODUCTION DELIVERY PATH. This is the confirmation step of
+        (info): NOT A PRODUCTION DELIVERY PATH. This is the confirmation step of
         drain_outbox (which calls it with the keys it captured itself, for items whose sink returned
         True) and a tool for tests and for an operator repair. Called directly it trusts the caller:
         it is outside the "only a return of True" rule and proves nothing about a sink. The production
@@ -2943,7 +2940,7 @@ class Marketplace:
             self._save_desk_counts()
         except MarketError as exc:
             if isinstance(exc, DeskFlushError):
-                raise  # DEFS fix10 (L2): the file holds the new state: memory keeps it (no rollback)
+                raise  # the file holds the new state: memory keeps it (no rollback)
             self._outbox = box_before
             for job_id, marks in marks_before.items():
                 entry = self._review_due.get(job_id)
@@ -2955,35 +2952,35 @@ class Marketplace:
         return wanted
 
     def drain_outbox(self, deliver: Callable[[dict[str, Any]], Any] | None = None) -> list[str]:
-        """DEFS fix9 (M1): hand every waiting output to the durable sink, oldest first, then confirm
+        """: hand every waiting output to the durable sink, oldest first, then confirm
         what it took. deliver(item) must be idempotent on item["key"] (after a crash before the
         confirmation the same item comes again, byte for byte). The first failure stops the drain
         (order is kept; the rest waits) and is listed in overdue_errors() under "_outbox".
         Returns the keys confirmed.
-        DEFS fix10 (M3, an owner decision): deliver is a plain synchronous function and ONLY a return of
+        (M3): deliver is a plain synchronous function and ONLY a return of
         True is a confirmed delivery (the sink durably holds the item). None, False, any other value
         and any error mean the item was NOT taken. An async function is refused before anything is
         handed over; a returned awaitable (a coroutine, a future) means the sink has not run: it is
         a failure, the coroutine is closed unrun, and nothing is confirmed.
-        DEFS fix11 (M2): the key of each item is taken BEFORE the sink sees the item and the
+        : the key of each item is taken BEFORE the sink sees the item and the
         confirmation is made by that captured key. The item handed over is a detached copy the sink
         may change or empty: whatever it leaves in it (no key, another key, the key of another queued
         item) changes nothing here. A True return confirms exactly the item that was handed over.
         (info): a returned async generator is closed unrun as well (aclose)."""
-        # MERGE FIX-C (N3 STOP): a stopped marketplace hands nothing to the sink and writes no confirmation
+        # MERGE (N3 STOP): a stopped marketplace hands nothing to the sink and writes no confirmation
         self._refuse_if_stopped()
         deliver = self._outbox_sink if deliver is None else deliver
         _need(callable(deliver), "the outbox has no sink to drain to")
         _need(not _async_sink(deliver),
               "the outbox sink must be a plain synchronous function (an async sink is refused: it would never run)")
         if self._desk_flush_owed:
-            # DEFS fix10 (L2): the file that queues these items was renamed but not flushed: flush it
+            # the file that queues these items was renamed but not flushed: flush it
             # first; while that fails nothing is handed to the sink (raises: listed by tick, retried)
             self._save_desk_counts()
         sent: list[str] = []
         failure: BaseException | None = None
         for item in self.outbox():
-            key = item["key"]  # DEFS fix11 (M2): captured BEFORE the sink can touch the (detached) item
+            key = item["key"]  # captured BEFORE the sink can touch the (detached) item
             try:
                 taken = deliver(item)
                 if inspect.isawaitable(taken) or inspect.isasyncgen(taken):
@@ -2994,7 +2991,7 @@ class Marketplace:
             except Exception as exc:  # noqa: BLE001 - the sink's error is kept; the item stays queued
                 failure = exc
                 break
-            sent.append(key)  # DEFS fix11 (M2): the captured key, never item["key"] after the call
+            sent.append(key)  # the captured key, never item["key"] after the call
         confirmed = self.confirm_delivered(sent)
         if failure is not None:
             self._sweep_error("_outbox", self._clock(), failure)
@@ -3015,7 +3012,7 @@ class Marketplace:
 
     def _job(self, job_id: str) -> _Job:
         _need(isinstance(job_id, str) and job_id in self._jobs, "unknown job")
-        # DEFS r15 (M1): the job whose ledger entry could not be proved on disk is FENCED: nothing is read from it
+        # the job whose ledger entry could not be proved on disk is FENCED: nothing is read from it
         # and no answer is taken for it until the ledger is loaded again from its file and the marketplace restarted
         held = getattr(self._ledger, "commit_uncertain", None)
         _need(held is None or held.get("job_id") != job_id,
@@ -3024,7 +3021,7 @@ class Marketplace:
         return self._jobs[job_id]
 
     def _ledger_fence(self) -> str | None:
-        """DEFS r15 (M1): None, or why no money step is taken: the escrow ledger could not prove its last commit
+        """: None, or why no money step is taken: the escrow ledger could not prove its last commit
         (EscrowLedger.commit_uncertain). The disk may hold one entry that memory does not. Until the ledger is
         loaded again from its file (and this marketplace is started again on it: the start-up reconciliation reads
         both files) no job is posted, no lock is recovered, and no Desk record is dropped."""
@@ -3036,7 +3033,7 @@ class Marketplace:
                 + ") is uncertain; load the ledger again from its file and restart (reconcile)")
 
     def _store_collisions(self) -> list[str]:
-        """DEFS r16 (615 gate): the file collisions between the two books (empty = none). Each book is written beside
+        """(615 gate): the file collisions between the two books (empty = none). Each book is written beside
         itself and renamed: the Desk file through <Desk file>.tmp, the escrow ledger through <ledger file>.tmp. If
         ANY of the Desk's two paths is ANY of the ledger's two paths, one book's write moves or overwrites the
         other book (v15 compared the two final paths only: a ledger bound at <Desk file>.tmp passed the activation
@@ -3047,7 +3044,7 @@ class Marketplace:
         desk = self._desk_counter_path
         ledger_path = getattr(getattr(self, "_ledger", None), "durable_path", None)
         if ledger_path is None:
-            # FIX-Z2-1 (RC2 audit review M3): a ledger not bound yet is checked at the path the start binds it to
+            # -1: a ledger not bound yet is checked at the path the start binds it to
             ledger_path = self.__dict__.get("_ledger_path")
         if desk is None or ledger_path is None:
             return []
@@ -3074,7 +3071,7 @@ class Marketplace:
                 else:
                     out.append(f"file collision: {ledger_name} and {desk_name} are one path "
                                "(the two books must be two files, each with its own write path)")
-        # FIX-Z2-1 (RC2 audit review M3): the journal file (and its single-writer lock beside it) is the THIRD store: it
+        # -1: the journal file (and its single-writer lock beside it) is the THIRD store: it
         # may be none of the Desk's or the ledger's paths either (a ledger bound at the journal path was written there by
         # the start and the first entry overwrote the journal)
         journal = self.__dict__.get("_journal_path")
@@ -3090,12 +3087,12 @@ class Marketplace:
         return out
 
     def _refuse_store_collision(self, what: str) -> None:
-        """DEFS r16 (615 gate): raise before `what` when the two books collide (nothing was read or written)."""
+        """(615 gate): raise before `what` when the two books collide (nothing was read or written)."""
         collisions = self._store_collisions()
         _need(not collisions, f"{what} is refused: " + "; ".join(collisions))
 
     def _ledger_gate(self, kind: str, target: Any = None) -> str | None:
-        """DEFS r17: the gate this marketplace sets on its escrow ledger (EscrowLedger.bind_gate). The ledger asks it
+        """the gate this marketplace sets on its escrow ledger (EscrowLedger.bind_gate). The ledger asks it
         before EVERY entry, whoever makes the call (a sweep of tick(), a public call such as accept, verdict, settle,
         cancel or expire, the recovery after a restart, or a direct call on the ledger), and before a bind or a
         save. It returns None, or the reason why nothing may be written; the ledger then refuses the call with
@@ -3111,34 +3108,34 @@ class Marketplace:
            strength of a record that a power loss could still take back. Now no lock, settlement or refund of a
            job is entered before the Desk file it follows from is durable. The flag is also set at start when
            the Desk file that was read could not be flushed (_load_desk_counts), so the rule holds after a
-           restart too. DEFS r18 (review V17 L3): the bond entries wait for the owed flush as well
+           restart too.: the bond entries wait for the owed flush as well
            (_FLUSH_FIRST_KINDS: lock, settle, refund, bond-post, bond-return, bond-slash). The flush is a whole
            Desk write made INSIDE the ledger call (the ledger's lock is re-entrant and the Desk write makes no
            ledger entry): it either succeeds, and the entry is then taken on a durable Desk file, or it raises
            and the entry is refused with nothing moved.
         3. A bind or a save (target = the path): refused when that path, or its write path (.tmp), is the Desk
-           file or the Desk write path: one book's write would move or overwrite the other. DEFS r18: the two
+           file or the Desk write path: one book's write would move or overwrite the other.: the two
            Desk paths are RESERVED from the moment this marketplace has its Desk path, also while the Desk file
-           does not exist yet (r17 refused only once the file was there).
+           does not exist yet (refused only once the file was there).
 
         No filesystem path is put into a reason (ledger errors reach the public daily report).
 
-        DEFS r18d (review V18C L1, review V18C M1): a marketplace whose START FAILED after it had taken the binding
+        : a marketplace whose START FAILED after it had taken the binding
         (_take_ledger_binding: one of the two books changed under it) refuses everything here: every entry, bind
         and save, until a marketplace is started again on the two books. It never reads its rejected snapshot.
 
-        4. DEFS r18j/r18k (an owner ruling: structural problems "keep freezing ALL money moves"; #11204 Q1: "a
+        4. / (structural problems "keep freezing ALL money moves";: "a
            structural problem freezes ALL money moves incl. deposits, withdrawals, transfers, conversions and
            spends"): on a live marketplace or one on a named network, NO ledger entry of any kind is taken while
            _structural_problems() is not empty (_structural_refusal). Asked after the collision check, before the
            owed flush. A bind or a save (3.), the reads and the repair calls (migrate_legacy_desk,
            reconcile_open_locks, reconcile_held_proof: they make no ledger entry) are not frozen. A held job's own
-           problem (held_job_problems) stops nothing here (an owner ruling). The collision list is read ONCE
+           problem (held_job_problems) stops nothing here. The collision list is read ONCE
            per entry: the structural list reuses the empty answer of the check above (_gate_collisions_clear)."""
         if target is None:
-            # MERGE FIX-C (N3 STOP): no ledger ENTRY (no money moves) for a stopped marketplace, whoever calls the
+            # MERGE (N3 STOP): no ledger ENTRY (no money moves) for a stopped marketplace, whoever calls the
             # ledger (a sweep, a public call, a direct ledger call). A bind or a save of the ledger's own file (target
-            # given) moves no money and is left to checks 3 and r18d: the start of the next marketplace takes the
+            # given) moves no money and is left to checks 3 and: the start of the next marketplace takes the
             # binding by handover. Raised (MarketStopped), the ledger has checked nothing and written nothing yet.
             self._refuse_if_stopped()
         if self.__dict__.get("_failed_start"):
@@ -3149,16 +3146,16 @@ class Marketplace:
         collisions = self._store_collisions()
         if collisions:
             return "the two books share a path: " + "; ".join(collisions)
-        # FIX-AA1-2 (RC3 audit review H2; an owner ruling): the ledger FILE is checked right before every new
+        # the ledger FILE is checked right before every new
         # entry, inside the ledger's writer lock (a file changed since the last step STOPS; it is never written over)
         self._ledger_disk_check()
-        # DEFS r18j (an owner ruling): every ledger entry kind is refused HERE while
+        # every ledger entry kind is refused HERE while
         # _structural_problems() is not empty, whoever makes the call (the sweeps of tick(), the public calls, a direct
-        # ledger call, the recovery). r18h/r18i asked the structural list only at the entrance of recover_deadlines(),
+        # ledger call, the recovery). / asked the structural list only at the entrance of recover_deadlines(),
         # post_job() and require_activation(). Scope as every other activation gate: live, or a named network; an
-        # unnamed, non-live marketplace (unit tests, the demo) is exempt. DEFS r18k (review V18J L4): the collision
+        # unnamed, non-live marketplace (unit tests, the demo) is exempt.: the collision
         # list just read is empty; _structural_head() takes that answer for this call instead of reading it again.
-        # DEFS r18l (review V18K L2, review V18K L2, review V18K M2): one marker on the instance, keyed by thread id. The gate
+        # one marker on the instance, keyed by thread id. The gate
         # runs under the ledger's lock; if two threads ever overlapped here, one could clear the other's marker, and the
         # only effect is one more collision read: a thread skips the read only when the marker holds its OWN id, set
         # right after its own empty read. A race never skips a read
@@ -3178,7 +3175,7 @@ class Marketplace:
         return None
 
     def _structural_refusal(self) -> str | None:
-        """DEFS r18j (owner rulings #11028, #11204 Q1): None, or why no ledger entry of any kind may be taken now: the
+        """: None, or why no ledger entry of any kind may be taken now: the
         marketplace (live, or on a named network) lists a structural problem. Fail closed: a check that cannot be
         read refuses too, naming only the type of the error. The reason names how many problems there are and where
         they are listed, never their text (a problem could name a file; ledger errors reach the public daily
@@ -3188,18 +3185,18 @@ class Marketplace:
         try:
             problems = self._structural_problems()
         except Exception as exc:  # noqa: BLE001 - fail closed
-            return ("the structural check of the marketplace could not be read; no money moves "
-                    f"(owner rulings #11028, #11204): {type(exc).__name__}")
+            return ("the structural check of the marketplace could not be read; no money moves"
+                    f": {type(exc).__name__}")
         if not problems:
             return None
         return (f"the marketplace lists {len(problems)} structural problem(s) (daily report: structural_problems); no "
-                "money moves until they are repaired (owner rulings #11028, #11204)")
+                "money moves until they are repaired")
 
     def _desk_hit_by(self, target: str) -> str | None:
-        """DEFS r17: None, or why a ledger file at `target` (written through target + ".tmp") and this marketplace's
+        """None, or why a ledger file at `target` (written through target + ".tmp") and this marketplace's
         Desk file would move or overwrite each other: one of the ledger's two paths is one of the Desk's two paths.
-        DEFS r18 (review V17 M2): the Desk's final path and its write path are RESERVED for the Desk whether or not
-        the Desk file exists yet (r17 let a ledger be bound or saved there while the file was absent; the first
+        : the Desk's final path and its write path are RESERVED for the Desk whether or not
+        the Desk file exists yet (let a ledger be bound or saved there while the file was absent; the first
         Desk write would then have moved or overwritten it)."""
         desk = self._desk_counter_path
         if desk is None:
@@ -3218,12 +3215,12 @@ class Marketplace:
         return None
 
     def _refuse_if_stopped(self) -> None:
-        """v15 S1a (A3) + S1b: the STOP gate. After a failed journal replay nothing is taken and nothing is
+        """(A3) + S1b: the STOP gate. After a failed journal replay nothing is taken and nothing is
         written (also not the Desk file by the fee-owed paths) until a replay succeeds.
-        v15 S1c: the same after a file could not be written (memory may be ahead of the disk): every call that
+        the same after a file could not be written (memory may be ahead of the disk): every call that
         takes a record or changes a job - from outside or from the Desk - is refused until a restart."""
         if self._write_stop == CLOSED_REASON:
-            # v15 (an owner decision): closed in good order; every step it took is on disk
+            # v15: closed in good order; every step it took is on disk
             raise MarketStopped(f"the marketplace is STOPPED ({CLOSED_REASON}); no record is taken and nothing is "
                                 "written: start a new marketplace from the files")
         if self._write_stop is not None:
@@ -3236,7 +3233,7 @@ class Marketplace:
 
     def _open(self, data: Any, domain: str, signer_field: str, *, replaying: bool = False) -> tuple[dict[str, Any], S.Signed]:
         """Check an envelope: form, domain, and that the address in signer_field signed it."""
-        # v15 S1a (A3): after a failed journal replay the marketplace is STOPPED: no record is taken until a
+        # (A3): after a failed journal replay the marketplace is STOPPED: no record is taken until a
         # replay succeeds (replay_journal itself reads its envelopes with replaying=True)
         if not replaying:
             self._refuse_if_stopped()
@@ -3264,7 +3261,7 @@ class Marketplace:
 
     @staticmethod
     def _blank_day() -> dict[str, int | None]:
-        # G11 (review G10-07): an optional "entrant_deliveries" key (the Entrant lane's DELIVERIES) is
+        # an optional "entrant_deliveries" key (the Entrant lane's DELIVERIES) is
         # added on the first Entrant post of the day; "entrant" stays the TASK count (20/day). It is
         # absent otherwise, so older counter files keep their exact form.
         return {"seeded": 0, "entrant": 0, "allowance": None, "entrant_allowance": None}
@@ -3275,18 +3272,18 @@ class Marketplace:
         self._saved_draws: dict[str, dict[str, Any]] = {}
         self._fees_owed: dict[str, dict[str, Any]] = {}
         self._review_due: dict[str, dict[str, Any]] = {}
-        self._last_stage: tuple[str, dict[str, Any] | None, str | None] | None = None  # FIX-O: _unstage_refused_plan
-        self._outbox: dict[str, dict[str, Any]] = {}  # DEFS fix9 (M1): key -> item, in emission order
-        self._desk_flush_owed = False  # DEFS fix10 (L2): a rename whose directory flush failed
-        self._lock_due: dict[str, dict[str, Any]] = {}  # DEFS r13 (M1)
-        self._retired_rail_f: set[str] = set()  # DEFS r13 (M2)
-        self._desk_schema: dict[str, Any] | None = None  # DEFS r14: the migration / attestation mark (None = none)
-        self._held_proofs: dict[str, dict[str, Any]] = {}  # DEFS r18: job id -> the kept signed held-lock decision
-        # DEFS r18b (review V18 M1): the SHA-256 of the Desk file's bytes as this marketplace last read or wrote them (None =
+        self._last_stage: tuple[str, dict[str, Any] | None, str | None] | None = None  # _unstage_refused_plan
+        self._outbox: dict[str, dict[str, Any]] = {}  # key -> item, in emission order
+        self._desk_flush_owed = False  # a rename whose directory flush failed
+        self._lock_due: dict[str, dict[str, Any]] = {}  #
+        self._retired_rail_f: set[str] = set()  #
+        self._desk_schema: dict[str, Any] | None = None  # the migration / attestation mark (None = none)
+        self._held_proofs: dict[str, dict[str, Any]] = {}  # job id -> the kept signed held-lock decision
+        # the SHA-256 of the Desk file's bytes as this marketplace last read or wrote them (None =
         # no file). The handover compares it with the file on disk after the swap (_take_ledger_binding)
         self._desk_seen: str | None = None
-        self._terminal: dict[str, dict[str, Any]] = {}  # v15 S1b: finished-job markers (TERMINAL_KEY)
-        self._pending: dict[str, dict[str, Any]] = {}  # v15r2: signed step records the journal may lack (PENDING_KEY)
+        self._terminal: dict[str, dict[str, Any]] = {}  # finished-job markers (TERMINAL_KEY)
+        self._pending: dict[str, dict[str, Any]] = {}  # signed step records the journal may lack (PENDING_KEY)
         self._desk_journal_head: dict[str, Any] | None = None  # v15 decision 15: JOURNAL_HEAD_KEY as it was read
         if path is None or not os.path.exists(path):
             return {}
@@ -3301,9 +3298,9 @@ class Marketplace:
         try:
             counts = self._parse_desk_counts(raw)
         except (TypeError, AttributeError, KeyError, ValueError):
-            # GFIX3 (review GF2-05): a wrong type anywhere in the file is a clean MarketError
+            # a wrong type anywhere in the file is a clean MarketError
             raise MarketError("the Desk counter file is malformed") from None
-        # DEFS r17: the file that was just read is made a DURABLE head before anything follows from it (the file and
+        # the file that was just read is made a DURABLE head before anything follows from it (the file and
         # its directory are flushed). The process that wrote it may have died between its rename and its
         # directory flush: the flag that said so lived in that process. If the flush cannot be made now, the flush
         # is OWED from the start: tick() and every Desk write try it again, and until one succeeds no money of a
@@ -3325,11 +3322,11 @@ class Marketplace:
         _need(isinstance(lanes, dict) and all(isinstance(v, dict) and {"lane", "posted_value_usd_micro"} <= set(v)
                                               <= {"lane", "posted_value_usd_micro", "posted_day", "rubric_sha256", "drand_round", "dispute", "appeal",
                                                    "appeal_open", "appeal_utc", "verdict_utc",
-                                                   HOLD_ACCEPTED_KEY, HOLD_DECISION_KEY,  # v10/v11/v13; v15r5d/e: a decision's acceptance
-                                                   HOLD_LAPSED_KEY,  # v15r5f: earlier decisions that lapsed unused
-                                                   HOLD_PAY_PLAN_KEY,  # v15r5l: the plan of the pay decision in force
-                                                   HOLD_LAPSED_PLAN_KEY,  # v15r5o: the plan of a lapsed pay decision
-                                                   PART_ACCEPTED_KEY}  # MERGE FIX-G: part decisions' acceptance times
+                                                   HOLD_ACCEPTED_KEY, HOLD_DECISION_KEY,  # v10/v11/v13; /e: a decision's acceptance
+                                                   HOLD_LAPSED_KEY,  # earlier decisions that lapsed unused
+                                                   HOLD_PAY_PLAN_KEY,  # the plan of the pay decision in force
+                                                   HOLD_LAPSED_PLAN_KEY,  # the plan of a lapsed pay decision
+                                                   PART_ACCEPTED_KEY}  # MERGE: part decisions' acceptance times
                                               and (PART_ACCEPTED_KEY not in v or (
                                                   isinstance(v[PART_ACCEPTED_KEY], dict)
                                                   and all(isinstance(a, str) and is_sha256_hex(a) and isinstance(b, str)
@@ -3341,7 +3338,7 @@ class Marketplace:
                                                   and set(v[HOLD_LAPSED_PLAN_KEY]) <= set(v[HOLD_LAPSED_KEY])
                                                   and all(_pay_plan_form(p) for p in v[HOLD_LAPSED_PLAN_KEY].values())))
                                               and (HOLD_LAPSED_KEY not in v or (
-                                                  # v15r5h (an owner ruling): replaced ONCE = exactly one entry
+                                                  # replaced ONCE = exactly one entry
                                                   isinstance(v[HOLD_LAPSED_KEY], dict) and len(v[HOLD_LAPSED_KEY]) == 1
                                                   and all(isinstance(a, str) and isinstance(b, str)
                                                           for a, b in v[HOLD_LAPSED_KEY].items())))
@@ -3355,27 +3352,27 @@ class Marketplace:
         owed = raw.pop(FEES_OWED_KEY, {})
         _need(isinstance(owed, dict) and all(isinstance(v, dict) and v.get("job_id") == k and isinstance(v.get("poster"), str)
                                              and isinstance(v.get("cancel_utc"), str)
-                                             # Rail F FIX-2 (RF-09): fee_units is a whole number of units
+                                             # Rail F: fee_units is a whole number of units
                                              and isinstance(v.get("fee_units"), int) and not isinstance(v.get("fee_units"), bool)
                                              and v["fee_units"] >= 0
                                              for k, v in owed.items()),
               "the Desk counter file is malformed (fees owed)")
         self._fees_owed = {str(k): dict(v) for k, v in owed.items()}
-        # DEFS fix4 (review M3): the open review deadlines (a restart cannot strand a lock in review)
+        # the open review deadlines (a restart cannot strand a lock in review)
         due = raw.pop(REVIEW_DUE_KEY, {})
         _need(isinstance(due, dict) and all(isinstance(v, dict) and {"job_id", "due_utc", "kind", "payer"} <= set(v)
                                             and set(v) <= {"job_id", "due_utc", "kind", "payer", "outcome", "decided", "plan", "no_verdict",
-                                                           "published",  # DEFS fix8 (L1)
-                                                           "plan_sha256", "phase", "close",  # DEFS fix9 (L2/L3)
-                                                           "decision_sha256",  # DEFS fix11 (L2)
-                                                           PERSON_DECISION_KEY,  # FIX-Z1-b
-                                                           PERSON_DECISION_PROOF_KEY,  # FIX-AA1-1
-                                                           STAGE_CLASS_KEY}  # FIX-AD1 H1
-                                            # FIX-AD1 H1: the classification only on a plan with no person's binding
+                                                           "published",  #
+                                                           "plan_sha256", "phase", "close",  # (L2/L3)
+                                                           "decision_sha256",  #
+                                                           PERSON_DECISION_KEY,  # -b
+                                                           PERSON_DECISION_PROOF_KEY,  #
+                                                           STAGE_CLASS_KEY}  # H1
+                                            # H1: the classification only on a plan with no person's binding
                                             and (STAGE_CLASS_KEY not in v
                                                  or (PERSON_DECISION_KEY not in v and isinstance(v[STAGE_CLASS_KEY], dict)
                                                      and ("phase" not in v or v["phase"] in ("staged", "committed"))
-                                                     # FIX-AE1c (L687): since FIX-AE1 H1 (d) a decided entry carries its
+                                                     # FIX-: since FIX- H1 (d) a decided entry carries its
                                                      # classification, so an OUTCOME whose plan was removed loads and is
                                                      # HELD at recovery with the older reason ("a saved outcome without its
                                                      # settlement plan is never applied": recover_deadlines and
@@ -3385,7 +3382,7 @@ class Marketplace:
                                             and (PERSON_DECISION_KEY not in v or (_person_decision_ok(v[PERSON_DECISION_KEY])
                                                                                  and v.get("phase") in ("staged", "committed")
                                                                                  and "plan" in v))
-                                            # FIX-AA1-1: the proof only beside its binding, in its form
+                                            # the proof only beside its binding, in its form
                                             and (PERSON_DECISION_PROOF_KEY not in v
                                                  or (PERSON_DECISION_KEY in v
                                                      and _person_decision_proof_ok(v[PERSON_DECISION_PROOF_KEY])))
@@ -3394,22 +3391,22 @@ class Marketplace:
                                             and v.get("phase", "staged") in ("staged", "committed")
                                             and ("close" not in v or is_sha256_hex(v["close"]))
                                             and v["job_id"] == k and isinstance(v["due_utc"], str)
-                                            and v["kind"] in ("review", "settle")  # DEFS fix8 (L3): a kept post-commit plan
-                                            and (v["kind"] == "review" or ("plan" in v and "phase" in v))  # FIX-AE1 H1: settle needs phase
+                                            and v["kind"] in ("review", "settle")  # a kept post-commit plan
+                                            and (v["kind"] == "review" or ("plan" in v and "phase" in v))  # FIX- H1: settle needs phase
                                             and (isinstance(v.get("published", []), list)
                                                  and all(isinstance(x, str) for x in v.get("published", [])))
-                                            and v["payer"] in ("escrow", "seed")  # DEFS fix12 (L2): "none" (Rail F) is never kept
+                                            and v["payer"] in ("escrow", "seed")  # "none" (Rail F) is never kept
                                             and ("outcome" not in v or _outcome_ok(v["outcome"]))
-                                            and ("plan" not in v or _plan_ok(v["plan"]))  # DEFS fix6
-                                            # DEFS r15 (L4): real booleans only (a JSON 1 or 0 is refused)
+                                            and ("plan" not in v or _plan_ok(v["plan"]))  #
+                                            # real booleans only (a JSON 1 or 0 is refused)
                                             and type(v.get("decided", False)) is bool
-                                            and type(v.get("no_verdict", False)) is bool  # DEFS fix7 (L2)
+                                            and type(v.get("no_verdict", False)) is bool  #
                                             for k, v in due.items()),
               "the Desk counter file is malformed (review deadlines)")
         for value in due.values():
             _utc(value["due_utc"], "due_utc")
         self._review_due = {str(k): dict(v) for k, v in due.items()}
-        # DEFS fix9 (M1): the durable outbox: outputs not yet confirmed delivered, in emission order
+        # the durable outbox: outputs not yet confirmed delivered, in emission order
         box = raw.pop(OUTBOX_KEY, [])
         _need(isinstance(box, list), "the Desk counter file is malformed (outbox)")
         self._outbox = {}
@@ -3417,20 +3414,20 @@ class Marketplace:
             item = self._outbox_item(value)
             _need(item["key"] not in self._outbox, "the Desk counter file is malformed (outbox: a key twice)")
             self._outbox[item["key"]] = item
-        # DEFS r13 (M2): the retired Rail F ids (a list of ids, no repeat): never pruned, refused on every rail
+        # the retired Rail F ids (a list of ids, no repeat): never pruned, refused on every rail
         retired = raw.pop(RETIRED_RAIL_F_KEY, [])
         _need(isinstance(retired, list) and all(isinstance(x, str) and _ID.fullmatch(x) is not None for x in retired)
               and len(set(retired)) == len(retired), "the Desk counter file is malformed (retired Rail F ids)")
         self._retired_rail_f = set(retired)
-        # DEFS r13 (M1): the open escrow locks' deadlines and payer kind (a restart refunds an orphan lock after its deadline)
+        # the open escrow locks' deadlines and payer kind (a restart refunds an orphan lock after its deadline)
         locks = raw.pop(LOCK_DUE_KEY, {})
-        # DEFS r14 (L1): every key is a valid job id in full (_ID.fullmatch); (H1) the r14 form carries the job's life
+        # every key is a valid job id in full (_ID.fullmatch); the form carries the job's life
         _need(isinstance(locks, dict) and all(_lock_entry_ok(k, v) for k, v in locks.items()),
               "the Desk counter file is malformed (lock deadlines)")
         for value in locks.values():
             _utc(value["deadline_utc"], "deadline_utc")
         self._lock_due = {str(k): json.loads(json.dumps(v)) for k, v in locks.items()}
-        # DEFS r14 (M legacy state): the one-shot migration / attestation mark
+        # (M legacy state): the one-shot migration / attestation mark
         schema = raw.pop(DESK_SCHEMA_KEY, None)
         _need(schema is None or (isinstance(schema, dict)
                                  and set(schema) == {"version", "migrated_utc", "attest_sha256", "retired_rail_f", "locks"}
@@ -3440,12 +3437,12 @@ class Marketplace:
                                          for n in ("retired_rail_f", "locks"))),
               "the Desk counter file is malformed (desk schema)")
         self._desk_schema = None if schema is None else dict(schema)
-        # DEFS r18: the kept signed held-lock decisions (never pruned). Each one is opened again here: the envelope's
+        # the kept signed held-lock decisions (never pruned). Each one is opened again here: the envelope's
         # form, its signing domain, its signature by the row's signer, and every field of the row against the record
         proofs = raw.pop(HELD_PROOFS_KEY, {})
         _need(isinstance(proofs, dict), "the Desk counter file is malformed (held-lock proofs)")
         self._held_proofs = {str(k): self._held_proof_row(k, v) for k, v in proofs.items()}
-        # DEFS r18d follow-up (an owner ruling): the expired decisions that were replaced (kept for ever), each
+        # follow-up: the expired decisions that were replaced (kept for ever), each
         # read like a kept row, then both records of every replacement against each other
         replaced = raw.pop(HELD_REPLACED_KEY, {})
         _need(isinstance(replaced, dict), "the Desk counter file is malformed (replaced held-lock decisions)")
@@ -3458,19 +3455,19 @@ class Marketplace:
             saved = open_draw_from_dict(value)
             _need(saved["job_id"] == key, "the Desk counter file is malformed (open draws)")
             self._saved_draws[str(key)] = saved
-        # v15 S1b: finished-job markers live under their own key (popped here, so it is never read as a day)
+        # finished-job markers live under their own key (popped here, so it is never read as a day)
         terminal = raw.pop(TERMINAL_KEY, {})
         _need(isinstance(terminal, dict) and all(self._marker_ok(k, v) for k, v in terminal.items()),
               "the Desk counter file is malformed (finished jobs)")
         self._terminal = {str(k): dict(v) for k, v in terminal.items()}
-        # v15r2: per job, the copy of ONE signed step record (own key; the envelope itself is checked by replay,
+        # per job, the copy of ONE signed step record (own key; the envelope itself is checked by replay,
         # like any journal record: this only says it is one envelope-shaped object per well-formed job id)
         pending = raw.pop(PENDING_KEY, {})
         _need(isinstance(pending, dict) and all(isinstance(k, str) and bool(_ID.match(k)) and isinstance(v, dict) and bool(v)
                                                 for k, v in pending.items()),
               "the Desk counter file is malformed (pending records)")
         self._pending = {str(k): dict(v) for k, v in pending.items()}
-        # FIX-Y3 finding 11: the Desk's intake receipts of the answers that opened a review (own key, never pruned; each
+        # the Desk's intake receipts of the answers that opened a review (own key, never pruned; each
         # envelope is opened and checked by replay against the answer it names)
         intake = raw.pop(ANSWER_INTAKE_KEY, {})
         _need(isinstance(intake, dict) and all(
@@ -3478,7 +3475,7 @@ class Marketplace:
             and all(is_sha256_hex(h) and isinstance(e, dict) and bool(e) for h, e in v.items())
             for k, v in intake.items()), "the Desk counter file is malformed (answer intake receipts)")
         self._answer_intake = {str(k): {str(h): dict(e) for h, e in v.items()} for k, v in intake.items()}
-        # v15 (an owner decision): how much of the journal file this Desk file has seen (own key, one form)
+        # v15: how much of the journal file this Desk file has seen (own key, one form)
         seen = raw.pop(JOURNAL_HEAD_KEY, None)
         _need(seen is None or (isinstance(seen, dict) and set(seen) == {"units", "hash"}
                                and isinstance(seen["units"], int) and not isinstance(seen["units"], bool)
@@ -3499,12 +3496,12 @@ class Marketplace:
             out[day] = item
         return out
 
-    #: DEFS r18d follow-up (an owner ruling): the expired signed decisions that a fresh one replaced (job id ->
+    #: follow-up: the expired signed decisions that a fresh one replaced (job id ->
     #: the whole kept row), read from HELD_REPLACED_KEY. Never changed in place: a new dict is bound on every change
     _held_replaced: dict[str, dict[str, Any]] = {}
 
     def _check_held_replacements(self) -> None:
-        """DEFS r18d follow-up (an owner ruling (b)): the two kept records of every replacement, against each other, at
+        """follow-up ((b)): the two kept records of every replacement, against each other, at
         every start. Every fresh row that says "replaces" has its expired row under HELD_REPLACED_KEY and every
         expired row there is named by the fresh row of its job (by hash); both were signed for the SAME hold; the
         fresh one was decided after the expired one; and the expired one WAS expired (72 hours old or more) when
@@ -3520,7 +3517,7 @@ class Marketplace:
                   and _seconds_between(old["decided_utc"], link["utc"]) >= HELD_DECISION_MAX_AGE_HOURS * 3600, bad)
 
     def _held_lapsed_for_replacement(self, job_id: str, entry: Any, now: str) -> dict[str, Any] | None:
-        """DEFS r18d follow-up (an owner ruling (b)): the kept row that a fresh signed decision may REPLACE, or None
+        """follow-up ((b)): the kept row that a fresh signed decision may REPLACE, or None
         when this lock record carries no person's decision (the ordinary path of resolve_held_lock, unchanged).
         Raises MarketError (nothing changed) when the record carries a person's decision that may NOT be replaced:
 
@@ -3541,7 +3538,7 @@ class Marketplace:
               and self._ledger.job_locked(job_id) is not None and self._ledger_close(job_id) is None,
               base + ", and its lock is not an open lock outside this process (only an UNUSED decision is replaced: "
               + HELD_REPLACE_RULING + ")")
-        # a reopen-only hold takes no decision at all, so none replaces one either (an owner ruling); asked on the record of
+        # a reopen-only hold takes no decision at all, so none replaces one either; asked on the record of
         # now here, and on the hold as it was held by resolve_held_lock itself
         reopen = self._reopen_only(job_id, entry)
         _need(reopen is None, base + f", and no held-lock decision is taken: {reopen}")
@@ -3561,12 +3558,12 @@ class Marketplace:
         return old
 
     def _held_proof_row(self, key: Any, value: Any, superseded: bool = False) -> dict[str, Any]:
-        """DEFS r18: one kept held-lock proof of the Desk file, checked in full (a detached copy), or MarketError. The
+        """one kept held-lock proof of the Desk file, checked in full (a detached copy), or MarketError. The
         row holds exactly HELD_PROOF_FIELDS; its envelope is a signed record of the held-lock domain whose signature
         by the row's signer holds; the hash of that record, its job, decision, lock hash, time and signer are the
         row's, and it is a record of this subnet. The signer is the one that signed THEN (it is not compared with
         the signer configured now: a start with no signer, or after a key change, still reads its history).
-        DEFS r18b (review V18 M3): READING a row gives its signer no authority: whether a kept decision may still move
+        : READING a row gives its signer no authority: whether a kept decision may still move
         money is decided by _held_proof_problem (the configured signers, the network, the exact lock record). Here
         the row must also be whole: the signed record has exactly the fields and the schema of a held-lock
         decision, and the row keeps the lock record AS IT WAS HELD (held_record), a well-formed lock record of
@@ -3574,17 +3571,17 @@ class Marketplace:
         bad = "the Desk counter file is malformed (held-lock proofs)"
         _need(isinstance(key, str) and _ID.fullmatch(key) is not None and isinstance(value, dict)
               and set(value) in ((set(HELD_PROOF_FIELDS), set(HELD_PROOF_RECONCILED_FIELDS))
-                                 # DEFS r18d follow-up (an owner ruling): a fresh row that replaced an expired one
+                                 # follow-up: a fresh row that replaced an expired one
                                  # (never the expired row itself: superseded)
                                  + (() if superseded else (set(HELD_PROOF_REPLACING_FIELDS),))) and value["job_id"] == key, bad)
-        # DEFS r18d (review V18C M4): a row brought back after the fact carries its mark (see HELD_PROOF_RECONCILED_FIELDS)
+        # a row brought back after the fact carries its mark (see HELD_PROOF_RECONCILED_FIELDS)
         mark = value.get("reconciled")
         _need("reconciled" not in value or (
             isinstance(mark, dict) and set(mark) == {"utc", "basis", "close_sha256"}
             and isinstance(mark["utc"], str) and _UTC.match(mark["utc"]) is not None
             and ((mark["basis"] == RECONCILED_OPEN and mark["close_sha256"] is None)
                  or (mark["basis"] == RECONCILED_CLOSED and is_sha256_hex(mark["close_sha256"])))), bad)
-        # DEFS r18d follow-up (an owner ruling): the link of a replacement: the hash of the expired signed record (another
+        # follow-up: the link of a replacement: the hash of the expired signed record (another
         # record than this one) and the time of the replacement, which is this row's own recorded_utc
         link = value.get("replaces")
         _need("replaces" not in value or (
@@ -3596,7 +3593,7 @@ class Marketplace:
               and isinstance(value["decision_sha256"], str) and is_sha256_hex(value["decision_sha256"])
               and isinstance(value["lock_sha256"], str) and is_sha256_hex(value["lock_sha256"])
               and isinstance(value["signer"], str) and is_valid_ss58(value["signer"])
-              # DEFS r18h (review V18G L4): the times are compared as text (decided <= recorded <= close, admit), which
+              # the times are compared as text (decided <= recorded <= close, admit), which
               # is right only for ONE fixed form: the whole text is that form (fullmatch: no trailing newline or
               # anything else) and a real time (_real_utc)
               and all(_real_utc(value[name]) for name in ("decided_utc", "recorded_utc"))
@@ -3606,13 +3603,13 @@ class Marketplace:
             record = S.open_signed(envelope, S.DOMAIN_HELD_LOCK, signer=value["signer"])
         except S.SignedError:
             raise MarketError(bad + ": a signed record does not open") from None
-        # DEFS r18h (an owner ruling): a kept decision was signed by an sr25519 key, or it is not read
+        # a kept decision was signed by an sr25519 key, or it is not read
         _need(envelope.key_type == HELD_DECISION_KEY_TYPE, bad + ": the signed record is not signed with an sr25519 key")
         _need(envelope.payload_sha256 == value["decision_sha256"] and record.get("job_id") == key
               and record.get("decision") == value["decision"] and record.get("lock_sha256") == value["lock_sha256"]
               and record.get("decided_utc") == value["decided_utc"] and record.get("signer") == value["signer"]
               and type(record.get("netuid")) is int and record.get("netuid") == self._netuid, bad)
-        # DEFS r18b (review V18 M3): the exact schema and field set of a held-lock decision, and the hold it was signed for
+        # the exact schema and field set of a held-lock decision, and the hold it was signed for
         _need(set(record) == set(HELD_DECISION_FIELDS) and record.get("schema") == HELD_DECISION_SCHEMA, bad)
         held = value["held_record"]
         _need(_lock_entry_ok(key, held) and "life" in held and held["sha256"] == lock_life_sha256(held)
@@ -3621,7 +3618,7 @@ class Marketplace:
 
     @staticmethod
     def _person_decision_of(entry: Any) -> tuple[str, Any, Any] | None:
-        """DEFS r18b: (decision word, hash of the signed record, when it was recorded) of the PERSON's decision a lock
+        """(decision word, hash of the signed record, when it was recorded) of the PERSON's decision a lock
         record carries, or None when it carries none (no decision, or a decision a process made)."""
         life = entry.get("life") if isinstance(entry, Mapping) else None
         if not isinstance(life, dict):
@@ -3636,7 +3633,7 @@ class Marketplace:
         return None
 
     def _held_decided_record(self, proof: Mapping[str, Any]) -> dict[str, Any] | None:
-        """DEFS r18b (review V18 M3): the lock record that resolve_held_lock writes for this kept decision, worked out
+        """: the lock record that resolve_held_lock writes for this kept decision, worked out
         again from the SIGNED hold alone (proof["held_record"], whose hash the person signed) and the decision's
         word, time and hash. The same construction as in resolve_held_lock, line for line. None when the word and
         the hold do not go together (a form resolve_held_lock never writes). Reads only."""
@@ -3663,8 +3660,8 @@ class Marketplace:
         return self._life_record(held, decided)
 
     def _held_proof_problem(self, job_id: str, entry: Any) -> str | None:
-        """DEFS r18b (review V18 M3): None, or why the person's decision that this lock record carries may NOT move money
-        now. r18 asked for a kept signed record with the same job, word and hash whose signature held: that proves
+        """: None, or why the person's decision that this lock record carries may NOT move money
+        now. asked for a kept signed record with the same job, word and hash whose signature held: that proves
         that SOMEBODY signed something for this job id, not that the configured authority decided THIS hold. Now
         all of these hold, or nothing moves (listed, tried again):
 
@@ -3690,25 +3687,25 @@ class Marketplace:
         authority = self._held_authority_problem(proof)
         if authority is not None:
             return authority
-        # DEFS r18f (review V18E F4): a fresh decision that REPLACED an expired one stands on that expired record too: it
+        # a fresh decision that REPLACED an expired one stands on that expired record too: it
         # is checked again, in full, at every start and every use (_held_superseded_problem)
         superseded = self._held_superseded_problem(job_id)
         if superseded is not None:
             return superseded
-        # DEFS r18d (review V18C M3): the times of the kept decision are checked against the MARKET TIME of now, as the
-        # live intake does (resolve_held_lock: "not after now"). r18b compared the decision with the row's own
+        # the times of the kept decision are checked against the MARKET TIME of now, as the
+        # live intake does (resolve_held_lock: "not after now"). compared the decision with the row's own
         # recorded_utc only, and that field is not signed: a row written with both times in the future passed
         now = self._clock()
         if proof["decided_utc"] > now or proof["recorded_utc"] > now:
             return "the kept signed decision (held-lock proofs) is dated after the market time"
-        # DEFS r18d (review V18C M3): the hold that was signed must BE a hold. r18b rebuilt the decided record from any
+        # the hold that was signed must BE a hold. rebuilt the decided record from any
         # well-formed signed lock record; a record that the live intake would have refused ("not a lock held": it
         # has a requester snapshot, or its window end was observed or decided) passed when it was written into
         # the Desk file directly. Now the pre-decision predicate of resolve_held_lock is applied to the signed hold
         if not self._was_held(word, proof["held_record"], proof["decided_utc"]):
             return ("the kept signed decision (held-lock proofs) was signed for a lock record that was not held for a "
                     "person's decision")
-        if not (proof["decided_utc"] <= proof["recorded_utc"]  # DEFS r18d (an owner ruling): 72 h or more = too old
+        if not (proof["decided_utc"] <= proof["recorded_utc"]  # 72 h or more = too old
                 and _seconds_between(proof["decided_utc"], proof["recorded_utc"]) < HELD_DECISION_MAX_AGE_HOURS * 3600):
             return "the kept signed decision (held-lock proofs) was older than the limit when it was recorded"
         held_life = proof["held_record"].get("life")
@@ -3721,10 +3718,10 @@ class Marketplace:
         return None
 
     def _held_signer_problem(self, signer: Any, decided_utc: Any) -> str | None:
-        """DEFS r18d (review V18C M2, M3): None, or why `signer` is NOT an authority of this marketplace for a held-lock
+        """(M3): None, or why `signer` is NOT an authority of this marketplace for a held-lock
         decision decided at `decided_utc` (the signed time). The current signer (held_lock_signer) is one for every
         hold. An earlier signer is one only for decisions decided not after the end of its pinned tenure
-        (held_lock_past_signers: {signer, until_utc}); r18b took it for every hold, for ever. With no current
+        (held_lock_past_signers: {signer, until_utc}); took it for every hold, for ever. With no current
         signer nobody is an authority. Reads only.
         LIMIT (said, not hidden): the tenure is checked against the SIGNED decided_utc. A former key holder who
         signs today with an old date, AND can write the Desk file, is not found by this book alone."""
@@ -3743,7 +3740,7 @@ class Marketplace:
         return None
 
     def _held_authority_problem(self, proof: Mapping[str, Any]) -> str | None:
-        """DEFS r18d: None, or why a kept row is not an authorised decision of THIS marketplace: its signer (and, for an
+        """None, or why a kept row is not an authorised decision of THIS marketplace: its signer (and, for an
         earlier signer, its tenure: _held_signer_problem) and the network it was signed for. Used wherever a kept
         row stands behind money: an open lock (_held_proof_problem) and a ledger close (_replay_held_refunds)."""
         problem = self._held_signer_problem(proof.get("signer"), proof.get("decided_utc"))
@@ -3758,10 +3755,10 @@ class Marketplace:
         return None
 
     def _held_superseded_problem(self, job_id: str) -> str | None:
-        """DEFS r18f (review V18E F4): None, or why the EXPIRED decision that this job's kept decision replaced (owner ruling
-        #10939 (b)) is not a decision this marketplace would itself have taken and then let expire. Only "an expired,
+        """None, or why the EXPIRED decision that this job's kept decision replaced (
+        ) is not a decision this marketplace would itself have taken and then let expire. Only "an expired,
         unused and otherwise good decision" is replaced: the live path checks that before it writes the
-        replacement (_held_lapsed_for_replacement). r18e checked at a later start only that the two rows are linked
+        replacement (_held_lapsed_for_replacement). checked at a later start only that the two rows are linked
         (the hash, the same hold, the order of the times): an expired row signed for another network, by an
         address that was never an authority here, or one that was already too old when it was recorded, passed,
         and money then moved on the fresh row. Now the expired row is asked what a kept row is asked: its signer
@@ -3795,24 +3792,24 @@ class Marketplace:
         return None
 
     def _held_close_problem(self, job_id: str, proof: Mapping[str, Any], close: Any) -> str | None:
-        """DEFS r18f (review V18E F3, F4): None, or why the ledger entry `close` (a refund or settle whose note names a
+        """None, or why the ledger entry `close` (a refund or settle whose note names a
         person's decision) does NOT fit the kept signed decision `proof` that stands behind it. Asked at every
         start for every such close (_replay_held_refunds), against the time STORED on the entry, never the time of
         the start:
 
             the kept row's reconciliation mark, when it names a ledger close, names THIS entry (its hash)
-            the decision was decided not after the close, and was less than 72 hours old at it (#10933: the close
+            the decision was decided not after the close, and was less than 72 hours old at it (the close
                 was the use of the decision; exactly 72:00:00 is too old)
             the hold that was signed was a hold of the decision's kind, of the payer kind the ledger lock had,
                 and (never-delivered) the close was made only after deadline + 24 h of that hold; (an
                 eligibility decision) the decision is not dated before the end of the requester's window
 
-        r18e asked a kept row behind a close for its job, word, hash, signer and network only. The same checks as
+        asked a kept row behind a close for its job, word, hash, signer and network only. The same checks as
         reconcile_held_proof makes on its closed branch, so a row that was reconciled there passes here; a row
         written into the Desk file by other means is now held to them too. A mismatch is a listed problem (the
         activation is refused); nothing is inferred and nothing is repaired here. Reads only."""
         closed = getattr(close, "time", None)
-        if not _real_utc(closed):  # DEFS r18h (review V18G L4, review L2): the whole text, a real time
+        if not _real_utc(closed):  # the whole text, a real time
             return "the ledger close carries no readable time to check the kept signed decision against"
         mark = proof.get("reconciled")
         if isinstance(mark, dict) and mark.get("basis") == RECONCILED_CLOSED and mark.get("close_sha256") != getattr(
@@ -3823,11 +3820,11 @@ class Marketplace:
             return "the kept signed decision (held-lock proofs) is dated after the ledger close it stands behind"
         if _seconds_between(proof["decided_utc"], closed) >= HELD_DECISION_MAX_AGE_HOURS * 3600:
             return (f"the kept signed decision (held-lock proofs) was {HELD_DECISION_MAX_AGE_HOURS} hours old or more at "
-                    "the ledger close it stands behind (owner ruling #10803)")
-        # DEFS r18h (review V18G M1; an owner ruling: valid at recording AND at use): an ORDINARY signed close (no
-        # reconciliation mark, not the r17 refund whose after-the-fact link is its own path, an owner ruling
+                    "the ledger close it stands behind")
+        # (valid at recording AND at use): an ORDINARY signed close (no
+        # reconciliation mark, not the refund whose after-the-fact link is its own path,
         # (a)) was made from a decision that was recorded first: decided <= recorded <= the close, and less than
-        # 72 hours old at the recording too. r18g checked the decision against the close only: a row claiming it
+        # 72 hours old at the recording too. checked the decision against the close only: a row claiming it
         # was recorded only after the close (or too late to be taken) passed
         r17_close = getattr(close, "note", None) == HELD_REFUND_NOTE_R17
         if mark is None and not r17_close:
@@ -3837,7 +3834,7 @@ class Marketplace:
                         "close it stands behind")
             if _seconds_between(proof["decided_utc"], recorded) >= HELD_DECISION_MAX_AGE_HOURS * 3600:
                 return (f"the kept signed decision (held-lock proofs) was {HELD_DECISION_MAX_AGE_HOURS} hours old or more "
-                        "when it was recorded (owner ruling #10933)")
+                        "when it was recorded")
         held = proof["held_record"]
         if not self._was_held(proof["decision"], held, proof["decided_utc"]):
             return ("the kept signed decision (held-lock proofs) behind this close was signed for a lock record that "
@@ -3861,12 +3858,12 @@ class Marketplace:
         return None
 
     def _was_held(self, word: str, held: Any, decided_utc: str) -> bool:
-        """DEFS r18d (review V18C M3): True when the lock record `held` (the one whose hash a person signed) was a lock HELD
+        """: True when the lock record `held` (the one whose hash a person signed) was a lock HELD
         for a person's decision of this kind at `decided_utc`: the predicate resolve_held_lock applies before it
         takes a decision, applied to the record alone. never-delivered: a migrated lock that says "held" and
         nothing else. An eligibility decision: a delivered seeded task whose requester did not answer, whose window
         had ended, with no realization and no decision of that end on record (_window_end_unobserved) AND no
-        requester eligibility from before it (#10687). Reads only."""
+        requester eligibility from before it. Reads only."""
         if not isinstance(held, Mapping):
             return False
         life = held.get("life")
@@ -3879,7 +3876,7 @@ class Marketplace:
             return False
 
     def _passing_result(self, life: Any) -> bool:
-        """DEFS r18d (an owner ruling): True when a lock record's life shows a PASSING result: the lead's mark is at
+        """: True when a lock record's life shows a PASSING result: the lead's mark is at
         or above the quality gate, or the saved decision pays somebody (a settle to the lead, or a seeded split
         that pays at least one drawn supplier). False for "no passing result" in the ruling's words: every drawn
         result failed (a mark below the gate; a saved decision that is a refund) or none was drawn or marked (no
@@ -3902,24 +3899,24 @@ class Marketplace:
         return False
 
     def _reopen_only(self, job_id: str, entry: Any) -> str | None:
-        """DEFS r18d (review V18C H1 = review V18C M3; owner rulings #10868 (2), #10894, #10906 (3)): None, or why this lock is
+        """(=): None, or why this lock is
         REOPEN ONLY. Ruling, in its words: a "seeded task with NO passing result (drawn-and-failed OR no draws)
         held -> REOPEN ONLY, no refund, no Treasury money moves without a fresh verdict"; and "the never-delivered
-        refund route does NOT apply where reopen is the only permitted decision (#10894 wins)" over #10803.
+        refund route does NOT apply where reopen is the only permitted decision (wins)" over.
 
         It applies to a lock that is paid from the Treasury's seed budget (a seeded task) AND is, or was, HELD for
         a person AND shows no passing result (_passing_result):
 
             a migrated held lock (life "held"), decided never-delivered or not: its record names no delivery and
                 no mark, so a passing result cannot be shown. Where the class cannot be proved the hold is kept
-            a lock held for the requester's eligibility (#10687), not yet decided
+            a lock held for the requester's eligibility, not yet decided
             a lock that a PERSON's decision resolved (eligible or not): judged from the hold that was signed
                 (the kept row's held_record) and from the record of now; either one may show the passing result
 
-        NOT touched (the ordinary rules, unchanged): a payer's job (its own money: #10803 stays for a migrated
+        NOT touched (the ordinary rules, unchanged): a payer's job (its own money: stays for a migrated
         payer lock); a seeded lock that was never held (the never-delivered orphan refund, the no-verdict refund
         Q3, a J2 refund that a running process decided or that follows the last snapshot, B3); and a held seeded
-        task WITH a passing result (#10687: the saved payout, or the J2 refund, follows the person's decision).
+        task WITH a passing result (the saved payout, or the J2 refund, follows the person's decision).
         The person's eligibility decision is not a fresh verdict. Reads only."""
         if not isinstance(entry, Mapping) or entry.get("payer") != "seed" or not isinstance(entry.get("life"), dict):
             return None
@@ -3945,7 +3942,7 @@ class Marketplace:
         return REOPEN_ONLY_TEXT
 
     def reopen_only_locks(self) -> dict[str, str]:
-        """DEFS r18d (owner rulings #10868, #10894): every open lock, not live in this process, that is REOPEN ONLY
+        """: every open lock, not live in this process, that is REOPEN ONLY
         (_reopen_only), with the reason. No sweep refunds it and no decision that could only lead to a refund is
         taken for it. Listed in the daily report. Reads only."""
         out: dict[str, str] = {}
@@ -3958,10 +3955,10 @@ class Marketplace:
         return out
 
     def _held_proof_kept(self, job_id: str, decision: str, decision_sha256: Any) -> None:
-        """DEFS r18: raise unless the signed held-lock decision that a lock record names (by its hash) is kept in the
+        """raise unless the signed held-lock decision that a lock record names (by its hash) is kept in the
         Desk file's held-lock proofs, for this job and with this decision word. No lock is moved on the word of a
         record that only carries a hash: the signed record itself must be there (listed, tried again, nothing moves).
-        DEFS r18b (review V18 M3): and unless that kept record is the configured authority's decision for THIS hold
+        : and unless that kept record is the configured authority's decision for THIS hold
         (_held_proof_problem: signer, network, times, the exact lock record)."""
         proof = self._held_proofs.get(job_id)
         _need(proof is not None and proof["decision_sha256"] == decision_sha256 and proof["decision"] == decision,
@@ -3969,18 +3966,18 @@ class Marketplace:
               "(held-lock proofs): held, nothing is moved from it")
         problem = self._held_proof_problem(job_id, self._lock_due.get(job_id))
         _need(problem is None, f"job {job_id}: {problem}: held, nothing is moved from it")
-        # DEFS r18d (review V18C M2; an owner ruling): the age of the decision at the moment of USE
+        # the age of the decision at the moment of USE
         assert proof is not None
         expired = self._held_use_problem(proof)
         _need(expired is None, f"job {job_id}: {expired}: held, nothing is moved from it")
 
     def _held_close_kw(self, job_id: str, word: str, decision_sha256: Any) -> dict[str, Any]:
-        """DEFS r18f (review V18E F3; an owner ruling): the keyword that every ledger close made on a PERSON's decision
+        """the keyword that every ledger close made on a PERSON's decision
         carries: {"admit": check}. The escrow ledger calls check(time) inside its own lock with the ONE time it then
         writes on the entry, before any balance or file is changed (EscrowLedger._post). The check is the 72-hour
         rule of the use, counted to THAT time: the kept signed decision of this job (the same word and hash) is
         not dated after it and is less than 72 hours old at it. It raises (MarketError) to refuse the close:
-        nothing is entered, the lock stays open, the sweep lists the job and tries again. r18e checked the age
+        nothing is entered, the lock stays open, the sweep lists the job and tries again. checked the age
         against the market clock and the ledger then read its own clock for the entry: a decision 71:59:59 old
         at the check closed a lock at 72:00:00 or later."""
         def admit(close_utc: Any) -> None:
@@ -3997,30 +3994,30 @@ class Marketplace:
         return {"admit": admit}
 
     def _held_use_problem(self, proof: Mapping[str, Any], at_utc: str | None = None) -> str | None:
-        """DEFS r18d (review V18C M2; an owner ruling as answered by an owner ruling): None, or why a kept signed
+        """(as answered by): None, or why a kept signed
         decision may not be USED to move money at the market time of now: it is dated after now, or it is
         HELD_DECISION_MAX_AGE_HOURS (72) hours old or more (71:59:59 is used, exactly 72:00:00 is not). The age is
-        counted from the SIGNED decided_utc. r18c checked the age at the recording only. Reads only.
-        DEFS r18f (review V18E F3): at_utc, when given, is the time the age is counted to (the time of the ledger close
+        counted from the SIGNED decided_utc. checked the age at the recording only. Reads only.
+        at_utc, when given, is the time the age is counted to (the time of the ledger close
         itself: _held_close_kw); without it the market time of now (the early check and the lists)."""
         now = self._clock() if at_utc is None else at_utc
         if proof["decided_utc"] > now:
             return "the kept signed decision (held-lock proofs) is dated after the market time"
         if _seconds_between(proof["decided_utc"], now) >= HELD_DECISION_MAX_AGE_HOURS * 3600:
             return (f"the kept signed decision (held-lock proofs) is {HELD_DECISION_MAX_AGE_HOURS} hours old or more at "
-                    "the moment of its use: it is no longer valid (owner ruling #10803)")
+                    "the moment of its use: it is no longer valid")
         return None
 
     def held_proof_problems(self) -> list[str]:
-        """DEFS r18b (review V18 L1): every OPEN lock whose record carries a person's decision that may not move money now
+        """: every OPEN lock whose record carries a person's decision that may not move money now
         (_held_proof_problem: no kept signed record, a signer that is not configured, another network, a record
-        that is not the one the decision leads to). r18 found such a lock only when a sweep reached it, and listed
+        that is not the one the decision leads to). found such a lock only when a sweep reached it, and listed
         it nowhere else. Now it is listed from the start: by activation_problems() (so require_activation()
         refuses) and by the daily report. Reads only; sorted by job id."""
         return [text for _job_id, text in self._held_proof_problem_rows()]
 
     def _held_proof_problem_rows(self) -> list[tuple[str, str]]:
-        """DEFS r18h (an owner ruling): held_proof_problems() as (job id, text) rows. Reads only; by job id."""
+        """: held_proof_problems() as (job id, text) rows. Reads only; by job id."""
         out: list[tuple[str, str]] = []
         for job_id, entry in sorted(self._lock_due.items()):
             if "life" not in entry or job_id in self._jobs or self._ledger.job_locked(job_id) is None:
@@ -4032,43 +4029,43 @@ class Marketplace:
 
     @property
     def _held_refund_problems(self) -> list[str]:
-        """DEFS r18h: the texts of the held-refund problems found at the start (or at the last reconciliation)."""
+        """the texts of the held-refund problems found at the start (or at the last reconciliation)."""
         return [text for _job_id, text in self._held_refund_rows]
 
     def _replay_held_refunds(self) -> list[str]:
-        """DEFS r18h: the texts of _replay_held_refund_rows() (the form of r18 to r18g). Reads only."""
+        """the texts of _replay_held_refund_rows() (the form of to). Reads only."""
         return [text for _job_id, text in self._replay_held_refund_rows()]
 
     def _replay_held_refund_rows(self) -> list[tuple[str | None, str]]:
-        """DEFS r18 (replay at start): every refund in the escrow ledger whose note says it followed a signed held-lock
+        """(replay at start): every refund in the escrow ledger whose note says it followed a signed held-lock
         decision (HELD_REFUND_NOTE + the hash of the signed record) is checked against the kept signed records: a
         proof of that job, with the decision never-delivered and that hash, must be in the Desk file. Returns the
         misses (empty = none). Reads only; a miss does not refuse the start: it is listed by activation_problems()
         (so require_activation() refuses, and a live or named marketplace takes no job) and by the daily report.
 
-        DEFS r18b (review V18 L1, review V18 L-D): two more notes are replayed.
-        * HELD_J2_REFUND_NOTE + hash: the J2 refund after a PERSON's decision "requester-ineligible" (r18 gave it
+        : two more notes are replayed.
+        * HELD_J2_REFUND_NOTE + hash: the J2 refund after a PERSON's decision "requester-ineligible" (gave it
           the note of a process's J2 refund, which names nothing): the kept record of that job says
           requester-ineligible and has that hash.
-        * HELD_REFUND_NOTE_R17 (the whole note): the refund r17 made for a migrated held lock. It names no hash
-          and r17 kept no signed record, so r18 did not see it at all. It needs a kept never-delivered record
+        * HELD_REFUND_NOTE_R17 (the whole note): the refund made for a migrated held lock. It names no hash
+          and kept no signed record, so did not see it at all. It needs a kept never-delivered record
           for its job (any hash: the note names none); until reconcile_held_proof has brought that record
           back it is listed here.
         NOT replayed (said, not hidden): a close that follows a person's "requester-eligible" (the settlement of
         the saved plan, or the no-verdict refund) carries the ordinary note of that close; the kept record and
         the recovered row name the decision, the ledger entry does not."""
-        # DEFS r18d (review V18C L1, M4): (1) the close after a person's "requester-eligible" is replayed too: a settle
+        # (M4): (1) the close after a person's "requester-eligible" is replayed too: a settle
         # (or the refund of a saved decision) whose note starts with HELD_ELIGIBLE_CLOSE_NOTE + hash. (2) A kept row
         # that matches is ALSO checked for authority when this marketplace has a signer: its signer (and tenure)
-        # and its network (_held_authority_problem). r18c asked only that a row of that job and word was there:
-        # for an r17 note not even the hash, the signer or the network were compared at a later start. A
+        # and its network (_held_authority_problem). asked only that a row of that job and word was there:
+        # for an note not even the hash, the signer or the network were compared at a later start. A
         # marketplace with NO signer configured (local testing only: every other network refuses to start
         # without one) has nothing to compare with and lists presence only, as before.
-        # STILL NOT replayed (said, not hidden): closes made BEFORE r18d after a person's "requester-eligible", and
-        # J2 refunds made before r18b after a person's "not eligible": their ledger notes name nothing, so the
+        # STILL NOT replayed (said, not hidden): closes made BEFORE after a person's "requester-eligible", and
+        # J2 refunds made before after a person's "not eligible": their ledger notes name nothing, so the
         # ledger alone cannot tell them from a process's close. They are found from the kept rows instead
         # (held_lock_proofs(): a row whose job the ledger closed with an ordinary note)
-        # DEFS r18h (an owner ruling): each problem is returned with the job it belongs to (None when the ledger entry
+        # each problem is returned with the job it belongs to (None when the ledger entry
         # names no readable job id: that one stays a problem of the whole marketplace)
         out: list[tuple[str | None, str]] = []
         for entry in tuple(getattr(self._ledger, "entries", ())):
@@ -4098,7 +4095,7 @@ class Marketplace:
                             + (" (an r17 refund: bring the record back with reconcile_held_proof)"
                                if note == HELD_REFUND_NOTE_R17 else "")))
                 continue
-            # DEFS r18f (review V18E F3, F4): one problem per close, the first that is found: the authority of the kept
+            # one problem per close, the first that is found: the authority of the kept
             # row (as before), then the expired row it replaced (when it replaced one), then the close itself
             # against the kept row, by the time STORED on the entry (_held_close_problem). The last one is asked
             # with or without a configured signer: it compares the two books, not an address
@@ -4117,9 +4114,9 @@ class Marketplace:
         return out
 
     def reconcile_held_proof(self, job_id: str, decision: Any, held_record: Any) -> dict[str, Any]:
-        """DEFS r18b (review V18 L-D, review V18 L1): the ONE way a signed held-lock decision that an OLDER version took and
-        did not keep (r17 kept the hash only) is brought back into the Desk file's held-lock proofs. (A Desk file
-        written by r18 itself, whose rows have no held_record, is refused at the start as malformed: r18 never ran
+        """: the ONE way a signed held-lock decision that an OLDER version took and
+        did not keep (kept the hash only) is brought back into the Desk file's held-lock proofs. (A Desk file
+        written by itself, whose rows have no held_record, is refused at the start as malformed: never ran
         outside its scratch tests; such a file is repaired by hand, not by this call.) It is not a new decision and it moves NO money: resolve_held_lock cannot be used for it
         (the lock is no longer held, or is closed), and a decision signed again would be another record with
         another hash. The operator hands back the two things the old version had in its hands:
@@ -4133,7 +4130,7 @@ class Marketplace:
 
             open lock     the job's lock record of now carries a person's decision with the hash of this envelope,
                           and is exactly the record this decision leads to from held_record (_held_proof_problem)
-            closed lock   the ledger closed the job's lock by a refund whose note is the r17 note
+            closed lock the ledger closed the job's lock by a refund whose note is the note
                           (HELD_REFUND_NOTE_R17), or names this envelope's hash; the decision word fits the note
 
         One kept record per job, for ever: a job that has one is refused. A failed Desk write changes nothing; a
@@ -4150,8 +4147,8 @@ class Marketplace:
             record = S.open_signed(envelope, S.DOMAIN_HELD_LOCK, signer=envelope.signer)
         except S.SignedError as exc:
             raise MarketError(f"the held-lock decision is refused: {exc}") from None
-        _need(envelope.key_type == HELD_DECISION_KEY_TYPE,  # DEFS r18h (an owner ruling)
-              "the held-lock decision is refused: it is not signed with an sr25519 key (owner ruling #10916)")
+        _need(envelope.key_type == HELD_DECISION_KEY_TYPE,  #
+              "the held-lock decision is refused: it is not signed with an sr25519 key")
         _fields(record, set(HELD_DECISION_FIELDS), "held-lock decision")
         _need(record["schema"] == HELD_DECISION_SCHEMA, f"held-lock decision schema must be {HELD_DECISION_SCHEMA}")
         _need(type(record["netuid"]) is int and record["netuid"] == self._netuid, "this record is for another subnet")
@@ -4163,14 +4160,14 @@ class Marketplace:
               "decision is requester-eligible, requester-ineligible or never-delivered")
         _hash(record["lock_sha256"], "lock_sha256")
         _utc(record["decided_utc"], "decided_utc")
-        # DEFS r18d (review V18C M3): an earlier signer only inside its pinned tenure (the signed decided_utc)
+        # an earlier signer only inside its pinned tenure (the signed decided_utc)
         tenure = self._held_signer_problem(envelope.signer, record["decided_utc"])
         _need(tenure is None, f"the held-lock decision is refused: {tenure}")
         _need(_lock_entry_ok(job_id, held_record) and "life" in held_record
               and held_record["sha256"] == lock_life_sha256(held_record) and held_record["sha256"] == record["lock_sha256"],
               "held_record is not the lock record this decision was signed for (lock_sha256)")
-        # DEFS r18d (review V18C M3, M4): on BOTH branches the signed hold must be a hold of the kind this decision
-        # resolves (_was_held). r18c checked that on the open branch only, through the rebuilt record
+        # (M4): on BOTH branches the signed hold must be a hold of the kind this decision
+        # resolves (_was_held). checked that on the open branch only, through the rebuilt record
         _need(self._was_held(record["decision"], held_record, record["decided_utc"]),
               f"job {job_id}: held_record was not a lock held for a person's decision of this kind: not reconciled")
         fence = self._ledger_fence()
@@ -4192,7 +4189,7 @@ class Marketplace:
                   "signed record")
             assert named is not None
             row["recorded_utc"] = named[2]  # when the old version recorded it (the lock record says so)
-            row["reconciled"] = {"utc": now, "basis": RECONCILED_OPEN, "close_sha256": None}  # DEFS r18d (review V18C M4)
+            row["reconciled"] = {"utc": now, "basis": RECONCILED_OPEN, "close_sha256": None}  #
         else:
             closes = [e for e in tuple(getattr(self._ledger, "entries", ()))
                       if getattr(e, "kind", None) == E.KIND_REFUND and e.ref.get("job_id") == job_id]
@@ -4201,8 +4198,8 @@ class Marketplace:
             _need(self._ledger.has_job(job_id) and any(e.note in wanted for e in closes),
                   f"job {job_id}: the ledger holds no refund by a signed held-lock decision that this record stands "
                   "behind (the r17 note, or a note that names this record's hash)")
-            # DEFS r18d (review V18C M4): the closed branch is checked against the BOOKS OF THAT TIME, not against the
-            # time of this call. r18c took any envelope a configured signer has signed for this job and word,
+            # the closed branch is checked against the BOOKS OF THAT TIME, not against the
+            # time of this call. took any envelope a configured signer has signed for this job and word,
             # dated up to now, and wrote the time of the reconciliation into the row as if the decision had
             # been recorded then. Now: (1) the decision was decided NOT AFTER the ledger close it stands behind
             # (a decision signed after the money moved did not authorise it); (2) the signed hold fits the
@@ -4216,7 +4213,7 @@ class Marketplace:
             _need(record["decided_utc"] <= close.time,
                   f"job {job_id}: the held-lock decision is dated after the ledger close it would stand behind: "
                   "not reconciled")
-            # DEFS r18d (an owner ruling): the close WAS the use of the decision: it was less than 72 hours old then (counted
+            # the close WAS the use of the decision: it was less than 72 hours old then (counted
             # to the time of the ledger close, never to the time of this call)
             _need(_seconds_between(record["decided_utc"], close.time) < HELD_DECISION_MAX_AGE_HOURS * 3600,
                   f"job {job_id}: the held-lock decision was {HELD_DECISION_MAX_AGE_HOURS} hours old or more at the "
@@ -4247,12 +4244,12 @@ class Marketplace:
         return json.loads(json.dumps(row))
 
     def held_lock_proofs(self) -> list[dict[str, Any]]:
-        """DEFS r18: the signed held-lock decisions kept in the Desk file (every one this Desk has taken, whole
+        """the signed held-lock decisions kept in the Desk file (every one this Desk has taken, whole
         envelopes, detached copies, by job id). held_decisions() keeps its meaning: the ones THIS process took."""
         return [json.loads(json.dumps(row)) for _job_id, row in sorted(self._held_proofs.items())]
 
     def held_proofs_reconciled(self) -> list[dict[str, Any]]:
-        """DEFS r18d (review V18C M4): the kept signed decisions that were brought back AFTER the fact
+        """: the kept signed decisions that were brought back AFTER the fact
         (reconcile_held_proof), each with its mark: job, decision, hash of the signed record, signer, and when and
         on what basis it was reconciled. They are ARCHIVAL: a configured signer signed this decision for this hold
         and the books fit it; that the older version saw this envelope before the money moved is not proved by
@@ -4262,21 +4259,21 @@ class Marketplace:
                 for job_id, row in sorted(self._held_proofs.items()) if "reconciled" in row]
 
     def held_proof_reconciled_after_the_fact(self) -> list[dict[str, Any]]:
-        """DEFS r18d follow-up (an owner ruling (a)): EVERY kept signed decision that was linked to its lock or to
+        """follow-up ((a)): EVERY kept signed decision that was linked to its lock or to
         its ledger close AFTER the fact, with the ledger entry it stands behind. Ruling: a refund of an older
-        version (r17) that is linked to a signed record after the fact MAY clear the activation problem, "but each
+        version that is linked to a signed record after the fact MAY clear the activation problem, "but each
         is listed in the daily report". So such a row clears activation_problems() (when its signer and network
         are this marketplace's: _replay_held_refunds, _held_proof_problem) and is listed here on every day, for
         ever, cleared or not; it is never hidden. One row per kept decision that
 
             carries the mark of reconcile_held_proof ("reconciled": an open lock, or a ledger close), or
-            stands behind a ledger refund with the r17 note and carries no mark (RECONCILED_UNMARKED: r17 kept no
+            stands behind a ledger refund with the note and carries no mark (RECONCILED_UNMARKED: kept no
                 record, so the row was brought back later by a version that did not mark it)
 
         with: job_id, decision, decision_sha256, signer, decided_utc, basis, reconciled_utc (None when unmarked),
         reconciled_close_sha256 (the close the mark names, or None), ledger_entry_seq / ledger_entry_sha256 /
         ledger_entry_utc (the close of the job's lock in the ledger of now; None while the lock is open),
-        ledger_note ("r17-note-names-no-record", "names-this-record", "other", or None) and activation: "cleared",
+        ledger_note ("-note-names-no-record", "names-this-record", "other", or None) and activation: "cleared",
         or "not cleared: " + the problem that activation_problems() still lists for it. Reads only; by job id."""
         out: list[dict[str, Any]] = []
         for job_id, row in sorted(self._held_proofs.items()):
@@ -4307,7 +4304,7 @@ class Marketplace:
         return out
 
     def held_decisions_lapsed(self) -> dict[str, dict[str, Any]]:
-        """DEFS r18d follow-up (owner rulings #10933, #10939 (b)): the open locks whose kept signed decision EXPIRED
+        """follow-up: the open locks whose kept signed decision EXPIRED
         UNUSED (72 hours old or more at the market time; otherwise a good decision of this marketplace; not reopen
         only): nothing moves from it. For each: the expired decision (word, hash, time), the lock_sha256 a fresh
         decision has to sign (the hold as it was held) and replaceable: True while ONE fresh signed decision may
@@ -4330,7 +4327,7 @@ class Marketplace:
         return out
 
     def held_decisions_replaced(self) -> list[dict[str, Any]]:
-        """DEFS r18d follow-up (an owner ruling (b)): every replacement of an expired unused decision by a fresh one,
+        """follow-up ((b)): every replacement of an expired unused decision by a fresh one,
         for ever (the lock may be closed long since): the job, when it was replaced, the expired decision and the
         fresh one that replaced it (word, hash, signer, times; the whole signed records are read with
         held_lock_proofs_replaced() and held_lock_proofs()). Listed in the daily report. Reads only; by job id."""
@@ -4342,19 +4339,19 @@ class Marketplace:
                 if "replaces" in self._held_proofs.get(job_id, {})]
 
     def held_lock_proofs_replaced(self) -> list[dict[str, Any]]:
-        """DEFS r18d follow-up (an owner ruling (b)): the expired signed decisions that were replaced, kept in the
+        """follow-up ((b)): the expired signed decisions that were replaced, kept in the
         Desk file for ever (whole envelopes with their hold, detached copies, by job id)."""
         return [json.loads(json.dumps(row)) for _job_id, row in sorted(self._held_replaced.items())]
 
     def held_refund_problems(self) -> list[str]:
-        """DEFS r18: the ledger refunds by a signed held-lock decision that the start found without their kept signed
+        """the ledger refunds by a signed held-lock decision that the start found without their kept signed
         record (_replay_held_refunds; empty = none)."""
         return list(self._held_refund_problems)
 
     def _save_desk_counts(self, restore_text: str | None = None) -> None:
-        """The ONE Desk write (_write_desk_file). FIX-T: restore_text (only _unstage_refused_plan) writes back the exact
+        """The ONE Desk write (_write_desk_file).: restore_text (only _unstage_refused_plan) writes back the exact
         text the Desk file held before a refused stage, through the very same write (checks, tmp, fsync, rename, folder).
-        The ONE Desk write (_write_desk_file). DEFS r18b (review V18 M1): the whole write, from the stale check to the
+        The ONE Desk write (_write_desk_file).: the whole write, from the stale check to the
         rename and its flush, is made under the ledger's lock (EscrowLedger.book_lock), the lock the handover holds
         from the swap of the gate to its check of the Desk file. A write of a marketplace that is being replaced
         is therefore complete before the swap or refused after it; none is in flight across it."""
@@ -4363,7 +4360,7 @@ class Marketplace:
             self._write_desk_file(restore_text)
 
     def _desk_file_text(self) -> str | None:
-        """FIX-T: the Desk file's text as it is on disk now (None: no Desk path, no file, or unreadable)."""
+        """the Desk file's text as it is on disk now (None: no Desk path, no file, or unreadable)."""
         path = self._desk_counter_path
         if path is None:
             return None
@@ -4374,13 +4371,13 @@ class Marketplace:
             return None
 
     def _write_desk_file(self, restore_text: str | None = None) -> None:
-        self._refuse_if_stale()  # DEFS r18: a replaced marketplace never writes its (older) snapshot over the Desk file
-        # MERGE FIX-C (27 Nov, N3 STOP kept an owner ruling): a STOPPED marketplace makes no further save. After a STOP the callers
+        self._refuse_if_stale()  # a replaced marketplace never writes its (older) snapshot over the Desk file
+        # MERGE (27 Nov, N3 STOP kept): a STOPPED marketplace makes no further save. After a STOP the callers
         # put memory back (MarketStopped is not DeskFlushError), so a later write (the owed-flush retry of tick, the
         # ledger gate, drain_outbox, any sweep) would put that OLDER snapshot over the renamed record. Refused here, at
         # the ONE Desk write, so no caller's rollback can ever reach the disk; the next start decides from the files.
         self._refuse_if_stopped()
-        # DEFS r18d (review V18C L3): no Desk write before this marketplace has taken the ledger's binding. Until then
+        # no Desk write before this marketplace has taken the ledger's binding. Until then
         # the old marketplace is the writer; a write made from inside the constructor would go out under its gate
         if self.__dict__.get("_starting"):
             raise MarketError("the Desk counter file cannot be written: this marketplace is still starting (no Desk "
@@ -4388,22 +4385,22 @@ class Marketplace:
         path = self._desk_counter_path
         if path is None:
             return
-        # DEFS r16 (615 gate): no Desk write while the Desk file (or its write path) and the escrow ledger's file (or
+        # (615 gate): no Desk write while the Desk file (or its write path) and the escrow ledger's file (or
         # its write path) are one path: this write would move or overwrite the other book. Refused before anything
         # is opened; the caller treats it as any failed Desk write (nothing changed)
         collisions = self._store_collisions()
         if collisions:
             raise MarketError("the Desk counter file cannot be written: " + "; ".join(collisions))
-        # DEFS r18: EVERY Desk write resolves its path again first: a Desk path that has become a link since the start,
+        # EVERY Desk write resolves its path again first: a Desk path that has become a link since the start,
         # a link put into a folder above it, or a link at the write path (.tmp) is refused before anything is opened
         alias = E.path_alias_problem(path)
         if alias is not None:
             raise MarketError(f"the Desk counter file cannot be written: {alias}")
         days = sorted(self._desk_posts)[-DESK_COUNTER_KEEP_DAYS:]
         data: dict[str, Any] = {day: self._desk_posts[day] for day in days}
-        # GFIX3 (review GF2-10): a settled or refunded job no longer needs its lane; it is pruned
+        # a settled or refunded job no longer needs its lane; it is pruned
         jobs = getattr(self, "_jobs", {})
-        # G9 (review G-09): entries of jobs not in memory (from before a restart) are pruned by age:
+        # G9: entries of jobs not in memory (from before a restart) are pruned by age:
         # a lane by its posted_day, a draw by its bid close, once older than DESK_COUNTER_KEEP_DAYS.
         clock = getattr(self, "_clock", None)
         cutoff = None
@@ -4416,19 +4413,19 @@ class Marketplace:
                 return jobs[job_id].status in (STATUS_SETTLED, STATUS_REFUNDED)
             return cutoff is not None and day is not None and day < cutoff
 
-        # v14 (judges audit V13 review M1 / review H3): a record with an OPEN appeal is never pruned (by age or
+        # v14 (judges): a record with an OPEN appeal is never pruned (by age or
         # otherwise) until the appeal panel's verdict closes it
-        # v15r5e (audit V15R5D review Medium 2 / review L-2; an owner ruling): nor a record that holds the acceptance
+        # (2): nor a record that holds the acceptance
         # time of a person's decision: it stays after the job is paid or refunded, so that every later start can check
-        # the journal's decision record against the time the Desk accepted it (v15r5d pruned it with the finished job)
-        # FIX-Y2 finding 3 (rel1 audits 4/6; an owner ruling): nor a record that holds the acceptance
+        # the journal's decision record against the time the Desk accepted it (pruned it with the finished job)
+        # nor a record that holds the acceptance
         # times of a person's PART-dispute decisions (PART_ACCEPTED_KEY): replay of every PART_DECISION_SCHEMA record
         # REQUIRES its acceptance time, so it stays through the close (REFUND_WHOLE sets REFUNDED before the terminal
         # save), the saves after the outbox confirmation and the age pruning, exactly as HOLD_ACCEPTED_KEY does
         self._job_lanes = {job_id: lane for job_id, lane in getattr(self, "_job_lanes", {}).items()
                            if lane.get("appeal_open") or HOLD_ACCEPTED_KEY in lane or PART_ACCEPTED_KEY in lane
                            or not stale(job_id, lane.get("posted_day"))}
-        data[JOB_LANES_KEY] = dict(self._job_lanes)  # GFIX2 review GF-03: lane + value survive a restart
+        data[JOB_LANES_KEY] = dict(self._job_lanes)  # lane + value survive a restart
         # WIRE2: frozen open draws (+ factor) survive a restart; settled/refunded ones are pruned
         self._saved_draws = {job_id: d for job_id, d in getattr(self, "_saved_draws", {}).items()
                              if not stale(job_id, str(d.get("bid_close_utc") or "")[:10] or None)}
@@ -4436,19 +4433,19 @@ class Marketplace:
         owed = getattr(self, "_fees_owed", {})
         if owed:  # G13: written only when a fee is owed (older files keep their exact form)
             data[FEES_OWED_KEY] = {job_id: dict(v) for job_id, v in sorted(owed.items())}
-        # DEFS fix4 (review M3): open review deadlines; a closed job's entry is pruned
-        # DEFS r13 (L3): a review is pruned only when its job is closed in memory AND its ledger lock is closed
+        # open review deadlines; a closed job's entry is pruned
+        # a review is pruned only when its job is closed in memory AND its ledger lock is closed
         ledger = getattr(self, "_ledger", None)
 
         def closed_here(job_id: str) -> bool:
-            # FIX-Y3 finding 8: a plan whose closing records are still owed (_publish_owed) is KEPT until they are written
+            # a plan whose closing records are still owed (_publish_owed) is KEPT until they are written
             return (job_id in jobs and jobs[job_id].status in (STATUS_SETTLED, STATUS_REFUNDED)
                     and (ledger is None or ledger.job_locked(job_id) is None)
                     and job_id not in getattr(self, "_publish_owed", {}))
 
         self._review_due = {job_id: v for job_id, v in getattr(self, "_review_due", {}).items() if not closed_here(job_id)}
-        # DEFS r13 (M1): a lock deadline is pruned once its ledger lock is closed (never before the lock exists)
-        # DEFS r14 (H1): the record of a job that is NOT live in memory and carries a saved decision is left to the
+        # a lock deadline is pruned once its ledger lock is closed (never before the lock exists)
+        # the record of a job that is NOT live in memory and carries a saved decision is left to the
         # recovery sweep, which first checks whether that decision closed the lock with its publication still owed
         def lock_done(job_id: str, v: Mapping[str, Any]) -> bool:
             if ledger is None or not (ledger.has_job(job_id) and ledger.job_locked(job_id) is None):
@@ -4459,37 +4456,37 @@ class Marketplace:
         self._lock_due = {job_id: v for job_id, v in getattr(self, "_lock_due", {}).items() if not lock_done(job_id, v)}
         if self._lock_due:
             data[LOCK_DUE_KEY] = {job_id: dict(v) for job_id, v in sorted(self._lock_due.items())}
-        if getattr(self, "_retired_rail_f", None):  # DEFS r13 (M2): kept for ever, written whenever it holds ids
+        if getattr(self, "_retired_rail_f", None):  # kept for ever, written whenever it holds ids
             data[RETIRED_RAIL_F_KEY] = sorted(self._retired_rail_f)
-        if getattr(self, "_desk_schema", None) is not None:  # DEFS r14: written only once the migration has run
+        if getattr(self, "_desk_schema", None) is not None:  # written only once the migration has run
             data[DESK_SCHEMA_KEY] = dict(self._desk_schema)
         kept_proofs = getattr(self, "_held_proofs", {})
-        if kept_proofs:  # DEFS r18: kept for ever (never pruned), written whenever it holds a signed decision
+        if kept_proofs:  # kept for ever (never pruned), written whenever it holds a signed decision
             data[HELD_PROOFS_KEY] = {job_id: dict(v) for job_id, v in sorted(kept_proofs.items())}
         replaced_proofs = getattr(self, "_held_replaced", {})
-        if replaced_proofs:  # DEFS r18d follow-up (an owner ruling): kept for ever, written only when one was replaced
+        if replaced_proofs:  # follow-up: kept for ever, written only when one was replaced
             data[HELD_REPLACED_KEY] = {job_id: dict(v) for job_id, v in sorted(replaced_proofs.items())}
         if self._review_due:  # written only when a deadline is open (older files keep their exact form)
             data[REVIEW_DUE_KEY] = {job_id: dict(v) for job_id, v in sorted(self._review_due.items())}
         box = getattr(self, "_outbox", {})
-        if box:  # DEFS fix9 (M1): written only while an output waits for its delivery confirmation
+        if box:  # written only while an output waits for its delivery confirmation
             data[OUTBOX_KEY] = [dict(item) for item in box.values()]
-        # v15 S1b (an owner decision): finished-job markers. Written only once a job has finished (older files keep
+        # : finished-job markers. Written only once a job has finished (older files keep
         # their exact form). NEVER pruned: the marker is the only place that keeps a finished job's award factor
         # once its draw entry is pruned above, and replay needs it for as long as the journal holds the job.
         terminal = getattr(self, "_terminal", {})
         if terminal:
             data[TERMINAL_KEY] = {job_id: dict(v) for job_id, v in sorted(terminal.items())}
-        # v15r2: the signed record of the step this save takes the flags of (written only while there is one, so
+        # the signed record of the step this save takes the flags of (written only while there is one, so
         # a file with nothing pending keeps its exact v15 form)
         pending = getattr(self, "_pending", {})
         if pending:
             data[PENDING_KEY] = {job_id: dict(v) for job_id, v in sorted(pending.items())}
         intake = getattr(self, "_answer_intake", {})
-        if intake:  # FIX-Y3 finding 11: written only when one is kept (older files keep their exact form); never pruned
+        if intake:  # written only when one is kept (older files keep their exact form); never pruned
             data[ANSWER_INTAKE_KEY] = {job_id: {h: dict(e) for h, e in sorted(v.items())}
                                        for job_id, v in sorted(intake.items())}
-        # v15 (an owner decision): what this save has SEEN of the journal file (JOURNAL_HEAD_KEY): the units this
+        # v15: what this save has SEEN of the journal file (JOURNAL_HEAD_KEY): the units this
         # process has made durable so far. The unit of the step that is being written comes AFTER this save, so
         # the value is a lower bound. It never moves down: a head read from the file stays until this process's
         # own journal has reached it. A marketplace without a journal file writes the key back as it read it.
@@ -4501,8 +4498,8 @@ class Marketplace:
         temporary = path + ".tmp"
         text = json.dumps(data, sort_keys=True) if restore_text is None else restore_text
         try:
-            # DEFS r18b (review V18 M2): the write path is made anew and exclusively (E.clear_write_path, then mode "x").
-            # r18 opened whatever was at <Desk file>.tmp with "w": a second name of the Desk file itself there (a
+            # the write path is made anew and exclusively (E.clear_write_path, then mode "x").
+            # opened whatever was at <Desk file>.tmp with "w": a second name of the Desk file itself there (a
             # hard link) had the Desk file emptied before the rename, so a failure before the rename was NOT
             # "the file is unchanged". A name that cannot be removed refuses the write (nothing opened)
             E.clear_write_path(temporary)
@@ -4511,22 +4508,22 @@ class Marketplace:
                 handle.flush()
                 os.fsync(handle.fileno())
             os.replace(temporary, path)
-            self._desk_seen = hashlib.sha256(text.encode("utf-8")).hexdigest()  # DEFS r18b: the file is this text now
-        except OSError as exc:  # GFIX2 review GF-10 / review GF-10: a clean MarketError (the file is unchanged)
+            self._desk_seen = hashlib.sha256(text.encode("utf-8")).hexdigest()  # the file is this text now
+        except OSError as exc:  # /: a clean MarketError (the file is unchanged)
             # nothing was replaced: the Desk file is as it was, so the caller's step is simply not taken
             raise MarketError(f"the Desk counter file cannot be written: {exc.strerror or exc}") from None
-        # DEFS fix10 (L2): from here on the file HOLDS the new snapshot (the rename happened).
+        # from here on the file HOLDS the new snapshot (the rename happened).
         try:
-            _fsync_folder(path)  # v15 S1c: durable BEFORE the journal file is written (order: ledger, Desk, journal)
+            _fsync_folder(path)  # durable BEFORE the journal file is written (order: ledger, Desk, journal)
         except OSError as exc:
-            # DEFS fix10 (L2): the flush is owed (kept, so the ledger gate refuses job money until a flush succeeds)
+            # the flush is owed (kept, so the ledger gate refuses job money until a flush succeeds)
             self._desk_flush_owed = True
             # MERGE (release 27 Nov; OWNER CALL): defs raised DeskFlushError here and went on (the flush retried at the
-            # next write); judges v15r3 STOPS the marketplace. The two contradict: the STRICTER judges rule is kept.
-            # v15r3 (audit V15R2 review M2 / review, reproduced by a second review): the file WAS replaced and only the
+            # next write); judges STOPS the marketplace. The two contradict: the STRICTER judges rule is kept.
+            # (review, reproduced by a second review): the file WAS replaced and only the
             # sync of its folder failed. The disk may now hold this step (its flags and the signed record of a
             # dispute or of a verdict) while the caller is told it failed and puts memory back. Memory and disk
-            # can no longer be told apart from here, so nothing more may be taken on that memory: v15r2 went on,
+            # can no longer be told apart from here, so nothing more may be taken on that memory: went on,
             # silence accepted and settle() PAID a job whose signed dispute was in the Desk file, and a second,
             # opposite verdict overwrote the first signed one. The marketplace STOPS (MarketStopped), exactly as
             # after a journal write that failed: no acceptance, no verdict, no settlement, no further save.
@@ -4535,16 +4532,16 @@ class Marketplace:
             raise DeskFlushError("the Desk counter file was replaced but its directory could not be flushed "
                                  f"(the file holds the new state; the flush is owed): {exc.strerror or exc}") from None
         self._desk_flush_owed = False
-        getattr(self, "_overdue_errors", {}).pop("_desk_file", None)  # DEFS fix5 (review L2): resolved
+        getattr(self, "_overdue_errors", {}).pop("_desk_file", None)  # resolved
 
     def _desk_day(self, day: str) -> dict[str, int | None]:
         return self._desk_posts.setdefault(day, self._blank_day())
 
     def _keep(self, *signed: S.Signed) -> None:
-        """v15 S1b: ONE call keeps a record together with the Desk records that belong to it (its receipt; the
+        """ONE call keeps a record together with the Desk records that belong to it (its receipt; the
         settlements of one split), in order and back to back. Replay relies on that order.
 
-        v15 S1c (audit V14 C1): with a journal file the unit goes to DISK first and into memory only after it.
+        (C1): with a journal file the unit goes to DISK first and into memory only after it.
         Order of the files: the escrow ledger file (when the ledger moved since it was last written), then the
         Desk file (written by the caller BEFORE this call wherever a step needs it: counts, draws, flags, the
         finished-job marker), then the journal file: ONE line, ONE write, fsync of the file and of its folder.
@@ -4553,7 +4550,7 @@ class Marketplace:
         and saves its judging record before its lock, so a crash can only over-count. Its lock still reaches
         the ledger file before the job reaches the journal file.)"""
         records = [item.to_dict() for item in signed]
-        self._flush_journal_owed()  # FIX-H NC-F2: the outbox re-sends come first (start order)
+        self._flush_journal_owed()  # the outbox re-sends come first (start order)
         if self._journal_path is not None and records:
             self._refuse_if_stopped()
             self._ledger_sync()
@@ -4561,7 +4558,7 @@ class Marketplace:
         self._journal.extend(records)
 
     def _flush_journal_owed(self) -> None:
-        """FIX-H NC-F2: put the start-up outbox re-sends into the journal (once; an envelope the journal already
+        """: put the start-up outbox re-sends into the journal (once; an envelope the journal already
         holds, e.g. replayed, is not written twice)."""
         if not self._journal_owed:
             return
@@ -4571,15 +4568,15 @@ class Marketplace:
                 self._keep(S.parse(dict(envelope)))
 
     def _stop_writing(self, reason: str) -> None:
-        """v15 S1c: a file could not be written. The marketplace STOPS for good (until a new process starts
+        """a file could not be written. The marketplace STOPS for good (until a new process starts
         from the files) and this call raises MarketStopped."""
         self._write_stop = reason
         self._refuse_if_stopped()
 
     def _ledger_file_problem(self, bound_only: bool = False) -> str | None:
-        """FIX-Y (an owner ruling Q3): None when the escrow ledger's OWN file is the marketplace's ledger_path and
+        """: None when the escrow ledger's OWN file is the marketplace's ledger_path and
         holds the ledger's current book (head and entry count); otherwise why not. Reads only.
-        FIX-AC1 H4 (RC4 audit finding H4): bound_only = a marketplace that names no ledger_path (a funded Desk + durable
+        H4 (finding H4): bound_only = a marketplace that names no ledger_path (a funded Desk + durable
         ledger start without a journal file): the file checked is the one the ledger is bound to (durable_path)."""
         own = self._ledger.durable_path
         if own is None:
@@ -4594,10 +4591,10 @@ class Marketplace:
             on_disk = json.loads(data.decode("utf-8"))
         except (OSError, ValueError):
             return "the escrow ledger file cannot be read"
-        problem = self._ledger_book_problem(on_disk)  # FIX-Z2-1: the whole book, entry by entry
+        problem = self._ledger_book_problem(on_disk)  # -1: the whole book, entry by entry
         if problem is not None:
             return f"the escrow ledger file is not the ledger's current book ({problem})"
-        # FIX-AA1-2 (RC3 audit review H2; an owner ruling 'layout change = stop'): and in the ledger's own
+        # ('layout change = stop'): and in the ledger's own
         # form, byte for byte (the bytes EscrowLedger._write / adopt_file use), whoever bound the ledger
         layout = self._ledger_layout_problem(data)
         if layout is not None:
@@ -4605,7 +4602,7 @@ class Marketplace:
         return None
 
     def _ledger_layout_problem(self, data: bytes) -> str | None:
-        """FIX-AA1-2 (RC3 audit review H2; owner rulings #11680 Q3, #11936): None when the ledger file's BYTES are exactly the
+        """None when the ledger file's BYTES are exactly the
         ones the escrow ledger writes for its current book (json.dumps(to_dict(), indent=1, sort_keys=True), as
         EscrowLedger._write and adopt_file); else why not. Asked after the whole book compared equal. Reads only."""
         to_dict = getattr(self._ledger, "to_dict", None)
@@ -4616,14 +4613,14 @@ class Marketplace:
         return None
 
     def _ledger_disk_check(self) -> None:
-        """FIX-AA1-2 (RC3 audit review H2, review L5; owner rulings #11680 Q3 'ONE book of record ... mismatch = structural stop',
-        #11936): asked by the ledger gate RIGHT BEFORE every new ledger entry (inside the ledger's writer lock), on a
+        """('ONE book of record... mismatch = structural stop',
+        ): asked by the ledger gate RIGHT BEFORE every new ledger entry (inside the ledger's writer lock), on a
         marketplace that keeps its journal and ledger files: the ledger file must hold the ledger's current book entry by
         entry AND byte for byte. A file that changed between two steps is never written over by the next entry: the
         marketplace STOPS (MarketStopped, raised inside the gate: nothing written, nothing moved). A fenced ledger is
         refused by the ledger itself before its gate is asked. The post-write check (_ledger_sync) stays.
-        FIX-AC1 H4 (RC4 audit finding H4, carried in RC5; owner rulings #11680 Q3, #11936): the same check in EVERY funded
-        mode, also a Desk + durable ledger marketplace with no journal file (RC5 returned at once when no journal path
+        H4 (finding H4, carried in earlier release): the same check in EVERY funded
+        mode, also a Desk + durable ledger marketplace with no journal file (earlier release returned at once when no journal path
         was configured, so a changed ledger file was written over by the next movement): the file checked is the
         marketplace's ledger_path when it names one, else the file the escrow ledger is bound to."""
         if self._journal_path is not None and self._ledger_path is not None:
@@ -4637,7 +4634,7 @@ class Marketplace:
                                "ledger entry; nothing was written or moved)")
 
     def _ledger_book_problem(self, on_disk: Any) -> str | None:
-        """FIX-Z2-1 (RC2 audit review H2; an owner ruling Q3): None when the parsed ledger file holds EXACTLY the book of the
+        """-1: None when the parsed ledger file holds EXACTLY the book of the
         escrow ledger in memory - the same head, the same number of entries AND every entry the same, field for field (the
         book as EscrowLedger.to_dict gives it); otherwise why not. A ledger that cannot show its book entry by entry (no
         to_dict) is never taken on head and length alone. Reads only."""
@@ -4658,10 +4655,10 @@ class Marketplace:
         return "the same head and entries, but other book fields"
 
     def _ledger_sync(self) -> None:
-        """v15 S1c, FIX-Y (an owner ruling Q3): before the Desk file or the journal file is written for a step, the
+        """before the Desk file or the journal file is written for a step, the
         escrow ledger's file is checked to hold the ledger's current book. READ ONLY: the marketplace never writes the
         ledger file any more; the ledger writes its own file on every entry (EscrowLedger._post, before the entry
-        stands), so this check passes unless the disk and memory have parted. Then the step STOPS (structural, #11204):
+        stands), so this check passes unless the disk and memory have parted. Then the step STOPS (structural):
         nothing more is written or moved. Checked only when the ledger moved since the last check."""
         if self._ledger_path is None:
             return
@@ -4675,7 +4672,7 @@ class Marketplace:
         self._ledger_saved = head
 
     def _journal_append(self, records: Sequence[Mapping[str, Any]]) -> None:
-        """v15 S1c: append ONE unit to the journal file: one line, ONE write, fsync of the file, fsync of its
+        """append ONE unit to the journal file: one line, ONE write, fsync of the file, fsync of its
         folder. The count, the head hash and the size in memory move only after all of it succeeded. The file
         is never created here (the start made it) and must be exactly as this process left it: a file that
         another writer changed STOPS the marketplace, as does a write that fails or writes only a part."""
@@ -4701,7 +4698,7 @@ class Marketplace:
         self._journal_units, self._journal_head, self._journal_size = body["seq"], digest, self._journal_size + len(line)
 
     def journal_file(self) -> dict[str, Any] | None:
-        """v15 S1c: the market's own journal file as this process left it: its path, the units written, the
+        """the market's own journal file as this process left it: its path, the units written, the
         hash of the last unit and the size in bytes. None when the marketplace keeps no journal file."""
         if self._journal_path is None:
             return None
@@ -4709,7 +4706,7 @@ class Marketplace:
                 "bytes": self._journal_size}
 
     def _release_writer_lock(self) -> None:
-        """v15 (an owner decision): give the single-writer lock back (closing its descriptor releases it).
+        """v15: give the single-writer lock back (closing its descriptor releases it).
         Safe to call twice, and on an object whose start failed before the lock was taken."""
         handle, self._writer_lock = getattr(self, "_writer_lock", None), None
         if handle is not None:
@@ -4719,7 +4716,7 @@ class Marketplace:
                 pass
 
     def close(self) -> None:
-        """v15 (an owner decision): this marketplace is done with its files. From now on every call that takes a
+        """v15: this marketplace is done with its files. From now on every call that takes a
         record or changes a job is refused (MarketStopped), and the lock beside the journal file is given
         back, so a new marketplace can start from the files. Nothing is written: every step was made durable
         before it counted. Reads still work. Calling it again does nothing. A marketplace without files has
@@ -4730,7 +4727,7 @@ class Marketplace:
 
     @staticmethod
     def _journal_unit(line: bytes, number: int, prev: str) -> tuple[list[dict[str, Any]], str]:
-        """v15 S1c: one line of the journal file -> (its records, its hash). One form only: the canonical JSON
+        """one line of the journal file -> (its records, its hash). One form only: the canonical JSON
         of exactly {"hash", "prev", "records", "schema", "seq"}; seq is the line number; prev is the hash of
         the line before; hash is the sha256 of the canonical JSON of the other four. Else a MarketError."""
         try:
@@ -4756,7 +4753,7 @@ class Marketplace:
         return records, digest
 
     def _read_journal_file(self) -> tuple[list[list[dict[str, Any]]], str, int, bytes, bool, list[str]]:
-        """v15 S1c: read the journal file and check its OWN form before any record is looked at. Returns (the
+        """read the journal file and check its OWN form before any record is looked at. Returns (the
         records of every unit, the head hash, the size in bytes of the good part, the cut tail, whether the
         last unit lacks its line end, and - v15 decision 15 - the hash of every unit in order, for the check
         against the Desk file). A missing file is an empty journal. What follows the last line end is
@@ -4810,12 +4807,12 @@ class Marketplace:
         return units, head, len(data) - len(tail), tail, no_line_end, hashes
 
     def _start_from_files(self) -> None:
-        """v15 S1c (audit V14 C1): the START of a marketplace that keeps its journal on disk; the last step of
+        """(C1): the START of a marketplace that keeps its journal on disk; the last step of
         __init__, so it runs before any other call.
         1. The escrow ledger handed in must be the one in the ledger file (same head, same length): a fresh
-           book is never written over a real file. FIX-Y (#11680 Q3): a ledger bound to its own file must be named by
+           book is never written over a real file.: a ledger bound to its own file must be named by
            ledger_path (a second copy STOPS); a ledger not yet bound is bound to ledger_path by the ledger itself (persist_to,
-           after step 3): the marketplace never writes the ledger file. FIX-Y5: a file that already holds the book byte for
+           after step 3): the marketplace never writes the ledger file.: a file that already holds the book byte for
            byte is adopted (EscrowLedger.adopt_file: flushed and bound, not rewritten), so a plain start changes no file.
         2. The journal file is read and its form checked (_read_journal_file).
         3. It is replayed - ALSO when it is empty or missing: the Desk file's markers and the escrow ledger
@@ -4827,12 +4824,12 @@ class Marketplace:
         4. After a good replay: a missing journal file is made (empty), a cut last unit is removed (a whole
            last unit without its line end gets the line end), and the records the replay had to take from
            the Desk file - the closing records in the markers of finished jobs, an appeal's reopen record,
-           (v15r2) the pending copy of a dispute, of a part acceptance or refusal, or of a verdict -
+           the pending copy of a dispute, of a part acceptance or refusal, or of a verdict -
            are appended to the journal file as one unit (the copies go with the next save).
            replay_notes() says all of it."""
         journal_path, ledger_path = self._journal_path, self._ledger_path
         assert journal_path is not None and ledger_path is not None
-        # FIX-Y (an owner ruling; rel1 audits 1/3/4/5/6): ONE book of record with ONE writer. A ledger bound to its
+        # ONE book of record with ONE writer. A ledger bound to its
         # file is the only writer of that file: ledger_path must name it (a second copy is refused, nothing is changed), and
         # a bound ledger whose file is gone is a structural stop (the marketplace never creates it). A ledger not bound yet
         # is bound to ledger_path below (persist_to: the ledger writes its own file), so no marketplace writes a ledger file.
@@ -4840,8 +4837,8 @@ class Marketplace:
         if own is not None and os.path.abspath(ledger_path) != own:
             raise MarketStopped(f"the marketplace does not start: {LEDGER_ONE_WRITER}: the ledger writes {own}, the marketplace "
                                 f"names {ledger_path}; nothing was changed (a person must review)")
-        # FIX-Z2-1 (RC2 audit review M3): the three stores must be three files BEFORE anything is read, created or bound
-        # (v15/FIX-Y bound the ledger with persist_to before the gate that checks the paths was installed: a ledger_path
+        # -1: the three stores must be three files BEFORE anything is read, created or bound
+        # (v15/ bound the ledger with persist_to before the gate that checks the paths was installed: a ledger_path
         # that was the journal path or the Desk path was written by the start itself)
         collisions = self._store_collisions()
         if collisions:
@@ -4857,15 +4854,15 @@ class Marketplace:
                     on_disk = json.load(handle)
             except (OSError, ValueError):
                 raise MarketError("the escrow ledger file cannot be read; refusing to start") from None
-            # FIX-Z2-1 (RC2 audit review H2; an owner ruling 'mismatch at start = structural stop', an owner ruling): the WHOLE
-            # book is compared, entry by entry (FIX-Y compared the claimed head and the count only: a file with that head
+            # -1 ('mismatch at start = structural stop'): the WHOLE
+            # book is compared, entry by entry (compared the claimed head and the count only: a file with that head
             # and count and other entries was then rewritten from memory, or - a bound ledger - started on)
             problem = self._ledger_book_problem(on_disk)
             if problem is not None:
                 raise MarketStopped(f"the marketplace does not start: {LEDGER_BOOK_MISMATCH}: {problem}; nothing was "
                                     "changed (a person must review)")
             if own is not None:
-                # FIX-AA1-2 (RC3 audit review H2; an owner ruling 'layout change = stop'): a ledger ALREADY bound
+                # ('layout change = stop'): a ledger ALREADY bound
                 # (EscrowLedger.load(durable=True) binds whatever form it read) gets the same byte-for-byte rule as the
                 # unbound adopt branch below: the file must be in the ledger's own form, else STOP (never rewritten)
                 try:
@@ -4885,18 +4882,18 @@ class Marketplace:
         entries = [item for unit in units for item in unit]
         labels = [f"record {position} of unit {number} of the journal file"
                   for number, unit in enumerate(units, start=1) for position in range(1, len(unit) + 1)]
-        # FIX-AB1 item 6 (RC4 audits review M3, review M): the unit of every entry goes with it (an answer and its intake
-        # receipt are taken only from ONE unit; RC4 flattened the units and checked adjacency only)
+        # the unit of every entry goes with it (an answer and its intake
+        # receipt are taken only from ONE unit; earlier release flattened the units and checked adjacency only)
         unit_of = [number for number, unit in enumerate(units, start=1) for _item in unit]
         self._replay(entries, labels, unit_of)  # MarketStopped on any failure: nothing was changed, no file was touched
         self._check_journal_head(hashes)  # v15 decision 15: MarketStopped; still no file was touched
         try:
             if own is None:
-                # FIX-Y (an owner ruling): the ledger binds itself to ledger_path and writes its own file (durable, the one writer)
-                # FIX-Y5 (judges v15 decision 15 / FIX-R: a plain start changes no file; test_v15_d15): a file that already
+                # the ledger binds itself to ledger_path and writes its own file (durable, the one writer)
+                # (decision 15 /: a plain start changes no file; test_v15_d15): a file that already
                 # holds this very book byte for byte (checked above: same head and length) is ADOPTED by the ledger
                 # (flushed, bound, never rewritten); only a missing file, or one in another form, is written by persist_to
-                # FIX-Z2-1 (RC2 audit review H2; an owner ruling): ONLY a missing file is written (persist_to). An
+                # -1: ONLY a missing file is written (persist_to). An
                 # existing file holds this very book (compared in full above) and is ADOPTED as it is; one the ledger
                 # cannot adopt byte for byte (another layout, or no adopt_file) is never rewritten from memory: STOP
                 if ledger_is_new:
@@ -4904,7 +4901,7 @@ class Marketplace:
                 else:
                     adopt = getattr(self._ledger, "adopt_file", None)
                     if not callable(adopt) or not adopt(ledger_path):
-                        # FIX-AA1-2: repair hint corrected (a ledger bound with EscrowLedger.load(durable=True) to a file
+                        # repair hint corrected (a ledger bound with EscrowLedger.load(durable=True) to a file
                         # in another form is now refused at start as well)
                         raise MarketStopped(f"the marketplace does not start: {LEDGER_FILE_OTHER_FORM}; nothing was "
                                             "changed (a person must review: move that file aside and start from the "
@@ -4919,7 +4916,7 @@ class Marketplace:
                     os.close(handle)
                 _fsync_folder(journal_path)
             else:
-                # v15 (an owner decision): ALWAYS synced, also when nothing is removed or added. What this
+                # v15: ALWAYS synced, also when nothing is removed or added. What this
                 # start read and counted must be on disk before a Desk save may say it has seen it (a unit
                 # whose writer died before its own fsync would otherwise be claimed and could still be lost)
                 handle = os.open(journal_path, os.O_WRONLY | os.O_APPEND)
@@ -4948,8 +4945,8 @@ class Marketplace:
             self._journal_append(recovered)  # one unit; a failure STOPS (raises): no marketplace is built
             for marker in self._terminal.values():
                 marker.pop("records", None)  # the journal file holds them now: the copies go with the next save
-            # v15r2: likewise for the pending copies the journal file holds now.
-            # FIX-Y (an owner ruling; rel1 audit 6 H): ONLY those. A pending acceptance HELD by the replay (its job
+            # likewise for the pending copies the journal file holds now.
+            # ONLY those. A pending acceptance HELD by the replay (its job
             # is not in the journal) is never dropped: clear() took it off the disk with the next save
             in_journal = {item.get("payload_sha256") for item in self._journal}
             for held_id in [name for name, held in self._pending.items() if held.get("payload_sha256") in in_journal]:
@@ -4958,7 +4955,7 @@ class Marketplace:
                                       f"to it (unit {self._journal_units})")
 
     def _check_journal_head(self, hashes: Sequence[str]) -> None:
-        """v15 (an owner decision, S1c open point O1): the journal file must hold AT LEAST what the Desk file has
+        """v15: the journal file must hold AT LEAST what the Desk file has
         seen of it (JOURNAL_HEAD_KEY): no fewer units, and the same unit N. A lower bound, so every crash
         between the Desk file and the journal file still starts (the journal then holds exactly N units).
         Run after a good replay (a journal the replay itself refuses keeps the replay's own, more exact
@@ -4980,7 +4977,7 @@ class Marketplace:
 
     @staticmethod
     def _marker_ok(job_id: Any, marker: Any) -> bool:
-        """v15 S1b: the one form of a finished-job marker in the Desk file."""
+        """the one form of a finished-job marker in the Desk file."""
         fixed = {"status", "day", "utc", "posted_value_usd_micro", "award_factor_bp"}
         return (isinstance(job_id, str) and bool(_ID.match(job_id)) and isinstance(marker, dict)
                 and fixed <= set(marker) <= fixed | {"records"}
@@ -4993,14 +4990,14 @@ class Marketplace:
                                                  and all(isinstance(item, dict) for item in marker["records"]))))
 
     def _mark_terminal(self, job_id: str, job: _Job, status: str, now: str, records: Sequence[S.Signed]) -> bool:
-        """v15 S1b (an owner decision): a job that has just finished is marked in the Desk file, under its own
+        """: a job that has just finished is marked in the Desk file, under its own
         key, BEFORE its closing record goes to the journal. The marker keeps what the pruned lane / draw
         entries held (the value at posting, the award factor) and a copy of the closing records until the
         journal holds them, so a crash between the two files loses no payment and never pays twice (replay
         takes the records from the marker). The ledger has already moved when this runs and cannot move back,
         so a failed save does not raise: the marker stays in memory for the next save, and replay falls back
         to the escrow ledger.
-        v15 S1c: the escrow ledger FILE is written first (order on disk: ledger, Desk file, journal). If that
+        the escrow ledger FILE is written first (order on disk: ledger, Desk file, journal). If that
         write fails the marketplace STOPS here: no marker and no journal record for a move the disk lacks."""
         self._ledger_sync()
         self._terminal[job_id] = {"status": status, "day": str(now)[:10], "utc": str(now),
@@ -5010,17 +5007,17 @@ class Marketplace:
         try:
             self._save_desk_counts()  # also prunes the job's lane / draw entries
         except MarketError:
-            return False  # FIX-V: the caller may try the save once more (safe direction); nothing else changes
+            return False  # the caller may try the save once more (safe direction); nothing else changes
         return True
 
     def _marker_or_stop(self, job_id: str, marked: Any) -> None:
-        """FIX-Z3-4 (RC2 audit review H4 'require marker-save success before every new closing unit'; an owner ruling
-        M-2 'the job finished marker BEFORE the closing journal entry', judges v15 S1b decision 10; N3 STOP #11646): on a
+        """-4 ('require marker-save success before every new closing unit';
+        the job finished marker is saved BEFORE the closing journal entry): on a
         LIVE close (pay, split, Rail F pay, refund that ends a job, cancel) of a marketplace that keeps its own JOURNAL
         FILE, a marker save that did not succeed STOPS the marketplace here: no closing unit is written after it (the
         ledger has moved and cannot move back; the next start finishes the close from the files - the kept plan through
         the ledger-only finisher, the Rail F close intent, or the ledger note - exactly as after a power cut at this
-        point, which the S1b/S1c cut tests prove). A marketplace with no journal file keeps the FIX-V 'safe direction'
+        point, which the S1b/S1c cut tests prove). A marketplace with no journal file keeps the 'safe direction'
         (its journal lives in memory: the marker stays in memory for the next save). The ledger-only finisher keeps its
         own retry (marker_required: MarketError, nothing written, tried again)."""
         if marked is not True and self._journal_path is not None:
@@ -5028,14 +5025,14 @@ class Marketplace:
             self._stop_writing(f"{MARKER_SAVE_STOP} (job {job_id})")
 
     def _mark_terminal_live(self, job_id: str, job: _Job, status: str, now: str, records: Sequence[S.Signed]) -> bool:
-        """FIX-Z3-4: _mark_terminal on a LIVE close, then _marker_or_stop."""
+        """-4: _mark_terminal on a LIVE close, then _marker_or_stop."""
         marked = self._mark_terminal(job_id, job, status, now, records)
         self._marker_or_stop(job_id, marked)
         return marked
 
     def _terminal_kept(self, job_id: str) -> None:
-        """v15 S1b: the journal holds the closing records now: the marker's copy goes with the next save.
-        FIX-V (v15 S1b, 'until the journal holds them'): inside settle() the drop waits until
+        """the journal holds the closing records now: the marker's copy goes with the next save.
+        ('until the journal holds them'): inside settle() the drop waits until
         settle() has finished, so the DEFS deadline clear that settle() itself saves right after the close
         (_clear_deadline, a marketplace without its own journal file) does not take the copy off the disk in the same
         call; it goes with the NEXT save, as the S1b design says."""
@@ -5048,24 +5045,24 @@ class Marketplace:
             marker.pop("records", None)
 
     def _desk_seal(self, record: Mapping[str, Any], domain: str) -> S.Signed:
-        """v15 S1b: a record the Desk signs itself; a signing failure is a clean MarketError."""
+        """a record the Desk signs itself; a signing failure is a clean MarketError."""
         try:
             return S.seal(record, domain, self._desk)
         except S.SignedError as exc:
             raise MarketError(f"the Desk could not sign its {domain} record: {exc}") from None
 
     def _delivery_receipt(self, record: Mapping[str, Any], signed: S.Signed, now: str) -> S.Signed:
-        """v15 S1b (owner decisions): the Desk's receipt of a delivery: which record, and the MARKET's
+        """: the Desk's receipt of a delivery: which record, and the MARKET's
         own time (the supplier's typed delivered_utc is never used for the review window)."""
         return self._desk_seal({"schema": DELIVERY_RECEIPT_SCHEMA, "netuid": self._netuid, "job_id": record["job_id"],
                                 "validator": self.desk_address, "supplier": record["supplier"],
                                 "delivery_record_sha256": signed.payload_sha256,
                                 "delivery_sha256": record["delivery_sha256"], "received_utc": str(now)}, S.DOMAIN_DELIVERY)
 
-    # ------------------------------------------------------------------ durable outbox (DEFS fix9, M1)
+    # ------------------------------------------------------------------ durable outbox (M1)
 
     def _outbox_item(self, raw: Any) -> dict[str, Any]:
-        """DEFS fix9 (M1): one durable outbox item, checked the same way when it is written and when
+        """: one durable outbox item, checked the same way when it is written and when
         a restart reads it back: a settlement envelope signed by this Desk together with the scoring
         row it signs for, or one job's incident batch. A malformed item is a MarketError."""
         bad = "the Desk counter file is malformed (outbox)"
@@ -5089,7 +5086,7 @@ class Marketplace:
                   "the outbox holds a settlement that this Desk did not sign")
             row = SettledJob.from_dict(raw["settled"])
             record = signed.record()
-            # DEFS fix10 (M1): the key tail of a settlement is its settled id (an _ID, checked by
+            # the key tail of a settlement is its settled id (an _ID, checked by
             # SettledJob.from_dict), which can never be the incident tail
             _need(row.job_id == tail == record.get("job_id") and row.settlement_sha256 == signed.payload_sha256
                   and record.get("escrow_entry_hash") == head and record.get("settled_utc") == row.settled_utc
@@ -5097,7 +5094,7 @@ class Marketplace:
                   and record.get("asset") == row.asset and close.kind == E.KIND_SETTLE and row.settled_utc == close.time,
                   "the outbox holds a scoring row that is not the one its settlement signs for")
         else:
-            _need(raw.get("kind") == OUTBOX_INCIDENTS and tail == OUTBOX_INCIDENTS_TAIL  # DEFS fix10 (M1)
+            _need(raw.get("kind") == OUTBOX_INCIDENTS and tail == OUTBOX_INCIDENTS_TAIL  #
                   and set(raw) == {"key", "job_id", "kind", "incidents"}
                   and isinstance(raw["incidents"], list) and len(raw["incidents"]) > 0, bad)
             for incident in raw["incidents"]:
@@ -5107,24 +5104,24 @@ class Marketplace:
         return json.loads(json.dumps(raw))
 
     def _ledger_entry(self, entry_hash: str) -> Any:
-        """DEFS fix9 (M1): the ledger entry with this hash, or None (newest first: a close is recent)."""
+        """: the ledger entry with this hash, or None (newest first: a close is recent)."""
         for entry in reversed(tuple(getattr(self._ledger, "entries", ()))):
             if entry.hash == entry_hash:
                 return entry
         return None
 
     def _outbox_put(self, item: Mapping[str, Any], deferred: list[dict[str, Any]] | None = None) -> None:
-        """DEFS fix9 (M1): write one output to the durable outbox (the Desk file: fsync, then rename) and
+        """: write one output to the durable outbox (the Desk file: fsync, then rename) and
         ONLY THEN emit it (journal, scoring row, incidents). A failed write emits nothing and raises:
         the plan is kept and the publication is retried. Nothing is ever emitted that is not on disk.
-        DEFS fix10 (L2): when the write was renamed into place but its directory flush failed
+        : when the write was renamed into place but its directory flush failed
         (DeskFlushError) the file holds the item. Memory follows the file, exactly as a restart would
         read it: the item stays queued and is emitted; the error is still raised (the flush is owed).
         The retry finds the item under its key and never signs it again."""
         checked = self._outbox_item(item)
         key = checked["key"]
         _need(key not in self._outbox and key not in self._emitted, f"the outbox already holds {key}")
-        # FIX-N (merge bug; v15 S1c order on disk: ledger, Desk file, journal): the outbox item names a ledger close, so
+        # (merge bug; order on disk: ledger, Desk file, journal): the outbox item names a ledger close, so
         # the escrow ledger FILE is brought up to the ledger BEFORE the Desk file holds the item. The merged defs
         # publisher saved the outbox first and the ledger file only later (in the finished-job marker): a crash in
         # between left a Desk file naming a close its ledger file lacks, and no start was possible. No-op when the
@@ -5135,29 +5132,29 @@ class Marketplace:
             self._save_desk_counts()
         except DeskFlushError:
             if deferred is not None:
-                deferred.append(checked)  # FIX-T: on disk: emitted by the caller (with the rest of its close)
+                deferred.append(checked)  # on disk: emitted by the caller (with the rest of its close)
             else:
-                self._emit(checked)  # DEFS fix10 (L2): on disk (renamed): queued and emitted, never signed again
+                self._emit(checked)  # on disk (renamed): queued and emitted, never signed again
             raise
         except MarketError:
             self._outbox.pop(key, None)
             raise
         if deferred is not None:
-            deferred.append(checked)  # FIX-T: durable now; the caller emits the whole close as ONE journal unit
+            deferred.append(checked)  # durable now; the caller emits the whole close as ONE journal unit
         else:
             self._emit(checked)
 
     def _emit(self, item: Mapping[str, Any]) -> None:
-        """DEFS fix9 (M1): emit one outbox item to this process's lists: the stored signed envelope byte
+        """: emit one outbox item to this process's lists: the stored signed envelope byte
         for byte (never signed again) with its scoring row, or the stored incident batch."""
         if item["kind"] == OUTBOX_SETTLEMENT:
             row = SettledJob.from_dict(item["settled"])
-            # MERGE (release 27 Nov): through the judges' _keep, so a settlement also reaches the journal FILE (v15 S1c);
+            # MERGE (release 27 Nov): through the judges' _keep, so a settlement also reaches the journal FILE;
             # an envelope the journal already holds (replayed at a start, then emitted again from the outbox) is not
             # written twice
             envelope = dict(item["signed"])
             if self._starting and self._journal_path is None:
-                # FIX-H NC-F2: no journal file and no replay yet: the re-send waits for replay_journal() (it would
+                # no journal file and no replay yet: the re-send waits for replay_journal() (it would
                 # otherwise make this fresh marketplace refuse every replay)
                 if envelope not in self._journal_owed:
                     self._journal_owed.append(envelope)
@@ -5169,7 +5166,7 @@ class Marketplace:
         self._emitted.add(item["key"])
 
     def _rehydrate_outbox(self) -> None:
-        """DEFS fix9 (M1): after a restart every output in the durable outbox (not confirmed delivered)
+        """: after a restart every output in the durable outbox (not confirmed delivered)
         is emitted again, in order, until the sink confirms it (confirm_delivered)."""
         for item in self._outbox.values():
             self._emit(item)
@@ -5195,53 +5192,53 @@ class Marketplace:
               | ({"requester"} if isinstance(record, Mapping) and "requester" in record else set()),  # fmt: skip
             "job",
         )
-        # RAIL-F (an owner ruling): the rail is set at post (absent = escrow) and kept in the job record
+        # RAIL-F: the rail is set at post (absent = escrow) and kept in the job record
         rail = record.get("rail", RAIL_ESCROW)
         _need(rail in MARKET_RAILS, "rail is escrow or fee")
         problems = self.rail_open(rail)
         _need(not problems, "; ".join(problems))
         _need(not (rail == RAIL_FEE and record["demand_class"] == CLASS_SEED),
               "a seeded job is paid from the Treasury on the escrow rail, never on Rail F")
-        fence = self._ledger_fence()  # DEFS r15 (M1): on every marketplace, named or not
+        fence = self._ledger_fence()  # on every marketplace, named or not
         _need(fence is None, "the marketplace takes no job: " + str(fence))
-        collisions = self._store_collisions()  # DEFS r16 (615 gate): on every marketplace, named or not
+        collisions = self._store_collisions()  # (615 gate): on every marketplace, named or not
         _need(not collisions, "the marketplace takes no job: " + "; ".join(collisions))
         if self._live or self._network is not None:
-            # DEFS r14 (M ledger durability / M legacy state): a LIVE marketplace, and a marketplace on any NAMED
+            # (M ledger durability / M legacy state): a LIVE marketplace, and a marketplace on any NAMED
             # network (the testnet too: its Desk file and its Rail F runs are history), takes no job until its
             # escrow ledger is durable, its Desk file is migrated or attested, and every open lock has a recovery
             # record. Only a marketplace with no network name and not live (unit tests, the demo) is exempt
-            # DEFS r18h (an owner ruling): only STRUCTURAL problems block intake; one held job's problem never
+            # only STRUCTURAL problems block intake; one held job's problem never
             # stops new work (that job stays held for a person and is listed: held_job_problems(), the daily report)
             blockers = self._structural_problems()
             _need(not blockers, "the marketplace takes no job yet (live, or on a named network): " + "; ".join(blockers))
         _need(record["schema"] == JOB_SCHEMA, f"job schema must be {JOB_SCHEMA}")
         job_id = record["job_id"]
-        # DEFS fix10 (M1): the WHOLE id is checked (fullmatch; "$" alone lets a trailing newline through,
+        # the WHOLE id is checked (fullmatch; "$" alone lets a trailing newline through,
         # and with it a look-alike of a reserved id)
         _need(isinstance(job_id, str) and _ID.fullmatch(job_id) is not None, "job_id has an unexpected form")
-        # DEFS fix10 (M1): a reserved id is refused: "incidents", and any id of the form of a seeded
+        # a reserved id is refused: "incidents", and any id of the form of a seeded
         # task's result (<job id>/draw-N)
         _need(job_id not in RESERVED_JOB_IDS and _RESULT_ID.search(job_id) is None,
               "this job id is reserved (incidents, or the form <job id>/draw-N of a seeded task's results)")
         _need(job_id not in self._jobs, "this job id is already used")
-        # DEFS fix12 (M1): an id the Desk file or the escrow ledger still knows (a review or settlement pending
+        # an id the Desk file or the escrow ledger still knows (a review or settlement pending
         # recovery, a fee owed, a saved draw, a queued output, a lock ever held) is refused on every rail: after
         # a restart a Rail F post (no lock) could take it, and its cancel pruned the pending decision
-        # MERGE FIX-X: the most specific reason first: a FINISHED job's id is named as such (its marker is also held
+        # MERGE: the most specific reason first: a FINISHED job's id is named as such (its marker is also held
         # in the Desk file, so the generic check below would refuse it too, with a vaguer reason). Both refuse.
         _need(job_id not in self._terminal, "this job id is already used (a finished job)")
         _need(not self._job_id_known(job_id),
               "this job id is already used: the Desk file or the escrow ledger still holds it")
-        # v15 S1b (an owner decision): <job>/draw-N names a seeded task's drawn result (its mark, its settlement);
+        # : <job>/draw-N names a seeded task's drawn result (its mark, its settlement);
         # a new job may not take such an id, so the two can never be confused
         _need(_DRAW_ID.match(job_id) is None, "a job id may not end in /draw-<number> (that names a seeded task's drawn result)")
-        # v14 (judges audit V13 review M1): a persisted judging record (dispute/appeal flags, verdict time) is never
+        # v14 (judges): a persisted judging record (dispute/appeal flags, verdict time) is never
         # overwritten by a new post of the same id (a restart rebuilds jobs with replay_journal, not post_job)
         _need(job_id not in getattr(self, "_job_lanes", {}), "this job id is already used (persisted judging record)")
         _need(record["demand_class"] in DEMAND_CLASSES, "demand_class must be seed, vetted or open")
         if record["demand_class"] == CLASS_SEED:
-            # DEFS fix10 (M2): a seeded task's results are named <job id>/draw-N (N = 1 .. the number
+            # a seeded task's results are named <job id>/draw-N (N = 1.. the number
             # of draw shares). The job id is capped so that the longest of them is itself a valid id
             # (v9 took a 120-character id and failed on its result ids after the payouts committed)
             longest = f"/draw-{max(1, len(self._params.seed_draw_shares_bp))}"
@@ -5261,14 +5258,14 @@ class Marketplace:
         now = self._clock()
         _need(posted <= now, "posted_utc is in the future")
         if rail == RAIL_FEE:
-            # G13 (review G12-08): the fee window starts at posted_utc, so on Rail F it must be the
+            # the fee window starts at posted_utc, so on Rail F it must be the
             # market's own time of the post (within a few minutes), never a time the poster typed
             _need(_seconds_between(posted, now) <= RAIL_F_POSTED_SKEW_SECONDS,
                   "a Rail F job's posted_utc must be the time of the post (within 10 minutes)")
         owing = self.fees_owed_overdue(record["poster"])
         _need(not owing, "this poster owes a Treasury fee for a cancelled Rail F job (" + ", ".join(owing) + "): pay it first")
         _need(deadline > now, "the deadline has already passed")
-        # DEFS r14 (M2, review): a deadline has a horizon (MAX_DEADLINE_HOURS after the post). A deadline at the end
+        # (M2, review): a deadline has a horizon (MAX_DEADLINE_HOURS after the post). A deadline at the end
         # of the calendar passed every check here and later overflowed in the recovery sweep, for every job after it
         _need(deadline <= add_hours(now, MAX_DEADLINE_HOURS),
               f"the deadline is more than {MAX_DEADLINE_HOURS // 24} days after the post")
@@ -5298,9 +5295,9 @@ class Marketplace:
             requester = record.get("requester", poster)
             _need(isinstance(requester, str) and is_valid_ss58(requester), "J2: requester must be an address")
             if DEF.SEEDED_REQUESTER_REQUIRED:
-                # DEFS fix5 (review H2): compared as raw public keys (any SS58 encoding)
+                # compared as raw public keys (any SS58 encoding)
                 _need(not same_account(requester, self.desk_address), "J2: the requester is not the Desk key that signs the verdict")
-                # DEFS fix4 (review M5): a member's hotkey OR coldkey
+                # a member's hotkey OR coldkey
                 _need(not self._member_key(requester), "J2: a member cannot be a seeded task's requester (hotkey or coldkey)")
             payer = E.TREASURY_SEED
         else:
@@ -5338,7 +5335,7 @@ class Marketplace:
             # allowance is fixed at the first seeded post of the UTC day ("remaining budget /
             # remaining days / avg cost" taken at the start of the day), so deliveries judged
             # later the same day are not counted twice.
-            # G9 (review G-13): the allowance is in DELIVERIES; a seeded job draws up to
+            # G9: the allowance is in DELIVERIES; a seeded job draws up to
             # len(seed_draw_shares_bp) suppliers, each of whom delivers and is judged, so a post
             # counts as that many deliveries.
             positions = max(1, len(self._params.seed_draw_shares_bp))
@@ -5351,7 +5348,7 @@ class Marketplace:
                 allowed = counts["allowance"]
                 _need(counts["seeded"] + positions <= allowed,
                       f"N05: the Desk may post {allowed} seeded deliveries today (judge budget); a seeded job counts {positions}")
-            # S3 (EC-6): at most 20 Entrant tasks a day, and no more than the Entrant lane's judge
+            # S3: at most 20 Entrant tasks a day, and no more than the Entrant lane's judge
             # money (USD 5 a day) covers at the average cost per delivery
             entrant = AD.is_entrant_task(CLASS_SEED, value, self._params)
             if entrant:
@@ -5363,7 +5360,7 @@ class Marketplace:
                     if counts["entrant_allowance"] is None:
                         left = max(0, int(caps.entrant_day_microusd) - int(lane_spent(ENTRANT_LANE)))
                         counts["entrant_allowance"] = left // self._seeded_avg_cost
-                    # G11 (review G10-07): the lane money is spent per DELIVERY: an Entrant task with
+                    # the lane money is spent per DELIVERY: an Entrant task with
                     # positions drawn suppliers uses that many units of the allowance
                     _need(counts.get("entrant_deliveries", 0) + positions <= counts["entrant_allowance"],
                           f"S3: the Entrant lane's judge money covers {counts['entrant_allowance']} Entrant deliveries today; "
@@ -5372,7 +5369,7 @@ class Marketplace:
             counts["entrant"] += 1 if entrant else 0
             if entrant:
                 counts["entrant_deliveries"] = counts.get("entrant_deliveries", 0) + positions
-            # GFIX2 review GF-03: the lane and the posted value are persisted with the counts
+            # the lane and the posted value are persisted with the counts
             # (G9: with the posting day, so a leftover entry is pruned by age after a restart)
             self._job_lanes[job_id] = {"lane": ENTRANT_LANE if entrant else None, "posted_value_usd_micro": value,
                                        "posted_day": now[:10], "rubric_sha256": record["rubric_sha256"],
@@ -5381,20 +5378,20 @@ class Marketplace:
                 self._save_desk_counts()  # counted BEFORE the lock: a crash can only over-count
             except MarketError as exc:
                 if isinstance(exc, DeskFlushError):
-                    raise  # DEFS fix10 (L2): the file holds the new state: memory keeps it (no rollback)
-                counts["seeded"] -= positions  # GFIX2 GF-10: memory rolled back, a MarketError raised
+                    raise  # the file holds the new state: memory keeps it (no rollback)
+                counts["seeded"] -= positions  # memory rolled back, a MarketError raised
                 counts["entrant"] -= 1 if entrant else 0
                 if entrant:
                     counts["entrant_deliveries"] -= positions
                 self._job_lanes.pop(job_id, None)
                 raise
         if rail == RAIL_FEE:
-            # DEFS r14 (L): a lock record left by a post that never locked (no lock exists for this id, or the id
+            # (L): a lock record left by a post that never locked (no lock exists for this id, or the id
             # check above had refused it) goes with this write: a Rail F job never carries one
             self._lock_due.pop(job_id, None)
-            self._retire_rail_f(job_id)  # DEFS r13 (M2): the id is retired for ever before the job exists
+            self._retire_rail_f(job_id)  # the id is retired for ever before the job exists
         try:
-            # v15 S1b (an owner decision, B5): the Desk's receipt of the post, sealed BEFORE the lock: the market's
+            # (B5): the Desk's receipt of the post, sealed BEFORE the lock: the market's
             # own time, and the value and lane fixed now (replay never asks the oracle or trusts posted_utc)
             receipt = self._desk_seal({"schema": JOB_RECEIPT_SCHEMA, "netuid": self._netuid, "job_id": job_id,
                                        "job_sha256": signed.payload_sha256, "validator": self.desk_address,
@@ -5402,10 +5399,10 @@ class Marketplace:
                                        "received_utc": str(now)}, S.DOMAIN_JOB)
             if rail == RAIL_ESCROW:  # RAIL-F: Rail F locks nothing (the buyer pays the supplier off-protocol)
                 self._note_lock_due(job_id, deadline, "seed" if demand_class == CLASS_SEED else "escrow",
-                                    signed.payload_sha256)  # DEFS r13 (M1) / r14 (H1)
+                                    signed.payload_sha256)  # /
                 self._ledger.lock(job_id, payer, asset, budget, note=f"job {job_id}")
         except E.CommitUncertain:
-            # DEFS r15 (M1): the ledger could not prove whether the lock is on disk. NOTHING is taken back: the lock
+            # the ledger could not prove whether the lock is on disk. NOTHING is taken back: the lock
             # record (written to the Desk file before the lock) stays, in memory and in the file, and so do the
             # counts. No job is made in memory, the ledger is fenced (no further entry) and the sweep is fenced
             # (recover_deadlines), so this process drops nothing. After a reload: a lock on disk has its record
@@ -5414,7 +5411,7 @@ class Marketplace:
             raise
         except (E.EscrowError, MarketError) as exc:  # MERGE: judges catch both (a receipt that cannot be signed)
             if self._lock_due.pop(job_id, None) is not None and counts is None:
-                try:  # DEFS r13 (M1): no lock was made, so its deadline entry goes too (the file is written without it)
+                try:  # no lock was made, so its deadline entry goes too (the file is written without it)
                     self._save_desk_counts()
                 except MarketError:
                     pass  # the file keeps a deadline with no lock: the sweep drops it (never a move)
@@ -5431,7 +5428,7 @@ class Marketplace:
             if isinstance(exc, MarketError):
                 raise  # the receipt could not be signed: nothing was locked
             raise MarketError(f"the budget could not be locked: {exc}") from None
-        # G9 (an owner ruling): bid close = later of half way and post + 24 h; a job whose deadline leaves
+        # G9: bid close = later of half way and post + 24 h; a job whose deadline leaves
         # less than that plus the delivery time has no draw (direct award, a = 0.5)
         drawn = demand_class == CLASS_OPEN and open_job_has_draw(now, deadline)
         self._jobs[job_id] = _Job(record=dict(record), sha256=signed.payload_sha256,
@@ -5444,10 +5441,10 @@ class Marketplace:
         return job_id
 
     def _retire_rail_f(self, job_id: str) -> None:
-        """DEFS r13 (M2): a Rail F job id is retired for ever at its post. It is written to the Desk file BEFORE the job
+        """: a Rail F job id is retired for ever at its post. It is written to the Desk file BEFORE the job
         exists and is never pruned, so a restart cannot forget it and no id is reused on any rail. A failed write refuses
         the post and takes the id back; a failed directory flush keeps it (the file holds it).
-        DEFS r14 (review L4 / review L4): what the caller is told. A plain MarketError: no job, the id is free. A
+        : what the caller is told. A plain MarketError: no job, the id is free. A
         DeskFlushError (applied = False): NO JOB WAS POSTED AND THE ID IS RESERVED (retired): it cannot be posted
         again on any rail; the poster posts under a new id."""
         self._retired_rail_f.add(job_id)
@@ -5459,12 +5456,12 @@ class Marketplace:
             raise
 
     def _note_lock_due(self, job_id: str, deadline_utc: str, payer: str, job_sha256: str | None = None) -> None:
-        """DEFS r13 (M1): the escrow lock's deadline is written to the Desk file BEFORE the lock moves. A failed write
+        """: the escrow lock's deadline is written to the Desk file BEFORE the lock moves. A failed write
         is an escrow refusal: nothing is locked, and the caller rolls its counts back.
-        DEFS r14 (H1): the record is the start of the job's durable life: it names the posting hash, carries
+        : the record is the start of the job's durable life: it names the posting hash, carries
         life = None (never delivered) and its own hash. Every later step of the job (delivery, the customer's key,
         the mark) is written into it BEFORE that step stands (_note_life).
-        DEFS r14 (L, review L2): a write that was renamed but not flushed (DeskFlushError) is NOT a failed write: the
+        (L): a write that was renamed but not flushed (DeskFlushError) is NOT a failed write: the
         file holds the record, so memory keeps it too and the error is raised as it is (applied = False: the post is
         not made, nothing is locked; the record names no lock and the recovery sweep drops it without any move)."""
         entry: dict[str, Any] = {"job_id": job_id, "deadline_utc": deadline_utc, "payer": payer,
@@ -5479,10 +5476,10 @@ class Marketplace:
             self._lock_due.pop(job_id, None)
             raise E.EscrowError(f"the lock's deadline could not be saved: {exc}") from None
 
-    # ------------------------------------------------------------------ DEFS r14 (H1): the durable life of a delivered job
+    # ------------------------------------------------------------------: the durable life of a delivered job
 
     def _life_facts(self, view: _Job) -> dict[str, Any]:
-        """DEFS r14 (H1): the facts of a delivered job that its lock record keeps: who delivered what and when, when
+        """: the facts of a delivered job that its lock record keeps: who delivered what and when, when
         the customer's window ends (the time silence turns the key), and how far the two keys have turned."""
         assert view.supplier is not None and view.delivered_utc is not None and view.delivery_sha256 is not None
         seeded = view.record["demand_class"] == CLASS_SEED
@@ -5493,31 +5490,31 @@ class Marketplace:
                 "accept_bp": view.accept_bp, "share_how": view.share_how, "key_utc": view.key_utc,
                 "quality_bp": view.quality_bp, "silence": False, "verdict_missing": False, "decided": False,
                 "due_utc": None, "plan_entry": None,
-                # DEFS r15 (M2): the REALIZED acceptance by silence: the key turned at key_utc (the end of the
+                # the REALIZED acceptance by silence: the key turned at key_utc (the end of the
                 # window) and, for a seeded task, the requester was found eligible when it turned. None = silence
                 # has not turned the key (yet). A recovery after a restart reads this fact and never asks the
                 # member list again once it is written
                 "silence_realized": ({"key_utc": view.key_utc, "requester_eligible": True}
                                      if view.share_how == DEF.HOW_SILENCE and view.accept_bp is not None
                                      and view.key_utc is not None else None),
-                # DEFS r15 (an owner ruling): the last requester eligibility seen while the window was open
+                # the last requester eligibility seen while the window was open
                 "requester_seen": self._requester_seen(view) if seeded else None}
-        # DEFS r16 (an owner ruling): a decision at the window end that is on record is carried by every later
-        # write of the record, unchanged (the key is absent while there is none: the r15 form)
+        # a decision at the window end that is on record is carried by every later
+        # write of the record, unchanged (the key is absent while there is none: the form)
         decided = self._boundary_kept(view.record["job_id"]) if seeded else None
         if decided is not None:
             facts["boundary_decision"] = decided
         return facts
 
     def _boundary_kept(self, job_id: str) -> dict[str, Any] | None:
-        """DEFS r16 (an owner ruling): the window-end decision in this job's lock record (a detached copy), or None."""
+        """: the window-end decision in this job's lock record (a detached copy), or None."""
         kept = self._lock_due.get(job_id)
         life = kept.get("life") if isinstance(kept, dict) else None
         decided = life.get("boundary_decision") if isinstance(life, dict) else None
         return None if decided is None else dict(decided)
 
     def _requester_seen(self, view: _Job) -> dict[str, Any] | None:
-        """DEFS r15 (an owner ruling): the requester-eligibility SNAPSHOT of a seeded task's lock record:
+        """: the requester-eligibility SNAPSHOT of a seeded task's lock record:
         {"utc": when it was read, "eligible": the requester was not a member then}. It is read from the member list
         at every step of the job's life that is written while the requester's window is open (the delivery, a
         co-result or its mark, the ordinary mark, the requester's answer: full acceptance, part acceptance, refusal or
@@ -5540,7 +5537,7 @@ class Marketplace:
         return {"utc": now, "eligible": not member}
 
     def _life_of(self, view: _Job) -> dict[str, Any]:
-        """DEFS r14 (H1): the life of a delivered job that is not in review, WITH what the owner rules do with its
+        """: the life of a delivered job that is not in review, WITH what the owner rules do with its
         lock when no further answer comes (after a restart none can: the job is no longer in memory). The rules are
         the live ones, read from the same job fields and built by the same builders (_plan_entry -> _settle_plan /
         _outcome), so a restart pays what the uninterrupted run pays:
@@ -5556,7 +5553,7 @@ class Marketplace:
         seeded = view.record["demand_class"] == CLASS_SEED
         payer = "seed" if seeded else "escrow"
         life = self._life_facts(view)
-        # DEFS r15 (M2): a key that silence has turned is recorded as silence (the J2 check of the sweep reads it)
+        # a key that silence has turned is recorded as silence (the J2 check of the sweep reads it)
         life["silence"] = view.share_how == DEF.HOW_SILENCE
         window_end = life["window_end_utc"]
         final: _Job | None
@@ -5565,7 +5562,7 @@ class Marketplace:
         elif view.accept_bp is None:
             # the customer has not answered: silence is acceptance at the end of the window (from the record)
             silent = replace(view, accept_bp=BP, share_how=DEF.HOW_SILENCE, customer_part_bp=BP, key_utc=window_end)
-            # MERGE FIX-E (an owner ruling): on a buyer-checked job silence is the buyer's acceptance AND its mark
+            # MERGE: on a buyer-checked job silence is the buyer's acceptance AND its mark
             silent = replace(silent, **self._buyer_marked(silent))
             life["silence"] = True
             decided = False
@@ -5586,7 +5583,7 @@ class Marketplace:
         life.update(decided=decided, due_utc=due)
         refused = life.get("boundary_decision")
         if refused is not None and refused["eligible"] is not True:
-            # DEFS r16 (an owner ruling): the window end was decided "not eligible": the key cannot turn, so this
+            # the window end was decided "not eligible": the key cannot turn, so this
             # record keeps NO payout decision, whatever is written into it later. Its only close is the J2 refund
             return life
         if final is not None:
@@ -5595,24 +5592,24 @@ class Marketplace:
         return life
 
     def _life_record(self, entry: Mapping[str, Any], life: dict[str, Any] | None) -> dict[str, Any]:
-        """DEFS r14 (H1 / L2): a lock record with a new life and its hash."""
+        """(H1 / L2): a lock record with a new life and its hash."""
         record = dict(entry, life=json.loads(json.dumps(life)))
         record["sha256"] = lock_life_sha256(record)
         return record
 
     def _note_life(self, job_id: str, view: _Job) -> None:
-        """DEFS r14 (H1): write a step of a delivered job's life into its lock record (Desk file) BEFORE the step
+        """: write a step of a delivered job's life into its lock record (Desk file) BEFORE the step
         stands in memory: the delivery, the customer's full acceptance, the ordinary mark, both keys, a co-result or
         its mark. view = the job as it will be after the step. A failed write refuses the step (nothing changed, the
         record is as it was). A write that was renamed but not flushed raises DeskFlushError with the record kept:
         the caller completes the step and raises it (the step stands, applied = True).
         A job with no lock record (Rail F locks nothing; a marketplace with no Desk file still keeps the record in
-        memory) or with a record of the r13 form is left as it is."""
+        memory) or with a record of the form is left as it is."""
         entry = self._lock_due.get(job_id)
         if entry is None or "life" not in entry:
             return
         refused = self._boundary_kept(job_id)
-        # DEFS r16 (an owner ruling): after a recorded "not eligible" no key of this job turns any more
+        # after a recorded "not eligible" no key of this job turns any more
         _need(refused is None or refused["eligible"] is True or (view.accept_bp is None and view.status == STATUS_DELIVERED),
               f"job {job_id}: the end of the requester's window is decided on record (not eligible): only the J2 "
               "refund closes this job")
@@ -5626,7 +5623,7 @@ class Marketplace:
             raise
 
     def _note_co_evidence(self, job_id: str, job: _Job) -> None:
-        """DEFS r15 (L2): a co-result (or its mark) taken while the lead has NOT delivered is written into the lock
+        """: a co-result (or its mark) taken while the lead has NOT delivered is written into the lock
         record as evidence, before it stands: state "awarded", one row per co-result (supplier, draw position,
         delivery hash, mark and proof when marked). v14 wrote nothing until the lead delivered, so after a restart
         the record read as "nothing was ever received". The money rule does not change: with no lead delivery the
@@ -5649,11 +5646,11 @@ class Marketplace:
             raise
 
     def _job_id_known(self, job_id: str) -> bool:
-        """DEFS fix12 (M1): True when the Desk file or the escrow ledger already knows this job id, in any
+        """: True when the Desk file or the escrow ledger already knows this job id, in any
         state: a live job, a review or settlement pending recovery, a fee owed, a saved draw, a queued outbox
         output, or a lock the ledger has ever held. (A job lane alone is not an identity: a seeded post whose
         flush failed keeps its lane while its post is not made, and the repost is legitimate.)"""
-        # FIX-Y (an owner ruling 'job id stays used'): a pending signed record of the id, or a held acceptance
+        # ('job id stays used'): a pending signed record of the id, or a held acceptance
         return (job_id in self._jobs or job_id in self._review_due or job_id in self._fees_owed
                 or job_id in self._saved_draws or job_id in self._pending
                 or job_id in getattr(self, "_pending_held", ())
@@ -5678,13 +5675,13 @@ class Marketplace:
         inside the caps)."""
         job = self._job(job_id)
         _need(self._judge_ledger is not None and hasattr(self._judge_ledger, "fund_item"), "J3: no judge ledger with a fee lane")
-        # DEFS fix3 (review L6): only a live job, and only once. LIVE GATE: fee_microusd must come
+        # only a live job, and only once. LIVE GATE: fee_microusd must come
         # from the recorded judge-fee payment of the job (V-J15 charge build), never a typed number.
         _need(job.status not in (STATUS_SETTLED, STATUS_REFUNDED), "J3: a closed job takes no judge fee")
         _need(job_id not in self._fee_funded, "J3: this job's judge fee is already funded")
         _whole(fee_microusd, "fee_microusd", 0, 10**15)
         _whole(worst_panel_microusd, "worst_panel_microusd", 0, 10**15)
-        # DEFS fix4 (review L2): the fee lane opens only on a RECORDED payment of this job's judge fee
+        # the fee lane opens only on a RECORDED payment of this job's judge fee
         # (read by its hash through judge_fee_payment_of), never on a typed number; one payment
         # funds one job
         _need(self._judge_fee_payment_of is not None,
@@ -5711,7 +5708,7 @@ class Marketplace:
         """S3: the judge-ledger lane of a job: 'entrant' for an Entrant task, else None. Fixed at
         posting (a later price move does not move a job in or out of the lane)."""
         if job_id not in self._jobs and job_id in self._job_lanes:
-            return self._job_lanes[job_id]["lane"]  # GFIX2: after a restart, from the persisted record
+            return self._job_lanes[job_id]["lane"]  # after a restart, from the persisted record
         return self._job(job_id).lane
 
     def judge_fields(self, job_id: str) -> dict[str, Any]:
@@ -5719,7 +5716,7 @@ class Marketplace:
         job's value at posting and its lane (roa.judges.service.JudgeItem.for_market_job)."""
         saved = self._persisted_fields(job_id) if job_id not in self._jobs else None
         if saved is not None:
-            return saved  # GFIX2 review GF-03: restart-proof
+            return saved  # restart-proof
         job = self._job(job_id)
         # v10 (judges owner rule 3): rubric hash, judging drand round, value, dispute/appeal and lane
         # travel together; JudgeItem.for_market_job refuses a job whose round is not fixed yet.
@@ -5728,7 +5725,7 @@ class Marketplace:
                 "dispute": bool(job.disputed or job.status == STATUS_REVIEW), "appeal": bool(job.appealed)}
 
     def _judge_record(self, job_id: str, job: Any) -> dict[str, Any]:
-        """v12 (audit V11 review M2 / review M2 / review M3 / review L1 / review INFO-3): EVERY job that goes
+        """v12 (review INFO-3): EVERY job that goes
         to the judges gets a persisted judging record (not only seeded jobs with a lane record)."""
         saved = self._job_lanes.get(job_id)
         if saved is None:
@@ -5748,14 +5745,14 @@ class Marketplace:
         self._save_desk_counts()
 
     def _pending_back(self, job_id: str, before: dict[str, Any] | None) -> None:
-        """v15r2: a save failed: the job's pending copy is what it was before the step."""
+        """a save failed: the job's pending copy is what it was before the step."""
         if before is None:
             self._pending.pop(job_id, None)
         else:
             self._pending[job_id] = before
 
     def _staging_guard(self, job_id: str) -> None:
-        """FIX-Z1-c (RC2 audit review H2): the ONE staging guard (PENDING_NOT_JOURNALED). A pending copy of this job whose
+        """-c: the ONE staging guard (PENDING_NOT_JOURNALED). A pending copy of this job whose
         payload_sha256 the journal holds may be replaced (it is only the crash copy of a kept record); any other pending
         copy - not in the journal, or not readable as an envelope - refuses the step before anything is changed.
         Reads only."""
@@ -5768,11 +5765,11 @@ class Marketplace:
               f"job {job_id}: {PENDING_NOT_JOURNALED}")
 
     def _resync_after_flush(self, flush_owed: DeskFlushError | None) -> None:
-        """FIX-Z1-c (RC2 audit review H2): after an answer whose FIRST Desk save was renamed but not flushed
+        """-c: after an answer whose FIRST Desk save was renamed but not flushed
         (DeskFlushError) was taken in full and kept in the journal, _pending_kept dropped its copy from memory while the
         renamed file still holds it. One more Desk save right away makes the file what memory is (the kept copy
         dropped, the flush made); should it fail, the flush stays owed (tick retries it) and the copy left on disk is one
-        the journal holds (the staging guard and the start both let it go). (N3 STOP, #11646: a folder-flush failure
+        the journal holds (the staging guard and the start both let it go). (N3 STOP,: a folder-flush failure
         of a Desk save now STOPS the marketplace before DeskFlushError is raised, so this runs only if that changes.)"""
         if flush_owed is None:
             return
@@ -5782,17 +5779,17 @@ class Marketplace:
             pass  # the flush stays owed (_desk_flush_owed); what is left on disk is journaled
 
     def _pending_kept(self, job_id: str, signed: S.Signed) -> None:
-        """v15r2: the journal holds this record now: its copy in the Desk file goes with the next save."""
+        """the journal holds this record now: its copy in the Desk file goes with the next save."""
         held = self._pending.get(job_id)
         if held is not None and held.get("payload_sha256") == signed.payload_sha256:
             del self._pending[job_id]
 
     def _mark_review(self, job: Any, signed: S.Signed) -> None:
-        # v15 S1b: when the save fails nothing stays changed (the caller keeps its journal record only after it)
-        # v15r2 (audit V15 H1): the save that takes the dispute flag carries the SIGNED record that raised it
+        # when the save fails nothing stays changed (the caller keeps its journal record only after it)
+        # the save that takes the dispute flag carries the SIGNED record that raised it
         # (the dispute, the part acceptance, the refusal), so a crash before the journal unit loses nothing
         job_id = job.record["job_id"]
-        self._staging_guard(job_id)  # FIX-Z1-c: never over a copy the journal lacks
+        self._staging_guard(job_id)  # -c: never over a copy the journal lacks
         before_job = (job.status, job.disputed)
         before_record = dict(self._job_lanes[job_id]) if job_id in self._job_lanes else None
         before_pending = self._pending.get(job_id)
@@ -5811,16 +5808,16 @@ class Marketplace:
             raise
 
     def _stage_review_copy(self, job: Any, signed: S.Signed, now: str | None = None) -> Callable[[], None]:
-        """FIX-H NC-F3 (v15r2 H1 crash window): put the judges' dispute flag AND the signed record that raised it
+        """(H1 crash window): put the judges' dispute flag AND the signed record that raised it
         (dispute, part acceptance, refusal) into the Desk state in MEMORY, before the step's FIRST Desk save (the
         defs review deadline). That first save then carries them: a cut or a folder-sync fault on it can never
         leave the job "delivered" with no copy. Returns the undo for a save that failed (not renamed).
-        FIX-Y3 finding 11: now = the market's clock at the answer: the Desk signs its INTAKE receipt of the answer
+        now = the market's clock at the answer: the Desk signs its INTAKE receipt of the answer
         (ANSWER_INTAKE_SCHEMA) and the same first save carries it (a signing failure changes nothing)."""
         job_id = job.record["job_id"]
-        self._staging_guard(job_id)  # FIX-Z1-c: never over a copy the journal lacks (nothing changed)
+        self._staging_guard(job_id)  # -c: never over a copy the journal lacks (nothing changed)
         if now is not None:
-            # FIX-Z3-3 (RC2 audit review M1): the intake time may lie before the delivery's receipt time only by a clock
+            # the intake time may lie before the delivery's receipt time only by a clock
             # step back within ANSWER_SKEW_SECONDS (the bound every answer's signed time has against the market clock);
             # replay (_intake_time) takes exactly that and no more. Beyond it the answer is refused here, before
             # anything changes (it was taken and then stopped every later start)
@@ -5849,15 +5846,15 @@ class Marketplace:
         return undo
 
     def _answer_intake_receipt(self, job_id: str, signed: S.Signed, now: str) -> S.Signed:
-        """FIX-Y3 finding 11: the Desk's signed intake receipt of an answer that opens a review (its domain = the
-        answer's: no cross-use). FIX-Z4-3: it also goes into the journal, right after the answer, in the answer's unit
+        """the Desk's signed intake receipt of an answer that opens a review (its domain = the
+        answer's: no cross-use). -3: it also goes into the journal, right after the answer, in the answer's unit
         (_intake_unit); its schema is the one of the answer's domain (ANSWER_INTAKE_SCHEMAS)."""
         return self._desk_seal({"schema": ANSWER_INTAKE_SCHEMAS[signed.domain], "netuid": self._netuid, "job_id": job_id,
                                 "validator": self.desk_address, "answer_sha256": signed.payload_sha256,
                                 "received_utc": str(now)}, signed.domain)
 
     def _intake_unit(self, job_id: str, signed: S.Signed) -> S.Signed:
-        """FIX-Z4-3 (RC2 audits review M3, review L3, review L): the intake receipt the answer's FIRST durable save holds
+        """The intake receipt the answer's FIRST durable save holds
         (_stage_review_copy), for the journal unit [answer, receipt] (accept() / dispute())."""
         raw = (self._answer_intake.get(job_id) or {}).get(signed.payload_sha256)
         _need(raw is not None, f"job {job_id}: {ANSWER_INTAKE_MISSING}: the answer's first Desk save holds none")
@@ -5867,15 +5864,15 @@ class Marketplace:
             raise MarketError(f"{ANSWER_INTAKE_BAD}: {exc}") from None
 
     def _intake_time(self, job_id: str, signed: S.Signed, filed: str, job: Any, receipt: S.Signed) -> str:
-        """FIX-Y3 finding 11: the review time of an answer that opened a review, ONE rule live and at replay: the
+        """the review time of an answer that opened a review, ONE rule live and at replay: the
         received_utc of the Desk's intake receipt of exactly this answer (signed by this Desk in the answer's domain,
         within ANSWER_SKEW_SECONDS of the signed filing time, never more than ANSWER_SKEW_SECONDS before the delivery:
         the live intake checks).
-        FIX-Z4-3 (RC2 audits review M3, review L3, review L): receipt = the JOURNAL's receipt, the record right after the
+        Journal intake receipt: receipt = the JOURNAL's receipt, the record right after the
         answer (the replay of the journal, or of the pending answer and its Desk copy taken together when the journal
         lacks both). The Desk file's copy is no longer needed; when it is there it must be this very receipt (another
         one = STOP). No receipt right after the answer = a STOP on every marketplace (_replay_one, _replay_reconcile;
-        FIX-Z1-a, #11687 QB: no legacy journal exists, so no Desk-only or history branch)."""
+        No legacy journal exists, so no Desk-only or history branch."""
         from roa.common.keys import signer_key_type
 
         _need(receipt.domain == signed.domain and receipt.signer == self.desk_address
@@ -5892,7 +5889,7 @@ class Marketplace:
         received = _utc(record["received_utc"], "received_utc")
         _need(abs(_seconds_between(received, filed)) <= DEF.ANSWER_SKEW_SECONDS,
               f"{ANSWER_INTAKE_BAD}: its time is too far from the signed answer")
-        # FIX-Z3-3 (RC2 audit review M1): a clock that stepped back after the delivery gives a receipt time slightly before
+        # a clock that stepped back after the delivery gives a receipt time slightly before
         # it; the live intake takes that within ANSWER_SKEW_SECONDS (the same bound as the signed time's, both ways) and
         # refuses beyond it (_stage_review_copy). Replay takes exactly the same and never more: beyond the bound = STOP
         _need(job.delivered_utc is not None
@@ -5901,10 +5898,10 @@ class Marketplace:
         return received
 
     def _stage_verdict_copy(self, job_id: str, signed: S.Signed) -> Callable[[], None] | None:
-        """FIX-H NC-F3: the verdict's judging-record changes and its signed copy go into the Desk state in memory
+        """: the verdict's judging-record changes and its signed copy go into the Desk state in memory
         before the verdict's FIRST Desk save (the decided outcome or the lock-life record). None = the job has no
         judging record (nothing to stage).
-        FIX-Z1-c: the shared staging guard first (a copy the journal lacks refuses the verdict, nothing changed)."""
+        -c: the shared staging guard first (a copy the journal lacks refuses the verdict, nothing changed)."""
         self._staging_guard(job_id)
         saved = self._job_lanes.get(job_id)
         if saved is None:
@@ -5923,7 +5920,7 @@ class Marketplace:
 
     @staticmethod
     def _appeal_base(job: Any) -> str | None:
-        """v15r3 (audit V15R2 F1) / v15r4 (an owner ruling, the fixed rule): the time the 72 hours of this job's
+        """The time the 72 hours of this job's
         judges' verdict run from. The verdict's own signed time - except for a FIRST verdict a start took from the
         Desk file's pending copy (recovered): then the Desk's signed notice to both parties, never earlier than
         the verdict. None = the window has not started (recovered, and no notice record yet)."""
@@ -5935,7 +5932,7 @@ class Marketplace:
 
     @staticmethod
     def _appeal_cutoff(job: Any) -> str | None:
-        """v15r4 (an owner ruling): the appeal cutoff of a job the judges decided: the refusal filing +
+        """: the appeal cutoff of a job the judges decided: the refusal filing +
         APPEAL_CUTOFF_HOURS. The filing is the signed time of the record that sent the job to the judges (a
         dispute, a part acceptance or a refusal). A party types that time, so it counts only between two times of
         the market's own clock: never before the Desk's receipt of the delivery, never after the verdict. A job
@@ -5951,7 +5948,7 @@ class Marketplace:
 
     @classmethod
     def _held_for_person(cls, job: Any) -> bool:
-        """v15r4 (an owner ruling): True for a recovered FIRST verdict of the judges whose 72 hours from the
+        """: True for a recovered FIRST verdict of the judges whose 72 hours from the
         notice would run past its appeal cutoff. Such a late notice opens NO window. The job is held for a
         person: settle() pays nothing and refunds nothing, mark_appeal() takes nothing, and replay refuses a
         payment, a refund or an appeal of it. A window that ends exactly AT the cutoff does not run past it.
@@ -5965,8 +5962,8 @@ class Marketplace:
 
     @classmethod
     def _held_text(cls, job: Any) -> str:
-        """v15r4: the refusal text for a held job (one text for settle(), mark_appeal() and replay)."""
-        # v15r5d (audit V15R5C review Low): the text names the anchor the cutoff was really counted from (JH2: with no
+        """the refusal text for a held job (one text for settle(), mark_appeal() and replay)."""
+        # the text names the anchor the cutoff was really counted from (with no
         # refusal on record it is the Desk's receipt of the delivery, not a refusal)
         anchor = ("the refusal was filed" if getattr(job, "refusal_utc", None) is not None
                   else "the Desk's receipt of the delivery (no refusal was filed)")
@@ -5977,7 +5974,7 @@ class Marketplace:
 
     @classmethod
     def _appeal_in_time(cls, job: Any, when: str) -> bool:
-        """v15r4 (owner rulings #10708 and #10677): is an appeal of this job's verdict at `when` in time? ONE rule,
+        """: is an appeal of this job's verdict at `when` in time? ONE rule,
         asked by mark_appeal() about its own clock reading and by replay about the reopen record's time.
         Never before the verdict. Strictly less than 72 hours after _appeal_base(): at EXACTLY 72 hours the
         appeal is LATE. A recovered verdict that has no notice yet has a window that has not started, so it
@@ -5991,27 +5988,27 @@ class Marketplace:
         base = cls._appeal_base(job)
         if base is None:
             return True
-        # v15r5d (audit V15R5C review Low; an owner ruling): 0 <= elapsed < 72 hours from the base. An appeal dated
+        # 0 <= elapsed < 72 hours from the base. An appeal dated
         # BEFORE the base (a recovered verdict's notice; a clock that went back) is not in time: the window had not started
         return 0 <= _seconds_between(base, when) < APPEAL_WINDOW_HOURS * 3600
 
     def part_disputes_held(self) -> list[dict[str, Any]]:
-        """MERGE FIX-E (an owner ruling QA): the Rail E part-acceptance disputes the judges did not decide by their
+        """MERGE (QA): the Rail E part-acceptance disputes the judges did not decide by their
         decision deadline: HELD for a signed person decision, nothing moves (_close_overdue_one). Read only; worked
         out from the job's records and the market clock."""
         now = str(self._clock())
         return [{"job_id": job_id, "poster": job.record["poster"], "supplier": job.supplier,
                  "customer_part_bp": job.customer_part_bp, "review_utc": job.review_utc,
                  "decision_deadline_utc": add_hours(job.review_utc, DEF.REVIEW_DUE_HOURS),
-                 "hold_id": self.part_hold_id_of(job_id, job),  # MERGE FIX-G: what the signed decision names
-                 "late_verdicts": list(job.part_late_verdicts)}  # MERGE FIX-G: evidence for the person
+                 "hold_id": self.part_hold_id_of(job_id, job),  # MERGE: what the signed decision names
+                 "late_verdicts": list(job.part_late_verdicts)}  # MERGE: evidence for the person
                 for job_id, job in sorted(self._jobs.items()) if self._part_held(job, now)]
 
-    # ------------------------------------------------------------------ MERGE FIX-G (an owner ruling; an owner ruling)
+    # ------------------------------------------------------------------ MERGE
 
     @staticmethod
     def _part_held(job: Any, when: str) -> bool:
-        """MERGE FIX-G: is this job a Rail E part-acceptance dispute HELD at `when` (the rule of _close_overdue_one and
+        """MERGE: is this job a Rail E part-acceptance dispute HELD at `when` (the rule of _close_overdue_one and
         part_disputes_held: in review, part accepted, no panel mark, past review_utc + REVIEW_DUE_HOURS)? Signed
         records and the given time only: the same live (market clock) and at replay (the record's accepted time)."""
         return (job.status == STATUS_REVIEW and job.rail == RAIL_ESCROW and job.customer_part_bp > 0
@@ -6020,22 +6017,22 @@ class Marketplace:
 
     @classmethod
     def _part_evidence_open(cls, job: Any, when: str) -> bool:
-        """FIX-H G-3 (an owner ruling): may a judges' verdict on this job at `when` only be RECORDED as evidence? Yes
-        while the part dispute is HELD (FIX-G), and after the person's PAY_ACCEPTED_PART / REFUND_WHOLE decision until
+        """may a judges' verdict on this job at `when` only be RECORDED as evidence? Yes
+        while the part dispute is HELD, and after the person's PAY_ACCEPTED_PART / REFUND_WHOLE decision until
         the job is settled or refunded (status still accepted). The same live and at replay."""
         return cls._part_held(job, when) or (job.status == STATUS_ACCEPTED
                                              and getattr(job, "part_outcome", None) in (PART_PAY, PART_REFUND))
 
     @staticmethod
     def part_hold_id_of(job_id: str, job: Any) -> str:
-        """MERGE FIX-G: the identity of one part-dispute hold: the job, when its review started, the part the payer
+        """MERGE: the identity of one part-dispute hold: the job, when its review started, the part the payer
         accepted and the decision deadline. A REOPEN starts a new review: a later hold has another id."""
         return hash_canonical({"kind": PART_DECISION_SCHEMA, "job_id": job_id, "review_utc": job.review_utc,
                                "customer_part_bp": job.customer_part_bp,
                                "decision_deadline_utc": add_hours(job.review_utc, DEF.REVIEW_DUE_HOURS)})
 
     def _check_part_decision(self, job_id: str, job: Any, record: Mapping[str, Any], now: str) -> str:
-        """MERGE FIX-G: the checks of one part-dispute decision, the same live and at replay (`now` = the market clock at
+        """MERGE: the checks of one part-dispute decision, the same live and at replay (`now` = the market clock at
         acceptance live; the acceptance time the Desk file kept, at replay): the job is HELD now, has no decision in
         force (once per hold), the record names this hold, the outcome is one of the three, the decision is dated not
         before the decision deadline and not after `now`, the reason is a hash. Returns decided_utc."""
@@ -6045,7 +6042,7 @@ class Marketplace:
                   "decision names none")
             _need(self._part_held(job, now), "this job is not a part-acceptance dispute HELD for a person: no decision is taken")
         else:
-            # FIX-H G-1 (an owner ruling, as v15r5f/h): only a pay/refund decision that LAPSED unused (72 hours old
+            # Replacement rule: only a pay/refund decision that LAPSED unused (72 hours old
             # or more at `now`, the job neither paid nor refunded) takes a new decision; ONE replacement per hold; the
             # new record names the lapsed one it replaces
             _need(self._part_decision_lapsed(job, now),
@@ -6061,31 +6058,31 @@ class Marketplace:
         _need(record["job_id"] == job_id and record["hold_id"] == self.part_hold_id_of(job_id, job),
               "the decision names another hold (another job or another review)")
         _need(record["outcome"] in PART_OUTCOMES, "a part-dispute decision is PAY_ACCEPTED_PART, REFUND_WHOLE or REOPEN")
-        # FIX-Y2 finding 7 (rel1 audit 6; an owner ruling; DEFS J2): a SEEDED task in a part-dispute
+        # a SEEDED task in a part-dispute
         # hold has no passing result (the hold means: no panel mark of the lead by the decision deadline), so it takes
         # REOPEN ONLY, as the held-judges decision (_check_hold_decision): PAY_ACCEPTED_PART would pay Treasury seed
         # funds with no mark (the Treasury pays a seeded result only at or above the gate) and REFUND_WHOLE would move
         # Treasury money without a fresh verdict. The same check live and at replay (this function is both)
         _need(job.record["demand_class"] != CLASS_SEED or record["outcome"] == PART_REOPEN,
               f"{HOLD_REOPEN_ONLY}: a seeded task held in a part-acceptance dispute has no passing verdict; decide "
-              "REOPEN (no Treasury money moves without a fresh verdict: owner rulings #10868, #10894)")
+              "REOPEN (no Treasury money moves without a fresh verdict)")
         decided = _utc(record["decided_utc"], "decided_utc")
         _need(_seconds_between(add_hours(job.review_utc, DEF.REVIEW_DUE_HOURS), decided) >= 0,
               "the decision is dated before the hold began (the judges' decision deadline)")
         _need(_seconds_between(decided, now) >= 0, "the decision is dated in the future")
         if job.part_outcome is not None:
             _need(_seconds_between(str(job.part_decided_utc), decided) > 0,
-                  "a replacement is dated after the decision it replaces")  # FIX-H G-1
+                  "a replacement is dated after the decision it replaces")
         _hash(record["reason_sha256"], "reason_sha256")
         return decided
 
-    #: FIX-H G-1: the job fields a pay/refund part decision changes (restored before a replacement takes effect)
+    #: the job fields a pay/refund part decision changes (restored before a replacement takes effect)
     _PART_HELD_FIELDS = ("status", "accept_bp", "quality_bp", "method", "proof_sha256", "verdict_missing", "share_how",
                          "key_utc")
 
     @staticmethod
     def _part_decision_lapsed(job: Any, when: str) -> bool:
-        """FIX-H G-1 (an owner ruling; the rule of _decision_lapsed): a pay/refund part decision never used (the job
+        """a pay/refund part decision never used (the job
         still accepted: neither paid nor refunded) that is HOLD_DECISION_MAX_AGE_HOURS old or more at `when`."""
         decided = getattr(job, "part_decided_utc", None)
         return (getattr(job, "part_outcome", None) in (PART_PAY, PART_REFUND) and job.status == STATUS_ACCEPTED
@@ -6094,7 +6091,7 @@ class Marketplace:
 
     @staticmethod
     def _part_close_kind(job: Any) -> str | None:
-        """FIX-Y2 finding 6 (rel1 audits 1/6; an owner ruling with #10795 JH1): the escrow entry kind the live settle()
+        """the escrow entry kind the live settle()
         closes a job under a person's PART decision with: REFUND_WHOLE = a refund; PAY_ACCEPTED_PART = a settlement, or
         the refund settle() makes when the accepted share rounds to nothing (award_units x accept_bp < half a unit, as
         _settle_now); None = no pay/refund part decision. Signed records only; the same for every start."""
@@ -6108,13 +6105,13 @@ class Marketplace:
         return E.KIND_SETTLE if gross > 0 else E.KIND_REFUND
 
     def _part_take(self, job: Any, record: Mapping[str, Any], decided: str, accepted: str, sha: str) -> None:
-        """MERGE FIX-G: what a part decision does to the job, ONE function live and at replay. PAY_ACCEPTED_PART: the
-        job is accepted at the payer's own signed part with no mark (the DEFS fix6 B3 shape: verdict_missing, no
+        """MERGE: what a part decision does to the job, ONE function live and at replay. PAY_ACCEPTED_PART: the
+        job is accepted at the payer's own signed part with no mark (the B3 shape: verdict_missing, no
         credit); REFUND_WHOLE: accepted at nothing, refunded whole under REFUND_PERSON_DECISION; both are then
         settled by settle(). REOPEN: back to review, a new judges' decision window from the acceptance."""
         outcome = record["outcome"]
         if job.part_outcome is not None:
-            # FIX-H G-1: a replacement of a lapsed pay/refund decision: the job goes back to its HELD state first,
+            # a replacement of a lapsed pay/refund decision: the job goes back to its HELD state first,
             # and the lapsed record is listed as replaced (once)
             assert job.part_held_state is not None
             for name, value in job.part_held_state.items():
@@ -6124,12 +6121,12 @@ class Marketplace:
         job.part_decision_sha256 = sha
         if outcome == PART_REOPEN:
             job.review_utc = accepted
-            job.part_reopened = [*job.part_reopened, sha]  # FIX-AA2 item 4: a new judging (its own panel binding)
+            job.part_reopened = [*job.part_reopened, sha]  # item 4: a new judging (its own panel binding)
             job.part_outcome, job.part_decided_utc = None, None  # the new review is a new hold if undecided again
-            job.part_held_state, job.part_replaced = None, []  # FIX-H G-1: a new hold has its own one replacement
+            job.part_held_state, job.part_replaced = None, []  # a new hold has its own one replacement
             return
         if job.part_held_state is None:
-            job.part_held_state = {name: getattr(job, name) for name in self._PART_HELD_FIELDS}  # FIX-H G-1
+            job.part_held_state = {name: getattr(job, name) for name in self._PART_HELD_FIELDS}
         for name, value in self._b3_changes(job, accepted).items():
             setattr(job, name, value)
         if outcome == PART_REFUND:
@@ -6137,7 +6134,7 @@ class Marketplace:
         job.part_outcome, job.part_decided_utc = outcome, decided
 
     def apply_part_decision(self, envelope: Any) -> dict[str, Any]:
-        """MERGE FIX-G (an owner ruling with #10795 JH1): the ONLY way a Rail E part-acceptance dispute HELD past
+        """MERGE: the ONLY way a Rail E part-acceptance dispute HELD past
         the judges' decision deadline ends: a person's SIGNED decision record (PART_DECISION_SCHEMA; the signer, key
         type, domain and field shape of the held-judges decision). Outcomes: PAY_ACCEPTED_PART (the payer-accepted
         part to the supplier, the rest refunded; no mark, no credit), REFUND_WHOLE (the whole held amount back),
@@ -6161,11 +6158,11 @@ class Marketplace:
               "it; start the marketplace again from its files first")
         names = ("status", "accept_bp", "quality_bp", "method", "proof_sha256", "verdict_missing", "share_how",
                  "key_utc", "review_utc", "part_outcome", "part_decided_utc", "part_decision_sha256",
-                 "part_held_state", "part_replaced", "part_reopened")  # FIX-H G-1; FIX-AA2 item 4
+                 "part_held_state", "part_replaced", "part_reopened")
         before = {name: getattr(job, name) for name in names}
         before_lane = dict(self._job_lanes[job_id]) if job_id in self._job_lanes else None
         before_pending = self._pending.get(job_id)
-        before_review = self._review_due.get(job_id)  # FIX-H G-2
+        before_review = self._review_due.get(job_id)
         try:
             lane = self._judge_record(job_id, job)
             kept = dict(lane.get(PART_ACCEPTED_KEY) or {})  # a NEW dict: the snapshot must not see this change
@@ -6174,7 +6171,7 @@ class Marketplace:
             lane[PART_ACCEPTED_KEY] = kept
             if (record["outcome"] == PART_REOPEN and before_review is not None
                     and (PERSON_DECISION_KEY in before_review or PERSON_DECISION_PROOF_KEY in before_review)):
-                # FIX-AD1 (stricter; the rule the held-judges REOPEN and the part pay/refund replacements ask): a REOPEN
+                # (stricter; the rule the held-judges REOPEN and the part pay/refund replacements ask): a REOPEN
                 # that rewrites a kept entry naming a person's decision first checks that entry as a superseded stage -
                 # only the lapsed decision this record replaces, still only staged, the lock still open - with the
                 # replaced list as it stands after this decision (_part_take empties it for the new hold). Anything else
@@ -6183,12 +6180,12 @@ class Marketplace:
                 self._superseded_stage(job_id, SimpleNamespace(part_replaced=replaced, hold_replaced=[]), before_review)
             self._part_take(job, record, decided, now, signed.payload_sha256)
             if record["outcome"] in (PART_PAY, PART_REFUND):
-                # FIX-AA2 item 3 (RC3 audit review H-2): the replacement of a lapsed decision takes out the plan that
+                # item 3: the replacement of a lapsed decision takes out the plan that
                 # decision staged (and its binding) in THIS save; settle() then stages the replacement's own plan.
-                # RC3 kept it: _stage_plan took it as a retry and refused every settle() and tick() for ever
+                # earlier release kept it: _stage_plan took it as a retry and refused every settle() and tick() for ever
                 self._drop_superseded_stage(job_id, job)
             if record["outcome"] == PART_REOPEN and before_review is not None:
-                # FIX-H G-2 (an owner ruling): a REOPEN rewrites the Desk review entry in the SAME save: the new
+                # a REOPEN rewrites the Desk review entry in the SAME save: the new
                 # judges' due time (acceptance + REVIEW_DUE_HOURS, = job.review_utc + REVIEW_DUE_HOURS) and the
                 # no-verdict outcome of the payer's part bound to it (as _note_deadline writes it), so a restart
                 # follows the reopened window and never the old one
@@ -6210,7 +6207,7 @@ class Marketplace:
             else:
                 self._job_lanes[job_id] = before_lane
             self._pending_back(job_id, before_pending)
-            if before_review is None:  # FIX-H G-2
+            if before_review is None:
                 self._review_due.pop(job_id, None)
             else:
                 self._review_due[job_id] = before_review
@@ -6226,16 +6223,16 @@ class Marketplace:
 
     def _record_late_part_verdict(self, job_id: str, job: Any, quality_bp: int, method: str, proof_sha256: str,
                                   now: str, *, panel_answers: Sequence[Mapping[str, Any]] | None = None) -> dict[str, Any]:
-        """MERGE FIX-G (#11691): a judges' verdict on a HELD part dispute is RECORDED (Desk-signed, journalled,
+        """MERGE: a judges' verdict on a HELD part dispute is RECORDED (Desk-signed, journalled,
         replayed) as evidence for the person. It moves NO money, changes no key and does not end the hold.
-        FIX-Z3-1 (RC2 audit review M 'late evidence receives no panel check'; #10211, #11737 Q-2): before it is labelled a
+        Late evidence panel check: before it is labelled a
         judges' verdict it gets the same checks as a dispute verdict: the 5 tier-S panel the market asks for, and the five
         senior judges who actually gave it (panel_answers), signed into the record."""
         _need(method == METHOD_JUDGES, "a disputed delivery is decided by the judges")
         _whole(quality_bp, "quality_bp", 0, BP)
         _hash(proof_sha256, "proof_sha256")
-        self._need_five_senior_panel(job_id, job)  # FIX-Z3-1: the panel asked for (as every dispute verdict)
-        panel = self._panel_evidence(job_id, job, panel_answers, quality_bp)  # FIX-Z3-1: the judges who gave it
+        self._need_five_senior_panel(job_id, job)  # -1: the panel asked for (as every dispute verdict)
+        panel = self._panel_evidence(job_id, job, panel_answers, quality_bp)  # -1: the judges who gave it
         record = {"schema": PART_LATE_VERDICT_SCHEMA, "netuid": self._netuid, "job_id": job_id,
                   "validator": self.desk_address, "hold_id": self.part_hold_id_of(job_id, job), "quality_bp": quality_bp,
                   "method": method, "proof_sha256": proof_sha256, "verdict_utc": now, **panel}
@@ -6245,16 +6242,16 @@ class Marketplace:
         return signed.to_dict()
 
     def part_decisions_unsettled(self) -> list[dict[str, Any]]:
-        """MERGE FIX-G: part disputes a person decided to pay or refund that are not yet settled (the sweep retries)."""
+        """MERGE: part disputes a person decided to pay or refund that are not yet settled (the sweep retries)."""
         return [{"job_id": job_id, "outcome": job.part_outcome, "decided_utc": job.part_decided_utc,
                  "decision_sha256": job.part_decision_sha256,
-                 # FIX-H G-1: lapsed unused (a new decision naming it is needed) / replaced once already
+                 # lapsed unused (a new decision naming it is needed) / replaced once already
                  "lapsed": self._part_decision_lapsed(job, str(self._clock())), "replaced": list(job.part_replaced)}
                 for job_id, job in sorted(self._jobs.items())
                 if job.part_outcome in (PART_PAY, PART_REFUND) and job.status == STATUS_ACCEPTED]
 
     def part_decisions_lapsed(self) -> list[dict[str, Any]]:
-        """FIX-J H-6 (an owner ruling): the held Rail E part disputes whose person decision (pay or refund) is
+        """the held Rail E part disputes whose person decision (pay or refund) is
         past its 72 h unused (_part_decision_lapsed at the market's clock now). Nothing moves on it; it needs ONE new
         signed decision naming it (replaceable), or, once already replaced, a person's review. Read only."""
         now = str(self._clock())
@@ -6264,7 +6261,7 @@ class Marketplace:
                 for job_id, job in sorted(self._jobs.items()) if self._part_decision_lapsed(job, now)]
 
     def held_for_person(self) -> list[dict[str, Any]]:
-        """v15r4 (an owner ruling): the jobs that are HELD for a person to decide (see _held_for_person), with
+        """: the jobs that are HELD for a person to decide (see _held_for_person), with
         the times the hold follows from. Nothing of such a job is paid or refunded and no appeal of it is taken.
         Read only; replay_notes() names the same jobs at every start."""
         return [{"job_id": job_id, "poster": job.record["poster"], "supplier": job.supplier,
@@ -6273,18 +6270,18 @@ class Marketplace:
                  "notice_utc": job.verdict_notice_utc, "appeal_cutoff_utc": self._appeal_cutoff(job)}
                 for job_id, job in sorted(self._jobs.items()) if self._held_for_person(job)]
 
-    # ------------------------------------------------------------------ v15r5 (an owner ruling, JH1): the person's decision
+    # ------------------------------------------------------------------: the person's decision
 
     @staticmethod
     def hold_id_of(job_id: str, job: Any) -> str:
-        """v15r5 (JH1): the identity of one hold: the job, its verdict, the notice and the appeal cutoff. A decision names
+        """: the identity of one hold: the job, its verdict, the notice and the appeal cutoff. A decision names
         this value; a decision on another job or another verdict names another value and is refused."""
         return hash_canonical({"job_id": job_id, "verdict_sha256": job.verdict_sha256,
                                "verdict_notice_utc": job.verdict_notice_utc,
                                "appeal_cutoff_utc": Marketplace._appeal_cutoff(job)})
 
     def _awaiting_past_cutoff(self, job: Any, now: str) -> bool:
-        """v15r5 (audit V15R4 review L1): a recovered first verdict of the judges with NO notice yet, for which a notice
+        """: a recovered first verdict of the judges with NO notice yet, for which a notice
         recorded at `now` would run past its appeal cutoff. Such a notice opens no window: the job will be HELD."""
         if (job.status != STATUS_ACCEPTED or job.method != METHOD_JUDGES or job.verdict_utc is None or job.appealed
                 or job.verdict_recovered_utc is None or job.verdict_notice_utc is not None or job.hold_outcome is not None):
@@ -6293,7 +6290,7 @@ class Marketplace:
         return cutoff is None or add_hours(now, APPEAL_WINDOW_HOURS) > cutoff
 
     def awaiting_notice_past_cutoff(self) -> list[dict[str, Any]]:
-        """v15r5 (audit V15R4 review L1): the recovered verdicts still waiting for their notice that WILL be HELD if the
+        """: the recovered verdicts still waiting for their notice that WILL be HELD if the
         notice is recorded now. Read only. A rollback needs this list empty as well as held_for_person()."""
         now = str(self._clock())
         return [{"job_id": job_id, "verdict_sha256": job.verdict_sha256, "verdict_utc": job.verdict_utc,
@@ -6302,9 +6299,9 @@ class Marketplace:
 
     def _open_hold_decision(self, data: Any, *, replaying: bool = False,
                             schema: str = HOLD_DECISION_SCHEMA) -> tuple[dict[str, Any], S.Signed]:
-        """v15r5 (JH1): read a person's decision record. Only the signer configured at start (with its key type) can
+        """: read a person's decision record. Only the signer configured at start (with its key type) can
         sign one; with no signer configured every decision is refused (the default).
-        MERGE FIX-G (#11691): schema = PART_DECISION_SCHEMA reads a part-dispute decision with the very same signer,
+        MERGE: schema = PART_DECISION_SCHEMA reads a part-dispute decision with the very same signer,
         key type, domain and field shape; a record of the other schema is refused (no cross-use)."""
         if not replaying:
             self._refuse_if_stopped()
@@ -6317,9 +6314,9 @@ class Marketplace:
         _need(signed.domain == HOLD_DECISION_DOMAIN, "a person's decision is signed under the decision domain")
         record = signed.record()
         _need(record.get("schema") == schema, f"a person's decision must carry the schema {schema}")
-        # FIX-H G-1 (an owner ruling): a part-dispute decision may now name the ONE lapsed decision it replaces
+        # a part-dispute decision may now name the ONE lapsed decision it replaces
         # (as the held-judges decision); whether it must or must not is checked against the job (_check_part_decision)
-        # v15r5h (an owner ruling): a decision that replaces a lapsed one carries ONE more field, the hash of
+        # a decision that replaces a lapsed one carries ONE more field, the hash of
         # the record it replaces; whether it must (or must not) carry it is checked against the job (_check_replaces)
         _fields(record, set(HOLD_FIELDS) | ({HOLD_REPLACES_KEY} if HOLD_REPLACES_KEY in record else set()),
                 "a person-decision record")
@@ -6333,32 +6330,32 @@ class Marketplace:
 
     def _check_hold_decision(self, job_id: str, job: Any, record: Mapping[str, Any], now: str,
                              rules: tuple[Any, Any] | None = None) -> str:
-        """v15r5 (JH1): the checks of one decision on one job, the same live and at replay: the job is HELD now and not
+        """: the checks of one decision on one job, the same live and at replay: the job is HELD now and not
         decided before (once); the decision names this hold; the outcome is one of the three; a refund only for an escrow
-        job with no drawn results; a pay only for a verdict that pays the supplier (v15r5d); the decision is not dated
-        before the notice, nor after `now` (never future-dated). The 72-hour validity of a decision (#10803) is NOT
+        job with no drawn results; a pay only for a verdict that pays the supplier; the decision is not dated
+        before the notice, nor after `now` (never future-dated). The 72-hour validity of a decision is NOT
         checked here: it is checked once, at acceptance (apply_hold_decision); replay reads the acceptance time the
         Desk file kept (HOLD_ACCEPTED_KEY) and never the clock of the restart.
 
-        v15r5f (an owner ruling): ONE exception to 'once'. A pay or refund decision that was never used and is 72
+        : ONE exception to 'once'. A pay or refund decision that was never used and is 72
         hours old or more at `now` has LAPSED (it can move no money any more: _decision_use_problem). The job is then
         decided again by a NEW signed record, on the very same hold and through the very same checks. `now` is the
         market's clock at acceptance (live) or the new record's acceptance time (replay): the same answer both ways.
 
-        v15r5h (an owner ruling (b)): that exception is taken ONCE per hold. When a replaced decision is already on
+        ((b)): that exception is taken ONCE per hold. When a replaced decision is already on
         record for this job (job.hold_replaced: counted from the signed records, live and at replay alike) no further
         decision is taken, also when the replacement has lapsed unused in its turn: the job then stays HELD for a
-        person to review (hold_replacements_lapsed). v15r5g took a third decision, a fourth, without limit.
+        person to review (hold_replacements_lapsed). took a third decision, a fourth, without limit.
 
-        v15r5o (audits V15R5N review M / review M): rules = the quality gate and rank shares a REPLAYED pay decision was taken
+        rules = the quality gate and rank shares a REPLAYED pay decision was taken
         under (the plan the Desk file kept with it); None = the marketplace's parameters (a live decision, and a record
-        with no kept plan). v15r5n judged a replayed pay under the parameters of the start: a higher gate at a restart
+        with no kept plan). judged a replayed pay under the parameters of the start: a higher gate at a restart
         refused a pay decision that was valid when it was taken."""
         lapsed = self._decision_lapsed(job, now)
         _need(job.hold_outcome is None or lapsed, "this held job already has its person's decision (once)")
         _need(not (lapsed and job.hold_replaced),
               f"{HOLD_REPLACED_ONCE}, and that replacement has lapsed unused too: no further decision is taken on this "
-              "hold. An expired unused decision is replaced ONCE (owner ruling #10939); the job stays HELD for a person "
+              "hold. An expired unused decision is replaced ONCE; the job stays HELD for a person "
               "to review, nothing is paid and nothing is refunded")
         if lapsed:
             # the hold itself (verdict, notice, cutoff) is what it was: asked without the lapsed decision
@@ -6376,23 +6373,23 @@ class Marketplace:
         _need(outcome in HOLD_OUTCOMES, "a person's decision is pay, refund or reopen")
         seeded = job.record["demand_class"] == CLASS_SEED
         pays = self._pays_supplier(job_id, job, rules=rules)
-        # v15r5e (an owner ruling): two holds take REOPEN ONLY - a Rail F job whose verdict refuses
+        # two holds take REOPEN ONLY - a Rail F job whose verdict refuses
         # the delivery, and a seeded task with NO passing result (its drawn results all failed, OR it has no drawn
         # result at all). Pay is refused and refund is refused: no money (no Treasury money) moves without a fresh
-        # verdict. v15r5d still took 'refund' on a seeded task without drawn results whose verdict refused.
+        # verdict. still took 'refund' on a seeded task without drawn results whose verdict refused.
         reopen_only = not pays and (seeded or job.rail != RAIL_ESCROW)
         _need(outcome != HOLD_REFUND or not reopen_only,
               f"{HOLD_REOPEN_ONLY}: a refund decision is not taken on a Rail F job whose verdict refuses the delivery, nor "
-              "on a seeded task with no passing result; no money moves without a fresh verdict (owner rulings #10868, #10894)")
+              "on a seeded task with no passing result; no money moves without a fresh verdict")
         _need(outcome != HOLD_REFUND or (job.rail == RAIL_ESCROW and not (seeded and job.co)),
               "a refund decision applies to an escrow job with no drawn results")
-        # v15r5d (audit V15R5C review L2 / review): 'pay' means the supplier is PAID. settle() refunds a refused delivery and a
+        # 'pay' means the supplier is PAID. settle() refunds a refused delivery and a
         # seeded task none of whose results passed, so a one-shot 'pay' on such a verdict would end in a refund: refused
-        # v15r5e (audit V15R5D review Low): the text names what CAN be decided on this hold (never a refund it would refuse)
+        # the text names what CAN be decided on this hold (never a refund it would refuse)
         _need(outcome != HOLD_PAY or pays,
               "a pay decision applies only to a verdict that pays the supplier: this verdict refuses the delivery (or no "
               "result of this seeded task passed), so settle() would refund it; "
-              + (f"{HOLD_REOPEN_ONLY}: decide reopen (no money moves without a fresh verdict: owner rulings #10868, #10894)"
+              + (f"{HOLD_REOPEN_ONLY}: decide reopen (no money moves without a fresh verdict)"
                  if reopen_only else "decide refund or reopen"))
         decided = _utc(record["decided_utc"], "decided_utc")
         _need(_seconds_between(job.verdict_notice_utc, decided) >= 0, "the decision is dated before the notice of its verdict")
@@ -6402,7 +6399,7 @@ class Marketplace:
 
     @staticmethod
     def _decision_use_problem(job: Any, when: str) -> str | None:
-        """v15r5f (an owner ruling; #10803 (2); boundary of #10708 O-G1a): may the person's pay or refund decision of
+        """(boundary): may the person's pay or refund decision of
         this job be USED to move money at `when`? None = yes (or the job has no such decision: a reopen moves no money
         by itself, its fresh verdict does). Else the refusal text. A decision is usable for LESS than
         HOLD_DECISION_MAX_AGE_HOURS after its own signed time: at 71:59:59 it is used, at EXACTLY 72 hours it is
@@ -6411,7 +6408,7 @@ class Marketplace:
         entry's) own time. Signed records only; nothing is stored."""
         part = getattr(job, "part_outcome", None)
         if part in (PART_PAY, PART_REFUND):
-            # FIX-H G-1 (an owner ruling): a person's part-dispute decision has the same 72-hour limit at USE
+            # a person's part-dispute decision has the same 72-hour limit at USE
             part_decided = getattr(job, "part_decided_utc", None)
             if part_decided is None:
                 return f"{HOLD_DECISION_UNUSABLE}: the job holds a {part} part decision without its signed time"
@@ -6425,8 +6422,7 @@ class Marketplace:
                               "the job stays HELD for a person to review")
                 return (f"{HOLD_DECISION_UNUSABLE}: it is too old ({part}, signed at {part_decided}); a signed decision on "
                         f"a held part dispute is valid for less than {HOLD_DECISION_MAX_AGE_HOURS} hours, when it is "
-                        f"recorded AND when it is used; nothing is moved, the decision has lapsed and {again} "
-                        "(owner ruling #11697)")
+                        f"recorded AND when it is used; nothing is moved, the decision has lapsed and {again}")
         outcome = getattr(job, "hold_outcome", None)
         if outcome not in (HOLD_PAY, HOLD_REFUND):
             return None
@@ -6438,19 +6434,19 @@ class Marketplace:
             return (f"{HOLD_DECISION_UNUSABLE}: it is dated in the future at the time of use (signed at {decided}, used "
                     f"at {when}); nothing is moved")
         if age >= HOLD_DECISION_MAX_AGE_HOURS * 3600:
-            # v15r5h (an owner ruling): a lapsed REPLACEMENT is not replaced again; the text says so
+            # a lapsed REPLACEMENT is not replaced again; the text says so
             again = ("a new decision must be signed" if not getattr(job, "hold_replaced", None) else
                      "it was itself the ONE replacement of a lapsed decision, so no further decision is taken: the job "
-                     "stays HELD for a person to review (owner ruling #10939)")
+                     "stays HELD for a person to review")
             return (f"{HOLD_DECISION_UNUSABLE}: it is too old ({outcome}, signed at {decided}); a signed decision on a "
                     f"held job is valid for less than {HOLD_DECISION_MAX_AGE_HOURS} hours, when it is recorded AND when "
                     f"it is used (at exactly {HOLD_DECISION_MAX_AGE_HOURS} hours it is refused: from "
                     f"{add_hours(decided, HOLD_DECISION_MAX_AGE_HOURS)}); nothing is moved, the decision has lapsed and "
-                    f"{again} (owner rulings #10803, #10933)")
+                    f"{again}")
         return None
 
     def _decided_movement_after_notice(self, job: Any, when: str, what: str) -> None:
-        """v15r5i (audits V15R5H review High 2 = review M-1; owner rulings #10677 and #10708): replay's side of the second rule
+        """(audits 2 =): replay's side of the second rule
         of _movement_gate. The money of a job a person decided to pay or to refund moves only from the 72-hour mark
         after the notice of its recovered verdict; the live gate asks that about the ledger's own reading, and a
         start asks it about the ledger entry's own time. Only for a job with a pay or refund decision (every such
@@ -6464,7 +6460,7 @@ class Marketplace:
                               "that wait: a person must review)") from None
 
     def _decision_used_in_time(self, job: Any, when: str, what: str) -> None:
-        """v15r5f (an owner ruling): replay's side of _decision_use_problem: a closing record (or a ledger entry) that
+        """: replay's side of _decision_use_problem: a closing record (or a ledger entry) that
         moves money on a person's decision at a time the live settle() would have refused stops the start."""
         problem = self._decision_use_problem(job, when)
         _need(problem is None, f"{what} at {when}, but {problem} (no live path moves money on such a decision: a person "
@@ -6472,7 +6468,7 @@ class Marketplace:
 
     @staticmethod
     def _decision_lapsed(job: Any, when: str) -> bool:
-        """v15r5f (an owner ruling): True for a pay or refund decision that was never used (the job is still accepted:
+        """: True for a pay or refund decision that was never used (the job is still accepted:
         neither paid nor refunded) and is HOLD_DECISION_MAX_AGE_HOURS old or more at `when`. It can move no money any
         more; only then does the job take a new signed decision (_check_hold_decision). A decision dated in the future
         at `when` has not lapsed (the clock went back; it is simply not usable until the clock is right again)."""
@@ -6482,20 +6478,20 @@ class Marketplace:
                 and _seconds_between(decided, str(when)) >= HOLD_DECISION_MAX_AGE_HOURS * 3600)
 
     def hold_decisions_lapsed(self) -> list[dict[str, Any]]:
-        """v15r5f (an owner ruling): the jobs whose pay or refund decision LAPSED unused (72 hours old or more on the
+        """: the jobs whose pay or refund decision LAPSED unused (72 hours old or more on the
         market's clock now, the job neither paid nor refunded). settle() moves nothing for them; each needs a NEW
         signed decision on the same hold (hold_id). Read only; a clock reading, so nothing of it is stored.
 
-        v15r5h (an owner ruling (b)): only the jobs that can still TAKE a new decision. A job whose lapsed decision
+        ((b)): only the jobs that can still TAKE a new decision. A job whose lapsed decision
         was itself the one replacement is not here: it is in hold_replacements_lapsed() (held for a person)."""
         now = str(self._clock())
         return [{"job_id": job_id, "outcome": job.hold_outcome, "decided_utc": job.hold_decided_utc,
                  "hold_id": self.hold_id_of(job_id, job), "poster": job.record["poster"], "supplier": job.supplier,
-                 "decision_sha256": job.hold_decision_sha256}  # v15r5h: what the ONE replacement must name
+                 "decision_sha256": job.hold_decision_sha256}  # what the ONE replacement must name
                 for job_id, job in sorted(self._jobs.items()) if self._decision_lapsed(job, now) and not job.hold_replaced]
 
     def hold_replacements_lapsed(self) -> list[dict[str, Any]]:
-        """v15r5h (an owner ruling (b)): the jobs whose ONE replacement decision lapsed unused as well (72 hours old
+        """((b)): the jobs whose ONE replacement decision lapsed unused as well (72 hours old
         or more on the market's clock now, the job neither paid nor refunded). No further decision is taken on such a
         hold and settle() moves nothing: the job is HELD for a person to review. Read only; the daily report lists
         them (hold_daily_report)."""
@@ -6506,7 +6502,7 @@ class Marketplace:
                 for job_id, job in sorted(self._jobs.items()) if self._decision_lapsed(job, now) and job.hold_replaced]
 
     def hold_decisions_replaced(self) -> list[dict[str, Any]]:
-        """v15r5h (an owner ruling (b)): every replacement of a lapsed decision, for the daily report. Read from the
+        """((b)): every replacement of a lapsed decision, for the daily report. Read from the
         journal's signed decision records (a replacement names the record it replaces: HOLD_REPLACES_KEY) and from the
         acceptance times the Desk file keeps for both records (never pruned), so a replacement is still listed after
         the job was paid or refunded and after every restart. In journal order. Read only; no clock is read."""
@@ -6539,7 +6535,7 @@ class Marketplace:
         return out
 
     def hold_daily_report(self) -> dict[str, Any]:
-        """v15r5h (an owner ruling (b)): what the daily report prints about held jobs, in one read: the jobs held
+        """((b)): what the daily report prints about held jobs, in one read: the jobs held
         for a person, the decisions that lapsed unused and can be replaced once, every replacement that was made
         (old and new record, their signed and acceptance times), and the jobs whose replacement lapsed too (held
         for a person; no further decision is taken). Read only."""
@@ -6547,13 +6543,13 @@ class Marketplace:
                 "decisions_lapsed": self.hold_decisions_lapsed(),
                 "decisions_replaced": self.hold_decisions_replaced(),
                 "replacements_lapsed": self.hold_replacements_lapsed(),
-                "part_disputes_held": self.part_disputes_held(),  # MERGE FIX-E (an owner ruling QA)
-                "part_decisions_unsettled": self.part_decisions_unsettled(),  # MERGE FIX-G (an owner ruling)
-                "part_decisions_lapsed": self.part_decisions_lapsed(),  # FIX-J H-6 (an owner ruling)
-                "pending_acceptances_held": self.pending_acceptances_held()}  # FIX-Y (an owner ruling): always reported
+                "part_disputes_held": self.part_disputes_held(),  # MERGE (QA)
+                "part_decisions_unsettled": self.part_decisions_unsettled(),  # MERGE
+                "part_decisions_lapsed": self.part_decisions_lapsed(),
+                "pending_acceptances_held": self.pending_acceptances_held()}  # always reported
 
     def pending_acceptances_held(self) -> list[dict[str, Any]]:
-        """FIX-Y (an owner ruling): the pending acceptances this start HELD (the Desk file holds the signed copy, the
+        """: the pending acceptances this start HELD (the Desk file holds the signed copy, the
         journal does not hold the job): not taken, not dropped, the id stays used, nothing moves for it. Read only."""
         out = []
         for job_id in sorted(getattr(self, "_pending_held", ())):
@@ -6563,27 +6559,27 @@ class Marketplace:
                         "ledger_knows_job": bool(self._ledger.has_job(job_id))})
         return out
 
-    #: v15r5l: the lists of hold_daily_report() that need a person, and what each line of the daily check says
+    #: the lists of hold_daily_report() that need a person, and what each line of the daily check says
     HOLD_DAILY_ALERTS = (("held_for_person", "held for a person: no money moves until a person decides"),
                          ("decisions_lapsed", "the person's decision lapsed unused: it may be replaced once"),
                          ("replacements_lapsed", "the replacement decision lapsed unused too: held for a person, "
                                                  "no further decision is taken"),
-                         # MERGE FIX-E (an owner ruling QA)
+                         # MERGE (QA)
                          ("part_disputes_held", "a Rail E part-acceptance dispute past the judges' decision deadline: "
                                                 "held for a signed person decision, nothing moves"),
-                         # MERGE FIX-G (an owner ruling)
+                         # MERGE
                          ("part_decisions_unsettled", "a person decided this part dispute (pay or refund) but it is "
                                                       "not settled yet: the sweep retries; check overdue_errors"),
-                         # FIX-J H-6 (an owner ruling): its own line for a lapsed held part-dispute decision
+                         # its own line for a lapsed held part-dispute decision
                          ("part_decisions_lapsed", "the person's part-dispute decision is past its 72 h unused: nothing "
                                                    "moves; one new signed decision naming it is needed (if already "
                                                    "replaced: held for a person)"),
-                         # FIX-Y (an owner ruling): always reported, on every day check
+                         # always reported, on every day check
                          ("pending_acceptances_held", "the Desk file holds a pending acceptance of a job the journal does "
                                                       "not hold: held, nothing moves (a person must review)"))
 
     def hold_daily_check(self) -> dict[str, Any]:
-        """v15r5l (an owner ruling (b); audits V15R5K review L-1 / review L-1): the step of the DAILY CHECK that
+        """((b); audits): the step of the DAILY CHECK that
         prints hold_daily_report() and raises an alert line for every job that needs a person (held, a lapsed
         decision, a lapsed replacement). Read only. The daily run calls it (roa.economy.demo prints it in the daily
         cycle); needs_person = at least one alert line."""
@@ -6592,7 +6588,7 @@ class Marketplace:
         return {"report": report, "alerts": alerts, "needs_person": bool(alerts)}
 
     def _check_replaces(self, job: Any, record: Mapping[str, Any]) -> None:
-        """v15r5h (an owner ruling (b)): the replacement is RECORDED as replacing the old decision, in the signed
+        """((b)): the replacement is RECORDED as replacing the old decision, in the signed
         record itself. Asked after _check_hold_decision, live and at replay, BEFORE the job takes the new decision: a
         decision on a job that has a (lapsed) decision must name that very record (HOLD_REPLACES_KEY = its payload
         hash); a first decision names none."""
@@ -6603,31 +6599,31 @@ class Marketplace:
             return
         _need(job.hold_decision_sha256 is not None and record.get(HOLD_REPLACES_KEY) == job.hold_decision_sha256,
               "a decision that replaces a lapsed one must name it: replaces_sha256 is the hash of the lapsed decision "
-              "record of this hold (the replacement is recorded as replacing the old one: owner ruling #10939)")
+              "record of this hold (the replacement is recorded as replacing the old one)")
 
     def _pays_supplier(self, job_id: str, job: Any, split: bool | None = None,
                        rules: tuple[Any, Any] | None = None) -> bool:
-        """v15r5d: would settle() PAY the supplier of this judged job (True), or refund it (False)? The rule settle()
+        """would settle() PAY the supplier of this judged job (True), or refund it (False)? The rule settle()
         itself follows: a seeded task with drawn results pays when a result is at or above the gate (_seeded_payouts);
         every other job pays when its verdict accepts the award. Signed records only: the same live and at replay.
-        v15r5i: split = the way of paying when the caller has it already (settle(): _splits); None = as the job stands
+        split = the way of paying when the caller has it already (settle(): _splits); None = as the job stands
         now (a decision is checked on the job as it stands when the decision is taken).
-        v15r5o: rules = the gate and shares to judge by (replay of a pay decision: the ones kept with it)."""
+        rules = the gate and shares to judge by (replay of a pay decision: the ones kept with it)."""
         if rules is None:
-            rules = self._plan_rules(job) if split is not None else (None, None)  # v15r5l: settle() = the kept rules
+            rules = self._plan_rules(job) if split is not None else (None, None)  # settle() = the kept rules
         if split is None:
             split = job.record["demand_class"] == CLASS_SEED and bool(job.co)
         if split:
             return bool(self._seeded_payouts(job_id, job, *rules)[1])
         if self._seeded_below_gate(job, rules[0]):
-            return False  # FIX-N: settle() refunds it (the Treasury pays a seeded result only at or above the gate)
+            return False  # settle() refunds it (the Treasury pays a seeded result only at or above the gate)
         return job.accept_bp == BP
 
     def _seeded_below_gate(self, job: Any, gate: int | None = None) -> bool:
-        """FIX-N (merge bug; an owner ruling 'reopen only'): a seeded task paid as ONE payment whose mark is below
+        """(merge bug; 'reopen only'): a seeded task paid as ONE payment whose mark is below
         the quality gate is REFUNDED by settle() (DEFS J2, the single path: money_bp = 0), whatever its acceptance says.
         In the judges' build accept_bp was the VERDICT's acceptance, so 'accept_bp == BP' meant 'the verdict pays'; in
-        the merged two-key build accept_bp is the requester's own share (FIX-F: given before the verdict), so a refusing
+        the merged two-key build accept_bp is the requester's own share (given before the verdict), so a refusing
         verdict on a seeded task with no drawn result looked like a paying one: a pay decision was taken and settle()
         then refused to refund it. gate None = the marketplace's parameter; a pay decision's kept gate otherwise."""
         if job.record["demand_class"] != CLASS_SEED or getattr(job, "verdict_missing", False) or job.quality_bp is None:
@@ -6636,14 +6632,14 @@ class Marketplace:
 
     @staticmethod
     def _splits(job: Any) -> bool:
-        """v15r5i (audit V15R5H review High 1): is this job paid as the split of a seeded task (True) or as one payment
+        """(1): is this job paid as the split of a seeded task (True) or as one payment
         (False)? ONE answer for settle() and for replay. A job under a person's pay decision: the way that decision
         was taken on (hold_pay_plan) - a result delivered after the decision does not change it. Every other job:
         a seeded task with at least one drawn result, as before.
-        FIX-Z4-2 (RC2 audit review M6, review L2): a job with NO verdict (verdict_missing: the DEFS fix6 B3 shape, the
+        -2: a job with NO verdict (verdict_missing: the B3 shape, the
         payer's own signed part with no mark) is NEVER paid by rank: the live settle() pays it as ONE payment to the
-        lead (`split and not job.verdict_missing`, fix6 B3 'lead only'), so this one answer says so too - first, for
-        every job (a pay decision's kept plan included: settle() pays such a job as one payment as well). RC2 answered
+        lead (`split and not job.verdict_missing`, lead only), so this one answer says so too - first, for
+        every job (a pay decision's kept plan included: settle() pays such a job as one payment as well). earlier release answered
         True from job.co here, so replay expected the split records of a job settle() had paid as one payment (and the
         refund replay asked `seeded and job.co` for the same question)."""
         if getattr(job, "verdict_missing", False):
@@ -6654,7 +6650,7 @@ class Marketplace:
         return job.record["demand_class"] == CLASS_SEED and bool(job.co)
 
     def _plan_rules(self, job: Any) -> tuple[int | None, tuple[int, ...] | None]:
-        """v15r5l (audit V15R5K review L-2): the quality gate and rank shares a job is paid by: those kept with the
+        """: the quality gate and rank shares a job is paid by: those kept with the
         person's pay decision in force; (None, None) = the marketplace's parameters (every other job)."""
         plan = getattr(job, "hold_pay_plan", None)
         if getattr(job, "hold_outcome", None) == HOLD_PAY and _pay_plan_form(plan):
@@ -6662,7 +6658,7 @@ class Marketplace:
         return None, None
 
     def _effective_gate(self, job: Any) -> int:
-        """FIX-Y3 finding 9 (rel1 audits 2 L, 4 M, 6 M; owner rulings #11613, #11687 D-2, #11691 (3)): THE quality gate
+        """THE quality gate
         a job's money and credit are judged at, ONE answer for settle() and for replay (settlement AND refund records):
         the gate kept with the plan of a person's pay decision in force (_plan_rules), else the marketplace's own gate.
         Before: live settle() used the kept gate, replay's single seeded settlement/refund branches the start's gate,
@@ -6672,7 +6668,7 @@ class Marketplace:
 
     def _pay_plan(self, job_id: str, job: Any, split: bool | None = None,
                   rules: tuple[Any, Any] = (None, None)) -> dict[str, Any]:
-        """v15r5i (audit V15R5H review High 1): what settle() pays for this job as its signed records stand now:
+        """(1): what settle() pays for this job as its signed records stand now:
         {"split": bool, "payouts": [[supplier, units], ...]} (rank order for a split; no payout = it would refund).
         The very rules settle() pays by (_seeded_payouts; the award times the accepted share). split = the way of
         paying to work it out for; None = as the job stands now. Signed records only: the same live and at replay."""
@@ -6683,15 +6679,15 @@ class Marketplace:
         if split:
             payouts = [[item[0], item[1]] for item in self._seeded_payouts(job_id, job, gate, shares)[1]]
         elif (job.accept_bp == BP and job.supplier is not None and job.award_units is not None
-              and not self._seeded_below_gate(job, gate)):  # FIX-N: what settle() pays (below the gate: refund)
+              and not self._seeded_below_gate(job, gate)):  # what settle() pays (below the gate: refund)
             payouts = [[job.supplier, _round_half_up(Fraction(job.award_units * job.accept_bp, BP))]]
         else:
             payouts = []
-        # v15r5l: the gate and the shares the plan was worked out with travel with it (kept in the Desk file)
+        # the gate and the shares the plan was worked out with travel with it (kept in the Desk file)
         return {"split": bool(split), "payouts": payouts, "gate_bp": int(gate), "shares_bp": [int(s) for s in shares]}
 
     def _pay_as_signed(self, job_id: str, job: Any, what: str = "") -> None:
-        """v15r5i (audit V15R5H review High 1): the check of a payment on a person's pay decision, asked by settle() BEFORE
+        """(1): the check of a payment on a person's pay decision, asked by settle() BEFORE
         the ledger moves and by replay about a settlement record: what would be paid now, the way the decision was
         taken on, is exactly the plan kept with the decision. No plan, or any difference = a MarketError, nothing moved."""
         plan = getattr(job, "hold_pay_plan", None)
@@ -6701,44 +6697,44 @@ class Marketplace:
               + ": nothing is moved (a person must review)")
 
     def apply_hold_decision(self, envelope: Any) -> dict[str, Any]:
-        """v15r5 (an owner ruling, JH1): the ONLY way a HELD job ends: a person's signed decision record (pay, refund or
+        """: the ONLY way a HELD job ends: a person's signed decision record (pay, refund or
         reopen), bound to the job and its hold, one-shot, journalled and replayed at every start. It moves no money: a
         pay or refund then runs through settle() under its normal checks; a reopen sends the job back to the judges'
         appeal panel. Returns the signed record.
 
-        v15r5d (audit V15R5C; an owner ruling), for the signer and the runbook:
+        , for the signer and the runbook:
         - 'pay' = the supplier is paid as the standing verdict says. It is refused on a verdict that refuses the delivery
           (settle() would refund it): decide 'refund' or 'reopen' there. 'refund' = the whole lock goes back to the
           poster (escrow jobs with no drawn results only). A Rail F job with a refusing verdict and a seeded task with
           no passing result (its drawn results all failed, or it has no drawn result) take 'reopen' ONLY: pay and refund
-          are both refused, and no money moves without a fresh verdict (owner rulings #10868 (2) and #10894). While a
+          are both refused, and no money moves without a fresh verdict. While a
           seeded task is held no further result of it is marked (seed_coverdict refuses), so the kind of its hold
           cannot change under the person who decides it.
-        - v15r5e: one signed record of a job waits in the Desk file at a time. While a record of this job is still in
+        -: one signed record of a job waits in the Desk file at a time. While a record of this job is still in
           the pending copy (a step that was cut before its journal unit) no decision is taken: start again first.
         - A decision is valid for LESS than HOLD_DECISION_MAX_AGE_HOURS (72) after its decided_utc, on the market's own
           clock at acceptance: at exactly 72 hours it is refused and a new one must be signed.
-        - v15r5f (an owner ruling): the same bound is checked AGAIN when a pay or refund decision is used to move
+        -: the same bound is checked AGAIN when a pay or refund decision is used to move
           money (settle()). A decision that is 72 hours old or more by then (or dated in the future) moves nothing: it
           has lapsed, hold_decisions_lapsed() lists the job, and a NEW decision must be signed (same hold_id). Because
           the money moves only from notice + 72 hours, a decision signed AT the notice can never be used: sign it
           later, so that decided_utc + 72 hours lies after the end of the notice window, and settle inside that gap.
-        - v15r5h (an owner ruling (b)): a lapsed unused decision is replaced ONCE. The new record carries one more
+        - ((b)): a lapsed unused decision is replaced ONCE. The new record carries one more
           field, replaces_sha256 = the payload hash of the lapsed decision record (hold_decisions_lapsed() gives the
           job; the hash is the lapsed envelope's payload_sha256); a first decision does not carry the field. With a
           replaced decision on record no further decision is taken: if the replacement lapses unused too, the job
           stays HELD for a person to review (hold_replacements_lapsed()). hold_daily_report() lists the held jobs,
           the lapsed decisions, every replacement made, and the lapsed replacements: print it in the daily report.
-        - v15r5h (an owner ruling): the 72 hours are checked at the moment the escrow ledger records the
+        -: the 72 hours are checked at the moment the escrow ledger records the
           movement (one clock reading inside the ledger's lock; the entry and the closing record carry it).
-        - v15r5h: from a pay decision until the settlement no further result of a seeded task is marked.
-        - v15r5i (audit V15R5H): a pay decision pays EXACTLY what the standing verdict paid when the decision was taken
+        -: from a pay decision until the settlement no further result of a seeded task is marked.
+        -: a pay decision pays EXACTLY what the standing verdict paid when the decision was taken
           (the same way, suppliers and units: the plan is kept with the decision). A drawn supplier's result delivered
           after the decision is kept as a delivery and changes nothing of the payment; any other difference moves
           nothing. The wait of the notice (notice + 72 hours) is asked, like the 72 hours of the decision, about the
           one clock reading the escrow ledger writes its entry with.
         - After 'pay' or 'refund' the money still moves only when the 72 hours from the notice have closed (settle()'s
-          normal check, an owner ruling). No appeal can be taken in that time any more: it is waiting time only.
+          normal check). No appeal can be taken in that time any more: it is waiting time only.
         - Crash safety: the signed decision goes into the Desk file's pending copy in the SAME save as its flags and
           BEFORE the journal unit. A process that dies between the two files loses nothing: the next start takes the
           very record the person signed from the Desk file, through the same checks as a journal record."""
@@ -6749,63 +6745,63 @@ class Marketplace:
         job = self._job(job_id)
         now = str(self._clock())
         decided = self._check_hold_decision(job_id, job, record, now)
-        # v15r5d (an owner ruling): strictly less than 72 hours old at acceptance (exactly 72 hours: refused)
+        # strictly less than 72 hours old at acceptance (exactly 72 hours: refused)
         _need(_seconds_between(decided, now) < HOLD_DECISION_MAX_AGE_HOURS * 3600,
               f"the decision is too old: it was signed at {decided}, and a signed decision on a held job is valid for less "
               f"than {HOLD_DECISION_MAX_AGE_HOURS} hours (at exactly {HOLD_DECISION_MAX_AGE_HOURS} hours it is refused); "
               "a new decision must be signed")
-        # v15r5e (audit V15R5D review L-3): never written over a signed record that still waits for its journal unit. A
+        # never written over a signed record that still waits for its journal unit. A
         # held job has none in a sound process (its verdict and notice went through _keep); should one be there, this
-        # decision is refused instead of replacing it silently (v15r5d replaced it)
+        # decision is refused instead of replacing it silently (replaced it)
         _need(job_id not in self._pending,
               "the Desk file still holds a signed record of this job that the journal lacks: no decision is taken over "
               "it (a second pending record is refused); start the marketplace again from its files first")
-        self._check_replaces(job, record)  # v15r5h (an owner ruling): the new record names the one it replaces
-        replaces = job.hold_outcome is not None  # v15r5f: only a LAPSED decision gets here (_check_hold_decision)
+        self._check_replaces(job, record)  # the new record names the one it replaces
+        replaces = job.hold_outcome is not None  # only a LAPSED decision gets here (_check_hold_decision)
         before = (job.status, job.appealed, job.hold_outcome, job.hold_decided_utc, job.hold_decision_sha256,
                   list(job.hold_replaced), job.hold_pay_plan)
-        before_key = self._requester_key_of(job)  # FIX-O (an owner ruling)
+        before_key = self._requester_key_of(job)  #
         before_lane = dict(self._job_lanes[job_id]) if job_id in self._job_lanes else None
         before_pending = self._pending.get(job_id)
-        before_review = self._review_due.get(job_id)  # FIX-AA2 item 3
+        before_review = self._review_due.get(job_id)  # item 3
         try:
             lane = self._judge_record(job_id, job)
             if replaces:
-                # v15r5f (an owner ruling): the lapsed decision's own acceptance stays in the Desk file (replay
+                # the lapsed decision's own acceptance stays in the Desk file (replay
                 # needs it for as long as the journal holds that record), under its record's hash. A NEW dict: the
                 # snapshot above (a shallow copy) must not see this change when the save fails.
                 _need(isinstance(lane.get(HOLD_DECISION_KEY), str) and isinstance(lane.get(HOLD_ACCEPTED_KEY), str),
                       "the Desk file holds no acceptance of the lapsed decision of this job: no new decision is taken "
                       "over it (a person must review)")
-                # v15r5h (an owner ruling): ONE replacement per hold. The Desk file must name the very record
-                # this decision replaces as the one in force, and hold no earlier replacement (v15r5g added entry
+                # ONE replacement per hold. The Desk file must name the very record
+                # this decision replaces as the one in force, and hold no earlier replacement (added entry
                 # after entry to this map).
                 _need(lane[HOLD_DECISION_KEY] == job.hold_decision_sha256 and not lane.get(HOLD_LAPSED_KEY),
                       f"{HOLD_REPLACED_ONCE} by the Desk file's record, or the Desk file names another decision as in "
                       "force: no further decision is taken (a person must review)")
                 lane[HOLD_LAPSED_KEY] = {lane[HOLD_DECISION_KEY]: lane[HOLD_ACCEPTED_KEY]}
-                # v15r5o (audits V15R5N review M / review M): a lapsed PAY keeps its plan (and so its gate and shares)
+                # a lapsed PAY keeps its plan (and so its gate and shares)
                 if _pay_plan_form(lane.get(HOLD_PAY_PLAN_KEY)):
                     lane[HOLD_LAPSED_PLAN_KEY] = {lane[HOLD_DECISION_KEY]: json.loads(json.dumps(lane[HOLD_PAY_PLAN_KEY]))}
                 job.hold_replaced = [*job.hold_replaced, lane[HOLD_DECISION_KEY]]
-            lane[HOLD_ACCEPTED_KEY] = now  # v15r5d: the acceptance time (the anchor of the 72-hour validity)
-            lane[HOLD_DECISION_KEY] = signed.payload_sha256  # v15r5e: ... of THIS decision record and no other
-            # v15r5i (audit V15R5H review High 1): what a pay decision pays is fixed HERE, on the job as it stands at this
+            lane[HOLD_ACCEPTED_KEY] = now  # the acceptance time (the anchor of the 72-hour validity)
+            lane[HOLD_DECISION_KEY] = signed.payload_sha256  # ... of THIS decision record and no other
+            # (1): what a pay decision pays is fixed HERE, on the job as it stands at this
             # record (a replacement fixes it anew, on the job as it stands then); a refund or a reopen has no plan
             job.hold_pay_plan = self._pay_plan(job_id, job) if record["outcome"] == HOLD_PAY else None
-            # v15r5l (audit V15R5K review L-2): ... and KEPT in the Desk file, in the save that takes the decision
+            # ... and KEPT in the Desk file, in the save that takes the decision
             if job.hold_pay_plan is not None:
                 lane[HOLD_PAY_PLAN_KEY] = json.loads(json.dumps(job.hold_pay_plan))
             else:
                 lane.pop(HOLD_PAY_PLAN_KEY, None)
             job.hold_outcome, job.hold_decided_utc = record["outcome"], decided
-            job.hold_decision_sha256 = signed.payload_sha256  # v15r5h: the decision in force (a replacement names it)
+            job.hold_decision_sha256 = signed.payload_sha256  # the decision in force (a replacement names it)
             if replaces:
-                # FIX-AA2 item 3 (RC3 audit review H-2): the plan the LAPSED decision staged (and its binding) goes in the
-                # SAME save that takes this replacement - pay, refund or reopen. RC3 kept it: a changed outcome was
+                # item 3: the plan the LAPSED decision staged (and its binding) goes in the
+                # SAME save that takes this replacement - pay, refund or reopen. earlier release kept it: a changed outcome was
                 # refused by _stage_plan for ever, and a reopen carried the old binding onto the fresh verdict's entry
                 self._drop_superseded_stage(job_id, job)
-            # v15r5d (audit V15R5C review M1 / review High): the SIGNED decision travels with the Desk save that takes its
+            # the SIGNED decision travels with the Desk save that takes its
             # flags (as _mark_review and verdict() do), for every outcome; r5c saved a reopen's flags without it
             self._pending[job_id] = signed.to_dict()
             if record["outcome"] == HOLD_REOPEN:
@@ -6813,20 +6809,20 @@ class Marketplace:
                 lane["appeal_utc"] = now
                 job.status = STATUS_REVIEW
                 job.appealed = True
-                self._reset_requester_key(job)  # FIX-O (an owner ruling): seeded only; before the new verdict
+                self._reset_requester_key(job)  # seeded only; before the new verdict
                 self._persist_flag(job, job_id, "appeal")  # persisted first, as mark_appeal() does
             else:
                 self._save_desk_counts()
         except BaseException:
             (job.status, job.appealed, job.hold_outcome, job.hold_decided_utc, job.hold_decision_sha256,
              job.hold_replaced, job.hold_pay_plan) = before
-            self._requester_key_back(job, before_key)  # FIX-O N-2: nothing stays changed
+            self._requester_key_back(job, before_key)  # nothing stays changed
             if before_lane is None:
                 self._job_lanes.pop(job_id, None)
             else:
                 self._job_lanes[job_id] = before_lane
             self._pending_back(job_id, before_pending)
-            if before_review is None:  # FIX-AA2 item 3
+            if before_review is None:  # item 3
                 self._review_due.pop(job_id, None)
             else:
                 self._review_due[job_id] = before_review
@@ -6836,12 +6832,12 @@ class Marketplace:
         return signed.to_dict()
 
     def verdict_notice_kinds(self) -> dict[str, str]:
-        """v15r5d (audit V15R5C review Low): for every job in verdict_notices_due(), what a notice recorded NOW would be:
+        """: for every job in verdict_notices_due(), what a notice recorded NOW would be:
         NOTICE_OPENS_APPEAL (it opens the one 72-hour appeal window: tell the parties the verdict can be appealed once)
         or NOTICE_HELD (its 72 hours would run past the appeal cutoff, so it opens no window: tell the parties the
         job is held for a person to decide, NOT that they can appeal). Read only.
 
-        v15r5e (audit V15R5D review Low): this is a FORECAST for the clock reading of this call. The kind that counts is
+        : this is a FORECAST for the clock reading of this call. The kind that counts is
         fixed by the time record_verdict_notice() writes: a notice recorded later than this call can fall on the other
         side of the cutoff. Read it again right before telling the parties, record the notice at once, and read
         held_for_person() after it. The market sends nothing and cannot check that the parties were told: that is the
@@ -6852,15 +6848,15 @@ class Marketplace:
                 for item in self.verdict_notices_due()}
 
     def verdict_notices_due(self) -> list[dict[str, Any]]:
-        """v15r3 (audit V15R2 F1): the recovered first judges' verdicts whose two parties must still be told.
+        """the recovered first judges' verdicts whose two parties must still be told.
         A start took each of them from the Desk file's pending copy (replay_notes() said so): the process that
         made the verdict died before its journal record, so nobody may have heard of it. The Desk tells BOTH
         parties (the verdict and its time) and then calls record_verdict_notice(job_id). The market sends nothing
         itself. Read only.
 
-        v15r5d (audit V15R5C review Low): what the parties are told depends on the job (verdict_notice_kinds()): a
+        : what the parties are told depends on the job (verdict_notice_kinds()): a
         notice in time opens the one 72-hour appeal window (the verdict can be appealed once); a notice whose 72
-        hours would run past the appeal cutoff opens NO window (an owner ruling): the job will be HELD for a
+        hours would run past the appeal cutoff opens NO window: the job will be HELD for a
         person, and the parties are told that, not that they can appeal. The keys of this list are unchanged."""
         return [{"job_id": job_id, "poster": job.record["poster"], "supplier": job.supplier,
                  "verdict_sha256": job.verdict_sha256, "verdict_utc": job.verdict_utc, "accept_bp": job.accept_bp,
@@ -6870,10 +6866,10 @@ class Marketplace:
                 and job.status == STATUS_ACCEPTED and not job.appealed]
 
     def record_verdict_notice(self, job_id: str) -> dict[str, Any]:
-        """v15r3 (audit V15R2 F1): the Desk records that BOTH parties of this job were told of its recovered
+        """the Desk records that BOTH parties of this job were told of its recovered
         verdict, now (the market's own clock). One Desk-signed record in the journal, once per verdict. The
-        72 hours of a recovered verdict run from this time (an owner ruling). Only for a job in
-        verdict_notices_due(). v15r4 (an owner ruling): a notice whose 72 hours would run past the job's
+        72 hours of a recovered verdict run from this time. Only for a job in
+        verdict_notices_due().: a notice whose 72 hours would run past the job's
         appeal cutoff is still recorded (the parties were told), but it opens no window: from this record on
         the job is HELD for a person (held_for_person())."""
         self._refuse_if_stopped()
@@ -6882,26 +6878,26 @@ class Marketplace:
               and not job.appealed, "this job has no recovered first verdict of the judges waiting for a notice")
         _need(job.verdict_notice_utc is None, "the notice of this job's recovered verdict is already recorded (once)")
         now = str(self._clock())
-        # v15r5 (audit V15R4 review): a notice is never dated before the recovery or the verdict it notifies
+        # a notice is never dated before the recovery or the verdict it notifies
         _need(_seconds_between(job.verdict_recovered_utc, now) >= 0 and _seconds_between(job.verdict_utc, now) >= 0,
               "the notice would be dated before the recovery or the verdict (the clock went back): not recorded")
         signed = self._desk_seal({"schema": VERDICT_NOTICE_SCHEMA, "netuid": self._netuid, "job_id": job_id,
                                   "validator": self.desk_address, "verdict_sha256": job.verdict_sha256,
                                   "notice_utc": now}, S.DOMAIN_VERDICT)
-        self._keep(signed)  # disk first (v15 S1c); a failed write STOPS and memory is not changed
+        self._keep(signed)  # disk first; a failed write STOPS and memory is not changed
         job.verdict_notice_utc = now
         return signed.to_dict()
 
     def mark_appeal(self, job_id: str) -> dict[str, Any]:
         """v11 (judges owner rule 4, live appeal path): an appeal of this job's judged delivery. Sets the
         sticky appeal flag (persisted), so the job is judged again by 5 tier-S judges. Only a job the
-        judges have DECIDED can be appealed (v14: a job still in review has no verdict yet; v15, audit
-        V14 review INFO: that is ONE check with one text, also for a job accepted another way).
-        v13 (judges audit V12): ONCE per job, also across a restart (the persisted flag is read first);
+        judges have DECIDED can be appealed (v14: a job still in no verdict yet; v15, audit
+        review INFO: that is ONE check with one text, also for a job accepted another way).
+        v13 (judges): ONCE per job, also across a restart (the persisted flag is read first);
         never for a settled / refunded / paid job; a judges' verdict only within APPEAL_WINDOW_HOURS of it;
         the reopen is persisted (appeal_open) and settle() refuses while it is open, so a job is never
         paid on the reopened verdict and never paid twice."""
-        self._refuse_if_stopped()  # v15 S1c: the Desk's own calls obey the STOP too
+        self._refuse_if_stopped()  # the Desk's own calls obey the STOP too
         saved = self._job_lanes.get(job_id) if isinstance(job_id, str) else None
         _need(not (saved and saved.get("appeal")), "this job's verdict is already appealed (once)")
         job = self._job(job_id)  # an unknown job is refused (MarketError)
@@ -6909,39 +6905,39 @@ class Marketplace:
         _need(job.status not in (STATUS_SETTLED, STATUS_REFUNDED) and job_id not in self._settled,
               "a settled, refunded or paid job cannot be appealed")
         decided_by_judges = job.status == STATUS_ACCEPTED and job.method == METHOD_JUDGES
-        # v14 (judges audit V13 review H3 / review H3 / review M1): an appeal is of a judges' VERDICT. A job still in
-        # review (no verdict yet) cannot consume its one appeal; the window runs from the verdict (72 h, an owner ruling)
-        # v15 (audit V14 review INFO): ONE check. v14 had two back to back: the first let a job in review through,
+        # v14 (judges): an appeal is of a judges' VERDICT. A job still in
+        # review (no verdict yet) cannot consume its one appeal; the window runs from the verdict (72 h)
+        # v15 (INFO): ONE check. v14 had two back to back: the first let a job in review through,
         # the second then refused it, and a job accepted by its poster or by silence was told about a review.
         _need(decided_by_judges, "only a job decided by the judges can be appealed: it needs a verdict of the "
                                  "judges (a job in review has no verdict yet; acceptance by the poster, by "
                                  "silence or by a program is no verdict of the judges)")
-        # v15r2 (audit V15 review L4 / review L2): the clock is read ONCE, and the window is the one replay checks on
-        # the record this call signs (v15r4: 0 <= elapsed < 72 h): what is taken here is taken again after a restart
+        # the clock is read ONCE, and the window is the one replay checks on
+        # the record this call signs (0 <= elapsed < 72 h): what is taken here is taken again after a restart
         now = self._clock()
-        # v15r3 (audit V15R2 F1) / v15r4 (an owner ruling): the window runs from _appeal_base():
+        # The appeal window runs from _appeal_base():
         # the verdict's own time, or for a verdict a start recovered from the Desk file the notice to both
         # parties. An appeal is in time strictly BEFORE the 72-hour mark (at exactly 72 hours it is late). No
         # notice yet = the window has not started, so it cannot be closed - up to the appeal cutoff. A job
         # that is held for a person takes no appeal. _appeal_in_time is the rule replay checks too.
         _need(not self._held_for_person(job), self._held_text(job))
         _need(job.hold_outcome is None, "a person decided this held job (JH1): no appeal of it is taken")
-        # v15r5 (audit V15R4 review): both notices come first; a refused appeal is not used up
+        # both notices come first; a refused appeal is not used up
         _need(not (job.verdict_recovered_utc is not None and job.verdict_notice_utc is None), NOT_NOTIFIED)
         _need(self._appeal_in_time(job, str(now)),
               f"the appeal window ({APPEAL_WINDOW_HOURS} hours after the judges' verdict) is closed")
         # v14: the reopen is a signed Desk record in the journal, so replay_journal rebuilds it after a restart
-        # (v15 S1b: sealed before anything changes)
+        # (sealed before anything changes)
         reopen = self._desk_seal({"schema": APPEAL_REOPEN_SCHEMA, "netuid": self._netuid, "job_id": job_id,
                                   "validator": self.desk_address, "appeal_utc": str(now)}, S.DOMAIN_APPEAL)
-        # v15 S1b (audit V14 B4): a snapshot of everything the appeal changes. When the save fails, memory goes
+        # (B4): a snapshot of everything the appeal changes. When the save fails, memory goes
         # back to it (the file was not replaced), so the one appeal is NOT consumed and the job is not left in
         # review with nothing on disk.
         before_job = (job.status, job.appealed)
         before_record = dict(self._job_lanes[job_id]) if job_id in self._job_lanes else None
         try:
             record = self._judge_record(job_id, job)
-            # v12 (audit V11 review M2 / review M2): the appeal REOPENS the judges' verdict: the job is back in
+            # v12: the appeal REOPENS the judges' verdict: the job is back in
             # review, so verdict() takes the appeal panel's new decision (5 tier-S judges)
             job.status = STATUS_REVIEW
             record["appeal_open"] = True
@@ -6958,21 +6954,21 @@ class Marketplace:
         self._keep(reopen)
         return self.judge_fields(job_id)
 
-    # ------------------------------------------------------------------ restart (v14, judges audit V13; v15 S1a + S1b, audit V14)
+    # ------------------------------------------------------------------ restart (v14, judges; + S1b)
 
     #: The record kinds replay takes, and the field that names the signer of each (_open checks that this
     #: address signed the record). A kind that is not listed is refused: a person must review.
     _REPLAY_SIGNER = {S.DOMAIN_JOB: "poster", S.DOMAIN_BID: "supplier", S.DOMAIN_AWARD: "poster", S.DOMAIN_DELIVERY: "supplier",
                       S.DOMAIN_ACCEPT: "poster", S.DOMAIN_DISPUTE: "by", S.DOMAIN_VERDICT: "validator",
                       S.DOMAIN_APPEAL: "validator", S.DOMAIN_SETTLE: "validator", S.DOMAIN_CANCEL: "poster"}
-    #: v15 S1a (A1): the kinds ONLY the Desk signs. A record that just names its own signer as "validator" is refused.
+    #: (A1): the kinds ONLY the Desk signs. A record that just names its own signer as "validator" is refused.
     _REPLAY_DESK_ONLY = frozenset({S.DOMAIN_VERDICT, S.DOMAIN_APPEAL, S.DOMAIN_SETTLE})
-    #: v15 S1b: the Desk's own schemas inside kinds that other parties sign too (its receipts, the award by rule,
+    #: the Desk's own schemas inside kinds that other parties sign too (its receipts, the award by rule,
     #: acceptance by silence) and its refund record. Signed by the Desk alone; the signer field is "validator".
     _REPLAY_DESK_SCHEMAS = frozenset({JOB_RECEIPT_SCHEMA, DELIVERY_RECEIPT_SCHEMA, AUTO_AWARD_SCHEMA, ACCEPT_SILENCE_SCHEMA,
                                       REFUND_SCHEMA,
-                                      ANSWER_INTAKE_SCHEMA, DISPUTE_INTAKE_SCHEMA})  # FIX-Z4-3: the answers' intake receipts
-    #: v15 S1a (A2) + S1b: TWO levels: kind -> schema name -> the exact field set (the sets the live paths write).
+                                      ANSWER_INTAKE_SCHEMA, DISPUTE_INTAKE_SCHEMA})  # the answers' intake receipts
+    #: (A2) + S1b: TWO levels: kind -> schema name -> the exact field set (the sets the live paths write).
     _REPLAY_SCHEMA = {
         S.DOMAIN_JOB: {JOB_SCHEMA: frozenset({
             "schema", "netuid", "job_id", "poster", "referrer", "demand_class", "origin", "buyer_ref", "kind", "title",
@@ -6996,18 +6992,18 @@ class Marketplace:
             "schema", "netuid", "job_id", "poster", "delivery_sha256", "accept_bp", "accept_utc"}),
             ACCEPT_SILENCE_SCHEMA: frozenset({
                 "schema", "netuid", "job_id", "validator", "delivery_sha256", "accept_bp", "accept_utc"}),
-            ANSWER_INTAKE_SCHEMA: ANSWER_INTAKE_FIELDS},  # FIX-Z4-3: the receipt right after a review-opening acceptance
+            ANSWER_INTAKE_SCHEMA: ANSWER_INTAKE_FIELDS},  # the receipt right after a review-opening acceptance
         S.DOMAIN_DISPUTE: {DISPUTE_SCHEMA: frozenset({"schema", "netuid", "job_id", "by", "reason_sha256", "dispute_utc"}),
-                           DISPUTE_INTAKE_SCHEMA: ANSWER_INTAKE_FIELDS,  # FIX-Z4-3: the receipt right after a dispute
+                           DISPUTE_INTAKE_SCHEMA: ANSWER_INTAKE_FIELDS,  # the receipt right after a dispute
                            HOLD_DECISION_SCHEMA: HOLD_FIELDS,
-                           PART_DECISION_SCHEMA: HOLD_FIELDS},  # MERGE FIX-G (an owner ruling): the same shape
+                           PART_DECISION_SCHEMA: HOLD_FIELDS},  # MERGE: the same shape
         S.DOMAIN_VERDICT: {VERDICT_SCHEMA: frozenset({
             "schema", "netuid", "job_id", "validator", "quality_bp", "accept_bp", "method", "proof_sha256", "verdict_utc"}),
-            # v15r3 (audit V15R2 F1): the Desk's two records about a recovered first judges' verdict
+            # the Desk's two records about a recovered first judges' verdict
             VERDICT_RECOVERED_SCHEMA: frozenset({"schema", "netuid", "job_id", "validator", "verdict_sha256", "recovered_utc"}),
             VERDICT_NOTICE_SCHEMA: frozenset({"schema", "netuid", "job_id", "validator", "verdict_sha256", "notice_utc"}),
-            PART_LATE_VERDICT_SCHEMA: PART_LATE_VERDICT_FIELDS,  # MERGE FIX-G (an owner ruling): evidence only
-            REVIEW_TIMEOUT_SCHEMA: REVIEW_TIMEOUT_FIELDS},  # FIX-Z2-4 (RC2 audit review H5): the seeded review timeout
+            PART_LATE_VERDICT_SCHEMA: PART_LATE_VERDICT_FIELDS,  # MERGE: evidence only
+            REVIEW_TIMEOUT_SCHEMA: REVIEW_TIMEOUT_FIELDS},  # -4: the seeded review timeout
         S.DOMAIN_APPEAL: {APPEAL_REOPEN_SCHEMA: frozenset({"schema", "netuid", "job_id", "validator", "appeal_utc"})},
         S.DOMAIN_SETTLE: {SETTLEMENT_SCHEMA: frozenset({
             "schema", "netuid", "job_id", "job_sha256", "validator", "poster", "credit_to", "supplier", "demand_class",
@@ -7020,31 +7016,31 @@ class Marketplace:
     #: On top of the exact set: a job may name its rail; a Rail F settlement carries these four (all or none).
     _REPLAY_JOB_RAIL = frozenset({"rail"})
     _REPLAY_SETTLE_RAIL_F = frozenset({"rail", "treasury_fee_address", "treasury_holder", "posted_utc"})
-    #: MERGE FIX-C: the keys verdict() writes only when they apply (see _replay_one)
+    #: MERGE: the keys verdict() writes only when they apply (see _replay_one)
     _REPLAY_VERDICT_OPTIONAL = frozenset({"appeal_pending", "appeal_upheld", "appeal_sha256", "appeal_proof_sha256",
-                                          "appeal_judges", "wrong_category", *PANEL_EVIDENCE_KEYS})  # FIX-Z3-1
-    #: MERGE FIX-D (B2-5): the two-key fields of a settlement record (_keys_fields): always, and only when they apply
+                                          "appeal_judges", "wrong_category", *PANEL_EVIDENCE_KEYS})  # -1
+    #: MERGE (B2-5): the two-key fields of a settlement record (_keys_fields): always, and only when they apply
     _REPLAY_SETTLE_KEYS = frozenset({"customer", "share_how", "credit_award_bp"})
     _REPLAY_SETTLE_KEYS_OPTIONAL = frozenset({"wrong_category", "verdict_missing", "criterion", "customer_part_bp",
                                               "appeal_upheld", "appeal_sha256", "appeal_proof_sha256", "appeal_judges"})
-    #: v15 S1b: what a rebuilt SettledJob takes straight from the Desk's signed settlement record
+    #: what a rebuilt SettledJob takes straight from the Desk's signed settlement record
     _REPLAY_SETTLED_COPY = ("poster", "credit_to", "supplier", "demand_class", "origin", "gross_units", "kind",
                             "gross_usd_micro", "check", "tax_usd_micro", "asset", "quality_bp", "settled_utc")
-    #: v15 S1a (A3): why the last replay failed (None = not stopped). While it is set, _open refuses every record.
+    #: (A3): why the last replay failed (None = not stopped). While it is set, _open refuses every record.
     _replay_stop: str | None = None
-    #: v15 S1c: which file could not be written (None = not stopped). Set once, lifted only by a new process.
+    #: which file could not be written (None = not stopped). Set once, lifted only by a new process.
     #: v15 decision 15: close() sets it too (a closed marketplace takes nothing more).
     _write_stop: str | None = None
     #: v15 decision 15: the descriptor of the single-writer lock (None = no journal file, or given back)
     _writer_lock: int | None = None
 
     def replay_notes(self) -> list[str]:
-        """v15 S1b: what the last good replay had to take from the Desk file or from the escrow ledger because
+        """what the last good replay had to take from the Desk file or from the escrow ledger because
         the journal did not hold it (a crash between two files). Empty = the journal alone gave every outcome."""
         return list(self._replay_notes)
 
     def replay_journal(self, entries: Iterable[Any]) -> int:
-        """v14 (judges audit V13 review H3 / review H3 / review M2 / review M1 / review L3): a FRESH Marketplace after a
+        """v14 (judges): a FRESH Marketplace after a
         real restart rebuilds its jobs from the published journal (every signed record, in order; each
         signature checked again) plus the persisted judging records (desk_counter_path). Replay has NO side
         effect: no escrow lock, no Desk count, no clock check, and a persisted judging record is never
@@ -7055,7 +7051,7 @@ class Marketplace:
         settle() pays exactly once. A record of any other kind is refused (a person must review); nothing is
         guessed.
 
-        v15 S1a (judges audit V14, A1-A3, all six auditors):
+        (judges, A1-A3, all six auditors):
         (a) authority - a kind is taken only from the role that may write it: verdict, appeal reopen and
             settlement from the Desk alone; a seeded job from the Desk and no other job from it; award, accept
             and cancel from the job's poster; a delivery from the awarded supplier; a dispute from one of the
@@ -7067,7 +7063,7 @@ class Marketplace:
             any error (also an unexpected one) NOTHING is changed, the marketplace is STOPPED (_open refuses
             every record) and MarketStopped is raised. A later replay_journal() that succeeds lifts the stop.
 
-        v15 S1b (audit V14 B2-B5 + the steps S1a had to refuse):
+        (B2-B5 + the steps S1a had to refuse):
         (e) every step has its record - the Desk's receipt follows each job record and each delivery record
             (the market's own time, the job's value and lane: never a fresh price, never a typed time); the
             award by rule at bid close, acceptance by silence and every refund that ends a job are Desk
@@ -7077,7 +7073,7 @@ class Marketplace:
             (_replay_reconcile); what the journal lacks after a crash is taken from the other two and listed
             in replay_notes(). Any disagreement is a STOP.
 
-        v15 S1c (audit V14 C1): a marketplace that keeps its own journal FILE (journal_path) replays that file
+        (C1): a marketplace that keeps its own journal FILE (journal_path) replays that file
         itself, at its start and before any other call (_start_from_files); it takes no journal through this
         call (an empty one would otherwise lift a STOP). A journal written before v15 is refused with a clear
         text: there is no migration.
@@ -7086,7 +7082,7 @@ class Marketplace:
         checks as any reopen record; replay_notes() says so. Otherwise the journal would later hold two
         verdicts back to back and the next replay would STOP.
 
-        v15r2 (audit V15 H1 + review L5): a dispute, a part acceptance or a refusal, and a verdict reach the
+        (H1): a dispute, a part acceptance or a refusal, and a verdict reach the
         Desk file (their flags, WITH a copy of the signed record: PENDING_KEY) before the journal. A copy the
         journal lacks is taken through the same checks as a journal record (_replay_pending) and
         replay_notes() says so. A dispute flag in the Desk file that has no signed record anywhere is a STOP.
@@ -7098,9 +7094,9 @@ class Marketplace:
 
     def _replay(self, entries: Iterable[Any], labels: Sequence[str] | None = None,
                 units: Sequence[Any] | None = None) -> int:
-        """v15 S1c: the replay itself (see replay_journal). entries = the signed records in order; labels = how
+        """the replay itself (see replay_journal). entries = the signed records in order; labels = how
         each is named in a STOP text (the start gives the unit numbers of the journal file).
-        FIX-AB1 item 6 (RC4 audits review M3, review M): units = the journal-file unit each entry came from (the start gives
+        units = the journal-file unit each entry came from (the start gives
         them): a review-opening answer and its intake receipt must come from the SAME unit (ANSWER_INTAKE_SPLIT). Without
         units (an in-memory journal: replay_journal) the receipt must be the next record, as before; records the start
         takes from the Desk file (markers, pending copies) carry no unit and are checked as before."""
@@ -7110,20 +7106,20 @@ class Marketplace:
         ctx = self._replay_context()
         try:
             for index, data in enumerate(entries, start=1):
-                ctx["unit"] = units[index - 1] if units is not None else None  # FIX-AB1 item 6
+                ctx["unit"] = units[index - 1] if units is not None else None  # item 6
                 self._replay_take(jobs, journal, ctx, data, labels[index - 1] if labels is not None else f"record {index}")
-            ctx["unit"] = None  # FIX-AB1 item 6: what the start takes from the Desk file has no journal unit
+            ctx["unit"] = None  # item 6: what the start takes from the Desk file has no journal unit
             ctx["where"] = "the end of the journal"
             fed = len(journal)
             self._replay_reconcile(jobs, journal, ctx)
-            self._replay_pending(jobs, journal, ctx)  # v15r2
-            self._replay_fee_refusals(ctx)  # FIX-Y3 finding 10: a Rail F refusal left with no refund record
+            self._replay_pending(jobs, journal, ctx)  #
+            self._replay_fee_refusals(ctx)  # a Rail F refusal left with no refund record
             ctx["where"] = "the persisted judging records"
             for job_id, job in jobs.items():
                 saved = self._job_lanes.get(job_id)
                 if not saved:
                     continue
-                # v15r5f (an owner ruling): the decision the Desk file names as in force is the job's LAST decision
+                # the decision the Desk file names as in force is the job's LAST decision
                 # record (journal or pending copy). An earlier, lapsed record with no record after it is a Desk file
                 # and a journal that do not tell one story: STOP.
                 last_decision = ctx.get("decisions", {}).get(job_id)
@@ -7132,24 +7128,24 @@ class Marketplace:
                     _need(saved.get(HOLD_DECISION_KEY) == last_decision,
                           "the Desk file lists a person's decision of this job as lapsed and replaced, but neither the "
                           "journal nor the Desk file holds the decision that replaced it")
-                    # v15r5h (an owner ruling): and the Desk file's list of replaced decisions is exactly the one
+                    # and the Desk file's list of replaced decisions is exactly the one
                     # the decision records gave (none, or the ONE record the replacement names)
                     _need(sorted(saved.get(HOLD_LAPSED_KEY) or {}) == sorted(job.hold_replaced),
                           "the Desk file's list of the lapsed and replaced decisions of this job is not the one its "
                           "decision records give (a replacement names the one decision it replaces; replaced once)")
                     ctx["where"] = "the persisted judging records"
                 else:
-                    # v15r5i (audit V15R5H review L-4): the same question for a job with NO decision record at all. A
+                    # the same question for a job with NO decision record at all. A
                     # list of lapsed and replaced decisions stands for signed records; a Desk file that has the list
                     # while neither the journal nor the pending copy holds any decision of the job tells another
-                    # story than the journal: STOP (v15r5h compared the list only when a decision record was there)
+                    # story than the journal: STOP (compared the list only when a decision record was there)
                     ctx["where"] = f"the persisted judging record of job {job_id}"
                     _need(not saved.get(HOLD_LAPSED_KEY),
                           "the Desk file lists lapsed and replaced decisions of this job, but neither the journal nor the "
                           "Desk file holds any person's decision of it")
                     ctx["where"] = "the persisted judging records"
                 if saved.get("appeal_open") and job.status == STATUS_ACCEPTED and not job.appealed:
-                    # v15 S1c: the appeal's flag was persisted BEFORE its journal record and the process died
+                    # the appeal's flag was persisted BEFORE its journal record and the process died
                     # between the two files. The Desk writes the missing reopen record again (its time is the
                     # one persisted with the flag; the record holds no other time, so it is the same record
                     # the dead process had sealed: same payload, same hash; the signature's bytes may differ, a
@@ -7165,10 +7161,10 @@ class Marketplace:
                     ctx["notes"].append(f"job {job_id}: the appeal's reopen record was written again from the Desk file "
                                         "(the journal did not hold it)")
                     ctx["where"] = "the persisted judging records"
-                # v15r2 (audit V15 H1): a dispute flag in the Desk file stands for a SIGNED record: the journal's
+                # a dispute flag in the Desk file stands for a SIGNED record: the journal's
                 # (a dispute, a part acceptance or a refusal: job.disputed), the Desk file's pending copy (taken
                 # above, so in the journal now), or an appeal's (the flag is set with it). A flag with none of
-                # them is a Desk file and a journal that do not tell one story: STOP, nothing is inferred (v15r1
+                # them is a Desk file and a journal that do not tell one story: STOP, nothing is inferred (
                 # restored the flag onto a job that stayed delivered, and silence could then accept it).
                 ctx["where"] = f"the persisted judging record of job {job_id}"
                 _need(not saved.get("dispute") or job.disputed or job.appealed,
@@ -7177,11 +7173,11 @@ class Marketplace:
                 ctx["where"] = "the persisted judging records"
                 job.disputed = job.disputed or bool(saved.get("dispute"))
                 job.appealed = job.appealed or bool(saved.get("appeal"))
-                # v15r3 (audit V15R2 review N1 + N2, reproduced by a second review): a verdict TIME in the judging record
-                # that is not the time of the job's last verdict record. Only a Desk file written before v15r2
-                # can hold one (v15r1 saved the time without the signed verdict; a crash before the journal unit
-                # left the time alone; v15r3 writes no time here at all). There is no record to take, so nothing
-                # is inferred and the verdict is NOT restored - but v15r2 said nothing: the job came back
+                # (N1 + N2, reproduced by a second review): a verdict TIME in the judging record
+                # that is not the time of the job's last verdict record. Only a Desk file written before
+                # can hold one (saved the time without the signed verdict; a crash before the journal unit
+                # left the time alone; writes no time here at all). There is no record to take, so nothing
+                # is inferred and the verdict is NOT restored - but said nothing: the job came back
                 # 'delivered' with an empty replay_notes(). Now: a note, every start, until the job is judged
                 # again (verdict() removes the time); a job the JUDGES check comes back in REVIEW (it waits for
                 # the judges and for nobody else); a program-checked job stays delivered (its program marks it
@@ -7198,21 +7194,21 @@ class Marketplace:
                     if job.status == STATUS_DELIVERED and job.record["check"] == CHECK_JUDGES:
                         job.status = STATUS_REVIEW
                     ctx["notes"].append(f"job {job_id}: the Desk file holds a verdict time ({lost}) without its signed "
-                                        f"record (a file from before v15r2, cut at a verdict): no verdict was taken; the "
+                                        f"record (a legacy desk file cut at a verdict): no verdict was taken; the "
                                         f"job is '{job.status}' and must be judged again (a person must review)")
-                # v15r2 (audit V15 review L5): verdict_utc comes from a verdict RECORD only (the journal's, or the
-                # pending copy taken above). The time in the judging record is never copied onto a job: v15r1
+                # verdict_utc comes from a verdict RECORD only (the journal's, or the
+                # pending copy taken above). The time in the judging record is never copied onto a job:
                 # gave a job no verdict had reached the time of a verdict that was never journalled.
                 if saved.get("appeal_open") and job.status == STATUS_ACCEPTED:
                     job.status = STATUS_REVIEW  # the appeal reopened the verdict (persisted before its journal record)
-            # v15r4 (an owner ruling): every start names the jobs that are held for a person
+            # every start names the jobs that are held for a person
             for job_id, job in sorted(jobs.items()):
                 if self._held_for_person(job):
                     ctx["notes"].append(f"job {job_id}: HELD for a person to decide: the {APPEAL_WINDOW_HOURS} hours "
                                         f"from the notice of its recovered verdict ({job.verdict_notice_utc}) would run "
                                         f"past its appeal cutoff ({self._appeal_cutoff(job)}); it is neither paid nor "
                                         "refunded and no appeal of it is taken (held_for_person)")
-            # v15r5 (audit V15R4 review L1): a recovered verdict with no notice yet that a notice now would hold
+            # a recovered verdict with no notice yet that a notice now would hold
             for job_id, job in sorted(jobs.items()):
                 if self._awaiting_past_cutoff(job, str(self._clock())):
                     ctx["notes"].append(f"job {job_id}: recovered verdict with NO notice yet; a notice recorded now would run "
@@ -7224,12 +7220,12 @@ class Marketplace:
             self._replay_stop = reason
             raise MarketStopped(f"replay STOPPED at {reason}; nothing was changed (a person must review)") from (None if known else exc)
         self._jobs, self._journal, self._settled = jobs, journal, ctx["settled"]  # the one swap: every record passed
-        # FIX-Y (an owner ruling): the pending acceptances HELD by this replay (a job the journal does not hold)
+        # the pending acceptances HELD by this replay (a job the journal does not hold)
         self._pending_held = set(ctx.get("pending_held", ()))
-        self._publish_owed = dict(ctx.get("publish_owed", {}))  # FIX-Y3 finding 8
+        self._publish_owed = dict(ctx.get("publish_owed", {}))
         fed_hashes = {item["payload_sha256"] for item in journal[:fed]}
         for job_id in [name for name, held in self._pending.items() if held.get("payload_sha256") in fed_hashes]:
-            del self._pending[job_id]  # v15r2: the fed journal holds it: the copy goes with the next save
+            del self._pending[job_id]  # the fed journal holds it: the copy goes with the next save
         for marker in self._terminal.values():
             # a marker's copy of closing records the fed journal holds is no longer needed (dropped with the next save)
             if all(isinstance(item, Mapping) and item.get("payload_sha256") in fed_hashes for item in marker.get("records", ())):
@@ -7244,25 +7240,25 @@ class Marketplace:
                                           "posted_value_usd_micro": int(job.posted_value_usd_micro),
                                           "award_factor_bp": int(job.award_factor_bp)}
         self._replay_notes = list(ctx["notes"])
-        self._incidents.extend(ctx["incidents"])  # v15 S1c: an orphan escrow lock is also an incident (loud)
+        self._incidents.extend(ctx["incidents"])  # an orphan escrow lock is also an incident (loud)
         # MERGE 27 Nov (run 15): the live process appends incidents as they happen, so its list is in time
         # order; a restart gathers them from two places (the outbox and this replay). Put them back in time order
         # (stable: equal times keep their order) so a restart holds the same list as the live process
         self._incidents.sort(key=lambda incident: incident.utc)
         self._replay_stop = None
-        self._flush_journal_owed()  # FIX-H NC-F2: the start-up outbox re-sends reach the journal AFTER the replay
+        self._flush_journal_owed()  # the start-up outbox re-sends reach the journal AFTER the replay
         return len(journal)
 
-    #: v15r2: the only kinds a pending copy can be (kind -> its schema): what dispute(), accept() and verdict() write
+    #: the only kinds a pending copy can be (kind -> its schema): what dispute(), accept() and verdict() write
     _PENDING_KINDS = {S.DOMAIN_DISPUTE: DISPUTE_SCHEMA, S.DOMAIN_ACCEPT: ACCEPT_SCHEMA, S.DOMAIN_VERDICT: VERDICT_SCHEMA}
 
     def _replay_pending(self, jobs: dict[str, _Job], journal: list[dict[str, Any]], ctx: dict[str, Any]) -> None:
-        """v15r2 (audit V15 H1 + review L5): the Desk file's pending copies (PENDING_KEY). A copy the journal
+        """(H1): the Desk file's pending copies (PENDING_KEY). A copy the journal
         holds is nothing to do (it goes with the next save). A copy the journal LACKS is the signed record of a
         step whose flags reached the Desk file while its journal unit never did (a crash between the two
         files): it is taken now, through the very same checks as a journal record - form, kind, signer,
         signature, and the step from the job's replayed status - and replay_notes() says so. Only the three
-        kinds the live paths keep a copy of, only for the job the copy is filed under (FIX-J H-3, #11703: a full
+        kinds the live paths keep a copy of, only for the job the copy is filed under (a full
         acceptance keeps a copy too, with no flag). Anything else, or a copy whose step the job's
         replayed state does not allow (the journal went another way), is a STOP: a person must review."""
         held = {item["payload_sha256"] for item in journal}
@@ -7275,8 +7271,8 @@ class Marketplace:
                 record = parsed.record()
             except S.SignedError as exc:
                 raise MarketError(str(exc)) from None
-            if record.get("schema") in (HOLD_DECISION_SCHEMA, PART_DECISION_SCHEMA):  # MERGE FIX-G: both kinds
-                # v15r5d (audit V15R5C review M1 / review High; an owner ruling): a person's signed decision on a held
+            if record.get("schema") in (HOLD_DECISION_SCHEMA, PART_DECISION_SCHEMA):  # MERGE: both kinds
+                # a person's signed decision on a held
                 # job whose Desk save was made and whose journal unit never was. It is the very envelope the person
                 # signed, and it is taken through the same checks as a journal record (_replay_take sends this schema
                 # to _open_hold_decision: the configured signer, its key type, the signature; then the hold checks
@@ -7290,12 +7286,12 @@ class Marketplace:
                                     "the Desk file (the journal did not hold it)")
                 continue
             schema = self._PENDING_KINDS.get(parsed.domain)
-            # FIX-J H-3 (an owner ruling): a full acceptance keeps a pending copy now too (accept()); it is taken
+            # a full acceptance keeps a pending copy now too (accept()); it is taken
             # through the very same journal checks (the replayed job must be waiting for that acceptance)
             _need(schema is not None and record.get("schema") == schema and record.get("job_id") == job_id,
                   "the Desk file holds a pending record of another job, or of a kind that is never pending")
             if parsed.domain == S.DOMAIN_ACCEPT and job_id not in jobs:
-                # MERGE FIX-X (H-3 recovery): the full acceptance's copy is saved with the FIRST Desk save of accept(),
+                # the full acceptance's copy is saved with the FIRST Desk save of accept(),
                 # and it stays in the Desk file until a start whose journal holds it; so a Desk file can hold the copy
                 # while the journal at hand does not hold the JOB at all (a journal lost or cut back to before the
                 # job). The acceptance is then HELD, never taken (no job to accept: nothing stands, nothing is paid)
@@ -7304,7 +7300,7 @@ class Marketplace:
                 # reported (orphan lock note + incident, _replay_reconcile); a closed lock is the ledger's history;
                 # with NO ledger entry of the job at all (Rail F) the start says so here.
                 ctx.setdefault("pending_held", []).append(job_id)
-                # FIX-Y (an owner ruling 'always reported as note/incident'; rel1 audits 1/4/6): EVERY start says so and
+                # Always reported as note/incident: EVERY start says so and
                 # raises an incident, whatever the escrow ledger holds for the job (an open lock: also the orphan-lock note; a
                 # closed lock or none at all: this is the only report). The held id is carried into the marketplace
                 # (_pending_held): frozen in the review and lock sweeps, reserved, listed on every day check
@@ -7317,7 +7313,7 @@ class Marketplace:
             self._replay_take(jobs, journal, ctx, envelope, f"the pending record of job {job_id} in the Desk file")
             waiting = ctx["awaiting"]
             if waiting is not None and waiting.get("what") == "answer":
-                # FIX-Z4-3: a pending answer that opens a review is taken with the intake receipt its FIRST Desk save holds
+                # a pending answer that opens a review is taken with the intake receipt its FIRST Desk save holds
                 # (the record right after it, as live writes the unit [answer, receipt]); none = STOP
                 kept = (self._answer_intake.get(job_id) or {}).get(parsed.payload_sha256)
                 _need(kept is not None, f"{ANSWER_INTAKE_MISSING}: the Desk file holds the pending answer of job {job_id} "
@@ -7329,12 +7325,12 @@ class Marketplace:
             job = jobs[job_id]
             if (parsed.domain == S.DOMAIN_VERDICT and job.status == STATUS_ACCEPTED and job.method == METHOD_JUDGES
                     and not job.appealed):
-                # v15r3 (audit V15R2 F1 / review LOW-1): a FIRST judges' verdict that only this start made whole.
+                # A FIRST judges' verdict that only this start made whole.
                 # The process that signed it died before its journal record, so the parties may never have
                 # heard of it and its own time may be long past. The Desk signs that it was recovered, NOW (the
                 # market's clock at this start; the verdict's time is never changed), in the same journal unit.
                 # From here on: verdict_notices_due() lists the job, and _appeal_base() says where its 72 hours
-                # start (the notice: an owner ruling). An appeal panel's verdict has no further appeal: no record.
+                # start (the notice). An appeal panel's verdict has no further appeal: no record.
                 recovered = self._desk_seal({"schema": VERDICT_RECOVERED_SCHEMA, "netuid": self._netuid, "job_id": job_id,
                                              "validator": self.desk_address, "verdict_sha256": job.verdict_sha256,
                                              "recovered_utc": str(self._clock())}, S.DOMAIN_VERDICT)
@@ -7346,7 +7342,7 @@ class Marketplace:
 
     @staticmethod
     def _replay_context() -> dict[str, Any]:
-        """v15 S1b: what one replay carries from record to record (all of it dropped on a failure):
+        """what one replay carries from record to record (all of it dropped on a failure):
         where = the record being read (for the STOP text); awaiting = the job / delivery record whose Desk
         receipt must be the next record; settled = the SettledJob of every settlement; splits + last_split = a
         seeded task's set of settlements; closing = what each closing record says the escrow ledger did;
@@ -7354,11 +7350,11 @@ class Marketplace:
         incidents (S1c) = what a person must look at even though the replay passed (an orphan escrow lock)."""
         return {"where": "the start", "awaiting": None, "settled": {}, "splits": {}, "last_split": None, "closing": {},
                 "closed_utc": {}, "notes": [], "incidents": [],
-                "decisions": {}}  # v15r5f: job id -> the hash of its last person-decision record
+                "decisions": {}}  # job id -> the hash of its last person-decision record
 
     def _replay_take(self, jobs: dict[str, _Job], journal: list[dict[str, Any]], ctx: dict[str, Any], data: Any,
                      label: str) -> None:
-        """v15 S1b: read ONE envelope (form, kind, signer, signature), apply it to the copy and keep it."""
+        """read ONE envelope (form, kind, signer, signature), apply it to the copy and keep it."""
         ctx["where"] = label
         try:
             signed = S.parse(data)
@@ -7366,7 +7362,7 @@ class Marketplace:
             raise MarketError(str(exc)) from None
         ctx["where"] = f"{label} ({signed.domain})"
         named_schema = signed.record().get("schema")
-        if named_schema in (HOLD_DECISION_SCHEMA, PART_DECISION_SCHEMA):  # v15r5 (JH1) / FIX-G: a person's decision
+        if named_schema in (HOLD_DECISION_SCHEMA, PART_DECISION_SCHEMA):  # /: a person's decision
             record, signed = self._open_hold_decision(data, replaying=True, schema=named_schema)
             self._replay_one(jobs, signed.domain, record, signed, ctx)
             journal.append(signed.to_dict())
@@ -7382,7 +7378,7 @@ class Marketplace:
         journal.append(signed.to_dict())
 
     def _ledger_only_plan(self, job_id: str, closed: Any, ctx: dict[str, Any]) -> None:
-        """FIX-Y3 finding 8: the kept plan of a ledger-only close (see _replay_reconcile). Nothing kept, or a kept entry
+        """the kept plan of a ledger-only close (see _replay_reconcile). Nothing kept, or a kept entry
         whose close names no plan (a close no settle() made): as before (adopted, listed for a person). A plan the close
         names: checked in full (_check_plan: hash, the close's note, rows, units; _check_decision); any mismatch STOPS."""
         kept = self._review_due.get(job_id)
@@ -7400,8 +7396,7 @@ class Marketplace:
                             "moves again)")
 
     def _part_ledger_only_close(self, job_id: str, job: Any, closed: Any, lock: Any) -> None:
-        """FIX-Z2-2 (RC2 audit review H3; owner rulings #11691 with #10795 JH1 'only the signed decision ends the hold', #11697
-        G-1): a ledger-only close (no closing record anywhere) of a Rail E part dispute a person decided PAY_ACCEPTED_PART or
+        """Signed-decision close check: a ledger-only close (no closing record anywhere) of a Rail E part dispute a person decided PAY_ACCEPTED_PART or
         REFUND_WHOLE, whose entry kind already fits the decision (_part_close_kind, checked before). The live settle()
         always stages its plan in the Desk file first and the close names it, so ONLY that crash seam is taken:
         1. the Desk file keeps a settlement plan for this job, the close's note names a plan, and the kept entry binds
@@ -7420,7 +7415,7 @@ class Marketplace:
               and binding["record_sha256"] == job.part_decision_sha256 and binding["decided_utc"] == job.part_decided_utc,
               f"{PART_CLOSE_UNPLANNED}: the kept plan does not name the signed decision the journal holds for this job "
               "(a person must review it)")
-        # FIX-AA1-3: and its proof (the person's signed record, the hold it names) holds, as for a restart recovery
+        # and its proof (the person's signed record, the hold it names) holds, as for a restart recovery
         unproved = self._person_decision_proof_problem(job_id, kept, binding)
         _need(unproved is None, f"{PART_CLOSE_UNPLANNED}: {unproved} (a person must review it)")
         if closed.kind != E.KIND_SETTLE:
@@ -7436,8 +7431,8 @@ class Marketplace:
               f"{PART_CLOSE_NOT_SIGNED}: the close has {got}, the signed decision gives {want}; a person must review it")
 
     def _hold_ledger_only_close(self, job_id: str, job: Any, closed: Any, lock: Any) -> None:
-        """FIX-AA1-3 (RC3 audit review M1; owner rulings #10795 JH1 'only the signed decision ends the hold', #11691, #11936;
-        the rule FIX-Z2-2 gave part decisions): a ledger-only close (no closing record anywhere) of a HELD-JUDGES job a
+        """('only the signed decision ends the hold',;
+        the rule -2 gave part decisions): a ledger-only close (no closing record anywhere) of a HELD-JUDGES job a
         person decided HOLD_PAY or HOLD_REFUND, whose entry kind and time were already checked. The live settle() always
         stages its plan (bound to the decision) in the Desk file first and the close names it, so ONLY that crash seam is
         taken:
@@ -7484,7 +7479,7 @@ class Marketplace:
         _need(ok, f"{HOLD_CLOSE_NOT_SIGNED}: the close has {got}, the signed decision pays {want}; a person must review it")
 
     def _finish_ledger_only_close(self, job_id: str) -> None:
-        """FIX-Y3 finding 8 (rel1 audit 4 review H; v15 S1b, an owner ruling, #11730 O-3):
+        """Settlement recovery helper:
         write the closing records of a close the ledger made before the first durable marker / outbox save, from the
         plan the Desk file kept (checked again here), WITHOUT moving the ledger. The order of the live settle(): the plan
         marked committed with its close, the closing records signed and their copies saved in the finished-job marker,
@@ -7518,13 +7513,13 @@ class Marketplace:
         self._publish(job_id, plan, [], refund_hash, close)
         if not any(S.parse(item).record().get("schema") == REFUND_SCHEMA
                    and S.parse(item).record().get("job_id") == job_id for item in self._journal):
-            # FIX-Z2-3 (RC2 audit review H4; an owner ruling): the marker MUST be on disk before the refund record's unit, as for a
+            # the marker MUST be on disk before the refund record's unit, as for a
             # payment above; a failed save raises here (the plan and _publish_owed stay: recover_deadlines tries again)
             self._close_refunded(job_id, job, self._settle_refund_reason(job), close.hash, close.time,
                                  marker_required=True)
 
     def _settle_refund_reason(self, job: _Job) -> str:
-        """FIX-Y3 finding 8: the reason settle() gives the refund that ends this job (as _settle_now /
+        """the reason settle() gives the refund that ends this job (as _settle_now /
         _settle_seeded_split do): a person's refund decision (held or part) = REFUND_PERSON_DECISION; a seeded split
         none of whose results passed (with the requester's share) = REFUND_NONE_PASSED; every other refund settle()
         makes (refused, below the gate, rounds to nothing) = REFUND_REFUSED. Replay checks the reason against the job."""
@@ -7535,9 +7530,9 @@ class Marketplace:
         return REFUND_REFUSED
 
     def _replay_fee_refusals(self, ctx: dict[str, Any]) -> None:
-        """FIX-Y3 finding 10 (rel1 audit 4 review M; an owner ruling RF-1): after the journal AND the finished-job markers
+        """: after the journal AND the finished-job markers
         were taken, every Rail F refusal must have met its one refund record. One that did not STOPS the start on every
-        marketplace (FIX-Z1-a, #11687 QB: no legacy journal exists, so no pre-RF-1 history branch): the close intent is
+        marketplace (no legacy journal exists, so no legacy history branch): the close intent is
         on disk before the refusal's unit, so no path of this code leaves a refusal without its refund."""
         for job_id in sorted(ctx.get("fee_refused", {})):
             refused_at = ctx.get("fee_refused_at", {}).get(job_id)
@@ -7546,7 +7541,7 @@ class Marketplace:
                          f"written by this code (refused at {refused_at}; a person must review)")
 
     def _replay_reconcile(self, jobs: dict[str, _Job], journal: list[dict[str, Any]], ctx: dict[str, Any]) -> None:
-        """v15 S1b: after the last journal record, three stores must tell one story.
+        """after the last journal record, three stores must tell one story.
         (1) Nothing may still wait for its Desk receipt.
         (2) Desk file: a finished-job marker whose closing records the journal lacks (a crash after the marker
             was saved) gives them, through the very same checks. A marker for a job the journal does not hold
@@ -7556,7 +7551,7 @@ class Marketplace:
             record anywhere (a crash right after the ledger moved) is closed here too - never paid twice -
             and reported in replay_notes() for a person to review."""
         waiting = ctx["awaiting"]
-        # FIX-Z4-3: an answer that opened a review is the LAST record: its intake receipt (same unit) is missing
+        # an answer that opened a review is the LAST record: its intake receipt (same unit) is missing
         _need(waiting is None or waiting.get("what") != "answer",
               f"{ANSWER_INTAKE_MISSING}: the journal ends right after the answer of job "
               f"{(waiting or {}).get('job_id')} (live writes the two in ONE unit; a person must review)")
@@ -7597,7 +7592,7 @@ class Marketplace:
         for orphan in sorted(name for name in locks if isinstance(name, str) and name not in jobs and name not in closes):
             ctx["notes"].append(f"job {orphan}: the escrow ledger holds a lock for a job the journal does not hold "
                                 "(a person must review)")
-            # v15 S1c (an owner ruling): never a STOP, but LOUD: also an incident, named for the payer of the lock
+            # never a STOP, but LOUD: also an incident, named for the payer of the lock
             # (the Desk for a seeded job's lock), with the lock entry as its evidence
             payer = locks[orphan].ref.get("payer")
             member = payer[len("party:"):] if isinstance(payer, str) and payer.startswith("party:") else self.desk_address
@@ -7610,10 +7605,10 @@ class Marketplace:
             closed = closes.get(job_id)
             if job.status not in (STATUS_SETTLED, STATUS_REFUNDED):
                 if closed is not None:
-                    # v15r5 (audit V15R4 review): a ledger-only closure never ends a HELD job: the replay stops for a person
+                    # a ledger-only closure never ends a HELD job: the replay stops for a person
                     _need(not self._held_for_person(job), "the escrow ledger closed a HELD job without any closing record: "
                           "a person must review it (no replay ends a held job from the ledger)")
-                    # v15r5d (audit V15R5C review Medium; an owner ruling): the same for a job whose step
+                    # the same for a job whose step
                     # record still waits in the Desk file's pending copy (a verdict or a decision the journal lacks:
                     # its notice duty is not known yet), and for a recovered first verdict of the judges that the
                     # ledger closed before its notice or before the 72 hours from it had run. No live path closes
@@ -7623,15 +7618,15 @@ class Marketplace:
                           "the escrow ledger closed this job while the Desk file still holds a signed record of it that "
                           "the journal lacks: a person must review it (no replay ends such a job from the ledger)")
                     self._recovered_closure_in_order(job, closed.time, "the escrow ledger closed this job")
-                    # v15r5e (audit V15R5D review Medium 3; an owner ruling): a ledger-only closure of a job a
+                    # (3): a ledger-only closure of a job a
                     # person DECIDED must be the closure the person signed: a settle entry for 'pay', a refund entry
                     # for 'refund', and none at all while a 'reopen' still waits for its fresh verdict. The journal's
                     # own settlement and refund records are checked the same way (SETTLEMENT / REFUND branches).
-                    # v15r5d took the kind of the ledger entry whatever the decision said.
+                    # took the kind of the ledger entry whatever the decision said.
                     _need(not (job.hold_outcome == HOLD_REOPEN and job.status == STATUS_REVIEW),
                           "the person decided this held job is reopened, and the escrow ledger closed it before any fresh "
                           "verdict and without any closing record: a person must review it")
-                    # FIX-Y2 finding 6 (rel1 audits 1/6; an owner ruling with an owner ruling): the same for a Rail
+                    # the same for a Rail
                     # E PART-acceptance dispute. Its live exits are a judges' verdict (journaled before any money moves),
                     # the hold (nothing moves) and a person's signed part decision. So a ledger closure with no closing
                     # record of a part dispute still in review with no panel mark - HELD at the entry's time, not yet
@@ -7655,7 +7650,7 @@ class Marketplace:
                           f"escrow ledger closed it with a {closed.kind} entry and no closing record: a person must review "
                           "it (no replay ends a decided job against its signed decision)")
                     if job.part_outcome in (PART_PAY, PART_REFUND):
-                        # FIX-Z2-2 (RC2 audit review H3; an owner ruling with an owner ruling): the right KIND is not
+                        # -2: the right KIND is not
                         # enough. A decided part close with no closing record is taken only as the crash seam it can be: the
                         # plan settle() staged for THIS decision is in the Desk file and named by the close, and the close
                         # pays the signed decision's supplier exactly the accepted gross (tax, residual refund). Else STOP
@@ -7665,15 +7660,15 @@ class Marketplace:
                           f"the person decided this held job is {'paid' if job.hold_outcome == HOLD_PAY else 'refunded'}, "
                           f"but the escrow ledger closed it with a {closed.kind} entry and no closing record: a person "
                           "must review it (no replay ends a decided job against its signed decision)")
-                    # v15r5f (an owner ruling): and only at a time at which the decision could be used (less than
+                    # and only at a time at which the decision could be used (less than
                     # 72 hours after it was signed, never before it): the ledger entry's own time
                     self._decision_used_in_time(job, closed.time, "the escrow ledger closed this job")
                     if job.hold_outcome in (HOLD_PAY, HOLD_REFUND):
-                        # FIX-AA1-3 (RC3 audit review M1; an owner ruling): as for a part decision (FIX-Z2-2), the
+                        # as for a part decision (-2), the
                         # right KIND and time are not enough: the plan settle() staged for THIS signed decision is kept
                         # and named by the close, and a payment is exactly the pay plan kept with the decision. Else STOP
                         self._hold_ledger_only_close(job_id, job, closed, locks[job_id])
-                    # FIX-Y3 finding 8 (rel1 audit 4 review H): a crash right after the ledger commit, before the first
+                    # : a crash right after the ledger commit, before the first
                     # durable marker / outbox save. The Desk file still keeps the plan the close names: it is checked
                     # against the close (its hash, the ledger note, every row and amount) and the decision as one; the
                     # closing records are then owed (written by recover_deadlines from that plan, the ledger never moving
@@ -7687,18 +7682,18 @@ class Marketplace:
             _need(closed is not None, "the journal closes this job but the escrow ledger still holds its lock")
             _need((closed.kind == E.KIND_SETTLE) == (job.status == STATUS_SETTLED),
                   f"the journal leaves this job {job.status} but the escrow ledger closed it with a {closed.kind} entry")
-            # v15r5h (an owner ruling; audit V15R5G review High 3): the 72 hours of a person's decision must have held
+            # (3): the 72 hours of a person's decision must have held
             # at the moment the escrow ledger RECORDED the movement: the entry's own time, the one reading the live
             # settle() checks inside the ledger lock (_movement_gate). The closing record's time was checked when the
             # record was replayed; a ledger entry written at a later moment than its record says is refused here.
             self._decision_used_in_time(job, closed.time, "the escrow ledger recorded the movement of this job's money")
-            # v15r5i (audits V15R5H review High 2 = review M-1; an owner ruling): and so must the wait of the
+            # (audits 2 =): and so must the wait of the
             # verdict's notice (the notice + 72 hours), at that same entry time: the second rule the live gate asks
             self._decided_movement_after_notice(job, closed.time,
                                                 "the escrow ledger recorded the movement of this job's money")
-            # v15r5l (audit V15R5K review M1): and a decided escrow movement has ONE moment: the closing record (from the
+            # and a decided escrow movement has ONE moment: the closing record (from the
             # journal or from the Desk file's marker) and the marker itself carry exactly the ledger entry's time
-            # FIX-Y2 finding 5 (an owner ruling): a part decision's movement is gated at the ledger's
+            # a part decision's movement is gated at the ledger's
             # reading now (_movement_gate), and its closing record and marker carry that time: the same one moment
             if job.hold_outcome in (HOLD_PAY, HOLD_REFUND) or job.part_outcome in (PART_PAY, PART_REFUND):
                 said_at = ctx["closed_utc"].get(job_id)
@@ -7726,7 +7721,7 @@ class Marketplace:
                   f"the Desk file marks this job as {marker['status']} but the journal leaves it {jobs[job_id].status}")
 
     def _replay_settle_keys(self, record: Mapping[str, Any], job: Any) -> None:
-        """MERGE FIX-D (B2-5): the two-key fields of a settlement record (_keys_fields), checked against the replayed
+        """MERGE (B2-5): the two-key fields of a settlement record (_keys_fields), checked against the replayed
         job: who the customer is, how its key turned, the part it accepted itself, and what the verdict added."""
         _need(record["customer"] == self._customer(job), "the settlement names another customer")
         how = record["share_how"]
@@ -7745,11 +7740,11 @@ class Marketplace:
         if "verdict_missing" in record:
             _need(record["quality_bp"] is None and record["credit_award_bp"] == 0,
                   "a settlement with no verdict carries no mark and no credit")
-        # MERGE FIX-E (an owner ruling): the credit is RECALCULATED, never taken on form alone: the live rule
+        # MERGE: the credit is RECALCULATED, never taken on form alone: the live rule
         # (_keys_fields) on the replayed job's keys and this record's own mark, at the gate of the kept plan
         # (_credit_gate). A record that names another credit stops the start.
         _need(record["credit_award_bp"] == self._credit_award(job, record["quality_bp"]),
-              "the settlement's credit_award_bp is not the credit the kept plan gives (recalculated: owner ruling #11687 D-2)")
+              "the settlement's credit_award_bp is not the credit the kept plan gives (recalculated from kept plan)")
         _need(("criterion" in record) == (job.criterion is not None) and record.get("criterion") == job.criterion,
               "the settlement names another criterion")
         appeal = {"appeal_sha256", "appeal_proof_sha256", "appeal_judges"} & set(record)
@@ -7760,7 +7755,7 @@ class Marketplace:
 
     @staticmethod
     def _replay_amounts(record: Mapping[str, Any]) -> tuple[int, int, int, int]:
-        """v15 S1b (B3): the form of a settlement's amounts: whole base units, supplier + tax = gross, and the
+        """(B3): the form of a settlement's amounts: whole base units, supplier + tax = gross, and the
         dollar figure of the gross at the settlement's OWN quote. Returns (gross, supplier, tax, refund) units."""
         try:
             gross, supplier_units, tax, refund = (A.check_units(record[name], name) for name in
@@ -7786,15 +7781,15 @@ class Marketplace:
         return gross, supplier_units, tax, refund
 
     def _replay_settled(self, record: Mapping[str, Any], signed: S.Signed, job: _Job, split: bool) -> SettledJob:
-        """v15 S1b (B3): the SettledJob the live settle() handed to scoring, rebuilt from the Desk's record."""
+        """(B3): the SettledJob the live settle() handed to scoring, rebuilt from the Desk's record."""
         extra: dict[str, Any] = {} if split else {"award_factor_bp": job.award_factor_bp}
         if job.rail == RAIL_FEE:
             extra.update(rail=RAIL_FEE, posted_utc=job.record["posted_utc"])
         if job.record.get("demand_class") == CLASS_SEED:
-            # FIX-T R-2 (DEFS fix3 review M3): a seeded task's requester is carried through the restart, as the live
+            # a seeded task's requester is carried through the restart, as the live
             # _single_template / _split_template hand it to scoring (None for every other job, as live)
             extra["requester"] = job.requester
-        # MERGE FIX-X (an owner ruling): what scoring sees of the credit (quality_bp, credit_bp, category_flag)
+        # MERGE: what scoring sees of the credit (quality_bp, credit_bp, category_flag)
         # is RECALCULATED at the start exactly as the live settle() / _single_template / _split_template work it out:
         # _credit_view of the replayed job's keys (share_how, accept_bp, customer_part_bp, verdict_missing, flag) at
         # the record's own mark and the kept plan's gate. Before this fix the row took the SettledJob default credit_bp
@@ -7819,16 +7814,16 @@ class Marketplace:
             _need((kept.get("quality_bp"), kept.get("credit_bp", BP), kept.get("category_flag"))
                   == (row.quality_bp, row.credit_bp, row.category_flag),
                   "the outbox's scoring row of this settlement names another credit than the kept plan gives "
-                  "(recalculated: owner ruling #11687 D-2)")
+                  "(recalculated from kept plan)")
         return row
 
     def _replay_one(self, jobs: dict[str, _Job], domain: str, record: Mapping[str, Any], signed: S.Signed,
                     ctx: dict[str, Any] | None = None) -> None:
-        """v15 S1a: check ONE record (its signature is already checked by _open) and apply it to the replay
+        """check ONE record (its signature is already checked by _open) and apply it to the replay
         copy jobs, never to self._jobs. In order: (b) schema, (a) the signer's role, (c) the one legal step
         from the job's replayed status. A refusal is a MarketError; replay_journal turns it into the STOP.
 
-        v15 S1b: every step the live market takes now has its record, so none is assumed: the Desk's receipt
+        every step the live market takes now has its record, so none is assumed: the Desk's receipt
         after each job and each delivery (it carries the market's own time, and the job's value and lane), the
         award by rule at bid close, acceptance by silence, the refund that ends a job, and a seeded task's
         co-results (<job>/draw-N marks and the set of settlements that share one escrow entry)."""
@@ -7843,25 +7838,25 @@ class Marketplace:
         elif schema == SETTLEMENT_SCHEMA and "rail" in record:
             wanted |= self._REPLAY_SETTLE_RAIL_F
         if schema == JOB_SCHEMA and "requester" in record:
-            wanted |= {"requester"}  # MERGE FIX-D (B2-5): post_job takes it on a seeded task (J2); form checked below
+            wanted |= {"requester"}  # MERGE (B2-5): post_job takes it on a seeded task (J2); form checked below
         elif schema == SETTLEMENT_SCHEMA:
-            # MERGE FIX-D (B2-5): the defs two-key fields _keys_fields writes into every escrow / Rail F settlement
+            # MERGE (B2-5): the defs two-key fields _keys_fields writes into every escrow / Rail F settlement
             # (customer, share_how, credit_award_bp always; the rest only when they apply). Forms checked below.
             wanted |= self._REPLAY_SETTLE_KEYS | {key for key in self._REPLAY_SETTLE_KEYS_OPTIONAL if key in record}
         elif schema in (ACCEPT_SCHEMA, DISPUTE_SCHEMA) and "criterion" in record:
-            wanted |= {"criterion"}  # MERGE FIX-D (B2-1): accept() / dispute() take a numbered criterion
+            wanted |= {"criterion"}  # MERGE (B2-1): accept() / dispute() take a numbered criterion
         if schema == VERDICT_SCHEMA:
-            # MERGE FIX-C (review of FIX-B): the defs verdict writer adds these keys ONLY when they apply (appeal_pending on
-            # a seeded review mark; appeal_upheld + the appeal evidence on a seeded appeal verdict; wrong_category when
+            # MERGE (review of): the defs verdict writer adds these keys ONLY when they apply (appeal_pending on
+            # a seeded; appeal_upheld + the appeal evidence on a seeded appeal verdict; wrong_category when
             # said). The exact set refused every such record, so a restart after any of them STOPPED. Optional, never extra.
             wanted |= {key for key in self._REPLAY_VERDICT_OPTIONAL if key in record}
         elif schema == PART_LATE_VERDICT_SCHEMA:
-            wanted |= {key for key in PANEL_EVIDENCE_KEYS if key in record}  # FIX-Z3-1: checked in the branch below
+            wanted |= {key for key in PANEL_EVIDENCE_KEYS if key in record}  # -1: checked in the branch below
         elif schema == REFUND_SCHEMA and REFUSAL_REF_KEY in record:
-            wanted |= {REFUSAL_REF_KEY}  # FIX-Z4-1: the Rail F refusal's refund; whether it must or must not: REFUND branch
+            wanted |= {REFUSAL_REF_KEY}  # -1: the Rail F refusal's refund; whether it must or must not: REFUND branch
         elif schema in (HOLD_DECISION_SCHEMA, PART_DECISION_SCHEMA) and HOLD_REPLACES_KEY in record:
-            # v15r5h (an owner ruling): the replacement names what it replaces. FIX-Y2 finding 3 (rel1 audit 4;
-            # FIX-H G-1, an owner ruling): a part-dispute decision that replaces its lapsed one carries the same
+            # the replacement names what it replaces. (rel1;
+            # a part-dispute decision that replaces its lapsed one carries the same
             # field (apply_part_decision takes it live); whether it must or must not is still _check_part_decision's
             wanted |= {HOLD_REPLACES_KEY}
         _fields(record, wanted, f"a {domain} record")
@@ -7875,13 +7870,13 @@ class Marketplace:
         ctx["last_split"] = None
         receipts = (JOB_RECEIPT_SCHEMA, DELIVERY_RECEIPT_SCHEMA, ANSWER_INTAKE_SCHEMA, DISPUTE_INTAKE_SCHEMA)
         if waiting is not None and waiting["what"] == "answer":
-            # FIX-Z4-3 (RC2 audits review M3, review L3, review L): an answer that opened a review counts only with the
+            # an answer that opened a review counts only with the
             # Desk's intake receipt, the NEXT record (live: one unit [answer, receipt]); anything else = STOP
             _need(schema == ANSWER_INTAKE_SCHEMAS[waiting["domain"]] and domain == waiting["domain"]
                   and job_id == waiting["job_id"],
                   f"{ANSWER_INTAKE_MISSING}: the Desk intake receipt of the answer of job {waiting['job_id']} must be "
                   "the next record (a person must review)")
-            # FIX-AB1 item 6 (RC4 audits review M3, review M): and, at a file start, in the SAME journal unit as the answer
+            # and, at a file start, in the SAME journal unit as the answer
             _need(waiting.get("unit") == ctx.get("unit"), f"{ANSWER_INTAKE_SPLIT} (job {waiting['job_id']})")
         elif waiting is not None:
             _need(schema == (JOB_RECEIPT_SCHEMA if waiting["what"] == "job" else DELIVERY_RECEIPT_SCHEMA)
@@ -7919,7 +7914,7 @@ class Marketplace:
                 _need(record["origin"] == ORIGIN_INTERNAL, "a seeded job is internal demand")
                 _need(record["buyer_ref"] is None and referrer is None, "a seeded job has no buyer_ref and no referrer")
                 _need(record["check"] != CHECK_BUYER, "a seeded job is checked by a program or by the judges")
-                # MERGE FIX-D (B2-5): the requester as post_job takes it (J2): named when required, an address, never the
+                # MERGE (B2-5): the requester as post_job takes it (J2): named when required, an address, never the
                 # Desk key that signs the verdict (the member check is a live-time check and is not repeated here)
                 if DEF.SEEDED_REQUESTER_REQUIRED:
                     _need("requester" in record, "J2: a seeded task names its requester")
@@ -7941,18 +7936,18 @@ class Marketplace:
             if saved is not None:
                 _need(saved.get("rubric_sha256") in (None, record["rubric_sha256"]),
                       "the persisted judging record of this job id belongs to another job (rubric)")
-                # v15r3 (audit V15R2 M1): a round in the Desk file is taken only when it is the job's derived
-                # round (the Desk file is not signed; v15r2 took whatever number stood there)
+                # a round in the Desk file is taken only when it is the job's derived
+                # round (the Desk file is not signed; took whatever number stood there)
                 _need(saved.get("drand_round") is None or (
                     isinstance(saved["drand_round"], int) and not isinstance(saved["drand_round"], bool)
                     and saved["drand_round"] == self.judge_round_for(deadline)),
                     "the persisted judging record of this job holds a drand round that is not the first round "
                     "after the job's deadline")
-            # S1b (B5, an owner decision): value, lane, bid close and the short-window flag come with the Desk's
+            # S1b (B5): value, lane, bid close and the short-window flag come with the Desk's
             # receipt (the next record): never a fresh price, never a time the poster typed
             jobs[job_id] = _Job(record=dict(record), sha256=signed.payload_sha256, rail=rail,
                                 judge_round=None if saved is None else saved.get("drand_round"),
-                                # MERGE FIX-D (B2-5): as post_job (the customer of a seeded task)
+                                # MERGE (B2-5): as post_job (the customer of a seeded task)
                                 requester=record.get("requester", poster) if demand_class == CLASS_SEED else None)
             ctx["awaiting"] = {"what": "job", "job_id": job_id, "sha256": signed.payload_sha256}
             return
@@ -7960,7 +7955,7 @@ class Marketplace:
         job = jobs.get(job_id)
         position = 0  # 0 = the job itself; N = the result of the supplier drawn at position N of a seeded task
         if job is None and schema in (VERDICT_SCHEMA, SETTLEMENT_SCHEMA):
-            # an owner decision: the exact job id first; only then <job>/draw-N of a seeded task
+            # the exact job id first; only then <job>/draw-N of a seeded task
             found = _DRAW_ID.match(job_id)
             if found is not None and found.group(1) in jobs and jobs[found.group(1)].record["demand_class"] == CLASS_SEED:
                 job, position = jobs[found.group(1)], int(found.group(2))
@@ -8107,7 +8102,7 @@ class Marketplace:
             _need(job.received_utc is not None and job.received_utc <= received <= job.record["deadline_utc"],
                   "the Desk receipt's time is not between the post and the deadline")
             if waiting["what"] == "delivery":
-                # an owner decision: delivered_utc is the MARKET's time (the review window runs from it)
+                # delivered_utc is the MARKET's time (the review window runs from it)
                 job.status, job.delivery_sha256, job.delivered_utc = STATUS_DELIVERED, waiting["content"], received
             else:
                 rank = 1 + [name for name, _ in job.draw].index(waiting["supplier"])
@@ -8115,7 +8110,7 @@ class Marketplace:
                                                "quality_bp": None, "proof_sha256": None}
             ctx["awaiting"] = None
         elif schema == ACCEPT_SCHEMA:
-            # MERGE FIX-D (B2-1, an owner ruling b / an owner ruling): the live accept() exactly (DEFS two keys). The
+            # MERGE (B2-1, b): the live accept() exactly (DEFS two keys). The
             # acceptance turns the CUSTOMER's key only (any check: buyer, program or judges); it never sets the mark;
             # the job is ready to settle only when the mark is in too (_both_keys). A part acceptance or a refusal is a
             # dispute for the judges (Rail F: a refusal only, which ends the job). Checks that read the live clock
@@ -8148,21 +8143,21 @@ class Marketplace:
                 _need(accept_bp == 0, "Rail F: accept the whole delivery or refuse it (no part acceptance)")
                 job.criterion = record.get("criterion")
                 job.status = STATUS_REFUNDED  # live: nothing was locked, nothing to refund; the job ends refused
-                # FIX-V (an owner ruling): the live accept() follows this refusal with ONE Desk refund record (rail
-                # fee, no escrow entry); it is taken below once (none = STOP, FIX-Z1-a)
+                # the live accept() follows this refusal with ONE Desk refund record (rail
+                # fee, no escrow entry); it is taken below once (none = STOP, -a)
                 ctx.setdefault("fee_refused", {})[base_id] = job.delivered_utc
-                ctx.setdefault("fee_refused_at", {})[base_id] = str(record["accept_utc"])  # FIX-Y3 finding 10
-                # FIX-Z4-1 (RC2 audit review M4): the refund must name THIS signed refusal (REFUSAL_REF_KEY)
+                ctx.setdefault("fee_refused_at", {})[base_id] = str(record["accept_utc"])
+                # -1: the refund must name THIS signed refusal (REFUSAL_REF_KEY)
                 ctx.setdefault("fee_refused_sha", {})[base_id] = signed.payload_sha256
             else:
                 job.status, job.disputed = STATUS_REVIEW, True  # a part acceptance or a refusal goes to the judges
-                job.refusal_utc = record["accept_utc"]  # v15r4 (an owner ruling): the refusal filing
-                # FIX-Y3 finding 11: the Desk's intake time of this answer, as live (_intake_time; not the signed time).
-                # FIX-Z4-3: taken from the journal's intake receipt, the NEXT record (the branch of its schema below)
+                job.refusal_utc = record["accept_utc"]  # the refusal filing
+                # the Desk's intake time of this answer, as live (_intake_time; not the signed time).
+                # taken from the journal's intake receipt, the NEXT record (the branch of its schema below)
                 job.review_utc = None
                 ctx["awaiting"] = {"what": "answer", "job_id": base_id, "domain": signed.domain, "answer": signed,
-                                   "filed": accepted, "unit": ctx.get("unit")}  # FIX-AB1 item 6: its journal unit
-                job.customer_part_bp = accept_bp  # J1 / an owner ruling: the part the customer accepted itself
+                                   "filed": accepted, "unit": ctx.get("unit")}  # item 6: its journal unit
+                job.customer_part_bp = accept_bp  # J1 /: the part the customer accepted itself
                 job.criterion = record.get("criterion")
                 if seeded:
                     job.refusal = {"job_id": base_id, "delivery_sha256": record["delivery_sha256"],
@@ -8171,14 +8166,14 @@ class Marketplace:
                                    "netuid": record["netuid"], "requester": record["poster"], "reason_sha256": None,
                                    "signed_sha256": signed.payload_sha256}
         elif schema in (ANSWER_INTAKE_SCHEMA, DISPUTE_INTAKE_SCHEMA):
-            # FIX-Z4-3 (RC2 audits review M3, review L3, review L): the Desk's intake receipt of the answer just replayed (the
+            # the Desk's intake receipt of the answer just replayed (the
             # check above made it the record right after that answer): review_utc = its time, under the very rule the
             # live intake took it by (_intake_time); the Desk file's copy, if any, must be this receipt
             assert waiting is not None and waiting["what"] == "answer"
             job.review_utc = self._intake_time(base_id, waiting["answer"], waiting["filed"], job, signed)
             ctx["awaiting"] = None
         elif schema == ACCEPT_SILENCE_SCHEMA:
-            # MERGE FIX-D (B2-1): the live _accept_by_silence exactly: silence turns the CUSTOMER's key only (money
+            # MERGE (B2-1): the live _accept_by_silence exactly: silence turns the CUSTOMER's key only (money
             # share BP), never the mark; any check; ready to settle only with the mark (_both_keys)
             _need(job.status == STATUS_DELIVERED and job.accept_bp is None, "there is no delivery waiting for acceptance")
             _need(not job.disputed, DISPUTED_WAITS)
@@ -8193,7 +8188,7 @@ class Marketplace:
             job.accept_bp, job.share_how, job.customer_part_bp, job.key_utc = BP, DEF.HOW_SILENCE, BP, key_utc
             self._both_keys(job)
         elif schema == DISPUTE_SCHEMA:
-            # MERGE FIX-D (B2-1, same mismatch as the acceptance): the live dispute() (any check; a delivery whose
+            # MERGE (B2-1, same mismatch as the acceptance): the live dispute() (any check; a delivery whose
             # customer key has not turned; never on Rail F)
             _need(record["by"] in (self._customer(job), job.supplier), "only the two parties of a job may dispute it")
             _need(job.status == STATUS_DELIVERED and job.accept_bp is None, "there is no delivery to dispute")
@@ -8208,11 +8203,11 @@ class Marketplace:
                 _whole(record["criterion"], "criterion", 1, 999)
                 job.criterion = record["criterion"]
             job.status, job.disputed = STATUS_REVIEW, True
-            job.refusal_utc = record["dispute_utc"]  # v15r4 (an owner ruling): the refusal filing
-            # FIX-Y3 finding 11 (as live) / FIX-Z4-3: review_utc from the journal's intake receipt, the NEXT record
+            job.refusal_utc = record["dispute_utc"]  # the refusal filing
+            # review_utc from the journal's intake receipt, the NEXT record
             job.review_utc = None
             ctx["awaiting"] = {"what": "answer", "job_id": base_id, "domain": signed.domain, "answer": signed,
-                               "filed": filed, "unit": ctx.get("unit")}  # FIX-AB1 item 6: its journal unit
+                               "filed": filed, "unit": ctx.get("unit")}  # item 6: its journal unit
             job.customer_part_bp = 0  # J1: nothing the customer accepted itself
             if by_customer:
                 job.refusal = {"job_id": base_id, "delivery_sha256": job.delivery_sha256, "accept_bp": 0,
@@ -8223,7 +8218,7 @@ class Marketplace:
             method = record["method"]
             _need(method in VERDICT_METHODS, "a verdict comes from a program or from the judges")
             quality = _whole(record["quality_bp"], "quality_bp", 0, BP)
-            # MERGE (27 Nov, FIX-B): an ordinary mark, or a review mark with the seeded appeal window open, is written by
+            # MERGE (27 Nov): an ordinary mark, or a with the seeded appeal window open, is written by
             # the defs two-key writer with NO money share (accept_bp None). The judges replay read that as a whole number
             # and refused every restart after a mark (145 judges tests failed at Marketplace start). A mark-only record
             # moves no money key (see the branch below), as the live path does.
@@ -8231,7 +8226,7 @@ class Marketplace:
             accept = None if mark_only else _whole(record["accept_bp"], "accept_bp", 0, BP)
             _hash(record["proof_sha256"], "proof_sha256")
             _utc(record["verdict_utc"], "verdict_utc")
-            # MERGE FIX-C: the optional keys exactly as verdict() writes them
+            # MERGE: the optional keys exactly as verdict() writes them
             _need(record.get("wrong_category", True) is True, "wrong_category is written only as true")
             _need(record.get("appeal_pending", True) is True and ("appeal_pending" not in record or mark_only),
                   "appeal_pending is written only as true, on a review mark with no money share")
@@ -8245,14 +8240,14 @@ class Marketplace:
             failed_appeal = bool(appeal_keys) and record["appeal_upheld"] is False
             # live (verdict()): a dispute verdict accepts the whole award or refuses it; a FAILED seeded appeal pays the
             # requester's own part only: min(gate share, customer part) - checked against the job below
-            # MERGE FIX-D (B2-3, an owner ruling): a dispute verdict on a payer job never pays less than the part the
+            # MERGE (B2-3): a dispute verdict on a payer job never pays less than the part the
             # payer accepted itself (customer_part_bp): the whole award, or that part (checked against the job below)
             payer_floor = (not mark_only and not failed_appeal and job.status == STATUS_REVIEW and not seeded
                            and 0 < job.customer_part_bp < BP and accept == job.customer_part_bp)
             _need(mark_only or failed_appeal or payer_floor or accept in (0, BP),
                   "a verdict accepts the whole award or refuses it")
             _need(mark_only or failed_appeal or seeded or job.status != STATUS_REVIEW or accept >= job.customer_part_bp,
-                  "a verdict never takes back the part the payer accepted (owner ruling #10363)")
+                  "a verdict never takes back the part the payer accepted")
             if position:
                 # S1b: the judges' mark on a drawn supplier's own result (<job>/draw-N); the job's status stays
                 name = next((who for who, item in job.co.items() if item["position"] == position), None)
@@ -8260,10 +8255,10 @@ class Marketplace:
                 assert name is not None
                 _need(job.co[name]["quality_bp"] is None, "this result is already marked")
                 _need(job.status not in (STATUS_SETTLED, STATUS_REFUNDED), "this task is closed")
-                # v15r5e (an owner ruling; audit V15R5D review Medium 4): no live path marks a result of
+                # (4): no live path marks a result of
                 # a task that is HELD for a person (seed_coverdict refuses), so a journal that does is refused
                 _need(not self._held_for_person(job), HELD_NO_MARK)
-                # v15r5h (audits V15R5G review L-4 / review): nor of a task a person decided to pay, before it is settled
+                # (audits / review): nor of a task a person decided to pay, before it is settled
                 _need(not (job.hold_outcome in (HOLD_PAY, HOLD_REFUND) and job.status == STATUS_ACCEPTED),
                       HELD_NO_MARK_DECIDED)
                 _need(method == METHOD_JUDGES, "a drawn supplier's result is marked by the judges")
@@ -8273,23 +8268,23 @@ class Marketplace:
                 _need(job.record["check"] in (CHECK_PROGRAM, CHECK_JUDGES), "this delivery waits for its buyer, not for a verdict")
                 _need(job.record["check"] == method, f"this job is checked by {job.record['check']}")
                 _need(not any(key in record for key in PANEL_EVIDENCE_KEYS),
-                      "panel answers belong to a dispute or appeal verdict")  # FIX-Z3-1: as live
+                      "panel answers belong to a dispute or appeal verdict")  # -1: as live
             else:
                 _need(job.status == STATUS_REVIEW, "there is no delivery waiting for a verdict")
                 _need(method == METHOD_JUDGES, "a disputed delivery is decided by the judges")
-                # FIX-T (an owner ruling / Q-2, an owner ruling): every start checks the 5 senior judges panel of a dispute
+                # every start checks the 5 senior judges panel of a dispute
                 # or appeal verdict (a reopened task too) by the same rule as the live verdict(): the replayed job's value,
                 # lane and flags (in review = a dispute; appealed = an appeal). A record no live path could sign STOPS
                 problem = self._five_senior_problem(job.posted_value_usd_micro, job.lane, True, bool(job.appealed))
                 _need(problem is None, str(problem))
-                # FIX-Z3-1 (an owner ruling/Q-2, an owner ruling): and the five senior judges who GAVE it, as the live verdict() took
+                # and the five senior judges who GAVE it, as the live verdict() took
                 # them (a seeded appeal verdict names its appeal judges instead: appeal_keys, checked below)
                 if appeal_keys:
                     _need(not any(key in record for key in PANEL_EVIDENCE_KEYS),
                           "a seeded appeal verdict names its appeal judges, not panel answers")
                 else:
                     self._replay_panel_evidence(base_id, job, record, quality)
-            job.category_flag = job.category_flag or record.get("wrong_category") is True  # FIX-C: live sets it on every branch
+            job.category_flag = job.category_flag or record.get("wrong_category") is True  # live sets it on every branch
             seeded_review = job.status == STATUS_REVIEW and job.record["demand_class"] == CLASS_SEED
             if mark_only and record.get("appeal_pending") is True:
                 # the review panel's mark while the seeded appeal window is open: the job stays in review (live path)
@@ -8298,7 +8293,7 @@ class Marketplace:
                 job.review_mark_bp, job.review_mark_proof = quality, record["proof_sha256"]
             elif mark_only:
                 # an ordinary mark: the mark and its verdict only; the money key is not moved here (live path: _both_keys)
-                # FIX-C: live writes a mark-only verdict only on a DELIVERED job with no mark yet (a dispute verdict
+                # live writes a mark-only verdict only on a DELIVERED job with no mark yet (a dispute verdict
                 # always carries its money share)
                 _need(job.status == STATUS_DELIVERED, "a disputed delivery's verdict fixes its money share")
                 _need(job.quality_bp is None, "this delivery already has its mark")
@@ -8307,14 +8302,14 @@ class Marketplace:
                 job.verdict_sha256, job.verdict_recovered_utc, job.verdict_notice_utc = signed.payload_sha256, None, None
                 self._both_keys(job)
             else:
-                # FIX-Y / FIX-Z1-a (an owner ruling QB; an owner ruling, an owner ruling): a money-setting verdict on a DELIVERED
+                # Strict verdict replay: a money-setting verdict on a DELIVERED
                 # job is not a mark (the live verdict() writes a mark only on a delivery). The 615 inventory found no legacy
                 # journal, so there is NO pre-release exception: every such record STOPS the start, on every marketplace,
-                # whatever its verdict_utc and whether or not the customer's key has turned (an owner ruling).
+                # whatever its verdict_utc and whether or not the customer's key has turned.
                 _need(job.status != STATUS_DELIVERED,
                       f"{TWO_KEY_VERDICT_REFUSED}: a money-setting verdict on a delivered job is never taken (no legacy "
-                      "journal exists); the start stops, a person must review (#11204)")
-                # FIX-C: the money share of a dispute verdict, as verdict() fixed it
+                      "journal exists); the start stops, a person must review")
+                # the money share of a dispute verdict, as verdict() fixed it
                 _need(not appeal_keys or (seeded_review and job.review_mark_bp is not None and quality == job.review_mark_bp),
                       "an appeal verdict answers a seeded review that has its panel mark, and keeps that mark")
                 if failed_appeal:
@@ -8331,10 +8326,10 @@ class Marketplace:
                                                ("appeal_sha256", "appeal_proof_sha256", "appeal_judges")}
                 job.status, job.accept_bp, job.quality_bp = STATUS_ACCEPTED, accept, quality
                 job.method, job.proof_sha256, job.verdict_utc = method, record["proof_sha256"], record["verdict_utc"]
-                # v15r3: the verdict's own hash; a new verdict has no recovered / notice record yet
+                # the verdict's own hash; a new verdict has no recovered / notice record yet
                 job.verdict_sha256, job.verdict_recovered_utc, job.verdict_notice_utc = signed.payload_sha256, None, None
         elif schema == PART_DECISION_SCHEMA:
-            # MERGE FIX-G (an owner ruling): the person's decision on a HELD part dispute (signer checked by
+            # MERGE: the person's decision on a HELD part dispute (signer checked by
             # _open_hold_decision). Measured against the acceptance time the Desk file kept for THIS record (written in
             # the same save as the pending copy, never pruned); the clock of this start is never read.
             _need(job is not None, "unknown job")
@@ -8347,7 +8342,7 @@ class Marketplace:
                   "signed (a decision is valid for less than that)")
             self._part_take(job, record, decided, accepted, signed.payload_sha256)
         elif schema == PART_LATE_VERDICT_SCHEMA:
-            # MERGE FIX-G (an owner ruling): a judges' verdict recorded as evidence on a HELD part dispute: no state, no money
+            # MERGE: a judges' verdict recorded as evidence on a HELD part dispute: no state, no money
             _need(job is not None, "unknown job")
             _need(record["method"] == METHOD_JUDGES, "a disputed delivery is decided by the judges")
             _whole(record["quality_bp"], "quality_bp", 0, BP)
@@ -8355,29 +8350,29 @@ class Marketplace:
             when = _utc(record["verdict_utc"], "verdict_utc")
             _need(self._part_evidence_open(job, when) and record["hold_id"] == self.part_hold_id_of(job_id, job),
                   "a late verdict is recorded only on a part dispute HELD at its time, or decided and not yet settled "
-                  "(this hold)")  # FIX-H G-3
-            # FIX-Z3-1 (RC2 audit review M; an owner ruling): the same panel checks as live: the 5 tier-S panel asked for
+                  "(this hold)")
+            # the same panel checks as live: the 5 tier-S panel asked for
             # and the five senior judges who gave it
             problem = self._five_senior_problem(job.posted_value_usd_micro, job.lane, True, bool(job.appealed))
             _need(problem is None, str(problem))
             self._replay_panel_evidence(job_id, job, record, record["quality_bp"])
             job.part_late_verdicts = [*job.part_late_verdicts, signed.payload_sha256]
         elif schema == HOLD_DECISION_SCHEMA:
-            # v15r5 (an owner ruling, JH1): the person's decision (its signer was checked by _open_hold_decision)
+            # the person's decision (its signer was checked by _open_hold_decision)
             _need(job is not None, "unknown job")
-            # v15r5d (an owner ruling; audit V15R5C review): the 72-hour validity was checked when the Desk ACCEPTED
+            # the 72-hour validity was checked when the Desk ACCEPTED
             # the decision. Replay never measures it against the clock of this start (that would undo a decision taken
             # in time).
-            # v15r5e (audit V15R5D review Medium 2 / review L-2): the acceptance time is REQUIRED, for a decision in the
+            # (2): the acceptance time is REQUIRED, for a decision in the
             # journal and for one in the pending copy alike (the live call writes the decision, its flags, the
             # acceptance time and the record's hash in ONE Desk save, and the record that holds them is never pruned).
             # A decision without it, or beside the acceptance of another record, is a Desk file and a journal that do
-            # not tell one story: STOP. (A decision accepted by v15r5c/d code has no such record: those builds were
+            # not tell one story: STOP. (A decision accepted by /d code has no such record: those builds were
             # scratch only; there is no migration.) All chronology is measured against the ACCEPTANCE time: the
             # decision is not dated before the notice, not after its acceptance, and was accepted less than 72 hours
             # after it was signed. The clock of this start is not read: a clock that went back undoes nothing.
             lane = self._job_lanes.get(job_id) or {}
-            # v15r5f (an owner ruling): a decision that LAPSED unused and was replaced by a new signed decision keeps
+            # a decision that LAPSED unused and was replaced by a new signed decision keeps
             # its own acceptance time in the Desk file, under its record's hash (HOLD_LAPSED_KEY); the two keys below name
             # the decision in force. Each record is measured against ITS acceptance; the same checks for both.
             earlier = lane.get(HOLD_LAPSED_KEY)
@@ -8396,40 +8391,40 @@ class Marketplace:
             _need(0 <= _seconds_between(signed_at, accepted) < HOLD_DECISION_MAX_AGE_HOURS * 3600,
                   f"the Desk file says this decision was accepted at {accepted}: before it was signed, or "
                   f"{HOLD_DECISION_MAX_AGE_HOURS} hours or more after it (a decision is valid for less than that)")
-            # v15r5o (audits V15R5N review M / review M): a pay decision is judged by the gate and shares it was TAKEN under
+            # a pay decision is judged by the gate and shares it was TAKEN under
             # (the plan the Desk file kept with it: in force, or lapsed and replaced), never by the parameters of this
             # start. A record with no kept plan is judged by the parameters (the plan checks below then stop it).
-            # v15r5r (audit V15R5Q review M, an owner call): WHEN THE FALLBACK APPLIES. A decision in force with no kept plan
+            # (M, an owner call): WHEN THE FALLBACK APPLIES. A decision in force with no kept plan
             # is stopped below (HELD_PLAN_MISSING). The one case judged by the parameters of this start is a LAPSED pay
-            # decision without hold_lapsed_pay_plan: a Desk file written by v15r5n or older code before a replacement
-            # (v15r5o writes the key in the same save as hold_lapsed). Whether a live or funded Desk file holds this shape is checked
-            # by the REQUIRED pre-upgrade scratch replay (RUNBOOK-JUDGES-V15R5T.md section 3), not assumed here.
+            # decision without hold_lapsed_pay_plan: a Desk file written by or older code before a replacement
+            # (writes the key in the same save as hold_lapsed). Whether a live or funded Desk file holds this shape is checked
+            # by the REQUIRED pre-upgrade scratch replay (RUNBOOK-JUDGES-.md section 3), not assumed here.
             # UPGRADE RULE: never change quality_gate_bp or seed_draw_shares_bp in the same start as an upgrade from
-            # v15r5n or older; never in the same start as a gate change (RUNBOOK-JUDGES-V15R5T.md section 3).
-            # v15r5s: the runbook is in the tree (RUNBOOK-JUDGES-V15R5T.md); the fallback now applies ONLY to an
+            # or older; never in the same start as a gate change (RUNBOOK-JUDGES-.md section 3).
+            # the runbook is in the tree (RUNBOOK-JUDGES-.md); the fallback now applies ONLY to an
             # old-style marketplace with no decision signer, no network and not live (HELD_LAPSED_PLAN_MISSING otherwise).
             if superseded:
                 kept_then = (lane.get(HOLD_LAPSED_PLAN_KEY) or {}).get(signed.payload_sha256)
-                # v15r5r (audits V15R5Q review L-1 / review L-2 / review L-3): a kept lapsed plan belongs to a pay only
+                # (audits): a kept lapsed plan belongs to a pay only
                 _need(kept_then is None or record["outcome"] == HOLD_PAY, HELD_LAPSED_PLAN_NOT_PAY)
-                # v15r5s (audits V15R5R review M / review M2): no silent fallback on a named network or a live start
+                # no silent fallback on a named network or a live start
                 _need(not (record["outcome"] == HOLD_PAY and kept_then is None
-                           and self._moves_money),  # v15r5t: the one definition
+                           and self._moves_money),  # the one definition
                       HELD_LAPSED_PLAN_MISSING)
             else:
                 kept_then = lane.get(HOLD_PAY_PLAN_KEY)
-                # v15r5s (audit V15R5R review L1): the same rule for the decision in force
+                # the same rule for the decision in force
                 _need(kept_then is None or record["outcome"] == HOLD_PAY, HELD_PLAN_NOT_PAY)
             if record["outcome"] == HOLD_PAY and _pay_plan_form(kept_then):
-                # v15r5r (audit V15R5Q review L-2 / review L-1): the kept gate is bounded; an edit of the Desk file
+                # the kept gate is bounded; an edit of the Desk file
                 # cannot lower it below the published gate (unless this start itself runs a lower gate)
-                _need(kept_then["gate_bp"] >= (QUALITY_GATE_PUBLISHED_BP if self._moves_money  # v15r5t an owner ruling: fixed floor
+                _need(kept_then["gate_bp"] >= (QUALITY_GATE_PUBLISHED_BP if self._moves_money  # fixed floor
                                                else min(QUALITY_GATE_PUBLISHED_BP, self._params.quality_gate_bp)),
                       HELD_PLAN_GATE_LOW)
             taken_rules = ((kept_then["gate_bp"], tuple(kept_then["shares_bp"]))
                            if record["outcome"] == HOLD_PAY and _pay_plan_form(kept_then) else None)
             decided = self._check_hold_decision(job_id, job, record, accepted, taken_rules)
-            # v15r5h (an owner ruling): replaced ONCE, counted HERE from the decision records as they come (never
+            # replaced ONCE, counted HERE from the decision records as they come (never
             # from the Desk file's final state): the first decision names no other; the one replacement names the
             # lapsed record it replaces; _check_hold_decision has refused a third. The Desk file's list is compared
             # with this count after the last record (_replay).
@@ -8437,14 +8432,14 @@ class Marketplace:
             if job.hold_outcome is not None:
                 job.hold_replaced = [*job.hold_replaced, str(job.hold_decision_sha256)]
             job.hold_decision_sha256 = signed.payload_sha256
-            # v15r5i (audit V15R5H review High 1): the plan of a pay decision, from the records replayed up to this one:
+            # (1): the plan of a pay decision, from the records replayed up to this one:
             # the very value the live call fixed when it took this record (apply_hold_decision)
             job.hold_pay_plan = (self._pay_plan(job_id, job, None, taken_rules or (None, None))
                                  if record["outcome"] == HOLD_PAY else None)
             if superseded and taken_rules is not None:
-                # v15r5o: the lapsed plan kept in the Desk file must be the plan of the records replayed up to here
+                # the lapsed plan kept in the Desk file must be the plan of the records replayed up to here
                 _need(job.hold_pay_plan == kept_then, HELD_PLAN_MISMATCH)
-            # v15r5l (audit V15R5K review L-2): the decision in force pays by the plan the Desk file KEPT with it. It
+            # the decision in force pays by the plan the Desk file KEPT with it. It
             # must be the plan of the records replayed up to here, worked out with the kept gate and shares; the
             # parameters of this start do not change it (a difference is noted for a person, nothing else).
             if not superseded:
@@ -8462,12 +8457,12 @@ class Marketplace:
                     _need(kept is None, "the Desk file keeps a pay plan beside a decision that is not 'pay'")
             if record["outcome"] == HOLD_REOPEN:
                 job.status, job.appealed = STATUS_REVIEW, True
-                self._reset_requester_key(job)  # FIX-O (an owner ruling): as live
+                self._reset_requester_key(job)  # as live
             job.hold_outcome, job.hold_decided_utc = record["outcome"], decided
-            # v15r5f: the job's LAST decision record (checked against the Desk file after the pending copies: _replay)
+            # the job's LAST decision record (checked against the Desk file after the pending copies: _replay)
             ctx.setdefault("decisions", {})[job_id] = signed.payload_sha256
         elif schema == REVIEW_TIMEOUT_SCHEMA:
-            # FIX-Z2-4 (RC2 audit review H5): the appeal timeout of a marked seeded review (the live sweep journals it BEFORE the
+            # -4: the appeal timeout of a marked seeded review (the live sweep journals it BEFORE the
             # money moves). Exactly the live rule (_close_overdue_one): a seeded task in review with its panel mark (appeal
             # window open), at or after its review due time; the record's mark and proof are the panel's, its money share
             # the requester's own part at the gate. Taken once (the job leaves review).
@@ -8484,7 +8479,7 @@ class Marketplace:
                   "a review timeout pays the requester's own part at the gate only")
             self._review_timeout_take(job, record["accept_bp"], when)
         elif schema in (VERDICT_RECOVERED_SCHEMA, VERDICT_NOTICE_SCHEMA):
-            # v15r3 (audit V15R2 F1): the Desk's records about a recovered FIRST judges' verdict. Each names the
+            # the Desk's records about a recovered FIRST judges' verdict. Each names the
             # verdict record it belongs to (the job's last one), stands once, and only while that verdict stands
             # (accepted by the judges, not appealed, not yet paid). The notice follows the recovered record.
             _hash(record["verdict_sha256"], "verdict_sha256")
@@ -8508,11 +8503,11 @@ class Marketplace:
             _need(job.status == STATUS_ACCEPTED and job.method == METHOD_JUDGES and job.verdict_utc is not None,
                   "only a verdict of the judges can be appealed")
             assert job.verdict_utc is not None
-            # S1b (an owner decision): both times are the Desk's own (the verdict record, this record)
-            # v15r4 (an owner ruling): the very rule the live call checked (_appeal_in_time): not
+            # S1b: both times are the Desk's own (the verdict record, this record)
+            # the very rule the live call checked (_appeal_in_time): not
             # before the verdict; strictly less than 72 hours after the verdict's own time or, for a recovered
             # verdict, after its notice (no notice yet: not started, so not closed); never at or after the
-            # appeal cutoff of a recovered verdict; and never for a job that is held for a person. v15r3 took
+            # appeal cutoff of a recovered verdict; and never for a job that is held for a person. took
             # what any of three bases allowed; there is one base now and replay checks exactly that one.
             _need(not self._held_for_person(job), self._held_text(job))
             _need(job.hold_outcome is None, "a person decided this held job (JH1): no appeal of it is taken")
@@ -8521,7 +8516,7 @@ class Marketplace:
                   f"the appeal window ({APPEAL_WINDOW_HOURS} hours after the judges' verdict) was closed")
             job.status, job.appealed = STATUS_REVIEW, True
         elif schema == SETTLEMENT_SCHEMA:
-            # as the live settle(): a seeded task with co-results pays by rank. v15r5i (audit V15R5H review High 1): under a
+            # as the live settle(): a seeded task with co-results pays by rank. (1): under a
             # person's pay decision the way of paying is the one the decision was taken on (_splits), as in settle()
             split = self._splits(job)
             _need(split or position == 0, "unknown job")
@@ -8529,20 +8524,20 @@ class Marketplace:
             if state is None:
                 _need(job.status == STATUS_ACCEPTED, "this job is not ready to settle (never while in review, never paid twice)")
                 _need(job.hold_outcome != HOLD_REFUND, "a job the person decided to refund is refunded, not paid")
-                # FIX-Y2 finding 6 (an owner ruling): nor a part dispute the person decided to refund whole, nor one
+                # nor a part dispute the person decided to refund whole, nor one
                 # whose paid share rounds to nothing (settle() refunds that one)
                 _need(job.part_outcome is None or self._part_close_kind(job) == E.KIND_SETTLE,
                       "a part dispute the person decided to refund whole is refunded, not paid (no replay ends a decided "
                       "job against its signed decision)")
-                # v15r4 (an owner ruling): no live path pays a held job, so a journal that does is refused
+                # no live path pays a held job, so a journal that does is refused
                 _need(not self._held_for_person(job), self._held_text(job))
-                # v15r5d (audit V15R5C review Medium; an owner ruling): nor a recovered verdict before its notice or
+                # nor a recovered verdict before its notice or
                 # before the 72 hours from it have run (the settlement's own time against the live rule)
                 self._recovered_closure_in_order(job, record["settled_utc"], "the journal settles this job")
-                # v15r5f (an owner ruling): nor on a person's decision that was 72 hours old or more (or future-dated)
+                # nor on a person's decision that was 72 hours old or more (or future-dated)
                 # at the settlement's own time: the live settle() refuses to use such a decision
                 self._decision_used_in_time(job, record["settled_utc"], "the journal settles this job")
-                # v15r5i (audit V15R5H review High 1): and a payment on a person's pay decision is the plan fixed with that
+                # (1): and a payment on a person's pay decision is the plan fixed with that
                 # decision (the amounts below are then checked against the same rule): no live path pays anything else
                 if job.hold_outcome == HOLD_PAY:
                     self._pay_as_signed(base_id, job, "the journal settles this job")
@@ -8550,23 +8545,23 @@ class Marketplace:
                 # S1b: the further settlements of ONE split stand back to back and share its escrow entry
                 _need(job.status == STATUS_SETTLED and split_before == base_id,
                       "this job is not ready to settle (a seeded task's settlements stand together; never paid twice)")
-                # v15r5l (audit V15R5K review L-1): every row of a split on a pay decision is asked the plan, not the first only
+                # every row of a split on a pay decision is asked the plan, not the first only
                 if job.hold_outcome == HOLD_PAY:
                     self._pay_as_signed(base_id, job, "the journal settles this job")
             _need(("rail" in record) == (job.rail == RAIL_FEE) and record.get("rail", RAIL_FEE) == RAIL_FEE,
                   "the settlement is not on the job's rail")
             settled_utc = _utc(record["settled_utc"], "settled_utc")
-            # MERGE FIX-D (B2-3/B2-5): the money share as the live _settle_now takes it (two keys: the customer's share or
-            # the dispute verdict's, which may be the payer's own accepted part, an owner ruling); a seeded result below the gate
+            # MERGE (B2-3/B2-5): the money share as the live _settle_now takes it (two keys: the customer's share or
+            # the dispute verdict's, which may be the payer's own accepted part); a seeded result below the gate
             # and a share that rounds to nothing are refunded, never settled
             money_bp = job.accept_bp or 0
-            # FIX-Y3 finding 9: the gate settle() paid by (_effective_gate: a pay decision's KEPT gate), never this start's
+            # the gate settle() paid by (_effective_gate: a pay decision's KEPT gate), never this start's
             if (seeded and not split and job.quality_bp is not None and job.quality_bp < self._effective_gate(job)
                     and not job.verdict_missing):
                 money_bp = 0
             if position == 0:
                 _need(split or money_bp > 0, "a refused delivery is refunded, never settled")
-                # MERGE FIX-G: a no-verdict settlement is written with quality_bp null (_keys_fields), as live
+                # MERGE: a no-verdict settlement is written with quality_bp null (_keys_fields), as live
                 mark = {"supplier": job.supplier, "method": job.method, "proof_sha256": job.proof_sha256,
                         "quality_bp": None if job.verdict_missing else job.quality_bp}
             else:
@@ -8579,7 +8574,7 @@ class Marketplace:
                      **{name: job.record[name] for name in ("demand_class", "origin", "kind", "check")}}
             wrong = sorted(name for name, value in links.items() if record[name] != value)
             _need(not wrong, "the settlement does not match the replayed job: " + ", ".join(wrong))
-            self._replay_settle_keys(record, job)  # MERGE FIX-D (B2-5)
+            self._replay_settle_keys(record, job)  # MERGE (B2-5)
             _need(record["credit_to"] in ((None,) if seeded else (poster, job.record["referrer"])),
                   "the settlement credits someone who is not the job's demand creator")
             gross, supplier_units, tax, refund = self._replay_amounts(record)
@@ -8590,12 +8585,12 @@ class Marketplace:
                       "a seeded result is paid in full, without tax")
                 if state is None:
                     # the whole set is fixed by the marks the journal holds at this point: the live rule itself
-                    due = self._seeded_payouts(base_id, job, *self._plan_rules(job))[1]  # v15r5l: the kept rules
+                    due = self._seeded_payouts(base_id, job, *self._plan_rules(job))[1]  # the kept rules
                     _need(bool(due), "no result of this seeded task passed the quality gate: it is refunded, never settled")
                     state = ctx["splits"][base_id] = {"hash": record["escrow_entry_hash"], "utc": settled_utc, "due": due,
                                                       "paid": [], "refund": budget - sum(item[1] for item in due)}
                 else:
-                    # v15r5o (audits V15R5N review L-2 / review L-2): every row of a DECIDED split carries the one moment
+                    # (audits): every row of a DECIDED split carries the one moment
                     # of its escrow entry (the reconcile compares the last row with the entry; the first row with each
                     # further row here), named as the one-moment rule
                     _need(job.hold_outcome not in (HOLD_PAY, HOLD_REFUND) or settled_utc == state["utc"],
@@ -8639,54 +8634,54 @@ class Marketplace:
             _need(record["job_sha256"] == job.sha256, "the refund names another version of the job")
             _need(record["rail"] == job.rail, "the refund is not on the job's rail")
             refunded = _utc(record["refunded_utc"], "refunded_utc")
-            # FIX-Z4-1 (RC2 audit review M4): the refusal binding is carried by the Rail F refusal's refund and by no other
+            # -1: the refusal binding is carried by the Rail F refusal's refund and by no other
             fee_refusal_refund = (reason == REFUND_REFUSED and job.rail == RAIL_FEE
                                   and base_id in ctx.get("fee_refused", {}))
             _need(fee_refusal_refund or REFUSAL_REF_KEY not in record,
                   f"{RF1_REFUND_UNBOUND}: only the refund that closes a Rail F payer refusal names a refusal")
-            # FIX-Z4-2 (RC2 audit review M6, review L2): the way settle() refunds this job (by rank: 'none passed'; or as
+            # -2: the way settle() refunds this job (by rank: 'none passed'; or as
             # one payment: 'refused') is the ONE answer _splits gives settle() itself (a no-verdict job: one payment).
-            # RC2 asked `seeded and job.co` here: a no-verdict seeded job settle() refunded as one payment was refused
+            # earlier release asked `seeded and job.co` here: a no-verdict seeded job settle() refunded as one payment was refused
             split = self._splits(job)
-            # v15r4 (an owner ruling): no live path refunds a held job, so a journal that does is refused
+            # no live path refunds a held job, so a journal that does is refused
             _need(not self._held_for_person(job), self._held_text(job))
             if reason != REFUND_EXPIRED:
-                # v15r5d (audit V15R5C review Medium; an owner ruling): nor a recovered verdict before its notice or
+                # nor a recovered verdict before its notice or
                 # before the 72 hours from it have run; and a job the person decided to PAY is paid, never refunded
                 self._recovered_closure_in_order(job, refunded, "the journal refunds this job")
                 _need(job.hold_outcome != HOLD_PAY, "a job the person decided to pay is paid, not refunded")
-                # FIX-Y2 finding 6 (an owner ruling): a part dispute the person decided to PAY its accepted part is
+                # a part dispute the person decided to PAY its accepted part is
                 # paid, never refunded - except the one refund settle() makes when that share rounds to nothing
                 _need(job.part_outcome != PART_PAY
                       or (reason == REFUND_REFUSED and self._part_close_kind(job) == E.KIND_REFUND),
                       "a part dispute the person decided to pay its accepted part is paid, not refunded (no replay ends "
                       "a decided job against its signed decision)")
-                # v15r5f (an owner ruling): a refund on a person's decision only while that decision was usable
+                # a refund on a person's decision only while that decision was usable
                 self._decision_used_in_time(job, refunded, "the journal refunds this job")
-            # v15r5l (audit V15R5K review L-3): the live settle() refunds a job the person decided to refund under that
+            # the live settle() refunds a job the person decided to refund under that
             # reason only (REFUND_PERSON_DECISION, no junk incident): a journal that gives another reason is refused
             _need(job.hold_outcome != HOLD_REFUND or reason == REFUND_PERSON_DECISION, DECIDED_REFUND_REASON)
-            _need(job.part_outcome != PART_REFUND or reason == REFUND_PERSON_DECISION, DECIDED_REFUND_REASON)  # FIX-G
+            _need(job.part_outcome != PART_REFUND or reason == REFUND_PERSON_DECISION, DECIDED_REFUND_REASON)  #
             if reason == REFUND_EXPIRED:
                 _need(job.status in (STATUS_OPEN, STATUS_AWARDED), "only a job without a delivery expires")
                 _need(refunded > job.record["deadline_utc"], "a job expires only after its deadline")
             elif reason == REFUND_PERSON_DECISION:
-                # v15r5i (audit V15R5H review High 1): 'and not split' is gone from this one line. A refund decision is taken
+                # (1): 'and not split' is gone from this one line. A refund decision is taken
                 # only on a job with no drawn result (_check_hold_decision, replayed above); a drawn result delivered
-                # AFTER it changes nothing of the refund the live settle() makes, and v15r5h's own start then stopped
+                # AFTER it changes nothing of the refund the live settle() makes, and 's own start then stopped
                 # on the very refund record its live path had written
                 _need(job.status == STATUS_ACCEPTED and (job.hold_outcome == HOLD_REFUND or job.part_outcome == PART_REFUND),
                       "only a held job the person decided to refund is refunded this way (never twice)")
             elif reason == REFUND_REFUSED and job.rail == RAIL_FEE and base_id in ctx.get("fee_refused", {}):
-                # FIX-V (an owner ruling): the refund record that ends a Rail F job its payer refused (the live
+                # the refund record that ends a Rail F job its payer refused (the live
                 # accept() writes it right after the refusal): ONCE, never before the delivery, and only on that refusal
                 delivered = ctx["fee_refused"].pop(base_id)
                 _need(job.status == STATUS_REFUNDED and base_id not in ctx["closed_utc"],
                       "only a refused delivery is refunded this way (never an accepted one, never twice)")
-                # FIX-Z4-1 (RC2 audit review M4): the refund is the one the close intent signed for THIS refusal: it names
+                # -1: the refund is the one the close intent signed for THIS refusal: it names
                 # the refusal's payload hash, and its time is the Desk's clock at the refusal - within
                 # ANSWER_SKEW_SECONDS of the refusal's signed time (the live accept() checks exactly that against the same
-                # clock reading) and never more than ANSWER_SKEW_SECONDS before the delivery's receipt time (FIX-Z3-3's
+                # clock reading) and never more than ANSWER_SKEW_SECONDS before the delivery's receipt time (-3's
                 # bound, now also asked live in _stage_fee_refusal: a clock stepped back a little after the delivery
                 # gave a refund the live market took and every later start refused). Anything else = STOP
                 bound = ctx.get("fee_refused_sha", {}).pop(base_id, None)
@@ -8704,32 +8699,32 @@ class Marketplace:
                       f"{DEF.ANSWER_SKEW_SECONDS} seconds: a clock stepped back within that bound is taken, live and at "
                       "replay)")
             elif reason == REFUND_REFUSED:
-                # MERGE FIX-D (B2-3): as the live _settle_now: a refused share, a seeded result below the gate, or a
+                # MERGE (B2-3): as the live _settle_now: a refused share, a seeded result below the gate, or a
                 # share that rounds to nothing (all under reason "refused": nothing of the award is paid)
                 share = job.accept_bp or 0
-                # FIX-Y3 finding 9: the same shared gate as settle() (_effective_gate), not this start's parameter
+                # the same shared gate as settle() (_effective_gate), not this start's parameter
                 if (seeded and job.quality_bp is not None and job.quality_bp < self._effective_gate(job)
                         and not job.verdict_missing):
                     share = 0
                 nothing = share == 0 or (job.award_units is not None
                                          and _round_half_up(Fraction(job.award_units * share, BP)) == 0)
-                # FIX-AA2 item 2 (RC3 audit review H-1): a seeded task paid as a split (_splits: drawn results) whose
+                # item 2: a seeded task paid as a split (_splits: drawn results) whose
                 # accepted share is 0 (the requester's refusal upheld by a review timeout, a failed appeal, a dispute
                 # mark below the gate, or the ledger-only close of such a job) is refunded by the live
-                # _settle_seeded_split under THIS reason too ('the requester's refusal stands', accept_bp == 0). RC3
+                # _settle_seeded_split under THIS reason too ('the requester's refusal stands', accept_bp == 0). earlier release
                 # asked 'not split' here only, so every start after such a refund STOPPED on the live path's own
                 # record. A split job is taken here ONLY with an accepted share of exactly 0 (as the live branch).
                 _need(job.status == STATUS_ACCEPTED
                       and ((nothing and not split) or (split and job.accept_bp == 0)),
                       "only a refused delivery is refunded this way (never an accepted one, never twice)")
             else:
-                # FIX-AA2 item 2 (review H-1): 'none passed' is the live reason only for a split job WITH an accepted
-                # share (accept_bp > 0: _settle_seeded_split's no-payout branch; _settle_refund_reason). RC3 did not ask
+                # item 2: 'none passed' is the live reason only for a split job WITH an accepted
+                # share (accept_bp > 0: _settle_seeded_split's no-payout branch; _settle_refund_reason). earlier release did not ask
                 # it, so a 'none-passed' refund of a split job whose share was 0 was taken (a reason the live path
                 # never writes for it)
                 _need(job.status == STATUS_ACCEPTED and split and bool(job.accept_bp),
                       "only a seeded task with drawn results and an accepted share is refunded this way (never twice)")
-                # FIX-Y3 finding 9: the rules settle() used (_settle_seeded_split: the kept rules of a pay decision)
+                # the rules settle() used (_settle_seeded_split: the kept rules of a pay decision)
                 _need(not self._seeded_payouts(base_id, job, *self._plan_rules(job))[1],
                       "a seeded task with a result at or above the gate is settled, not refunded")
             if job.rail == RAIL_FEE:
@@ -8737,7 +8732,7 @@ class Marketplace:
             else:
                 ctx["closing"][base_id] = {"hash": _hash(record["escrow_entry_hash"], "escrow_entry_hash")}
             if reason == REFUND_EXPIRED and job.status == STATUS_AWARDED:
-                # MERGE FIX-X: as the live _expire_isolated: an AWARDED job that reached its deadline with no delivery
+                # MERGE: as the live _expire_isolated: an AWARDED job that reached its deadline with no delivery
                 # is the supplier's non-delivery incident (time = the refund's own time, the live 'now'; evidence = the
                 # refund's escrow entry, or on Rail F the job's hash (_NoLock)). The incident is not kept in the
                 # outbox, so a restart rebuilds it here from the refund record, exactly as the live process holds it
@@ -8749,7 +8744,7 @@ class Marketplace:
 
     @staticmethod
     def judge_round_for(deadline_utc: str) -> int:
-        """v15r3 (audit V15R2 review M1): THE drand round of a job with this deadline: the
+        """: THE drand round of a job with this deadline: the
         first quicknet round published AFTER the deadline (docs/09 section 7.2: fixed at POSTED, nobody can
         know its value in advance), computed from the pinned quicknet genesis time and period
         (roa.judges.drand.first_round_after). A function of the job's signed deadline alone: nobody chooses
@@ -8766,11 +8761,11 @@ class Marketplace:
         """v10: fix the drand round the judges draw this job's panel from. Set once; another round
         is refused (JG-G11). Kept with the persisted lane record when there is one.
 
-        v15r3 (audit V15R2 M1): the round is DERIVED, not accepted: it is judge_round_for(the job's
+        : the round is DERIVED, not accepted: it is judge_round_for(the job's
         deadline_utc). A caller may leave the number out, or give it - and then it must be that very round;
-        any other number is refused. v15r2 took any number above 0 once, so whoever called this chose the
+        any other number is refused. took any number above 0 once, so whoever called this chose the
         round, and a round chosen after it was published is a chosen panel, however authentic its signature."""
-        self._refuse_if_stopped()  # v15 S1c
+        self._refuse_if_stopped()  #
         _need(drand_round is None or (isinstance(drand_round, int) and not isinstance(drand_round, bool) and drand_round > 0),
               "drand_round is a whole number above 0")
         job = self._job(job_id)
@@ -8780,8 +8775,8 @@ class Marketplace:
               "deadline and no other is taken")
         drand_round = derived
         _need(job.judge_round in (None, drand_round), "this job's judging round is already fixed")
-        # v15r4 (audit V15R2 review NEW-L1): a snapshot of what this call changes. When the save fails, memory
-        # goes back to it, as in _mark_review / verdict / mark_appeal. v15r3 kept the unsaved round in memory:
+        # (NEW-L1): a snapshot of what this call changes. When the save fails, memory
+        # goes back to it, as in _mark_review / verdict / mark_appeal. kept the unsaved round in memory:
         # judge_fields() went on serving a round the Desk file did not hold, and a start before the next
         # save came back with no round at all.
         before_round = job.judge_round
@@ -8813,11 +8808,11 @@ class Marketplace:
     @staticmethod
     def rail_problems(rail: str, *, network: str | None = None, treasury_fee_address: str | None = None,
                       treasury_holder: str | None = None) -> list[str]:
-        """N09 / RAIL-F (#6917, #6921): [] when this market takes jobs on the rail. Escrow: always.
+        """N09 / RAIL-F: [] when this market takes jobs on the rail. Escrow: always.
         Rail F: wired end to end (job record carries the rail, fee-only settle, fee read checked in
         count_jobs and score_members); refused ONLY when no treasury_fee_address is configured, on
         every network. The treasury_holder (interim-signer / entity) is recorded, never a gate
-        (owner HARD RULE #6926; G11 removed the dead _old_rail_problems Entity text)."""
+        (owner rule; G11 removed the dead _old_rail_problems Entity text)."""
         if rail == RAIL_ESCROW:
             return []
         if rail not in MARKET_RAILS:
@@ -8861,7 +8856,7 @@ class Marketplace:
                 reason = self._members.related(supplier, other)
                 _need(reason is None, f"related parties cannot trade with each other ({reason})")
         if job.record["demand_class"] == CLASS_SEED and job.requester is not None:
-            # DEFS fix4 (review M5): the requester (or a key related to it) never supplies its own task
+            # the requester (or a key related to it) never supplies its own task
             self._requester_still_eligible(job)
             reason = self._members.related(supplier, job.requester)
             _need(reason is None, f"J2: a supplier related to the requester cannot bid ({reason})")
@@ -8917,18 +8912,18 @@ class Marketplace:
         counted ONCE, and the result is frozen (and saved). Never re-read at award time."""
         if job_id not in self._jobs and job_id in self._saved_draws:
             return dict(self._saved_draws[job_id])  # WIRE2: after a restart, from the saved draw
-        self._refuse_if_stopped()  # v15 S1c: from here on the read may freeze the draw and award by rule
+        self._refuse_if_stopped()  # from here on the read may freeze the draw and award by rule
         job = self._job(job_id)
         _need(job.record["demand_class"] == CLASS_OPEN, "this is not an open job")
         if job.open_draw is None:
-            _need(not job.short_window, "this open job has no draw (#6906: its deadline leaves no 24 h bid window "
+            _need(not job.short_window, "this open job has no draw (its deadline leaves no 24 h bid window "
                                         "plus delivery time); it is a direct award at a = 0.5")
             job.open_draw = self._freeze_open_draw(job_id, job)
-        self._auto_award(job_id, job)  # G11 (an owner ruling): the drawn bidder holds the award from the close
+        self._auto_award(job_id, job)  # G11: the drawn bidder holds the award from the close
         return dict(job.open_draw)
 
     def _auto_award(self, job_id: str, job: _Job) -> None:
-        """G11 (an owner ruling, review): at bid close the DRAWN bidder is awarded by rule, with
+        """G11: at bid close the DRAWN bidder is awarded by rule, with
         no poster step, so a poster cannot let the draw lapse and post again until its own cluster
         wins. A direct award (fewer than 3 clusters) is still the poster's pick. Saved first."""
         draw = job.open_draw
@@ -8937,7 +8932,7 @@ class Marketplace:
                 self._apply_auto_award(job_id, job, draw)  # restart: the saved draw already holds the award
             return
         if self._clock() > job.record["deadline_utc"]:
-            return  # G13 (review G12-10): past the deadline the draw lapses; no award, no incident
+            return  # past the deadline the draw lapses; no award, no incident
         awarded = {**draw, "awarded": draw["drawn"]}
         previous = self._saved_draws.get(job_id)
         self._saved_draws[job_id] = dict(awarded)
@@ -8945,12 +8940,12 @@ class Marketplace:
             self._save_desk_counts()
         except MarketError as exc:
             if isinstance(exc, DeskFlushError):
-                # DEFS fix10 (L2): the file holds the new state: memory keeps it (no rollback).
-                # DEFS fix11 (M1): and the JOB follows the file: the drawn bidder holds the award
+                # the file holds the new state: memory keeps it (no rollback).
+                # and the JOB follows the file: the drawn bidder holds the award
                 # now (it can deliver; a cancel is a cancel after the award; a missed deadline is a
                 # non-delivery), exactly as a restart reads the saved draw. Then the error is raised
                 self._apply_auto_award(job_id, job, awarded)
-                raise _answer_taken(exc, None)  # DEFS fix12 (L2): the award stands: applied = True
+                raise _answer_taken(exc, None)  # the award stands: applied = True
             if previous is None:
                 self._saved_draws.pop(job_id, None)
             else:
@@ -8959,7 +8954,7 @@ class Marketplace:
         self._apply_auto_award(job_id, job, awarded)
 
     def _apply_auto_award(self, job_id: str, job: _Job, awarded: Mapping[str, Any]) -> None:
-        """v15 S1b (an owner decision): the award by rule is a Desk-signed record in the journal, and the hash a
+        """: the award by rule is a Desk-signed record in the journal, and the hash a
         delivery names is the hash of that record. Written ONCE: only an open job is awarded, so a second call
         (a read after a restart, a tick) changes nothing and keeps nothing. The record holds no clock time, so
         its hash is the same whether it is written before or after a restart."""
@@ -8982,10 +8977,10 @@ class Marketplace:
         self._keep(signed)
 
     def close_bidding(self) -> list[str]:
-        """G11 (an owner ruling): the bid-close timer. Every drawn open job whose bid close has passed
+        """G11: the bid-close timer. Every drawn open job whose bid close has passed
         is frozen (clusters and seed as of the close second) and awarded to its drawn bidder.
         A running validator calls this on each tick; reads (open_draw / award) do the same."""
-        self._refuse_if_stopped()  # v15 S1c
+        self._refuse_if_stopped()  #
         now = self._clock()
         done = []
         for job_id, job in sorted(self._jobs.items()):
@@ -9000,7 +8995,7 @@ class Marketplace:
                 and job.bid_close_utc is not None and now >= job.bid_close_utc and bool(job.bids))
 
     def _close_bidding_isolated(self, errors: list[MarketError] | None = None) -> list[str]:
-        """DEFS fix4 (review M4): close_bidding with each job on its own: one job's error is kept in
+        """: close_bidding with each job on its own: one job's error is kept in
         overdue_errors() and never stops another job or the later sweeps."""
         now = self._clock()
         done = []
@@ -9009,9 +9004,9 @@ class Marketplace:
                 continue
             try:
                 self.open_draw(job_id)
-            except Exception as exc:  # noqa: BLE001 - DEFS fix5 (review M3 / review M4): provider OSError too
+            except Exception as exc:  # noqa: BLE001 -: provider OSError too
                 if isinstance(exc, DeskFlushError) and job.status == STATUS_AWARDED:
-                    # DEFS fix11 (M1): the award is in the file AND in the job; only the flush is owed.
+                    # the award is in the file AND in the job; only the flush is owed.
                     # It is listed under "_desk_file" (retried first at the next tick), never as an
                     # open error of this job (which would stay listed: the job is no longer bid-close due)
                     self._sweep_error("_desk_file", now, exc)
@@ -9030,7 +9025,7 @@ class Marketplace:
         return done
 
     def _strict_edges(self) -> bool:
-        """G11: a live market or mainnet takes measured funding edges only (anti-dust, #6929)."""
+        """G11: a live market or mainnet takes measured funding edges only (anti-dust)."""
         return bool(self._live or self._network == MAINNET)
 
     def _funding_edges(self, as_of: str) -> list[Any]:
@@ -9054,7 +9049,7 @@ class Marketplace:
         if self._seed_at_close is not None:
             seed = self._seed_at_close(job_id, close)
         else:
-            # G9 (review G-03a, review G-04): fail closed on mainnet and in live mode - the seed must be
+            # G9 (review G-03a): fail closed on mainnet and in live mode - the seed must be
             # the bid-close round's; seed_of read at first use lets the moment be chosen
             _need(not self._live and self._network != MAINNET,
                   "an open award needs seed_at_close (the seed of the bid-close round) on a live market; seed_of is not used")
@@ -9062,7 +9057,7 @@ class Marketplace:
             assert self._seed_of is not None
             seed = self._seed_of(job_id)
         asks = {supplier: rec["ask_units"] for supplier, (rec, _sha) in job.bids.items()}
-        # G11 (an owner ruling): clusters as of the close SECOND (edges after it never count), measured edges
+        # G11: clusters as of the close SECOND (edges after it never count), measured edges
         # only on a live market / mainnet
         draw = {**open_award_rule(asks, self._members, job.record["poster"], seed, job_id,
                                   funding_edges=self._funding_edges(close), as_of=close, strict=self._strict_edges()),
@@ -9073,8 +9068,8 @@ class Marketplace:
             self._save_desk_counts()
         except MarketError as exc:
             if isinstance(exc, DeskFlushError):
-                # DEFS fix10 (L2): the file holds the new state: memory keeps it (no rollback).
-                # DEFS fix11 (M1): the job holds the frozen draw too (the same draw every later call
+                # the file holds the new state: memory keeps it (no rollback).
+                # the job holds the frozen draw too (the same draw every later call
                 # would read back from the saved one); the award step runs on the next call
                 job.open_draw = dict(draw)
                 job.award_factor_bp = int(draw["factor_bp"])
@@ -9098,23 +9093,23 @@ class Marketplace:
         if (job.status == STATUS_OPEN and job.record["demand_class"] == CLASS_OPEN and not job.short_window
                 and job.bid_close_utc is not None and self._clock() >= job.bid_close_utc and job.bids):
             try:
-                self.open_draw(record["job_id"])  # G11 (an owner ruling): freezes and, with a draw, auto-awards
+                self.open_draw(record["job_id"])  # G11: freezes and, with a draw, auto-awards
             except DeskFlushError as exc:
-                raise _not_taken(exc)  # DEFS fix12 (L2): the draw / auto-award stands; this award is not taken
+                raise _not_taken(exc)  # the draw / auto-award stands; this award is not taken
         if (job.status == STATUS_AWARDED and job.open_draw is not None and not job.open_draw["direct"]
                 and job.open_draw.get("awarded") == job.supplier):
-            # G11 (an owner ruling): the drawn bidder already holds the award from the close; the poster's
+            # G11: the drawn bidder already holds the award from the close; the poster's
             # award record is accepted only as a confirmation of exactly that award
             _need(record["supplier"] == job.supplier, "an open job with 3 or more bidding clusters goes to the drawn bidder")
             bid_record, bid_sha = job.bids[job.supplier]
             _need(record["bid_sha256"] == bid_sha, "the award names another bid")
             _need(record["award_units"] == bid_record["ask_units"], "the award must equal the bid's ask")
-            self._signed_time(record["award_utc"], "award_utc")  # DEFS fix4 (review L3)
+            self._signed_time(record["award_utc"], "award_utc")  #
             job.award_sha256 = signed.payload_sha256
             self._keep(signed)
             return signed.payload_sha256
         _need(job.status == STATUS_OPEN, "this job is not open")
-        self._signed_time(record["award_utc"], "award_utc")  # DEFS fix4 (review L3)
+        self._signed_time(record["award_utc"], "award_utc")  #
         _need(self._clock() < job.record["deadline_utc"], "the deadline has passed")
         if job.record["demand_class"] == CLASS_SEED:
             # DEFS J6 (a): applications stay open at least 24 h on a seeded or Entrant task
@@ -9134,7 +9129,7 @@ class Marketplace:
             draw = self.seed_draw(record["job_id"])
             _need(supplier == draw[0][0], "a seeded job goes to the bidder the fixed rule names")
             if job.requester is not None:
-                # DEFS fix4 (review M5): at the draw the requester is still no member key, and no drawn
+                # at the draw the requester is still no member key, and no drawn
                 # supplier (lead or co-supplier) is the requester or related to it
                 self._requester_still_eligible(job)
                 for drawn, _share in draw:
@@ -9146,7 +9141,7 @@ class Marketplace:
             # cluster (a = 0.5); the seed and the result are kept and published.
             # WIRE2: refused before bidding closes; the draw frozen at close is used as is.
             if job.short_window:
-                # G9 (an owner ruling): no draw; a direct award at a = 0.5, recorded now (no seed read)
+                # G9: no draw; a direct award at a = 0.5, recorded now (no seed read)
                 now = self._clock()
                 asks = {s: rec["ask_units"] for s, (rec, _sha) in job.bids.items()}
                 open_draw = open_draw_to_dict({**short_window_award_rule(asks, self._members, job.record["poster"], record["job_id"],
@@ -9163,7 +9158,7 @@ class Marketplace:
                 _need(supplier == open_draw["drawn"], "an open job with 3 or more bidding clusters goes to the drawn bidder")
         flush_owed: DeskFlushError | None = None
         if open_draw is not None:
-            # G9 (review G-09): "awarded" is set in memory only after the save succeeded
+            # G9: "awarded" is set in memory only after the save succeeded
             awarded = {**open_draw, "awarded": supplier}
             previous = self._saved_draws.get(record["job_id"])
             self._saved_draws[record["job_id"]] = dict(awarded)
@@ -9176,8 +9171,8 @@ class Marketplace:
                     else:
                         self._saved_draws[record["job_id"]] = previous
                     raise
-                # DEFS fix10 (L2): the file holds the new state: memory keeps it (no rollback).
-                # DEFS fix11 (M1): the award IS in the file ("awarded": supplier): the job is awarded
+                # the file holds the new state: memory keeps it (no rollback).
+                # the award IS in the file ("awarded": supplier): the job is awarded
                 # below and the signed award is kept, then the error is raised (applied). v10 left the
                 # job open: the winner could not deliver and a short-window poster could still cancel
                 # with no fee
@@ -9191,13 +9186,13 @@ class Marketplace:
         job.award_sha256 = signed.payload_sha256
         self._keep(signed)
         if flush_owed is not None:
-            raise _answer_taken(flush_owed, signed.payload_sha256)  # DEFS fix11 (M1): the award stands
+            raise _answer_taken(flush_owed, signed.payload_sha256)  # the award stands
         return signed.payload_sha256
 
-    # ------------------------------------------------------------------ 3b. cancel (G11, an owner ruling)
+    # ------------------------------------------------------------------ 3b. cancel (G11)
 
     def cancel(self, data: Any) -> dict[str, Any]:
-        """G11 (an owner ruling): the poster cancels its own job.
+        """G11: the poster cancels its own job.
 
         Before the bid close (an open drawn job still taking bids; a short-window or vetted job
         not yet awarded): a full refund, nothing owed. After the bid close (or once awarded): the
@@ -9221,15 +9216,15 @@ class Marketplace:
         else:
             before_close = False
         if not before_close and job.status == STATUS_OPEN and not job.bids and job.supplier is None:
-            # G13 owner ruling: a cancel after bid close with ZERO bids owes no fee (no supplier worked)
+            # G13: a cancel after bid close with ZERO bids owes no fee (no supplier worked)
             before_close = True
         if not before_close and job.status == STATUS_OPEN and job.bid_close_utc is not None and job.bids:
             try:
                 self.open_draw(record["job_id"])  # frozen at close; a drawn bidder holds the award
             except DeskFlushError as exc:
-                raise _not_taken(exc)  # DEFS fix12 (L2): the auto-award stands; this cancel is not taken (repeat it)
+                raise _not_taken(exc)  # the auto-award stands; this cancel is not taken (repeat it)
         job_id = record["job_id"]
-        flush_owed: DeskFlushError | None = None  # DEFS fix12 (L)
+        flush_owed: DeskFlushError | None = None  # (L)
         fee_units = 0
         fee_usd = 0
         if before_close:
@@ -9253,7 +9248,7 @@ class Marketplace:
                 owed_before = self._fees_owed.get(job_id)
                 self._record_fee_owed(job_id, job, fee_units, fee_usd, now)
                 if fee_units > 0:
-                    # DEFS fix12 (L): the fee debt is saved BEFORE the cancel stands. A write that failed (the file
+                    # (L): the fee debt is saved BEFORE the cancel stands. A write that failed (the file
                     # unchanged) refuses the cancel and takes the debt back; a flush owed (renamed) completes the
                     # cancel below and answers with applied = True (v11 swallowed the save either way)
                     try:
@@ -9272,10 +9267,10 @@ class Marketplace:
                 except E.EscrowError as exc:
                     raise MarketError(f"job {job_id} could not be closed: {exc}") from None
         job.status = STATUS_REFUNDED
-        # v15 S1b: the finished-job marker (its save also prunes the job's lane / draw entries; a failed save is
+        # the finished-job marker (its save also prunes the job's lane / draw entries; a failed save is
         # the safe direction, as before), then the poster's cancel record into the journal
-        marked = self._mark_terminal_live(job_id, job, STATUS_REFUNDED, now, [signed])  # FIX-Z3-4
-        # FIX-V (judges v15 S1c: a refund that ends a job = ledger file, ONE Desk file save, journal file): the marker's
+        marked = self._mark_terminal_live(job_id, job, STATUS_REFUNDED, now, [signed])  # -4
+        # (a refund that ends a job = ledger file, ONE Desk file save, journal file): the marker's
         # save already prunes the job's lane / draw entries; the DEFS prune save runs only when that save failed
         if flush_owed is None and not marked:
             try:
@@ -9287,7 +9282,7 @@ class Marketplace:
         result = {"job_id": job_id, "before_close": before_close, "fee_units": fee_units, "fee_usd_micro": fee_usd,
                   "entry_hash": entry.hash}
         if flush_owed is not None:
-            raise _answer_taken(flush_owed, result)  # DEFS fix12 (L): the cancel stands; only the flush is owed
+            raise _answer_taken(flush_owed, result)  # (L): the cancel stands; only the flush is owed
         return result
 
     def _record_fee_owed(self, job_id: str, job: _Job, fee_units: int, fee_usd: int, now: str,
@@ -9303,20 +9298,20 @@ class Marketplace:
                                    **({"reason": reason} if reason else {})}
 
     def fees_owed(self) -> list[dict[str, Any]]:
-        """G11 (#6929): Rail F jobs cancelled after bid close: the Treasury fee each poster still owes."""
+        """G11: Rail F jobs cancelled after bid close: the Treasury fee each poster still owes."""
         return [dict(v) for _k, v in sorted(self._fees_owed.items())]
 
     def fees_owed_overdue(self, poster: str) -> list[str]:
-        """G13 (review G12-03, review G12-06): job ids whose Rail F fee this poster has owed for more
+        """job ids whose Rail F fee this poster has owed for more
         than FEE_OWED_GRACE_HOURS. A poster in this list may not post (either rail).
-        v15 S1b: it can clear a zero debt (a Desk-file write), so it obeys the replay STOP."""
+        it can clear a zero debt (a Desk-file write), so it obeys the replay STOP."""
         self._refuse_if_stopped()
         now = self._clock()
         for job_id in sorted(k for k, v in self._fees_owed.items() if v["poster"] == poster):
             try:
                 self._clear_if_zero(job_id)  # Rail F build (review G13R2-01): a debt worth 0 never blocks
             except DeskFlushError:
-                pass  # DEFS fix12 (L2): cleared in memory and in the file; the flush is owed (kept, retried)
+                pass  # cleared in memory and in the file; the flush is owed (kept, retried)
         return sorted(job_id for job_id, v in self._fees_owed.items()
                       if v["poster"] == poster and _seconds_between(v["cancel_utc"], now) > FEE_OWED_GRACE_HOURS * 3600)
 
@@ -9329,7 +9324,7 @@ class Marketplace:
             return False
         units = owed.get("fee_units")
         if isinstance(units, bool) or not isinstance(units, int) or units < 0:
-            return False  # Rail F FIX-2 (RF-09): a damaged debt stays (and keeps blocking)
+            return False  # Rail F: a damaged debt stays (and keeps blocking)
         if units > 0:
             value = owed.get("fee_usd_micro")
             if isinstance(value, int) and not isinstance(value, bool) and value > 0:
@@ -9345,13 +9340,13 @@ class Marketplace:
             self._save_desk_counts()
         except MarketError as exc:
             if isinstance(exc, DeskFlushError):
-                raise _answer_taken(exc, None)  # DEFS fix12 (L2): the debt is removed: taken (applied = True)
+                raise _answer_taken(exc, None)  # the debt is removed: taken (applied = True)
             self._fees_owed[job_id] = previous
             raise
         return True
 
     def _owed_fee_usd(self, job_id: str) -> int:
-        """G13 FIX-3: the USD micro value of an owed fee. A debt saved without a price (the oracle
+        """G13: the USD micro value of an owed fee. A debt saved without a price (the oracle
         had none at cancel) is priced now and the value is saved; no price = refused, so a debt is
         never paid without an amount check."""
         owed = self._fees_owed[job_id]
@@ -9370,12 +9365,12 @@ class Marketplace:
         return value
 
     def owed_fee_job(self, job_id: str) -> Any:
-        """G13 FIX-3 (review G13-06): the job object fee_reader.read_fee needs to read the payment
+        """the job object fee_reader.read_fee needs to read the payment
         of an owed fee (call read_fee with owed_fee=True: the window has no end). Its declared
         value is set so the fee due is at least the owed fee."""
         from types import SimpleNamespace
 
-        self._refuse_if_stopped()  # v15 S1b: it can price or clear the debt (a Desk-file write)
+        self._refuse_if_stopped()  # it can price or clear the debt (a Desk-file write)
         _need(job_id in self._fees_owed, "no fee is owed for this job")
         owed = self._fees_owed[job_id]
         fee = self._owed_fee_usd(job_id)
@@ -9395,7 +9390,7 @@ class Marketplace:
         from roa.economy import fee_reader as FR  # local import: fee_reader does not import market
         from fractions import Fraction
 
-        self._refuse_if_stopped()  # v15 S1b: paying a debt changes the Desk file
+        self._refuse_if_stopped()  # paying a debt changes the Desk file
         _need(job_id in self._fees_owed, "no fee is owed for this job")
         _need(isinstance(fee_row, Mapping) and fee_row.get("ok") is True and fee_row.get("job_id") == job_id,
               "only a good fee read for this job pays its owed fee")
@@ -9416,7 +9411,7 @@ class Marketplace:
                                    fee_due_usd_micro=due if due is not None else owed_usd,
                                    window=(start, None), buyers=buyers)
         _need(not problems, "only a good fee read for this job pays its owed fee: " + "; ".join(problems))
-        # FIX ROUND 3 (an owner ruling): since an owner ruling the row's credit is min(fee due, value received), so
+        # since the row's credit is min(fee due, value received), so
         # a payment inside the 2% price tolerance has a credit just below the fee owed. The debt
         # is paid when the row is FOR at least the owed fee, its credit is exactly min(fee due,
         # value received) and the value received (amount x the row's own price, re-checked by
@@ -9442,7 +9437,7 @@ class Marketplace:
             self._save_desk_counts()
         except MarketError as exc:
             if isinstance(exc, DeskFlushError):
-                raise _answer_taken(exc, None)  # DEFS fix12 (L2): the fee is taken: the debt is removed (applied = True)
+                raise _answer_taken(exc, None)  # the fee is taken: the debt is removed (applied = True)
             self._fees_owed[job_id] = previous
             raise
 
@@ -9462,11 +9457,11 @@ class Marketplace:
         _need(record["award_sha256"] == job.award_sha256, "the delivery names another award")
         _hash(record["delivery_sha256"], "delivery_sha256")
         _need(isinstance(record["summary"], str) and len(record["summary"]) <= MAX_SUMMARY, f"summary is at most {MAX_SUMMARY} characters")
-        self._signed_time(record["delivered_utc"], "delivered_utc")  # DEFS fix4 (review L3)
+        self._signed_time(record["delivered_utc"], "delivered_utc")  #
         now = self._clock()
         _need(now <= job.record["deadline_utc"], "the deadline has passed")
-        receipt = self._delivery_receipt(record, signed, now)  # v15 S1b: sealed before any change
-        # DEFS r14 (H1): the delivery is durable BEFORE it stands: the lock record keeps the supplier, the delivery
+        receipt = self._delivery_receipt(record, signed, now)  # sealed before any change
+        # the delivery is durable BEFORE it stands: the lock record keeps the supplier, the delivery
         # and its time, and what the owner rules do with the lock from here (silence is acceptance at the end of
         # the window). A failed write refuses the delivery; a flush owed completes it and raises (applied)
         flush_owed: DeskFlushError | None = None
@@ -9480,7 +9475,7 @@ class Marketplace:
         job.delivered_utc = now
         self._keep(signed, receipt)  # MERGE: with the judges' Desk receipt
         if flush_owed is not None:
-            raise _answer_taken(flush_owed, signed.payload_sha256)  # DEFS r14: the delivery stands
+            raise _answer_taken(flush_owed, signed.payload_sha256)  # the delivery stands
         return signed.payload_sha256
 
     def seed_codeliver(self, data: Any) -> str:
@@ -9498,17 +9493,17 @@ class Marketplace:
         _need(record["schema"] == DELIVERY_SCHEMA, f"delivery schema must be {DELIVERY_SCHEMA}")
         job = self._job(record["job_id"])
         _need(job.record["demand_class"] == CLASS_SEED, "only a seeded task takes results from its drawn suppliers")
-        # DEFS fix4 (review H2): the result set FREEZES when the requester's key turns (acceptance,
+        # the result set FREEZES when the requester's key turns (acceptance,
         # refusal, dispute or silence, materialised here if its time has come): a result that
         # arrives later was never accepted by the requester and is never paid or credited
         if self._silence_due(job):
             self._accept_by_silence(job)
-        # an owner ruling (KEEP): co-results freeze when the requester's key turns (ruled design choice)
+        # (KEEP): co-results freeze when the requester's key turns (ruled design choice)
         _need(job.status == STATUS_AWARDED or (job.status == STATUS_DELIVERED and job.accept_bp is None),
               "this task is not taking results (the requester's key has turned: the result set is frozen)")
         supplier = record["supplier"]
         if job.requester is not None:
-            # DEFS fix4 (review M5): no co-result from the requester or a key related to it
+            # no co-result from the requester or a key related to it
             self._requester_still_eligible(job)
             _need(not same_account(supplier, job.requester) and self._members.related(supplier, job.requester) is None,
                   "J2: the requester (or a key related to it) cannot deliver a result")
@@ -9519,14 +9514,14 @@ class Marketplace:
         _hash(record["delivery_sha256"], "delivery_sha256")
         _need(isinstance(record["summary"], str) and len(record["summary"]) <= MAX_SUMMARY, f"summary is at most {MAX_SUMMARY} characters")
         _utc(record["delivered_utc"], "delivered_utc")
-        self._signed_time(record["delivered_utc"], "delivered_utc")  # DEFS fix4 (review L3)
+        self._signed_time(record["delivered_utc"], "delivered_utc")  #
         now = self._clock()
         _need(now <= job.record["deadline_utc"], "the deadline has passed")
-        receipt = self._delivery_receipt(record, signed, now)  # v15 S1b: sealed before any change
+        receipt = self._delivery_receipt(record, signed, now)  # sealed before any change
         job.co[supplier] = {"position": positions[supplier], "delivery_sha256": record["delivery_sha256"], "quality_bp": None, "proof_sha256": None}
         flush_owed: DeskFlushError | None = None
         if job.status == STATUS_DELIVERED:
-            # DEFS r14 (H1): the lead has delivered, so the task's lock record carries its default decision: a
+            # the lead has delivered, so the task's lock record carries its default decision: a
             # co-result changes that decision (the seeded split), so it is written before the co-result stands
             try:
                 self._note_life(record["job_id"], job)
@@ -9536,7 +9531,7 @@ class Marketplace:
                 job.co.pop(supplier, None)
                 raise
         elif job.status == STATUS_AWARDED:
-            # DEFS r15 (L2): the lead has not delivered: the co-result is kept in the lock record as evidence
+            # the lead has not delivered: the co-result is kept in the lock record as evidence
             try:
                 self._note_co_evidence(record["job_id"], job)
             except DeskFlushError as exc:
@@ -9546,39 +9541,39 @@ class Marketplace:
                 raise
         self._keep(signed, receipt)  # MERGE: with the judges' Desk receipt
         if flush_owed is not None:
-            raise _answer_taken(flush_owed, signed.payload_sha256)  # DEFS r14: the co-result stands
+            raise _answer_taken(flush_owed, signed.payload_sha256)  # the co-result stands
         return signed.payload_sha256
 
     def seed_coverdict(self, job_id: str, supplier: str, quality_bp: int, proof_sha256: str) -> dict[str, Any]:
         """The judges' mark on a drawn supplier's own result (signed verdict, id job/draw-N)."""
-        self._refuse_if_stopped()  # v15 S1c
+        self._refuse_if_stopped()  #
         job = self._job(job_id)
         _need(supplier in job.co, "this supplier has not delivered a result")
         _need(job.co[supplier]["quality_bp"] is None, "this result is already marked")
         _need(job.status != STATUS_SETTLED and job.status != STATUS_REFUNDED, "this task is closed")
-        # v15r5e (an owner ruling; audit V15R5D review Medium 4): while the task is HELD for a person no
+        # (4): while the task is HELD for a person no
         # further result of it is marked. A passing mark would turn a hold that takes reopen only into one that takes
         # 'pay' - money moving on a held task without the person's reopen and without a fresh verdict. After the
         # person's decision the task is no longer held: a reopened task is marked and judged again as usual.
         _need(not self._held_for_person(job), HELD_NO_MARK)
-        # v15r5h (audits V15R5G review L-4 / review): nor between the person's pay (or refund) decision and the settlement.
-        # 'pay' pays what the STANDING verdict says; v15r5g took a further mark there, and _seeded_payouts then split
+        # (audits / review): nor between the person's pay (or refund) decision and the settlement.
+        # 'pay' pays what the STANDING verdict says; took a further mark there, and _seeded_payouts then split
         # the award by marks the person never saw (also after the decision had lapsed). A reopen is not in this rule.
         _need(not (job.hold_outcome in (HOLD_PAY, HOLD_REFUND) and job.status == STATUS_ACCEPTED), HELD_NO_MARK_DECIDED)
         if self._silence_due(job):
-            # DEFS fix5 (review M1 / review M2 / review L1): the same preamble as verdict(): silence
+            # the same preamble as verdict(): silence
             # turned at delivery + accept_hours whether or not the tick ran
             self._accept_by_silence(job)
             _need(job.status != STATUS_REFUNDED, "J2: the task was refunded (its requester became a member)")
-        # DEFS fix4 (review L2): the co-result marks keep the same due times as verdict()
+        # the co-result marks keep the same due times as verdict()
         self._check_due(job, self._clock())
-        # DEFS fix7 (M2): once the review's verdict is decided (its outcome and plan are persisted) a
+        # once the review's verdict is decided (its outcome and plan are persisted) a
         # co-result can no longer be marked, so the live and the recovered payouts are the same
         _need(not (job.status == STATUS_ACCEPTED and job.share_how == DEF.HOW_DISPUTE),
               "the review is decided: a co-result can no longer be marked")
-        # DEFS fix11 (L1): once a settle is STAGED for the task (_stage_plan wrote its outcome and plan
+        # once a settle is STAGED for the task (_stage_plan wrote its outcome and plan
         # to the Desk file: the entry carries a phase) the marks that count are frozen. A restart
-        # finishes exactly that staged settle (fix10 L1), so a mark taken now would make the live retry
+        # finishes exactly that staged settle, so a mark taken now would make the live retry
         # pay another split than the restart and leave a signed co-verdict that a restart never pays.
         staged = self._review_due.get(job_id)
         _need(staged is None or "phase" not in staged,
@@ -9606,11 +9601,11 @@ class Marketplace:
         job.co[supplier].update(quality_bp=quality_bp, proof_sha256=proof_sha256)
         flush_owed: DeskFlushError | None = None
         if job.status == STATUS_REVIEW and job.review_mark_bp is not None:
-            # DEFS fix5 (review M2): the persisted appeal-timeout outcome includes this co-result
+            # the persisted appeal-timeout outcome includes this co-result
             try:
                 self._note_outcome(job, self._timeout_view(job, job.review_mark_bp, job.review_mark_proof), decided=False)
             except DeskFlushError as exc:
-                # DEFS fix11 (M1): the file holds the outcome WITH this co-result: the mark stays on
+                # the file holds the outcome WITH this co-result: the mark stays on
                 # the job (never rolled back) and its signed verdict is kept below; then the error is
                 # raised (applied). v10 rolled job.co back while the Desk entry kept the co-result
                 flush_owed = exc
@@ -9618,7 +9613,7 @@ class Marketplace:
                 job.co[supplier] = before
                 raise
         elif job.status in (STATUS_DELIVERED, STATUS_ACCEPTED):
-            # DEFS r14 (H1): outside a review the task's lock record carries the default decision (the seeded
+            # outside a review the task's lock record carries the default decision (the seeded
             # split at the marks that are in): the co-result's mark is written into it before the mark stands
             try:
                 self._note_life(job_id, job)
@@ -9628,7 +9623,7 @@ class Marketplace:
                 job.co[supplier] = before
                 raise
         elif job.status == STATUS_AWARDED:
-            # DEFS r15 (L2): a co-result marked while the lead has not delivered: the mark joins the evidence
+            # a co-result marked while the lead has not delivered: the mark joins the evidence
             try:
                 self._note_co_evidence(job_id, job)
             except DeskFlushError as exc:
@@ -9638,13 +9633,13 @@ class Marketplace:
                 raise
         self._keep(signed)
         if flush_owed is not None:
-            raise _answer_taken(flush_owed, signed.to_dict())  # DEFS fix11 (M1): the mark stands
+            raise _answer_taken(flush_owed, signed.to_dict())  # the mark stands
         return signed.to_dict()
 
     # ------------------------------------------------------------------ 5. acceptance, dispute, verdict
 
     def _signed_time(self, value: Any, name: str) -> None:
-        """DEFS fix4 (review L3): a typed time in a signed award / delivery is a time and lies within
+        """: a typed time in a signed award / delivery is a time and lies within
         ANSWER_SKEW_SECONDS of the market clock (the market keeps its own time for every rule)."""
         _utc(value, name)
         _need(abs(_seconds_between(self._clock(), value)) <= DEF.ANSWER_SKEW_SECONDS, f"{name} is too far from the market time")
@@ -9658,14 +9653,14 @@ class Marketplace:
 
     @staticmethod
     def _buyer_marked(job: Any) -> dict[str, Any]:
-        """MERGE FIX-E (an owner ruling B2-2): on a BUYER-checked job the buyer's whole acceptance (signed, or by
+        """MERGE (B2-2): on a BUYER-checked job the buyer's whole acceptance (signed, or by
         silence) IS the mark: quality BP, method METHOD_BUYER, no proof, no verdict time. It is no verdict of the
         judges: no appeal window opens (_hold_for_appeal / mark_appeal act on METHOD_JUDGES only), so the job settles
         at once. Only when no mark is in, the job is not disputed and the whole share was accepted (a part acceptance
         or a refusal is a dispute for the judges). Returns the fields to set ({} = none)."""
         if (job.record["check"] == CHECK_BUYER and job.quality_bp is None and not job.disputed
                 and job.accept_bp == BP and job.status == STATUS_DELIVERED):
-            # FIX-O (merge bug, judges S1b): an acceptance BY SILENCE is recorded as METHOD_SILENCE (the Desk's record),
+            # (merge bug, judges S1b): an acceptance BY SILENCE is recorded as METHOD_SILENCE (the Desk's record),
             # a signed acceptance by the buyer as METHOD_BUYER; the same rule live and at replay (both call this)
             how = METHOD_SILENCE if job.share_how == DEF.HOW_SILENCE else METHOD_BUYER
             return {"quality_bp": BP, "method": how, "proof_sha256": None}
@@ -9675,7 +9670,7 @@ class Marketplace:
 
     @classmethod
     def _requester_key_of(cls, job: Any) -> tuple[Any, ...]:
-        """FIX-O: the requester's (customer's) key fields of a job, to put back when a step is not taken."""
+        """the requester's (customer's) key fields of a job, to put back when a step is not taken."""
         return tuple(getattr(job, name) for name in cls._REQUESTER_KEY_FIELDS)
 
     @classmethod
@@ -9685,51 +9680,50 @@ class Marketplace:
 
     @staticmethod
     def _five_senior_problem(value_usd_micro: Any, lane: Any, dispute: bool, appeal: bool) -> str | None:
-        """FIX-T (an owner ruling / Q-2, #10211, spec 09 s7.3): every dispute verdict and every appeal verdict
+        """Five-senior-panel check (spec 09 s7.3): every dispute verdict and every appeal verdict
         (a reopened task too) is the verdict of the FULL panel of 5 tier-S (senior) judges. The judges' own panel rule
         (roa.judges.panel.panel_plan) must give exactly that for this value, lane and flags. Returns the problem text,
         or None. Reads only; the same rule live (verdict()) and at every start (replay of the verdict record)."""
         from roa.judges import panel as _panel  # local import: the market does not need the judges otherwise
         if not (dispute or appeal):
-            return ("Q-2 (#11737): a dispute or appeal verdict needs a judging record that carries the dispute or the "
+            return ("five-senior-panel required: a dispute or appeal verdict needs a judging record that carries the dispute or the "
                     "appeal flag")
         try:
             plan = _panel.panel_plan(int(value_usd_micro), dispute=bool(dispute), appeal=bool(appeal), lane=lane)
         except (_panel.PanelError, KeyError, TypeError, ValueError) as exc:
-            return f"Q-2 (#11737): the panel of this dispute or appeal cannot be set: {exc}"
+            return f"five-senior-panel required: the panel of this dispute or appeal cannot be set: {exc}"
         if not (plan.judged and len(plan.tiers) == DEF.APPEAL_PANEL_SIZE and all(t == "S" for t in plan.tiers)):
-            return ("Q-2 (#11737): every dispute and every appeal verdict is given by the FULL panel of 5 tier-S judges "
-                    "(#10211)")
+            return ("five-senior-panel required: every dispute and every appeal verdict is given by the FULL panel of 5 tier-S judges")
         return None
 
     def _need_five_senior_panel(self, job_id: str, job: Any) -> None:
-        """FIX-T (an owner ruling): the live check of a dispute or appeal verdict, on the very fields the judging
+        """: the live check of a dispute or appeal verdict, on the very fields the judging
         caller gets (judge_fields): the dispute flag for a disputed job, the appeal flag for an appealed one, and the
         5 tier-S panel for them. Raises MarketError before anything changes (fail closed)."""
         fields = self.judge_fields(job_id)
         _need(not job.disputed or fields.get("dispute") is True,
-              "Q-2 (#11737): the judging record of a disputed job must carry the dispute flag")
+              "five-senior-panel required: the judging record of a disputed job must carry the dispute flag")
         _need(not job.appealed or fields.get("appeal") is True,
-              "Q-2 (#11737): the judging record of an appealed job must carry the appeal flag")
+              "five-senior-panel required: the judging record of an appealed job must carry the appeal flag")
         problem = self._five_senior_problem(fields.get("value_usd_micro"), fields.get("lane"),
                                             fields.get("dispute") is True, fields.get("appeal") is True)
         _need(problem is None, str(problem))
 
     def _panel_binding(self, job_id: str, job: Any) -> tuple[str, Any, str]:
-        """FIX-Z3-1: (binding hash, drand round, phase) of the judging a dispute / appeal verdict of this job answers. The
+        """-1: (binding hash, drand round, phase) of the judging a dispute / appeal verdict of this job answers. The
         round is the job's DERIVED round (judge_round_for its deadline: the only round fix_judge_round takes, the same live
         and at every start, also once the job's judging record is pruned); the phase is the appeal once the job is
         appealed (a reopened task too), else the dispute. The same call live and at replay."""
         drand_round = self.judge_round_for(job.record["deadline_utc"])
         phase = PANEL_PHASE_APPEAL if job.appealed else PANEL_PHASE_DISPUTE
-        # FIX-AA2 item 4 (review M-1): a part dispute reopened by the person is a fresh judging (its own binding)
+        # item 4: a part dispute reopened by the person is a fresh judging (its own binding)
         reopened = list(getattr(job, "part_reopened", []) or [])
         reopen = reopened[-1] if reopened else None
         return (panel_binding_sha256(self._netuid, job_id, job.delivery_sha256, drand_round, phase, reopen),
                 drand_round, phase)
 
     def panel_binding_of(self, job_id: str) -> dict[str, Any]:
-        """FIX-AA2 items 1 + 4 (#11947 a; RC3 audits review H2, review M2, review M-1): what the judges' caller needs to
+        """items 1 + 4: what the judges' caller needs to
         produce the five signed panel answers of THIS judging of a dispute / appeal / reopened / late part verdict -
         the very binding verdict() checks (one function, _panel_binding): {"panel_sha256", "netuid", "job_id",
         "delivery_sha256", "drand_round", "phase", "reopen_sha256" (None unless the part dispute was reopened)}.
@@ -9742,14 +9736,14 @@ class Marketplace:
                 "reopen_sha256": reopened[-1] if reopened else None}
 
     def _panel_reader(self) -> Any:
-        """FIX-AB1 item 4: the reader of the five senior judges' signed panel answers: panel_answer_of when it is set,
-        else appeal_answer_of (the RC4 single reader, as it stands now)."""
+        """item 4: the reader of the five senior judges' signed panel answers: panel_answer_of when it is set,
+        else appeal_answer_of (the earlier release single reader, as it stands now)."""
         reader = self.__dict__.get("_panel_answer_of")
         return reader if reader is not None else self.__dict__.get("_appeal_answer_of")
 
     def panel_settings_problem(self, reader: Any, judge_ids: Iterable[str], store_path: str | os.PathLike[str]
                                ) -> str | None:
-        """FIX-AB1 item 4 (RC4 audits review M4, review M1 + L; owner job 'validate the marketplace settings BEFORE any
+        """item 4 (L; owner job 'validate the marketplace settings BEFORE any
         answer is written'): None when a judges' caller that reads its answers with reader, signs with judge_ids and
         keeps its answer store at store_path can give this marketplace a dispute / appeal verdict; otherwise why not.
         Asked by roa.judges.market_verdict BEFORE it signs or publishes anything: the marketplace takes calls (not
@@ -9774,23 +9768,23 @@ class Marketplace:
             store = os.path.realpath(given)
         except (TypeError, ValueError):
             return "the answer store has no file path"
-        # FIX-AC1 R2 (RC5 audit: 'realpath() compares names, not file identity'): the store's path is checked with the
+        # R2 ('realpath() compares names, not file identity'): the store's path is checked with the
         # books' own spelling / alias rule (a link at the file, or in a folder above it, is refused)
-        # FIX-AD1 (stricter): and the books' spelling rule (no ".." step: one reading of the path only)
+        # (stricter): and the books' spelling rule (no ".." step: one reading of the path only)
         alias = E.path_spelling_problem(given) or E.path_alias_problem(given)
         if alias is not None:
             return f"the answer store path is refused: {alias}"
         own = self.panel_protected_paths()
         if any(os.path.realpath(item) == store for item in own):
             return "the answer store file is one of the marketplace's own files (Desk file, journal or escrow ledger)"
-        # FIX-AC1 R2: and by FILE IDENTITY (a hard link of a market file has another name but is the same file)
+        # R2: and by FILE IDENTITY (a hard link of a market file has another name but is the same file)
         if _same_file_as_any(store, own):
             return ("the answer store file is one of the marketplace's own files by file identity (a second name of the "
                     "Desk file, journal or escrow ledger)")
         return None
 
     def panel_protected_paths(self) -> list[str]:
-        """FIX-AC1 R2 (RC5 audit: the guard did not cover the escrow ledger's separately bound file): every file the judges'
+        """R2 (the guard did not cover the escrow ledger's separately bound file): every file the judges'
         answer store must never be - the Desk file, the journal, the marketplace's ledger path AND the file the escrow
         ledger is bound to (durable_path, also when the marketplace names no ledger path), each with its write path
         (.tmp) and lock paths (.lock and the writer lock). Reads only."""
@@ -9807,15 +9801,15 @@ class Marketplace:
         return out
 
     def _need_panel_evidence(self, given: bool) -> None:
-        """FIX-Z3-1 (owner rulings #10211, #11737 Q-2): the ONE gate 'a dispute or appeal verdict names its five senior
+        """The ONE gate 'a dispute or appeal verdict names its five senior
         judges', live (verdict(), the late part verdict) and at every start (their records). The product has no switch
         for it (no flag, no environment variable); tests/conftest.py puts this one gate aside for the test files written
-        before it, as it does for the v15r3 / v15r5e / v15r5f gates. Evidence that IS given is always checked in full."""
+        before it, as it does for the / / gates. Evidence that IS given is always checked in full."""
         _need(given, PANEL_EVIDENCE_MISSING)
 
     def _panel_evidence(self, job_id: str, job: Any, answers: Sequence[Mapping[str, Any]] | None,
                         quality_bp: int) -> dict[str, Any]:
-        """FIX-Z3-1: the LIVE check of the five senior judges who gave a dispute / appeal verdict (or a late part verdict):
+        """-1: the LIVE check of the five senior judges who gave a dispute / appeal verdict (or a late part verdict):
         five distinct authorised tier-S, non-local judges (appeal_judges of the network), each answer bound to this job,
         delivery, round and phase, each proof the hash of the judge's own signed answer read back through
         appeal_answer_of, the verdict's mark their median. Returns the keys the signed record carries ({} only when the
@@ -9830,13 +9824,13 @@ class Marketplace:
                                          phase=phase, quality_bp=quality_bp, authorised=self._appeal_judges)
         _need(problem is None, f"{PANEL_EVIDENCE_BAD}: {problem}")
         try:
-            verify_panel_proofs(rows, self._panel_reader(), binding)  # FIX-AB1 item 4: the panel reader
+            verify_panel_proofs(rows, self._panel_reader(), binding)  # item 4: the panel reader
         except ValueError as exc:
             raise MarketError(f"{PANEL_EVIDENCE_BAD}: {exc}") from None
         return {"panel_sha256": binding, "panel_answers": sorted(rows, key=lambda row: row["judge"])}
 
     def _replay_panel_evidence(self, job_id: str, job: Any, record: Mapping[str, Any], quality_bp: Any) -> None:
-        """FIX-Z3-1 (#11737 Q-1: every start checks the 5-judge panel): the five senior judges a replayed dispute / appeal
+        """Replay five-judge panel check: the five senior judges a replayed dispute / appeal
         verdict (or late part verdict) names, against the REPLAYED job: both keys present, the binding is this job's
         delivery, derived round and phase, five distinct tier-S non-local judges bound to it, the record's mark their
         median, the rows in the order the Desk wrote them. The authorised list and the proofs were checked when the Desk
@@ -9857,28 +9851,28 @@ class Marketplace:
         _need(list(rows) == sorted(rows, key=lambda row: row["judge"]), f"{PANEL_EVIDENCE_BAD}: not as the Desk wrote them")
 
     def _need_full_appeal_panel(self, job_id: str) -> None:
-        """FIX-Q (an owner ruling; #10211; spec 09 s7.3): a reopened task is judged again by the FULL panel of
+        """(spec 09 s7.3): a reopened task is judged again by the FULL panel of
         5 tier-S judges. Checked on the very fields the judging caller gets (judge_fields): both the dispute and the
         appeal flag are set, and the judges' panel rule (roa.judges.panel.panel_plan) gives five tier-S seats for
         them. Raises MarketError otherwise. Reads only."""
         from roa.judges import panel as _panel  # local import: the market does not need the judges otherwise
         fields = self.judge_fields(job_id)
         _need(fields.get("appeal") is True and fields.get("dispute") is True,
-              "O-1 (#11730): a reopened task is judged by the appeal panel: its judging record must carry the dispute "
+              "reopened task appeal panel required: a reopened task is judged by the appeal panel: its judging record must carry the dispute "
               "and the appeal flag")
         try:
             plan = _panel.panel_plan(int(fields["value_usd_micro"]), dispute=True, appeal=True, lane=fields.get("lane"))
         except (_panel.PanelError, KeyError, TypeError, ValueError) as exc:
-            raise MarketError(f"O-1 (#11730): the panel of this reopened task cannot be set: {exc}") from None
+            raise MarketError(f"reopened task appeal panel required: the panel of this reopened task cannot be set: {exc}") from None
         _need(plan.judged and len(plan.tiers) == DEF.APPEAL_PANEL_SIZE and all(t == "S" for t in plan.tiers),
-              "O-1 (#11730): a reopened task keeps the FULL panel of 5 tier-S judges (#10211)")
+              "reopened task appeal panel required: a reopened task keeps the FULL panel of 5 tier-S judges")
 
     @staticmethod
     def _reset_requester_key(job: Any) -> None:
-        """FIX-O (an owner ruling): a person's REOPEN of a held SEEDED task resets the requester's earlier
+        """: a person's REOPEN of a held SEEDED task resets the requester's earlier
         acceptance BEFORE the new verdict: the fresh verdict of the appeal panel decides the whole task, and no money
         share given before the reopen is kept (customer_part_bp back to 0, so the dispute rule 'never below the part the
-        payer accepted' has nothing to keep). A payer job (escrow or Rail F) keeps its payer's acceptance (N-1 / N-3).
+        payer accepted' has nothing to keep). A payer job (escrow or Rail F) keeps its payer's acceptance.
         The same call live (apply_hold_decision) and at replay."""
         if job.record["demand_class"] != CLASS_SEED:
             return
@@ -9886,7 +9880,7 @@ class Marketplace:
 
     def _both_keys(self, job: _Job) -> None:
         """DEFS two keys: the job is ready to settle only when the customer's share AND the mark
-        are both in. Neither key alone moves it. MERGE FIX-E (#11687 B2-2): on a buyer-checked job the buyer's
+        are both in. Neither key alone moves it. MERGE (B2-2): on a buyer-checked job the buyer's
         whole acceptance turns both keys (_buyer_marked)."""
         for name, value in self._buyer_marked(job).items():
             setattr(job, name, value)
@@ -9901,7 +9895,7 @@ class Marketplace:
                 "category_flag": job.category_flag}
 
     def accept(self, data: Any) -> str:
-        """DEFS two keys (#7010 b): the customer's acceptance fixes the money share and turns the
+        """DEFS two keys: the customer's acceptance fixes the money share and turns the
         customer's key. It never sets the mark (D6-two-keys). A part acceptance or a refusal goes
         to the dispute panel; the part the customer accepted itself is remembered for credit (J1)."""
         record, signed = self._open(data, S.DOMAIN_ACCEPT, "poster")
@@ -9915,57 +9909,57 @@ class Marketplace:
             _need(not same_account(record["poster"], job.supplier) and not any(same_account(record["poster"], co) for co in job.co),
                   "J2: a supplier cannot be the requester")
             if DEF.SEEDED_REQUESTER_REQUIRED:
-                # DEFS fix3 (review L1) / fix4 (review M5): re-checked at acceptance (a requester who joined
+                # re-checked at acceptance (a requester who joined
                 # later), by hotkey AND coldkey
                 _need(not self._member_key(record["poster"]), "J2: a member cannot be a seeded task's requester (hotkey or coldkey)")
         late = self._late_answer(job)
         _need((job.status == STATUS_DELIVERED and job.accept_bp is None) or late, "there is no delivery waiting for acceptance")
-        _need(not job.disputed, DISPUTED_WAITS)  # v15r2 (audit V15 H1): never accepted past its dispute
+        _need(not job.disputed, DISPUTED_WAITS)  # never accepted past its dispute
         _need(record["delivery_sha256"] == job.delivery_sha256, "the acceptance names another delivery")
         _whole(record["accept_bp"], "accept_bp", 0, BP)
         _utc(record["accept_utc"], "accept_utc")
         now = self._clock()
-        # DEFS fix3 (review L5): the signed time is within ANSWER_SKEW_SECONDS of the market clock
+        # the signed time is within ANSWER_SKEW_SECONDS of the market clock
         _need(abs(_seconds_between(now, record["accept_utc"])) <= DEF.ANSWER_SKEW_SECONDS,
               "accept_utc is too far from the market time")
         if "criterion" in record:
             _need(record["accept_bp"] < BP, "only a refusal or a part acceptance names a failed criterion")
             _whole(record["criterion"], "criterion", 1, 999)
         if late:
-            # DEFS fix4 (review M1): EVERY answer after the window (a full acceptance too) is closed by
+            # EVERY answer after the window (a full acceptance too) is closed by
             # silence: the key time stays delivery + accept_hours; a late answer cannot move it
             self._close_late_answer(job)
             return signed.payload_sha256
-        # FIX-Z1-c (RC2 audit review H2): ONE staging guard for every answer (full / part acceptance, Rail E or Rail F
+        # -c: ONE staging guard for every answer (full / part acceptance, Rail E or Rail F
         # refusal): a pending copy of this job the journal lacks refuses it before anything is changed
         self._staging_guard(record["job_id"])
-        flush_owed: DeskFlushError | None = None  # DEFS fix11 (M1)
-        fee_refused = False  # FIX-V (an owner ruling)
-        fee_refund: S.Signed | None = None  # FIX-Y3 finding 10: the refund record presigned with the close intent
-        intake_unit: S.Signed | None = None  # FIX-Z4-3: the Desk's intake receipt, journaled right after a review answer
+        flush_owed: DeskFlushError | None = None  #
+        fee_refused = False  #
+        fee_refund: S.Signed | None = None  # the refund record presigned with the close intent
+        intake_unit: S.Signed | None = None  # the Desk's intake receipt, journaled right after a review answer
         if record["accept_bp"] < BP and job.record["demand_class"] == CLASS_SEED:
             # J2 (a): a requester's rejection names the numbered criterion that failed
             _need("criterion" in record, "J2: a requester's refusal or part acceptance names the criterion that failed")
         if record["accept_bp"] == BP:
-            # DEFS fix3 (review L2): the signed time (within the skew, never before the delivery and
+            # the signed time (within the skew, never before the delivery and
             # never after now), so processing lag does not move the verdict due time
             key = record["accept_utc"] if _seconds_between(record["accept_utc"], now) >= 0 else now
             assert job.delivered_utc is not None
             key_utc = key if _seconds_between(job.delivered_utc, key) >= 0 else job.delivered_utc
-            # DEFS r14 (H1): the signed full acceptance is durable BEFORE it stands (the customer's key, its time,
+            # the signed full acceptance is durable BEFORE it stands (the customer's key, its time,
             # and both keys when the mark is already in). A failed write refuses the acceptance
             accepted = replace(job, accept_bp=BP, share_how=DEF.HOW_SIGNED, customer_part_bp=BP, key_utc=key_utc)
-            accepted = replace(accepted, **self._buyer_marked(accepted))  # MERGE FIX-E (an owner ruling): as _both_keys
+            accepted = replace(accepted, **self._buyer_marked(accepted))  # MERGE: as _both_keys
             if accepted.quality_bp is not None:
                 accepted = replace(accepted, status=STATUS_ACCEPTED)  # as _both_keys
-            # FIX-J H-3 (an owner ruling): a FULL acceptance also saves its signed copy (pending copy) with this
+            # a FULL acceptance also saves its signed copy (pending copy) with this
             # FIRST Desk save, so a cut before its journal unit loses nothing (_replay_pending takes it through the
             # journal checks). No judges' flag. A copy the journal still lacks is never overwritten (that step keeps
             # its own copy; the acceptance then saves none, as before).
             full_id = record["job_id"]
             held_copy = self._pending.get(full_id)
-            # FIX-Z1-c (RC2 audit review H2): the shared staging guard (asked above for every answer) refused a copy the
-            # journal lacks; FIX-J went on WITHOUT a copy then. So the acceptance ALWAYS saves its own copy here
+            # -c: the shared staging guard (asked above for every answer) refused a copy the
+            # journal lacks; went on WITHOUT a copy then. So the acceptance ALWAYS saves its own copy here
             self._staging_guard(full_id)
             stage_full = True
             self._pending[full_id] = signed.to_dict()
@@ -9986,7 +9980,7 @@ class Marketplace:
             # Rail F: there is no escrow to dispute or split. A refusal inside the window ends the
             # job refused: no settlement, no fee due, no credit, no panel.
             _need(record["accept_bp"] == 0, "Rail F: accept the whole delivery or refuse it (no part acceptance)")
-            # FIX-Y3 finding 10 (rel1 audit 4 review M; an owner ruling): the close INTENT is durable BEFORE the refusal's
+            # : the close INTENT is durable BEFORE the refusal's
             # journal unit: the finished-job marker holds the signed refusal AND the presigned refund record, so a cut
             # after the refusal unit (or before it) is recovered from the marker: one refund record, one marker, no fee
             try:
@@ -9996,60 +9990,60 @@ class Marketplace:
                 fee_refund = exc.fee_refund  # type: ignore[attr-defined]
             job.criterion = record.get("criterion")
             job.status = STATUS_REFUNDED  # nothing was locked, nothing to refund
-            fee_refused = True  # FIX-V (an owner ruling): closed below with its refund record + marker
+            fee_refused = True  # closed below with its refund record + marker
         else:
-            # DEFS fix4 (review M3): persisted before the state changes. DEFS fix6 (an owner ruling): a part
+            # persisted before the state changes.: a part
             # acceptance also persists its no-verdict outcome (pay the accepted part, refund the rest)
             part_view = None
             if record["accept_bp"] > 0:
                 part_view = self._b3_view(replace(job, status=STATUS_REVIEW, review_utc=now, customer_part_bp=record["accept_bp"],
                                                   criterion=record.get("criterion")), now)
-            # FIX-H NC-F3: the judges' flag + signed copy travel with this FIRST Desk save (no crash window)
-            undo_copy = self._stage_review_copy(job, signed, str(now))  # FIX-Y3 finding 11: + the Desk's intake receipt
+            # the judges' flag + signed copy travel with this FIRST Desk save (no crash window)
+            undo_copy = self._stage_review_copy(job, signed, str(now))  # + the Desk's intake receipt
             try:
                 self._note_deadline(job, now, part_view)
             except DeskFlushError as exc:
-                # DEFS fix11 (M1): the review entry IS in the file (renamed): the answer is taken in
+                # the review entry IS in the file (renamed): the answer is taken in
                 # full below (review state, the customer's part, the signed refusal, the journal),
                 # then the error is raised (applied). v10 stopped here and left the job "delivered,
                 # unanswered" behind the file, so the end of the window turned a timely refusal
                 # into acceptance by silence
                 flush_owed = exc
             except BaseException:
-                undo_copy()  # FIX-H NC-F3: the save failed (not renamed): nothing stays changed
+                undo_copy()  # the save failed (not renamed): nothing stays changed
                 raise
-            # FIX-Z4-3 (RC2 audits review M3, review L3, review L): the receipt that first save holds goes into the journal
+            # the receipt that first save holds goes into the journal
             # too, in the answer's own unit right after it (replay takes review_utc from the journal, not the Desk file)
             intake_unit = self._intake_unit(record["job_id"], signed)
-            # MERGE: judges v15r2 persist the dispute flag with its signed record (sets STATUS_REVIEW)
-            # a part acceptance or a refusal goes to the judges (v11: flag persisted; v15r2: with its signed record)
-            # FIX-H NC-F3: already on disk with the review deadline (one save); memory follows
+            # MERGE: judges persist the dispute flag with its signed record (sets STATUS_REVIEW)
+            # a part acceptance or a refusal goes to the judges (v11: flag persisted;: with its signed record)
+            # already on disk with the review deadline (one save); memory follows
             job.disputed = True
-            job.refusal_utc = record["accept_utc"]  # v15r4 (an owner ruling): the refusal filing, as replay reads it
+            job.refusal_utc = record["accept_utc"]  # the refusal filing, as replay reads it
             job.status = STATUS_REVIEW  # a part acceptance or a refusal goes to the dispute panel
-            job.review_utc = now  # DEFS fix3 (Q3): the panel verdict is due REVIEW_DUE_HOURS later
+            job.review_utc = now  # (Q3): the panel verdict is due REVIEW_DUE_HOURS later
             job.customer_part_bp = record["accept_bp"]  # J1: only this part can earn credit
             job.criterion = record.get("criterion")
             if job.record["demand_class"] == CLASS_SEED:
-                # DEFS fix5 (review H1): the signed refusal an appeal answers (appeal_sha256 source)
+                # the signed refusal an appeal answers (appeal_sha256 source)
                 job.refusal = {"job_id": job.record["job_id"], "delivery_sha256": record["delivery_sha256"],
                                "accept_bp": record["accept_bp"], "criterion": record.get("criterion"),
                                "answer_utc": record["accept_utc"], "answer": "acceptance",
-                               # DEFS fix7 (L1): the whole signed context: subnet, signer, reason, envelope
+                               # the whole signed context: subnet, signer, reason, envelope
                                "netuid": record["netuid"], "requester": record["poster"], "reason_sha256": None,
                                "signed_sha256": signed.payload_sha256}
-        self._keep(signed, *(() if intake_unit is None else (intake_unit,)))  # FIX-Z4-3: [answer, its intake receipt]
+        self._keep(signed, *(() if intake_unit is None else (intake_unit,)))  # [answer, its intake receipt]
         self._pending_kept(record["job_id"], signed)
         if fee_refused:
-            # FIX-V (an owner ruling; v15 S1b 'a refund that ENDS a job is a Desk
+            # ('a refund that ENDS a job is a Desk
             # record'): the payer's refusal of a Rail F delivery ends the job WITH the Desk-signed refund record (rail fee,
             # no escrow entry: nothing was locked) and the finished-job marker in the Desk file, after the acceptance's
             # own unit (Desk file first, then the journal, as every other refund that ends a job)
-            # FIX-Y3 finding 10: the very refund record the intent holds (never a second signature of the same refund)
+            # the very refund record the intent holds (never a second signature of the same refund)
             self._close_refunded(record["job_id"], job, REFUND_REFUSED, None, str(now), presigned=fee_refund)
         if flush_owed is not None:
-            self._resync_after_flush(flush_owed)  # FIX-Z1-c: the file follows memory (the kept copy goes)
-            raise _answer_taken(flush_owed, signed.payload_sha256)  # DEFS fix11 (M1): the answer stands
+            self._resync_after_flush(flush_owed)  # -c: the file follows memory (the kept copy goes)
+            raise _answer_taken(flush_owed, signed.payload_sha256)  # the answer stands
         return signed.payload_sha256
 
     def dispute(self, data: Any) -> str:
@@ -10065,14 +10059,14 @@ class Marketplace:
         _utc(record["dispute_utc"], "dispute_utc")
         now = self._clock()
         _need(abs(_seconds_between(now, record["dispute_utc"])) <= DEF.ANSWER_SKEW_SECONDS,
-              "dispute_utc is too far from the market time")  # DEFS fix3 (review L5)
+              "dispute_utc is too far from the market time")  #
         if late:
             self._close_late_answer(job)
             return signed.payload_sha256
         # Rail F: no escrow to dispute; the customer refuses with an acceptance of 0 instead
         _need(job.rail != RAIL_FEE, "Rail F has no escrow to dispute: the customer accepts or refuses the delivery")
         if job.record["demand_class"] == CLASS_SEED and record["by"] == self._customer(job):
-            # DEFS fix4 (review M2): a requester's dispute is a refusal: it names the numbered
+            # a requester's dispute is a refusal: it names the numbered
             # criterion that failed (as accept() does) and the requester is still no member key
             _need("criterion" in record, "J2: a requester's dispute names the numbered criterion that failed")
             if DEF.SEEDED_REQUESTER_REQUIRED:
@@ -10080,39 +10074,39 @@ class Marketplace:
         if "criterion" in record:
             _whole(record["criterion"], "criterion", 1, 999)
         flush_owed: DeskFlushError | None = None
-        self._staging_guard(record["job_id"])  # FIX-Z1-c: the one staging guard, before anything is changed
-        undo_copy = self._stage_review_copy(job, signed, str(now))  # FIX-H NC-F3 + FIX-Y3 finding 11 (intake receipt)
+        self._staging_guard(record["job_id"])  # -c: the one staging guard, before anything is changed
+        undo_copy = self._stage_review_copy(job, signed, str(now))  # + intake receipt
         try:
-            self._note_deadline(job, now)  # DEFS fix4 (review M3)
+            self._note_deadline(job, now)  #
         except DeskFlushError as exc:
-            # DEFS fix11 (M1): the review entry IS in the file: the dispute is taken in full below
+            # the review entry IS in the file: the dispute is taken in full below
             # (review state, the signed refusal of a requester, the journal), then the error is raised
             flush_owed = exc
         except BaseException:
-            undo_copy()  # FIX-H NC-F3: the save failed (not renamed): nothing stays changed
+            undo_copy()  # the save failed (not renamed): nothing stays changed
             raise
-        intake_unit = self._intake_unit(record["job_id"], signed)  # FIX-Z4-3: journaled right after the dispute
-        # v11: the dispute flag is persisted with the job (v15r2: with its signed record). FIX-H NC-F3: it went with
+        intake_unit = self._intake_unit(record["job_id"], signed)  # journaled right after the dispute
+        # v11: the dispute flag is persisted with the job (with its signed record).: it went with
         # the review deadline in ONE save; memory follows
         job.disputed = True
-        job.refusal_utc = record["dispute_utc"]  # v15r4 (an owner ruling): the refusal filing, as replay reads it
+        job.refusal_utc = record["dispute_utc"]  # the refusal filing, as replay reads it
         job.status = STATUS_REVIEW
-        job.review_utc = now  # DEFS fix3 (Q3)
+        job.review_utc = now  # (Q3)
         job.customer_part_bp = 0  # J1: nothing the customer accepted itself
         if "criterion" in record:
             job.criterion = record["criterion"]
         if job.record["demand_class"] == CLASS_SEED and record["by"] == self._customer(job):
-            # DEFS fix5 (review H1): a requester's dispute is its signed refusal (a supplier's dispute is not)
+            # a requester's dispute is its signed refusal (a supplier's dispute is not)
             job.refusal = {"job_id": job.record["job_id"], "delivery_sha256": job.delivery_sha256, "accept_bp": 0,
                            "criterion": record["criterion"], "answer_utc": record["dispute_utc"], "answer": "dispute",
-                           # DEFS fix7 (L1): the whole signed context: subnet, signer, reason, envelope
+                           # the whole signed context: subnet, signer, reason, envelope
                            "netuid": record["netuid"], "requester": record["by"], "reason_sha256": record["reason_sha256"],
                            "signed_sha256": signed.payload_sha256}
-        self._keep(signed, intake_unit)  # FIX-Z4-3: ONE unit [the dispute, its Desk intake receipt]
+        self._keep(signed, intake_unit)  # ONE unit [the dispute, its Desk intake receipt]
         self._pending_kept(record["job_id"], signed)
         if flush_owed is not None:
-            self._resync_after_flush(flush_owed)  # FIX-Z1-c: the file follows memory (the kept copy goes)
-            raise _answer_taken(flush_owed, signed.payload_sha256)  # DEFS fix11 (M1): the dispute stands
+            self._resync_after_flush(flush_owed)  # -c: the file follows memory (the kept copy goes)
+            raise _answer_taken(flush_owed, signed.payload_sha256)  # the dispute stands
         return signed.payload_sha256
 
     def verdict(self, job_id: str, quality_bp: int, method: str, proof_sha256: str,
@@ -10122,13 +10116,13 @@ class Marketplace:
                 panel_answers: Sequence[Mapping[str, Any]] | None = None) -> dict[str, Any]:
         """Record the validator's verdict on a delivery.
 
-        FIX-Z3-1 (owner rulings #10211, #11737 Q-2, #11730 O-1): a dispute verdict (an ordinary dispute, an appeal, a
-        reopened task, a seeded review mark) and a late verdict on a held part dispute name the FIVE senior judges who
+        Five-senior-panel check: a dispute verdict (an ordinary dispute, an appeal, a
+        reopened task, a seeded) and a late verdict on a held part dispute name the FIVE senior judges who
         gave it (panel_answers, see PANEL_ANSWER_FIELDS); they are checked (_panel_evidence) and signed into the record.
         A seeded appeal verdict names its five appeal judges in appeal_answers instead (checked as before). The mark comes from a program or
         from the judges; proof_sha256 is the hash of the published result behind it.
 
-        DEFS two keys (#7010 b): on a delivery the verdict sets the MARK only; the money share
+        DEFS two keys: on a delivery the verdict sets the MARK only; the money share
         comes from the customer (signed or silence). On a disputed delivery (review) the panel's
         verdict also fixes the money, as the approved escrow terms say; that share earns credit
         only as far as the customer accepted it itself (J1). wrong_category (J7) records that the
@@ -10136,25 +10130,25 @@ class Marketplace:
         that meet the rule (2 or more counted judges, at least one tier S, the local seat not
         counted, DEF.miscategorised).
 
-        DEFS fix3: the verdict is refused at or after its due time (VERDICT_DUE_HOURS after the
+        the verdict is refused at or after its due time (VERDICT_DUE_HOURS after the
         customer's key, REVIEW_DUE_HOURS after entering review), whether or not the sweep ran
-        (review M1). Q2: on a seeded task in review the requester's refusal stands unless
+        . Q2: on a seeded task in review the requester's refusal stands unless
         appeal_answers (the five tier-S appeal judges) uphold the appeal; the mark alone never
         releases the Treasury's money against the refusal.
 
         A mark at or above the gate accepts the whole award; a mark below it refuses it."""
-        self._refuse_if_stopped()  # v15 S1c
+        self._refuse_if_stopped()  #
         job = self._job(job_id)
         now = self._clock()
         if self._silence_due(job):
-            # DEFS fix4 (review M1): silence turned at delivery + accept_hours whether or not the tick
+            # silence turned at delivery + accept_hours whether or not the tick
             # ran, so the due time (and the outcome) never depends on the order of the calls
             self._accept_by_silence(job)
             _need(job.status != STATUS_REFUNDED, "J2: the task was refunded (its requester became a member)")
         if self._part_evidence_open(job, str(now)):
-            # FIX-H G-3 (an owner ruling): also a verdict AFTER the person's pay/refund decision and BEFORE its
+            # also a verdict AFTER the person's pay/refund decision and BEFORE its
             # settlement is recorded as evidence only (the decision stands; no money, no key)
-            # MERGE FIX-G (an owner ruling): a judges' verdict on a part dispute HELD past their decision deadline is
+            # MERGE: a judges' verdict on a part dispute HELD past their decision deadline is
             # RECORDED as evidence for the person and moves no money; only the signed person decision ends the hold
             _need(not wrong_category and category_answers is None and appeal_answers is None and appeal_sha256 is None,
                   "a verdict on a held part dispute is recorded as evidence only: no category flag or appeal answers")
@@ -10173,17 +10167,17 @@ class Marketplace:
             _need(found == wrong_category, "J7: wrong_category must match the panel's fit answers")
         else:
             _need(not wrong_category, "J7: a wrong-category flag needs the panel's fit answers")
-        # FIX-Y5 (an owner ruling QB, an owner ruling, two keys an owner ruling b / an owner ruling): a job in review that NO signed record put
-        # there (not disputed, not appealed) is the v15r3 waiting state (_replay: a Desk-file verdict time without its
+        # Two-key verdict check: a job in review that NO signed record put
+        # there (not disputed, not appealed) is the waiting state (_replay: a Desk-file verdict time without its
         # record; a judges-checked job comes back in review and waits for the judges). The journal holds it as a DELIVERY,
-        # and replay reads its verdict as one: a money-setting record there STOPS every later start (QB). So its verdict
+        # and replay reads its verdict as one: a money-setting record there STOPS every later start. So its verdict
         # is the judges' MARK on that delivery (accept_bp None, the customer's key decides the money), as on any
         # delivery; the five senior judges check of the review stays (nothing is loosened).
         waiting = job.status == STATUS_REVIEW and not job.disputed and not job.appealed
         dispute = job.status == STATUS_REVIEW and not waiting
         if job.status == STATUS_DELIVERED or waiting:
             _need(job.quality_bp is None, "this delivery already has its mark")
-            # MERGE FIX-E (an owner ruling): a buyer-checked delivery is marked by its buyer's acceptance, never
+            # MERGE: a buyer-checked delivery is marked by its buyer's acceptance, never
             # by the judges or a program (only a dispute sends it to the judges). As replay already refuses it.
             _need(job.record["check"] in (CHECK_PROGRAM, CHECK_JUDGES), "this delivery waits for its buyer, not for a verdict")
             _need(job.record["check"] == method, f"this job is checked by {job.record['check']}")
@@ -10191,23 +10185,23 @@ class Marketplace:
             _need(dispute, "there is no delivery waiting for a verdict")
             _need(method == METHOD_JUDGES, "a disputed delivery is decided by the judges")
         accept_bp = BP if quality_bp >= self._params.quality_gate_bp else 0
-        # FIX-O (an owner ruling): a seeded task a person REOPENED (held verdict, decision 'reopen') is decided by
-        # the appeal panel's FRESH verdict (an owner ruling); the requester's earlier acceptance was reset at the reopen, so
+        # a seeded task a person REOPENED (held verdict, decision 'reopen') is decided by
+        # the appeal panel's FRESH verdict; the requester's earlier acceptance was reset at the reopen, so
         # this is not the Q2 appeal of a requester's refusal (that one keeps its 3-of-5 tier-S rule unchanged)
         reopened = dispute and job.appealed and getattr(job, "hold_outcome", None) == HOLD_REOPEN
         if reopened:
-            # FIX-Q (an owner ruling, with an owner ruling / spec 09 s7.3): the fresh verdict on a reopened task keeps
+            # (with / spec 09 s7.3): the fresh verdict on a reopened task keeps
             # the FULL panel of 5 tier-S (senior) judges. The judging record this market hands the judges must ask for
             # it; anything else refuses the verdict (fail closed: nothing changes, no money moves)
             self._need_full_appeal_panel(job_id)
-        elif dispute or waiting:  # FIX-Y5: the waiting state keeps the check it had (judge_fields says 'dispute')
-            # FIX-T (an owner ruling): EVERY dispute verdict and every appeal verdict gets the same check:
+        elif dispute or waiting:  # the waiting state keeps the check it had (judge_fields says 'dispute')
+            # EVERY dispute verdict and every appeal verdict gets the same check:
             # the full panel of 5 tier-S judges (fail closed: nothing changes, no money moves)
             self._need_five_senior_panel(job_id, job)
         seeded_appeal = dispute and job.record["demand_class"] == CLASS_SEED and not reopened
-        # FIX-Z3-1 (an owner ruling; RC2 audit review M / review M5): not only the panel the market
+        # not only the panel the market
         # asks for: the five senior judges who actually GAVE a dispute verdict (an ordinary dispute, an appeal, a reopened
-        # task, the review mark of a seeded refusal) are checked and signed into the record, before anything changes. A
+        # task, the of a seeded refusal) are checked and signed into the record, before anything changes. A
         # seeded appeal verdict is given by its five appeal judges (appeal_answers, checked below, unchanged)
         panel: dict[str, Any] = {}
         if dispute and not (seeded_appeal and appeal_answers is not None):
@@ -10215,7 +10209,7 @@ class Marketplace:
         else:
             _need(panel_answers is None, "panel_answers belong to a dispute verdict (a seeded appeal names appeal_answers)")
         if dispute and not seeded_appeal:
-            # MERGE FIX-D (B2-3, an owner ruling b / an owner ruling): the part the payer accepted itself is
+            # MERGE (B2-3, b): the part the payer accepted itself is
             # never taken back by the judges; the verdict decides only the disputed rest (whole award or that part).
             # Also an appeal panel's verdict after a full acceptance (customer_part_bp = BP)
             accept_bp = max(accept_bp, job.customer_part_bp)
@@ -10224,14 +10218,14 @@ class Marketplace:
         evidence: dict[str, Any] = {}
         if seeded_appeal:
             # Q2: a seeded refusal is final unless 3 of 5 DISTINCT authorised tier-S appeal judges,
-            # bound to this job and this appeal, uphold it (fix4 review H1)
+            # bound to this job and this appeal, uphold it
             if appeal_answers is not None:
-                # DEFS fix7 (an owner ruling): an appeal is possible only after the refusal was judged
+                # an appeal is possible only after the refusal was judged
                 # by the review panel's ordinary mark; an appeal never closes a seeded review before that
                 _need(job.review_mark_bp is not None,
-                      "Q2: an appeal is possible only after the review panel's ordinary mark (owner ruling #10162)")
+                      "an appeal is possible only after the review panel's ordinary mark")
                 _need(isinstance(appeal_sha256, str) and is_sha256_hex(appeal_sha256), "Q2: the appeal verdict names its appeal_sha256")
-                # DEFS fix5 (review H1 / review L1 / review M1 / review M1): the market derives the appeal
+                # the market derives the appeal
                 # hash from the requester's signed refusal it holds; the caller's value must match
                 _need(job.refusal is not None, "Q2: there is no signed refusal by the requester to appeal")
                 _need(appeal_sha256 == DEF.appeal_record_sha256(job.refusal),
@@ -10239,7 +10233,7 @@ class Marketplace:
                 rows = [dict(row) if isinstance(row, Mapping) else row for row in appeal_answers]
                 try:
                     upheld = DEF.appeal_upheld(rows, job_id=job_id, appeal_sha256=appeal_sha256, authorised=self._appeal_judges)
-                    DEF.verify_appeal_proofs(rows, self._appeal_answer_of)  # DEFS fix5: proof = the judge's signed answer
+                    DEF.verify_appeal_proofs(rows, self._appeal_answer_of)  # proof = the judge's signed answer
                 except ValueError as exc:
                     raise MarketError(f"Q2: {exc}") from None
                 _need(quality_bp == job.review_mark_bp, "Q2: the appeal verdict keeps the review panel's mark")
@@ -10248,10 +10242,10 @@ class Marketplace:
                 if not upheld:
                     accept_bp = min(accept_bp, job.customer_part_bp)  # the requester's own part only
             else:
-                # DEFS fix4 (review M2): an ordinary mark on a seeded review is recorded but does NOT
+                # an ordinary mark on a seeded review is recorded but does NOT
                 # close the review: the 24 h appeal window stays open. With no upheld appeal by the
                 # review due time the refusal stands (close_overdue_verdicts: appeal timeout).
-                _need(appeal_sha256 is None, "Q2: appeal_sha256 belongs to an appeal verdict (appeal answers)")  # fix5
+                _need(appeal_sha256 is None, "appeal_sha256 belongs to an appeal verdict (appeal answers)")
                 _need(job.review_mark_bp is None, "Q2: this review already has its panel mark (the appeal window is open)")
                 appeal_pending = True
         else:
@@ -10268,24 +10262,24 @@ class Marketplace:
             "verdict_utc": now,
         }
         if appeal_pending:
-            record["accept_bp"] = None  # DEFS fix4: no money share yet (the appeal window is open)
+            record["accept_bp"] = None  # no money share yet (the appeal window is open)
             record["appeal_pending"] = True
         elif seeded_appeal:
-            record["appeal_upheld"] = bool(upheld)  # DEFS fix3 Q2
-            record.update(evidence)  # DEFS fix4 (review H1): judge ids + proof hash in the signed verdict
+            record["appeal_upheld"] = bool(upheld)  # Q2
+            record.update(evidence)  # judge ids + proof hash in the signed verdict
         if not dispute:
             record["accept_bp"] = None  # DEFS: a mark never sets the money share (D6-two-keys)
         if wrong_category:
             record["wrong_category"] = True  # DEFS J7 (written only when said)
-        record.update(panel)  # FIX-Z3-1: the five senior judges who gave it (panel_sha256, panel_answers)
+        record.update(panel)  # -1: the five senior judges who gave it (panel_sha256, panel_answers)
         signed = S.seal(record, S.DOMAIN_VERDICT, self._desk)
         if appeal_pending:
-            # DEFS fix5 (review M2 / review M3): the appeal-timeout outcome (the requester's own part
+            # the appeal-timeout outcome (the requester's own part
             # at this mark) is persisted BEFORE the mark is recorded, so a restart pays it, never
             # refunds it; a failed write refuses the mark
             flush_owed: DeskFlushError | None = None
-            # FIX-H NC-F3: the signed mark travels (pending copy) with this FIRST Desk save
-            self._staging_guard(job_id)  # FIX-Z1-c: never over a copy the journal lacks (nothing changed)
+            # the signed mark travels (pending copy) with this FIRST Desk save
+            self._staging_guard(job_id)  # -c: never over a copy the journal lacks (nothing changed)
             before_pending_mark = self._pending.get(job_id)
             if job_id in self._job_lanes:  # only a job with a judging record keeps a pending copy
                 self._pending[job_id] = signed.to_dict()
@@ -10293,14 +10287,14 @@ class Marketplace:
                 self._note_outcome(job, replace(self._timeout_view(job, quality_bp, proof_sha256),
                                                 category_flag=job.category_flag or wrong_category), decided=False)
             except DeskFlushError as exc:
-                # DEFS fix11 (M1): the file holds the appeal-timeout outcome AT THIS MARK: the mark is
+                # the file holds the appeal-timeout outcome AT THIS MARK: the mark is
                 # recorded on the job below and the signed verdict is kept, then the error is raised
                 # (applied). v10 left review_mark_bp unset: at the review due time a part acceptance
                 # then fell into the B3 no-verdict branch (paying a delivery the panel had judged
                 # below the gate, and writing no junk incident) while a restart refunded it
                 flush_owed = exc
             except BaseException:
-                self._pending_back(job_id, before_pending_mark)  # FIX-H NC-F3: not on disk: nothing stays changed
+                self._pending_back(job_id, before_pending_mark)  # not on disk: nothing stays changed
                 raise
             job.review_mark_bp = quality_bp
             job.review_mark_proof = proof_sha256
@@ -10308,20 +10302,20 @@ class Marketplace:
             self._keep(signed)
             self._pending_kept(job_id, signed)
             if flush_owed is not None:
-                self._resync_after_flush(flush_owed)  # FIX-Z1-c: the file follows memory (the kept copy goes)
-                raise _answer_taken(flush_owed, signed.to_dict())  # DEFS fix11 (M1): the mark stands
+                self._resync_after_flush(flush_owed)  # -c: the file follows memory (the kept copy goes)
+                raise _answer_taken(flush_owed, signed.to_dict())  # the mark stands
             return signed.to_dict()
         flush_owed = None
-        # MERGE: judges v15 S1b snapshot (the verdict is NOT taken when its save fails: memory goes back); the defs
+        # MERGE: snapshot (the verdict is NOT taken when its save fails: memory goes back); the defs
         # two-key fields are put back too
         before_job = (job.status, job.accept_bp, job.quality_bp, job.method, job.proof_sha256, job.verdict_utc,
                       job.verdict_sha256, job.verdict_recovered_utc, job.verdict_notice_utc)
         before_defs = (job.category_flag, job.share_how, job.key_utc, job.appeal_upheld, job.appeal_evidence)
-        # FIX-H NC-F3 (v15r2 H1): the judging-record changes + the signed verdict copy are staged BEFORE the first
+        # the judging-record changes + the signed verdict copy are staged BEFORE the first
         # Desk save of this step (decided outcome / lock-life record), so that save already carries them
         undo_copy = self._stage_verdict_copy(job_id, signed)
         if dispute:
-            # DEFS fix5 (review M2 / review L1): the decided outcome is persisted before the state
+            # the decided outcome is persisted before the state
             # changes; the deadline entry is cleared only after settle() commits
             try:
                 self._note_outcome(job, replace(
@@ -10331,20 +10325,20 @@ class Marketplace:
                     appeal_upheld=bool(upheld) if seeded_appeal else job.appeal_upheld,
                     appeal_evidence=dict(evidence) if seeded_appeal else job.appeal_evidence), decided=True)
             except DeskFlushError as exc:
-                # DEFS fix11 (M1): the file holds the DECIDED outcome: the verdict is recorded on the
+                # the file holds the DECIDED outcome: the verdict is recorded on the
                 # job below (accepted by the dispute verdict) and kept, then the error is raised
                 flush_owed = exc
             except BaseException:
                 if undo_copy is not None:
-                    undo_copy()  # FIX-H NC-F3: not on disk: nothing stays changed
+                    undo_copy()  # not on disk: nothing stays changed
                 raise
         else:
-            # DEFS r14 (H1): an ordinary mark on a delivery is durable BEFORE it stands (the mark, and both keys
+            # an ordinary mark on a delivery is durable BEFORE it stands (the mark, and both keys
             # when the customer's key has turned): the lock record then carries the settle at this mark. A failed
             # write refuses the mark
             marked = replace(job, quality_bp=quality_bp, method=method, proof_sha256=proof_sha256,
                              category_flag=job.category_flag or wrong_category,
-                             status=STATUS_DELIVERED if waiting else job.status)  # FIX-Y5: as the journal holds it
+                             status=STATUS_DELIVERED if waiting else job.status)  # as the journal holds it
             if marked.accept_bp is not None:
                 marked = replace(marked, status=STATUS_ACCEPTED)  # as _both_keys
             try:
@@ -10353,14 +10347,14 @@ class Marketplace:
                 flush_owed = exc
             except BaseException:
                 if undo_copy is not None:
-                    undo_copy()  # FIX-H NC-F3: not on disk: nothing stays changed
+                    undo_copy()  # not on disk: nothing stays changed
                 raise
         job.quality_bp = quality_bp
         job.method = method
         job.proof_sha256 = proof_sha256
         job.category_flag = job.category_flag or wrong_category
         job.verdict_utc = str(record["verdict_utc"])  # v13: the appeal window runs from here
-        # v15r3: the verdict's own hash; a verdict made here was seen when it was made (never "recovered")
+        # the verdict's own hash; a verdict made here was seen when it was made (never "recovered")
         job.verdict_sha256, job.verdict_recovered_utc, job.verdict_notice_utc = signed.payload_sha256, None, None
         if dispute:
             job.status = STATUS_ACCEPTED
@@ -10372,18 +10366,18 @@ class Marketplace:
                 job.appeal_evidence = dict(evidence)
         else:
             if waiting:
-                job.status = STATUS_DELIVERED  # FIX-Y5: the delivery the journal holds (before_job puts review back)
+                job.status = STATUS_DELIVERED  # the delivery the journal holds (before_job puts review back)
             self._both_keys(job)
         saved = self._job_lanes.get(job_id)
         if saved is not None:
-            # v15r3 (audit V15R2 review N1): the verdict's time is NOT written into the judging record any more;
-            # v13: the appeal panel's verdict closes the reopened job; v15r2 (audit V15 review L5): the save carries
-            # the signed verdict itself. FIX-H NC-F3: all three were staged by _stage_verdict_copy before the FIRST
+            # (N1): the verdict's time is NOT written into the judging record any more;
+            # v13: the appeal panel's verdict closes the reopened job;: the save carries
+            # the signed verdict itself.: all three were staged by _stage_verdict_copy before the FIRST
             # save of this step; this save makes sure they are on disk when no earlier save ran
             try:
                 self._save_desk_counts()
             except BaseException:
-                # v15 S1b: the verdict is NOT taken when its save fails: memory goes back and no journal record is
+                # the verdict is NOT taken when its save fails: memory goes back and no journal record is
                 # kept, so nothing can be paid on a verdict the journal does not hold
                 (job.status, job.accept_bp, job.quality_bp, job.method, job.proof_sha256, job.verdict_utc,
                  job.verdict_sha256, job.verdict_recovered_utc, job.verdict_notice_utc) = before_job
@@ -10394,13 +10388,13 @@ class Marketplace:
         self._keep(signed)
         self._pending_kept(job_id, signed)
         if flush_owed is not None:
-            raise _answer_taken(flush_owed, signed.to_dict())  # DEFS fix11 (M1): the verdict stands
+            raise _answer_taken(flush_owed, signed.to_dict())  # the verdict stands
         return signed.to_dict()
 
     def auto_accept(self) -> list[str]:
         """Deliveries left without an answer for accept_hours are accepted (every check, class and
         rail), also past the job's deadline (the customer always has the full window)."""
-        self._refuse_if_stopped()  # v15 S1c
+        self._refuse_if_stopped()  #
         now = self._clock()
         done = []
         for job_id, job in self._jobs.items():
@@ -10408,24 +10402,24 @@ class Marketplace:
             if not self._silence_due(job):
                 continue
             if job.disputed:
-                continue  # v15r2 (audit V15 H1): silence never accepts a disputed job (see _accept_by_silence)
-            try:  # DEFS fix4 (review M4): each job on its own; fix5 (review M3): any error
+                continue  # silence never accepts a disputed job (see _accept_by_silence)
+            try:  # each job on its own; any error
                 self._accept_by_silence(job)
             except Exception as exc:  # noqa: BLE001
                 self._sweep_error(job_id, now, exc)
                 continue
-            self._overdue_errors.pop(job_id, None)  # DEFS fix5 (review L2): a resolved error leaves the list
+            self._overdue_errors.pop(job_id, None)  # a resolved error leaves the list
             done.append(job_id)
         return done
 
     def _silence_due(self, job: _Job) -> bool:
-        """DEFS fix4 (review M1): the customer's window has closed with no answer: silence has turned
+        """: the customer's window has closed with no answer: silence has turned
         the key at delivery + accept_hours, whether or not a tick has recorded it yet."""
         return (job.status == STATUS_DELIVERED and job.accept_bp is None and job.delivered_utc is not None
                 and self._clock() >= add_hours(job.delivered_utc, self._params.accept_hours))
 
     def _check_due(self, job: _Job, now: str) -> None:
-        """DEFS fix3 (review M1) / fix4: a mark is refused at or after its due time."""
+        """/ a mark is refused at or after its due time."""
         if job.status in (STATUS_DELIVERED, STATUS_ACCEPTED) and job.accept_bp is not None and job.key_utc is not None \
                 and job.share_how != DEF.HOW_DISPUTE:
             _need(now < add_hours(job.key_utc, DEF.VERDICT_DUE_HOURS), "the verdict is overdue (due time passed)")
@@ -10433,10 +10427,10 @@ class Marketplace:
             _need(now < add_hours(job.review_utc, DEF.REVIEW_DUE_HOURS), "the panel verdict is overdue (review due time passed)")
 
     def _member_key(self, address: Any) -> bool:
-        """DEFS fix4 (review M5): the address is a member's key: a member hotkey OR a member's coldkey."""
+        """: the address is a member's key: a member hotkey OR a member's coldkey."""
         if address is None:
             return False
-        # DEFS fix5 (review H2 / review H1): raw 32-byte public keys, any SS58 prefix; text that
+        # raw 32-byte public keys, any SS58 prefix; text that
         # does not decode is refused (never treated as an outsider)
         _need(account_id(address) is not None, "J2: the requester is not a decodable address")
         if address in self._members:
@@ -10451,7 +10445,7 @@ class Marketplace:
             _need(not self._member_key(job.requester), "J2: a member cannot be a seeded task's requester (hotkey or coldkey)")
 
     def _refund_ineligible_requester(self, job: _Job) -> None:
-        """DEFS fix4 (review M5): the requester became a member (hotkey or coldkey) before its key
+        """: the requester became a member (hotkey or coldkey) before its key
         turned: the key can no longer turn, the Treasury's lock is refunded, no credit, no
         incident; listed in the daily report."""
         job_id = job.record["job_id"]
@@ -10462,27 +10456,27 @@ class Marketplace:
         job.requester_ineligible = True
         job.status = STATUS_REFUNDED
         self._requester_refunds.append(job_id)
-        self._overdue_errors.pop(job_id, None)  # DEFS fix5 (review L2)
+        self._overdue_errors.pop(job_id, None)  #
         self._clear_deadline(job_id)
 
     def _accept_by_silence(self, job: Any) -> None:
         """J1 (a) / CN-JB8: silence for accept_hours is the customer's acceptance (money share
-        only; never the mark). FIX-J NC-I2 (an owner ruling): on EVERY job (every check, class and rail). On a
+        only; never the mark). NC-I2: on EVERY job (every check, class and rail). On a
         judges-checked (or program-checked) job it turns only the customer's key: no money moves until the mark is in
-        (_both_keys); only on a buyer-checked job is the buyer's silence also its mark (#11687 B2-2, _buyer_marked). DEFS fix4 (review M5): a seeded task whose requester has become a member
+        (_both_keys); only on a buyer-checked job is the buyer's silence also its mark (B2-2, _buyer_marked).: a seeded task whose requester has become a member
         (hotkey or coldkey) is refunded instead (the key cannot turn)."""
-        _need(not job.disputed, DISPUTED_WAITS)  # v15r2 (audit V15 H1): on every path that ends here
-        if self._boundary_refused(job):  # DEFS r16: "not eligible" is on record: only the J2 refund is tried again
+        _need(not job.disputed, DISPUTED_WAITS)  # on every path that ends here
+        if self._boundary_refused(job):  # "not eligible" is on record: only the J2 refund is tried again
             self._refund_ineligible_requester(job)
             return
         if (job.record["demand_class"] == CLASS_SEED and DEF.SEEDED_REQUESTER_REQUIRED
-                and not self._boundary_accepted(job)  # DEFS r17: "eligible" is on record: decided, never read again
+                and not self._boundary_accepted(job)  # "eligible" is on record: decided, never read again
                 and self._member_key(self._customer(job))):
-            self._note_window_end(job, job, False)  # DEFS r16: the decision is durable BEFORE the refund moves
+            self._note_window_end(job, job, False)  # the decision is durable BEFORE the refund moves
             self._refund_ineligible_requester(job)
             return
-        self._note_silence(job)  # DEFS r15 (M2): the realized key is durable BEFORE it stands (the rule is unchanged)
-        # v15 S1b (an owner decision): acceptance by silence is a Desk-signed record in the journal (market time).
+        self._note_silence(job)  # the realized key is durable BEFORE it stands (the rule is unchanged)
+        # : acceptance by silence is a Desk-signed record in the journal (market time).
         # MERGE: the record carries the money share only (DEFS two keys: silence never sets the mark)
         signed = self._desk_seal({"schema": ACCEPT_SILENCE_SCHEMA, "netuid": self._netuid, "job_id": job.record["job_id"],
                                   "validator": self.desk_address, "delivery_sha256": job.delivery_sha256,
@@ -10496,9 +10490,9 @@ class Marketplace:
 
     def _refund_record(self, job_id: str, job: _Job, reason: str, entry_hash: str | None, now: str,
                        refusal_sha256: str | None = None) -> S.Signed:
-        """v15 S1b: the Desk-signed refund record that ends a job (FIX-Y3: one builder for _close_refunded and the Rail F
+        """the Desk-signed refund record that ends a job (one builder for _close_refunded and the Rail F
         close intent). A signing failure is a MarketError.
-        FIX-Z4-1 (RC2 audit review M4): refusal_sha256 = the payload hash of the Rail F payer refusal this refund closes
+        -1: refusal_sha256 = the payload hash of the Rail F payer refusal this refund closes
         (REFUSAL_REF_KEY; given ONLY by the Rail F close intent, never on any other refund)."""
         record = {"schema": REFUND_SCHEMA, "netuid": self._netuid, "job_id": job_id,
                   "job_sha256": job.sha256, "validator": self.desk_address, "reason": reason,
@@ -10508,22 +10502,22 @@ class Marketplace:
         return self._desk_seal(record, S.DOMAIN_SETTLE)
 
     def _stage_fee_refusal(self, job_id: str, job: _Job, refusal: S.Signed, now: str) -> S.Signed:
-        """FIX-Y3 finding 10 (rel1 audit 4 review M; an owner ruling RF-1; v15 S1b): the CLOSE
+        """: the CLOSE
         INTENT of a Rail F payer refusal, made durable BEFORE the refusal's journal unit. The refund record is signed now
         and the finished-job marker is saved with BOTH copies, the signed refusal first and the refund after it, in the
         order replay takes them (_replay_reconcile (2)). So:
           a cut before the refusal unit      -> the next start takes the refusal and the refund from the marker;
           a cut after it, before the marker  -> (this cut cannot happen any more: the marker is already on disk) the
                                                 start finds the refusal in the journal and takes the refund from it;
-          the refund unit lost               -> as FIX-V: taken from the marker (the later save holds only the refund).
+          the refund unit lost -> as: taken from the marker (the later save holds only the refund).
         Exactly one refund record and one marker, no fee (Rail F charges its fee only when it settles), whatever the cut.
         A failed save that did not rename changes nothing (MarketError: the refusal is not taken); a save that renamed
         but did not flush raises DeskFlushError carrying the refund record (fee_refund): the answer is then taken in
-        full and the error raised at the end (DEFS fix11 M1).
-        FIX-Z4-1 (RC2 audit review M4): the refund record is BOUND to this refusal (REFUSAL_REF_KEY = the refusal's payload
+        full and the error raised at the end.
+        -1: the refund record is BOUND to this refusal (REFUSAL_REF_KEY = the refusal's payload
         hash; its time = this clock reading, the one replay checks against the refusal's signed time and the delivery).
         A clock stepped back more than ANSWER_SKEW_SECONDS before the delivery's receipt time refuses the refusal here,
-        before anything changes (FIX-Z3-3's bound; replay takes exactly that bound and never more)."""
+        before anything changes (-3's bound; replay takes exactly that bound and never more)."""
         _need(job.delivered_utc is not None
               and _seconds_between(job.delivered_utc, str(now)) >= -DEF.ANSWER_SKEW_SECONDS, INTAKE_BEFORE_DELIVERY)
         refund = self._refund_record(job_id, job, REFUND_REFUSED, None, now,
@@ -10546,11 +10540,11 @@ class Marketplace:
 
     def _close_refunded(self, job_id: str, job: _Job, reason: str, entry_hash: str | None, now: str,
                         presigned: S.Signed | None = None, *, marker_required: bool = False) -> None:
-        """v15 S1b (an owner decision): a refund that ENDS a job (a refused delivery, a seeded task no result
+        """: a refund that ENDS a job (a refused delivery, a seeded task no result
         passed, an expired job) is a Desk-signed record in the journal, so a restart finds the job closed.
         Called after the ledger moved (or when nothing was locked): the job is closed in memory first.
-        FIX-Y3 finding 10: presigned = the refund record of a Rail F close intent (_stage_fee_refusal), used as signed.
-        FIX-Z2-3 (RC2 audit review H4; an owner ruling 'the job finished marker BEFORE the closing journal entry',
+        presigned = the refund record of a Rail F close intent (_stage_fee_refusal), used as signed.
+        -3 ('the job finished marker BEFORE the closing journal entry',
         judges S1b decision 10): marker_required = the marker save MUST succeed before the refund record goes to the
         journal. A save that fails (False from _mark_terminal: the Desk file is as it was) raises MarketError and the
         record is NOT kept: nothing reaches the journal ahead of its durable marker; the caller keeps what it owes
@@ -10559,9 +10553,9 @@ class Marketplace:
         try:
             signed = presigned if presigned is not None else self._refund_record(job_id, job, reason, entry_hash, now)
         except MarketError:
-            # FIX-AB1 item 3 (RC4 audit review H; an owner ruling item 3 'a retried refund writes its missing refund
+            # Refund retry (a retried refund writes its missing refund
             # record'): a refund the escrow ledger COMMITTED from a kept plan (this close, named by entry_hash) now owes
-            # its refund record. RC4 saved the marker below with no record and the save pruned the kept plan (the job
+            # its refund record. earlier release saved the marker below with no record and the save pruned the kept plan (the job
             # is REFUNDED, its lock closed): no retry could write the record (settle() refused a non-accepted job, the
             # sweep skips jobs in memory). The plan is PINNED as publication owed (_publish_owed: kept through every
             # save), so the next settle() (_refund_record_owed) or the next tick (_finish_ledger_only_close, marker
@@ -10569,64 +10563,64 @@ class Marketplace:
             self._pin_refund_owed(job_id, entry_hash)
             marked = self._mark_terminal(job_id, job, STATUS_REFUNDED, now, [])  # closed on disk even without its record
             if not marker_required:
-                # FIX-AA1-4 (RC3 audit review H3; an owner ruling): the live rule holds on this path too - a marker save
+                # the live rule holds on this path too - a marker save
                 # that failed on a marketplace with a journal file STOPS it (no closing unit can follow on this run)
                 self._marker_or_stop(job_id, marked)
             raise
         owed = None
         if not marker_required:
-            # FIX-AB1 item 3: a live retry of a pinned refund (settle()): the record goes with THIS marker, so the debt
+            # item 3: a live retry of a pinned refund (settle()): the record goes with THIS marker, so the debt
             # ends here and this save prunes the kept plan exactly as a first try's save does. (The ledger-only finisher,
             # marker_required, keeps the pin until its save succeeded: its caller drops it; a failed save keeps the plan)
             owed = self._publish_owed.pop(job_id, None)
         try:
             marked = self._mark_terminal(job_id, job, STATUS_REFUNDED, now, [signed])  # Desk file first, then the journal
         except BaseException:
-            if owed is not None:  # FIX-AE1 L1: a save that RAISED must not drop the owed refund record (the pin goes back)
+            if owed is not None:  # FIX- L1: a save that RAISED must not drop the owed refund record (the pin goes back)
                 self._publish_owed[job_id] = owed
             raise
         if owed is not None and marked is not True:
-            # FIX-AD1: the save that was to end the debt did not succeed (the Desk file still holds the kept plan): the
+            # the save that was to end the debt did not succeed (the Desk file still holds the kept plan): the
             # pin is put back, so this run still owes the one refund record (a retry or the next tick writes it)
             self._publish_owed[job_id] = owed
         if marker_required and marked is not True:
             raise MarketError(f"job {job_id}: the finished-job marker could not be saved, so its refund record is not "
-                              "written to the journal (owner ruling #11717 M-2: the marker comes first); nothing else "
+                              "written to the journal (the marker comes first); nothing else "
                               "changed, tried again (the ledger never moves again)")
-        self._marker_or_stop(job_id, marked)  # FIX-Z3-4: a live refund with a journal file STOPS (no journal write after)
+        self._marker_or_stop(job_id, marked)  # -4: a live refund with a journal file STOPS (no journal write after)
         self._keep(signed)
         self._terminal_kept(job_id)
 
     def _note_silence(self, job: Any) -> None:
-        """DEFS r15 (M2): silence has turned the customer's key (and, for a seeded task, the requester was found
+        """: silence has turned the customer's key (and, for a seeded task, the requester was found
         eligible at that moment: the check just above in _accept_by_silence). That REALIZED fact is written into the
         lock record before the key stands in memory: the key, its time (the end of the window) and the requester's
         eligibility (life.silence_realized). v14 kept it in memory only, so a recovery after a restart asked the
         member list again and could refund a task whose key had already turned (the supplier of a marked,
-        silence-accepted delivery unpaid). DEFS r16: v15 wrote nothing for an INELIGIBLE requester ("its realization
+        silence-accepted delivery unpaid).: v15 wrote nothing for an INELIGIBLE requester ("its realization
         is the ledger refund"); a refund that did not commit then left no trace of the observation. Both outcomes
         are now written first (_note_window_end): on a seeded task this write also carries the decision "eligible".
         A failed write refuses the step (nothing changed: the caller's sweep lists the error and tries again; the
         key time comes from the record, so a later try turns the same key). A write that was renamed but not
         flushed holds the record: the key stands, and the flush is owed (retried by the next Desk write and at the
         next tick; a settle stages its own plan with a full flush before any money moves).
-        DEFS r17: and a refund that needs no plan (a seeded task with no mark at its verdict due time) no longer
+        and a refund that needs no plan (a seeded task with no mark at its verdict due time) no longer
         slips through while that flush is owed: the escrow ledger asks _ledger_gate before every lock, settlement
         and refund, and the gate flushes the Desk file first or refuses the entry."""
         if job.delivered_utc is None:
             return
         view = replace(job, accept_bp=BP, share_how=DEF.HOW_SILENCE, customer_part_bp=BP,
                        key_utc=add_hours(job.delivered_utc, self._params.accept_hours))
-        view = replace(view, **self._buyer_marked(view))  # MERGE FIX-E (an owner ruling): as _both_keys
+        view = replace(view, **self._buyer_marked(view))  # MERGE: as _both_keys
         if view.status == STATUS_DELIVERED and view.quality_bp is not None:
             view = replace(view, status=STATUS_ACCEPTED)  # as _both_keys
         try:
-            self._note_window_end(job, view, True)  # DEFS r16: with the decision "eligible" on a seeded task
+            self._note_window_end(job, view, True)  # with the decision "eligible" on a seeded task
         except DeskFlushError:
             pass  # the file holds the realized key: memory follows it; _desk_flush_owed is set
 
     def _boundary_accepted(self, job: Any) -> bool:
-        """DEFS r17 (an owner ruling): True when this job's lock record says that the requester WAS eligible at the
+        """: True when this job's lock record says that the requester WAS eligible at the
         end of its window (the decision "eligible" is on record) while the job in memory does not show the key
         yet (a later step failed and the job's fields were put back). The decision is final in this direction too:
         the member list is not read a second time, and the key turns by silence, as the record says. v16 read the
@@ -10636,7 +10630,7 @@ class Marketplace:
         return decided is not None and decided["eligible"] is True
 
     def _boundary_refused(self, job: Any) -> bool:
-        """DEFS r16 (an owner ruling): True when this job's lock record says that the requester was found NOT
+        """: True when this job's lock record says that the requester was found NOT
         eligible at the end of its window. That decision is final: whatever the member list says later, the key
         does not turn and the caller may only try the J2 refund again. While the Desk write that carries the
         decision is renamed but not flushed, it is flushed first; if that fails the error is raised and no money
@@ -10649,11 +10643,11 @@ class Marketplace:
         return True
 
     def _note_window_end(self, job: Any, view: _Job, eligible: bool) -> None:
-        """DEFS r16 (an owner ruling): a running process OBSERVES the end of a seeded requester's window and has
+        """: a running process OBSERVES the end of a seeded requester's window and has
         just read the member list. What it found is written into the lock record BEFORE anything moves from it,
         for BOTH outcomes (life.boundary_decision: eligible, the time it was observed, the window end, by
         "process"). view = the job as it stands after the decision: for "eligible" the job with its key turned by
-        silence (the realized key of r15 is in the same write); for "not eligible" the job as it is, and the record
+        silence (the realized key of is in the same write); for "not eligible" the job as it is, and the record
         then keeps no payout decision.
 
         v15 wrote only the positive outcome: a process that found the requester NOT eligible, could not post the
@@ -10666,7 +10660,7 @@ class Marketplace:
         not survive the process: a restart then finds no observed window end and the ruling's own rule applies
         (the last eligibility recorded before the window end, else HELD). "Not eligible" with the write renamed
         but not flushed: the record holds it, the error is raised and the refund waits for the flush.
-        A payer job, a job with no lock record, or a record of the r13 form: as before (_note_life for a key)."""
+        A payer job, a job with no lock record, or a record of the form: as before (_note_life for a key)."""
         job_id = job.record["job_id"]
         entry = self._lock_due.get(job_id)
         window_end = None if job.delivered_utc is None else add_hours(job.delivered_utc, self._params.accept_hours)
@@ -10718,21 +10712,21 @@ class Marketplace:
     def expire(self) -> list[str]:
         """Refund jobs whose deadline passed without an award or without a delivery.
 
-        G13 (review G12-10): runs the bid-close timer first, so a drawn job is awarded by rule even
+        runs the bid-close timer first, so a drawn job is awarded by rule even
         when only expire() is called; a draw whose first tick comes after the deadline lapses
         (no award, no incident: _auto_award checks the deadline).
 
-        Rail F (owner ruling): an AWARDED Rail F job with no delivery at its deadline means the
+        Rail F: an AWARDED Rail F job with no delivery at its deadline means the
         supplier failed: no fee for the poster, a non-delivery incident for the supplier.
-        Rail F FIX-3 (owner ruling): a DELIVERED job never expires here, on any rail, even past its
+        Rail F: a DELIVERED job never expires here, on any rail, even past its
         deadline: the poster always has the full review window (accept_hours) after the delivery,
         and silence is acceptance (auto_accept; the supplier is paid). A refusal after that window
         leaves the job accepted and records no fee debt."""
-        self._refuse_if_stopped()  # v15 S1c
+        self._refuse_if_stopped()  #
         errors: list[MarketError] = []
-        self._close_bidding_isolated(errors)  # DEFS fix4 (review M4): per job, never blocks the sweeps
+        self._close_bidding_isolated(errors)  # per job, never blocks the sweeps
         done = self._expire_isolated(errors)
-        # DEFS fix3 (review M2) / fix4 (review M4): AFTER the deadline refunds and whatever they raised,
+        # AFTER the deadline refunds and whatever they raised,
         # so one job never blocks the review / verdict sweeps; each sweep catches errors per job
         self.close_overdue_verdicts()
         self.recover_deadlines()
@@ -10741,7 +10735,7 @@ class Marketplace:
         return done
 
     def _expire_isolated(self, errors: list[MarketError] | None = None) -> list[str]:
-        """The deadline refunds, each job on its own (DEFS fix4, review M4)."""
+        """The deadline refunds, each job on its own."""
         now = self._clock()
         done = []
         for job_id, job in self._jobs.items():
@@ -10754,7 +10748,7 @@ class Marketplace:
                     entry = _NoLock(job.sha256)
                 else:
                     entry = self._ledger.refund(job_id, note="deadline passed")
-            except Exception as exc:  # noqa: BLE001 - DEFS fix5 (review M3): any ledger error, per job
+            except Exception as exc:  # noqa: BLE001 -: any ledger error, per job
                 error = MarketError(f"job {job_id} could not be refunded: {exc}")
                 self._sweep_error(job_id, now, error)
                 if errors is not None:
@@ -10778,11 +10772,11 @@ class Marketplace:
         task is refunded to the Treasury (it pays only on a mark at the gate), with no incident for
         the supplier. A mark that comes later is refused (credit is never back-dated).
 
-        DEFS fix3 (Q3): a job in review with no panel verdict REVIEW_DUE_HOURS after entering
+        (Q3): a job in review with no panel verdict REVIEW_DUE_HOURS after entering
         review is refunded to the customer (poster escrow, or the Treasury for a seeded task) with
         no credit and no incident.
 
-        DEFS fix3 (review M2 / review M2): each job is tried on its own. State changes only after
+        : each job is tried on its own. State changes only after
         its settle or refund succeeded; a failure leaves the job as it was (delivered / review),
         is recorded in overdue_errors() and is tried again on the next tick.
         """
@@ -10791,30 +10785,30 @@ class Marketplace:
         for job_id, job in list(self._jobs.items()):
             try:
                 if self._silence_due(job) and now >= add_hours(job.delivered_utc, self._params.accept_hours + DEF.VERDICT_DUE_HOURS):
-                    # DEFS fix4 (review M1): the silence key AND its verdict due time have both passed
+                    # the silence key AND its verdict due time have both passed
                     # with no tick: silence is recorded from the record, then the job closes here
                     self._accept_by_silence(job)
                 if job.status != STATUS_REFUNDED and self._close_overdue_one(job_id, job, now):
                     done.append(job_id)
                     self._overdue_errors.pop(job_id, None)
                 elif job.status in (STATUS_REFUNDED, STATUS_SETTLED):
-                    self._overdue_errors.pop(job_id, None)  # DEFS fix5 (review L2): closed elsewhere
-            except Exception as exc:  # DEFS fix4 (review M4): one job never stops the sweep
+                    self._overdue_errors.pop(job_id, None)  # closed elsewhere
+            except Exception as exc:  # one job never stops the sweep
                 self._sweep_error(job_id, now, exc)
         return done
 
     def _close_overdue_one(self, job_id: str, job: _Job, now: str) -> bool:
         if job.status == STATUS_ACCEPTED and job.review_timeout_utc is not None and job.part_outcome is None:
-            # FIX-Z2-4 (RC2 audit review H5): a seeded review whose timeout is in the journal (REVIEW_TIMEOUT_SCHEMA) and whose
+            # -4: a seeded review whose timeout is in the journal (REVIEW_TIMEOUT_SCHEMA) and whose
             # settlement failed, or a restart that replayed the timeout before its settlement: settled now (the state is
             # the journal's; it is never put back to review)
             self.settle(job_id)
             return True
         if job.status == STATUS_ACCEPTED and job.part_outcome in (PART_PAY, PART_REFUND):
-            # MERGE FIX-G (an owner ruling): a person's signed part decision not yet settled (live failure, or a restart that
+            # MERGE: a person's signed part decision not yet settled (live failure, or a restart that
             # replayed the decision before its settlement): settled now, by the decision's own outcome
             if self._part_decision_lapsed(job, now):
-                return False  # FIX-H G-1: lapsed unused: nothing moves; it waits for a (one) replacement decision
+                return False  # lapsed unused: nothing moves; it waits for a (one) replacement decision
             self.settle(job_id)
             return True
         if job.status == STATUS_REVIEW:
@@ -10826,12 +10820,12 @@ class Marketplace:
                 self._clear_deadline(job_id)
                 return True
             if job.record["demand_class"] == CLASS_SEED and job.review_mark_bp is not None:
-                # DEFS fix4 (review M2): the review panel marked the job but no upheld appeal came in the
+                # the review panel marked the job but no upheld appeal came in the
                 # 24 h window: the refusal stands (appeal timeout); the money is the requester's own
                 # part only, as for a failed appeal
-                # FIX-Z2-4 (RC2 audit review H5; judges v15 S1b 'every step the live market takes has its record'): the
+                # ('every step the live market takes has its record'): the
                 # transition to ACCEPTED is RECORDED FIRST - a Desk-signed REVIEW_TIMEOUT_SCHEMA record in the journal -
-                # and only then does settle() move money. RC2 changed the job in memory only: the replay of the mark left
+                # and only then does settle() move money. earlier release changed the job in memory only: the replay of the mark left
                 # it in review, so the next start STOPPED on its settlement / refund record (and the ledger-only
                 # finisher wrote a closing record the next replay could not take). A failed journal write STOPS (nothing
                 # changed in memory, nothing moved). A failed settle() leaves the job ACCEPTED, as the journal says, and
@@ -10845,18 +10839,18 @@ class Marketplace:
                 self._keep(timeout)
                 self._review_timeout_take(job, accept, str(now))
                 self.settle(job_id)
-                return True  # DEFS fix5: settle() cleared the deadline after its commit
+                return True  # settle() cleared the deadline after its commit
             if job.customer_part_bp > 0 and job.supplier is not None:
-                # MERGE FIX-E (an owner ruling QA; an owner ruling): a part acceptance on Rail E (Rail F takes none and
+                # MERGE (QA): a part acceptance on Rail E (Rail F takes none and
                 # returned above; Rail G B3 lives in the Gamma Clerk) is a DISPUTE. Undecided by the judges' decision
                 # deadline (review_utc + REVIEW_DUE_HOURS) it is HELD for a signed person decision (the pattern of
-                # an owner ruling: a held job ends ONLY by a person's signed decision record). Nothing moves: no B3
-                # part payment (DEFS fix6 an owner ruling no longer applies to Rail E), no refund, no credit; the lock and
+                # a held job ends ONLY by a person's signed decision record). Nothing moves: no B3
+                # part payment (no longer applies to Rail E), no refund, no credit; the lock and
                 # the review deadline entry stay. Raised so the sweep lists it on every tick (overdue_errors) and
                 # part_disputes_held() / hold_daily_check() name it. The saved B3 plan stays as evidence only.
                 raise MarketError(f"job {job_id}: {PART_DISPUTE_HELD} (decision deadline "
                                   f"{add_hours(job.review_utc, DEF.REVIEW_DUE_HOURS)})")
-            # an owner ruling (KEEP): the no-verdict refund writes no junk incident (asymmetry ruled)
+            # (KEEP): the no-verdict refund writes no junk incident (asymmetry ruled)
             try:
                 self._ledger.refund(job_id, note="no panel verdict by the review due time")
             except E.EscrowError as exc:
@@ -10891,10 +10885,10 @@ class Marketplace:
 
     @staticmethod
     def _review_timeout_take(job: Any, accept_bp: int, when: str) -> None:
-        """FIX-Z2-4 (RC2 audit review H5): what the appeal timeout of a marked seeded review does to the job - ONE function,
+        """-4: what the appeal timeout of a marked seeded review does to the job - ONE function,
         live (_close_overdue_one, after its REVIEW_TIMEOUT_SCHEMA record is in the journal) and at replay (that record):
         the refusal stands at the panel's mark, the money share is the requester's own part at the gate (accept_bp), the
-        key turns by dispute, the appeal is not upheld, the job is ACCEPTED (DEFS fix4 review M2, as before)."""
+        key turns by dispute, the appeal is not upheld, the job is ACCEPTED (as before)."""
         job.quality_bp = job.review_mark_bp
         job.method = METHOD_JUDGES
         job.proof_sha256 = job.review_mark_proof
@@ -10906,19 +10900,19 @@ class Marketplace:
         job.review_timeout_utc = when
 
     def overdue_errors(self) -> list[tuple[str, str, str]]:
-        """DEFS fix3/fix4: jobs a sweep could not close (job_id, latest utc, latest error), one row per
+        """/ jobs a sweep could not close (job_id, latest utc, latest error), one row per
         job (bounded by OVERDUE_ERRORS_MAX), sorted by job id; a job that closes leaves the list."""
         return [(row["job_id"], row["last_utc"], row["error"]) for _key, row in sorted(self._overdue_errors.items())]
 
     def overdue_error_rows(self) -> list[dict[str, Any]]:
-        """DEFS fix4: the full rows (first seen, last seen, tries, error) for the daily report."""
+        """the full rows (first seen, last seen, tries, error) for the daily report."""
         return [dict(row) for _key, row in sorted(self._overdue_errors.items())]
 
     def _sweep_error(self, job_id: str, now: str, exc: BaseException) -> None:
-        """DEFS fix4 (review L3): one row per job; at most OVERDUE_ERRORS_MAX jobs (more are counted)."""
+        """: one row per job; at most OVERDUE_ERRORS_MAX jobs (more are counted)."""
         row = self._overdue_errors.get(job_id)
         if row is None:
-            # DEFS r18h (review V18G M2): a row of the marketplace itself ("_activation", "_ledger", ...) is never dropped:
+            # a row of the marketplace itself ("_activation", "_ledger",...) is never dropped:
             # the reason a whole sweep stands still must always be readable
             if len(self._overdue_errors) >= OVERDUE_ERRORS_MAX and not job_id.startswith("_"):
                 self._overdue_errors_dropped += 1
@@ -10928,14 +10922,14 @@ class Marketplace:
         row.update(last_utc=now, error=f"{type(exc).__name__}: {exc}"[:500], tries=row["tries"] + 1)
 
     def _note_deadline(self, job: _Job, now: str, view: _Job | None = None) -> None:
-        """DEFS fix4 (review M3): persist the review deadline (Desk file) BEFORE the job enters review,
-        so a restart cannot strand the lock; a failed write refuses the answer. DEFS fix6 (B3): with a
+        """: persist the review deadline (Desk file) BEFORE the job enters review,
+        so a restart cannot strand the lock; a failed write refuses the answer. (B3): with a
         view (part acceptance) the no-verdict outcome and its settlement plan are persisted too."""
         job_id = job.record["job_id"]
-        # DEFS fix12 (L2): Rail F never enters review (accept and dispute route it elsewhere): no review
+        # Rail F never enters review (accept and dispute route it elsewhere): no review
         # deadline is kept for it, so a "none" payer is never written (and is refused at load)
         _need(job.rail != RAIL_FEE, "Rail F never enters review: no review deadline is kept for it")
-        # DEFS r16 (an owner ruling): a review starts with an answer INSIDE the customer's window; once the end
+        # a review starts with an answer INSIDE the customer's window; once the end
         # of that window is decided on record, no such answer exists any more (nothing is changed by the refusal)
         _need(self._boundary_kept(job_id) is None,
               f"job {job_id}: the end of the customer's window is decided on record: no answer inside the window is taken")
@@ -10944,10 +10938,10 @@ class Marketplace:
         due = add_hours(now, DEF.REVIEW_DUE_HOURS)
         entry: dict[str, Any] = {"job_id": job_id, "due_utc": due, "kind": "review", "payer": payer}
         if view is not None:
-            # fix7 L2 / fix12 (L2): the no-verdict outcome, bound to this entry's own due time and payer
+            # the no-verdict outcome, bound to this entry's own due time and payer
             entry.update(self._plan_entry(view, due_utc=due, decided=False, payer=payer), decided=False, no_verdict=True)
         self._review_due[job_id] = entry
-        # DEFS r14 (H1): in the SAME write the lock record says the job is in review: from here the review deadline
+        # in the SAME write the lock record says the job is in review: from here the review deadline
         # owns the lock, and the default decision of the delivery (silence is acceptance) is void
         lock_before = self._lock_due.get(job_id)
         if lock_before is not None and "life" in lock_before and job.delivered_utc is not None:
@@ -10956,7 +10950,7 @@ class Marketplace:
             self._save_desk_counts()
         except MarketError as exc:
             if isinstance(exc, DeskFlushError):
-                raise  # DEFS fix10 (L2): the file holds the new state: memory keeps it (no rollback)
+                raise  # the file holds the new state: memory keeps it (no rollback)
             if previous is None:
                 self._review_due.pop(job_id, None)
             else:
@@ -10966,17 +10960,17 @@ class Marketplace:
             raise
 
     def _note_outcome(self, job: _Job, view: _Job, *, decided: bool) -> None:
-        """DEFS fix5 (review M2 / review M3, L1): persist (Desk file) what the review's lock pays if
+        """(L1): persist (Desk file) what the review's lock pays if
         the process restarts: the appeal-timeout outcome once the panel marked (decided=False, applied
         at the due time) or the decided verdict's outcome (decided=True, applied at once). A failed
-        write refuses the mark / verdict (nothing changed). DEFS fix6: view = the job as settle() will
+        write refuses the mark / verdict (nothing changed).: view = the job as settle() will
         see it; the signed settlement records and incidents it writes are persisted with the outcome."""
         job_id = job.record["job_id"]
         previous = self._review_due.get(job_id)
         if previous is None:
             return  # not a persisted review (Rail F never enters review)
-        # FIX-AA2 item 3 (RC3 audit review H-2): a verdict's entry never carries the stage, binding or proof of an earlier
-        # person's decision (a HOLD_REOPEN after a lapsed decision whose plan was staged: RC3 copied that binding onto the
+        # item 3: a verdict's entry never carries the stage, binding or proof of an earlier
+        # person's decision (a HOLD_REOPEN after a lapsed decision whose plan was staged: earlier release copied that binding onto the
         # fresh verdict's entry, so settle() refused it for ever and a restart recovery held it). Only a REPLACED
         # decision's stage with the lock still open is taken out; anything else is refused (nothing changed)
         base = self._superseded_stage(job_id, job, previous)
@@ -10986,8 +10980,8 @@ class Marketplace:
             self._review_due.pop(job_id, None)
         else:
             entry = dict(base, **self._plan_entry(view, due_utc=base["due_utc"], decided=decided, payer=base["payer"]),
-                         decided=decided, no_verdict=False)  # fix7 L2 / fix12 (L2)
-            # FIX-AE1 H1: a verdict's ordinary entry (no person's binding) carries this Desk's signed classification too, so
+                         decided=decided, no_verdict=False)
+            # FIX- H1: a verdict's ordinary entry (no person's binding) carries this Desk's signed classification too, so
             # a restart recovery cannot tell it from a person's decision by removing its unsigned keys (phase, kind, marks)
             entry.pop(STAGE_CLASS_KEY, None)
             if PERSON_DECISION_KEY not in entry:
@@ -10997,12 +10991,12 @@ class Marketplace:
             self._save_desk_counts()
         except MarketError as exc:
             if isinstance(exc, DeskFlushError):
-                raise  # DEFS fix10 (L2): the file holds the new state: memory keeps it (no rollback)
+                raise  # the file holds the new state: memory keeps it (no rollback)
             self._review_due[job_id] = previous
             raise
 
     def _timeout_view(self, job: _Job, mark: int | None, proof: str | None) -> _Job:
-        """DEFS fix6: the job as the appeal timeout of a marked seeded review settles it (the refusal
+        """the job as the appeal timeout of a marked seeded review settles it (the refusal
         stands; the money is the requester's own part at the panel's mark, as _close_overdue_one)."""
         assert mark is not None
         share = BP if mark >= self._params.quality_gate_bp else 0
@@ -11011,7 +11005,7 @@ class Marketplace:
                        key_utc=job.key_utc or self._clock(), status=STATUS_ACCEPTED)
 
     def _b3_changes(self, job: _Job, now: str) -> dict[str, Any]:
-        """DEFS fix6 (an owner ruling B3): no panel mark / verdict by the review due time on a part
+        """(B3): no panel mark / verdict by the review due time on a part
         acceptance: the money is the customer's own signed part, no mark (verdict_missing, no credit)."""
         return {"verdict_missing": True, "quality_bp": 0, "method": None, "proof_sha256": None,
                 "accept_bp": job.customer_part_bp, "share_how": DEF.HOW_DISPUTE, "key_utc": job.key_utc or now,
@@ -11021,19 +11015,19 @@ class Marketplace:
         return replace(job, **self._b3_changes(job, now))
 
     def _plan_entry(self, view: _Job, *, due_utc: Any, decided: bool, payer: str) -> dict[str, Any]:
-        """DEFS fix6: what the Desk file keeps for a review's lock: the ledger outcome and the plan
+        """what the Desk file keeps for a review's lock: the ledger outcome and the plan
         (signed settlement records without ledger fields + incidents) the live settle would write."""
         assert view.accept_bp is not None and view.quality_bp is not None
         plan = self._settle_plan(view)
         outcome = self._outcome(view, view.accept_bp, view.quality_bp)
         return {"outcome": outcome, "plan": plan,
-                "plan_sha256": plan_sha256(plan),  # DEFS fix9 (L2): the plan is kept with its hash
-                # DEFS fix11 (L2) / fix12 (L2): the whole decision: job, outcome (units, tax_bp), plan, and the
+                "plan_sha256": plan_sha256(plan),  # the plan is kept with its hash
+                # the whole decision: job, outcome (units, tax_bp), plan, and the
                 # entry's own due time, decided flag and payer
                 "decision_sha256": decision_sha256(view.record["job_id"], outcome, plan, due_utc, decided, payer)}
 
     def _settle_plan(self, job: _Job) -> dict[str, Any]:
-        """DEFS fix6: the records and incidents _settle_now writes for this (viewed) job, as data."""
+        """the records and incidents _settle_now writes for this (viewed) job, as data."""
         gate = self._params.quality_gate_bp
         assert job.supplier is not None and job.accept_bp is not None and job.quality_bp is not None
         seeded = job.record["demand_class"] == CLASS_SEED
@@ -11050,13 +11044,13 @@ class Marketplace:
         if money_bp == 0:
             return {"records": [], "incidents": [[INCIDENT_JUNK, job.supplier, job.proof_sha256]]}  # None: refund entry hash
         if _round_half_up(Fraction(job.award_units * money_bp, BP)) == 0:
-            return {"records": [], "incidents": []}  # DEFS fix7 (M1): rounds to nothing: whole refund, no incident
+            return {"records": [], "incidents": []}  # rounds to nothing: whole refund, no incident
         return {"records": [self._single_template(job)], "incidents": []}
 
     def _outcome(self, job: _Job, accept_bp: int, quality_bp: int) -> dict[str, Any]:
-        """DEFS fix5: the ledger movement settle() makes for this share and mark (refund, settle to
+        """the ledger movement settle() makes for this share and mark (refund, settle to
         the supplier, or the seeded split), as plain data for the Desk file."""
-        if job.record["demand_class"] == CLASS_SEED and job.co and not job.verdict_missing:  # fix6 B3: lead only
+        if job.record["demand_class"] == CLASS_SEED and job.co and not job.verdict_missing:  # lead only
             payouts = self._split_payouts(job, accept_bp, quality_bp) if accept_bp else []
             if not payouts:
                 return {"kind": "refund"}
@@ -11068,29 +11062,29 @@ class Marketplace:
             return {"kind": "refund"}
         gross = _round_half_up(Fraction(job.award_units * money_bp, BP))
         if gross == 0:
-            return {"kind": "refund"}  # DEFS fix7 (M1): the share rounds to nothing: the whole lock goes back
+            return {"kind": "refund"}  # the share rounds to nothing: the whole lock goes back
         tax_bp = 0 if job.record["demand_class"] == CLASS_SEED else self._params.job_tax_bp
         return {"kind": "settle", "supplier": job.supplier, "gross_units": gross, "tax_bp": tax_bp}
 
     def _apply_outcome(self, job_id: str, entry: dict[str, Any], note_prefix: str = "",
                        close_kw: Mapping[str, Any] | None = None) -> str:
-        """DEFS fix5: after a restart, move the lock as the persisted outcome says (refund when none).
-        DEFS fix6: then write the persisted plan: the same signed settlement records (SettledJob +
+        """after a restart, move the lock as the persisted outcome says (refund when none).
+        then write the persisted plan: the same signed settlement records (SettledJob +
         credit) and incidents as the live settle. Idempotent: a lock that is already closed (the live
         settle committed before the restart) is never moved again ("already-closed").
-        DEFS fix7 (M3): an already-closed lock still gets its plan written, from the durable ledger
+        : an already-closed lock still gets its plan written, from the durable ledger
         close entry; a failed write keeps the entry and is retried on the next tick (never dropped).
-        DEFS fix9 (L2): a saved plan is checked (hash, unique ids, rows against the persisted
+        : a saved plan is checked (hash, unique ids, rows against the persisted
         outcome) BEFORE the lock moves, and the restart commit names the plan hash in its ledger
         close, exactly as the live settle does.
-        DEFS fix10 (L1): a plan staged for a plain settle whose commit never happened (kind "settle",
+        : a plan staged for a plain settle whose commit never happened (kind "settle",
         the lock still open) is FINISHED here: the settle was decided when it was staged (the job was
         accepted and settle() had started), so the lock is settled, split or refunded as the staged
         outcome says, under the same checks as a review entry, and the plan is then written. (v9
         returned "not-committed" and the entry was dropped with the lock left open.) Only a staged
         settle that has no outcome or no plan to check is left alone ("not-committed": nothing moves,
         nothing is guessed, no default refund) and recover_deadlines keeps its entry.
-        DEFS fix11 (L2): before an open lock moves the WHOLE decision is checked against its own hash
+        : before an open lock moves the WHOLE decision is checked against its own hash
         (decision_sha256: job, outcome with its units and tax_bp, plan), then the outcome's units and
         tax_bp against the lock and the payer. An outcome that was changed while its plan was not
         (gross units, tax_bp, a split amount) moves nothing. Policy for entries of an older form: a
@@ -11102,46 +11096,46 @@ class Marketplace:
         if self._ledger.job_locked(job_id) is None:
             close = self._ledger_close(job_id)
             if plan is not None:
-                # DEFS fix8 (L2): a plan whose close cannot be found is never dropped: raise (error row, retried)
+                # a plan whose close cannot be found is never dropped: raise (error row, retried)
                 _need(close is not None, f"job {job_id}: the lock is closed but its ledger close entry is missing")
                 closed_paid, closed_refund = self._close_results(close)
                 self._publish(job_id, plan, closed_paid, closed_refund, close)
             return "already-closed"
-        # FIX-Z1-b (RC2 audit review H1): an open lock whose staged plan executes a PERSON's decision moves only with the
+        # -b: an open lock whose staged plan executes a PERSON's decision moves only with the
         # admission of that decision (recover_deadlines -> _recovery_admission: the ledger gate). No caller may move it
         # without one: refused, nothing moved
         _need(entry.get(PERSON_DECISION_KEY) is None or callable(dict(close_kw or {}).get("gate")),
               f"job {job_id}: {RECOVERY_DECISION_REFUSED} (no admission was asked): nothing is moved")
-        # FIX-AA1-1 (an owner ruling): and an open lock of a job whose Desk lane names a person's decision moves only
-        # through a binding to that signed decision (an entry without one - RC2-staged, or the binding removed - never)
+        # and an open lock of a job whose Desk lane names a person's decision moves only
+        # through a binding to that signed decision (an entry without one - earlier release-staged, or the binding removed - never)
         _need(entry.get(PERSON_DECISION_KEY) is not None or close_kw or not self._person_decided_lane(job_id),
               f"job {job_id}: {RECOVERY_BINDING_MISSING}")
-        # DEFS fix9 (L3): the entry says its plan was committed, yet the ledger still holds the lock: the
+        # the entry says its plan was committed, yet the ledger still holds the lock: the
         # two books disagree. Nothing is moved or written on that (raises: kept, retried, reported)
         _need(entry.get("phase", "staged") == "staged",
               f"job {job_id}: a committed settlement plan but the lock is still open")
         staged_settle = entry.get("kind", "review") != "review"
         if staged_settle and (plan is None or "outcome" not in entry):
-            # DEFS fix10 (L1): a staged settle with nothing to check it against: never guessed (kept)
+            # a staged settle with nothing to check it against: never guessed (kept)
             return "not-committed"
         suffix = ""
-        # DEFS fix11 (L2): an outcome with no plan is of a form no build since fix6 writes: nothing binds
+        # an outcome with no plan is an unsupported legacy form: nothing binds
         # it, so it is never applied (kept, reported)
         _need(plan is not None or "outcome" not in entry,
               f"job {job_id}: a saved outcome without its settlement plan is never applied")
         if plan is not None:
-            # DEFS fix9 (L2): validated before any movement; a bad plan moves nothing (kept, retried)
+            # validated before any movement; a bad plan moves nothing (kept, retried)
             digest = self._saved_plan_hash(job_id, entry)
-            self._check_decision(job_id, entry)  # DEFS fix11 (L2): outcome (units, tax_bp) + plan as one
+            self._check_decision(job_id, entry)  # outcome (units, tax_bp) + plan as one
             self._check_plan_outcome(job_id, plan, outcome, entry.get("payer"))
             suffix = f" plan={digest}"
-        # DEFS fix10 (L1): a staged settle is finished from its checked plan (its own ledger notes)
-        # DEFS r18d (review V18C L1): note_prefix names the signed decision a close follows (only _recover_lock gives one)
+        # a staged settle is finished from its checked plan (its own ledger notes)
+        # note_prefix names the signed decision a close follows (only _recover_lock gives one)
         note = note_prefix + ("settlement finished after a restart" if staged_settle
                               else "review closed after a restart") + suffix
         paid: list[Any] = []
         refund_hash: str | None = None
-        # DEFS r18f (review V18E F3): close_kw ({"admit": check}, only from _recover_lock, only after a person's decision) is
+        # close_kw ({"admit": check}, only from _recover_lock, only after a person's decision) is
         # handed to the ONE ledger call that closes the lock: the ledger asks it with the time of that entry
         kw = dict(close_kw or {})
         if outcome["kind"] == "settle":
@@ -11150,7 +11144,7 @@ class Marketplace:
             paid = list(self._ledger.settle_split(job_id, [(s, u) for s, u in outcome["payouts"]], note=note, **kw))
         else:
             refund_hash = self._ledger.refund(
-                job_id, note=note_prefix + ("settlement refund finished after a restart" if staged_settle  # DEFS fix10 (L1)
+                job_id, note=note_prefix + ("settlement refund finished after a restart" if staged_settle  #
                                             else "no panel verdict by the review due time (recovered after a restart)")
                 + suffix, **kw).hash
         if plan is not None:
@@ -11160,20 +11154,20 @@ class Marketplace:
         return outcome["kind"]
 
     def _ledger_close(self, job_id: str) -> Any:
-        """DEFS fix7 (M3): the ledger entry that closed a job's lock (settle or refund), or None."""
+        """: the ledger entry that closed a job's lock (settle or refund), or None."""
         for entry in reversed(tuple(getattr(self._ledger, "entries", ()))):
             if entry.kind in (E.KIND_SETTLE, E.KIND_REFUND) and entry.ref.get("job_id") == job_id:
                 return entry
         return None
 
     def _closed_entry(self, job_id: str) -> Any:
-        """DEFS fix8 (M1/L2): the ledger close entry right after a commit; missing = an error (never guessed)."""
+        """(M1/L2): the ledger close entry right after a commit; missing = an error (never guessed)."""
         close = self._ledger_close(job_id)
         _need(close is not None, f"job {job_id}: the ledger close entry is missing after the commit")
         return close
 
     def _close_results(self, entry: Any) -> tuple[list[Any], str | None]:
-        """DEFS fix7 (M3): the ledger results (as settle / settle_split return them) of a close entry,
+        """: the ledger results (as settle / settle_split return them) of a close entry,
         rebuilt from the durable entry itself; a refund gives its entry hash."""
         if entry.kind == E.KIND_REFUND:
             return [], entry.hash
@@ -11191,18 +11185,18 @@ class Marketplace:
 
     def _publish(self, job_id: str, plan: Mapping[str, Any], paid: Sequence[Any], refund_hash: str | None,
                  close: Any, presigned: Mapping[str, S.Signed] | None = None) -> list[SettledJob]:
-        """DEFS fix7 (M3): write a committed settlement's outputs: the plan's incidents (one batch per
+        """: write a committed settlement's outputs: the plan's incidents (one batch per
         close) and its signed settlement records + SettledJob rows (a record already written is kept,
         never written twice). Shared by the live settle, its retry and the restart recovery.
 
-        DEFS fix8 (M1): every output is stamped with the immutable ledger close time (close.time), so
+        : every output is stamped with the immutable ledger close time (close.time), so
         one close lands on ONE scoring day and a replay builds the identical payload.
-        DEFS fix9 (M1): every output is written to the DURABLE OUTBOX (Desk file) before it is emitted
+        : every output is written to the DURABLE OUTBOX (Desk file) before it is emitted
         and stays there until the sink confirms its delivery; only that confirmation writes the
         "published" marker (confirm_delivered). An output still in the outbox is never signed again
         (the stored envelope is the one emitted, also after a restart); a confirmed one is never
         emitted again (its scoring row is rebuilt without the signer). One key space: close.hash +
-        ":" + the record's settled id, or + ":#incidents" (DEFS fix10 M1: a tail no id can take; the
+        ":" + the record's settled id, or + ":#incidents" (M1: a tail no id can take; the
         kind of an item is checked on every lookup). (L2): the plan is checked against its hash and
         its ledger close before anything is written (_check_plan)."""
         when = close.time
@@ -11212,13 +11206,13 @@ class Marketplace:
         self._check_plan(job_id, entry, paid, close)
         done = set(entry.get("published", []))
         evidence_default = refund_hash or (paid[0].entry_hash if paid else close.hash)
-        key = f"{close.hash}:{OUTBOX_INCIDENTS_TAIL}"  # DEFS fix10 (M1): never a settled id
+        key = f"{close.hash}:{OUTBOX_INCIDENTS_TAIL}"  # never a settled id
         if plan["incidents"] and not self._output_known(key, done, OUTBOX_INCIDENTS):
             batch = [Incident(kind, member, job_id, when, evidence or evidence_default).to_dict()
                      for kind, member, evidence in plan["incidents"]]
             self._outbox_put({"key": key, "job_id": job_id, "kind": OUTBOX_INCIDENTS, "incidents": batch})
         out: list[SettledJob] = []
-        # FIX-T (judges v15 S1c: ONE journal unit for the whole split; _keep: the settlements of one split back to back in
+        # (ONE journal unit for the whole split; _keep: the settlements of one split back to back in
         # ONE call): every settlement of this close is made durable in the outbox first, one by one as before, and the
         # new ones are then emitted TOGETHER (one _keep = one journal unit). Should a later outbox write fail, what is
         # already on disk is still emitted before the error goes on (as the one-by-one emit did)
@@ -11239,12 +11233,12 @@ class Marketplace:
     def _publish_rows(self, plan: Mapping[str, Any], paid: Sequence[Any], close: Any, done: set[str], when: str,
                       presigned: Mapping[str, S.Signed] | None, deferred: list[dict[str, Any]],
                       out: list[SettledJob]) -> None:
-        """FIX-T: the settlement rows of _publish (moved here unchanged, with the emit deferred to one unit)."""
+        """the settlement rows of _publish (moved here unchanged, with the emit deferred to one unit)."""
         for template, result in zip(plan["records"], paid):
             sid = template["settled"]["job_id"]
             key = f"{close.hash}:{sid}"
             if not self._output_known(key, done, OUTBOX_SETTLEMENT):
-                # FIX-T R-1: the envelope signed before the finished-job marker (its copy is in the marker) is the one
+                # the envelope signed before the finished-job marker (its copy is in the marker) is the one
                 # written; none given = signed here (or the journal's own copy of the same record, never signed twice)
                 out.append(self._finish_settlement(template, result, when, (presigned or {}).get(key), deferred))
                 continue
@@ -11258,7 +11252,7 @@ class Marketplace:
             out.append(row)
 
     def _emit_many(self, items: Sequence[Mapping[str, Any]]) -> None:
-        """FIX-T: emit outbox items of ONE close together: their settlement envelopes go to the journal in ONE _keep
+        """emit outbox items of ONE close together: their settlement envelopes go to the journal in ONE _keep
         call (one unit), each exactly as _emit would (never written twice, the start-up owed list kept)."""
         keep: list[S.Signed] = []
         kept: list[dict[str, Any]] = []
@@ -11282,16 +11276,16 @@ class Marketplace:
                 self._emitted.add(item["key"])
 
     def _output_known(self, key: str, done: set[str], kind: str) -> bool:
-        """DEFS fix9 (M1): this output of a close exists already: confirmed delivered (the persisted
+        """: this output of a close exists already: confirmed delivered (the persisted
         "published" marker), waiting in the durable outbox, or emitted by this process.
-        DEFS fix10 (M1): an item waiting under this key must be of the kind that is looked up (a
+        : an item waiting under this key must be of the kind that is looked up (a
         settlement is never taken for an incident batch, or the reverse); anything else raises."""
         waiting = self._outbox.get(key)
         _need(waiting is None or waiting["kind"] == kind, f"the outbox item {key} is not of the kind {kind}")
         return key in done or waiting is not None or key in self._emitted
 
     def _saved_plan_hash(self, job_id: str, entry: Mapping[str, Any]) -> str:
-        """DEFS fix9 (L2): the hash kept with a saved plan, checked against the plan itself. A plan with
+        """: the hash kept with a saved plan, checked against the plan itself. A plan with
         no hash, or one that no longer matches its hash, is never used (raises: kept, retried)."""
         plan = entry.get("plan")
         _need(_plan_ok(plan), f"job {job_id}: the saved settlement plan is malformed")
@@ -11301,7 +11295,7 @@ class Marketplace:
         return digest
 
     def _check_decision(self, job_id: str, entry: Mapping[str, Any]) -> None:
-        """DEFS fix11 (L2): the saved decision as a whole against its own hash, before an open lock is
+        """: the saved decision as a whole against its own hash, before an open lock is
         moved from it: the job id, the outcome (kind, supplier, gross units, tax_bp, or every split
         payout with its units) and the plan. An entry with a plan and no outcome, with no decision
         hash, or whose hash no longer matches is never used (raises: kept, retried, reported)."""
@@ -11310,12 +11304,12 @@ class Marketplace:
         digest = entry.get("decision_sha256")
         _need(is_sha256_hex(digest),
               f"job {job_id}: the saved settlement decision has no decision hash (its outcome is not bound to its plan)")
-        # FIX-AA1-1: with a person's decision binding / proof, the hash covers them too (entry_decision_sha256)
+        # with a person's decision binding / proof, the hash covers them too (entry_decision_sha256)
         _need(entry_decision_sha256(job_id, entry) == digest,
               f"job {job_id}: the saved settlement decision (outcome and plan) does not match its decision hash")
 
     def _check_plan_rows(self, job_id: str, plan: Mapping[str, Any], kind: str, payouts: Sequence[Any], split: bool) -> None:
-        """DEFS fix9 (L2): the rows of a plan against the ledger movement they belong to (the ledger
+        """: the rows of a plan against the ledger movement they belong to (the ledger
         close, or the persisted outcome before a restart commit): one record per payout, the same
         supplier in the same order, the movement's split flag, record and scoring row naming the same
         id, ids that are this job's own and UNIQUE. A duplicate id is refused, so two paid rows can
@@ -11328,7 +11322,7 @@ class Marketplace:
               f"job {job_id}: the settlement plan has {len(records)} records but the ledger movement has {len(payouts)}")
         seen: set[str] = set()
         for template, (supplier, units) in zip(records, payouts):
-            # DEFS fix11 (L2): every paid row carries a whole number of units above zero (before the
+            # every paid row carries a whole number of units above zero (before the
             # commit these are the outcome's own units; after it, the ledger close's)
             _need(isinstance(units, int) and not isinstance(units, bool) and units > 0,
                   f"job {job_id}: a settlement plan row is paid {units!r} units (a payout is a whole number above zero)")
@@ -11336,7 +11330,7 @@ class Marketplace:
             sid = settled["job_id"]
             _need(sid not in seen, f"job {job_id}: the settlement plan names the settled id {sid} twice (refused)")
             seen.add(sid)
-            # DEFS fix10 (M2): the job's own id or <job id>/draw-N, and a valid id in full
+            # the job's own id or <job id>/draw-N, and a valid id in full
             _need(record.get("job_id") == sid and _own_settled_id(job_id, sid),
                   f"job {job_id}: a settlement plan row has a settled id that is not this job's own or has an unexpected form")
             _need(record.get("supplier") == supplier and settled.get("supplier") == supplier,
@@ -11347,10 +11341,10 @@ class Marketplace:
 
     def _check_plan_outcome(self, job_id: str, plan: Mapping[str, Any], outcome: Mapping[str, Any],
                             payer: str | None = None) -> None:
-        """DEFS fix9 (L2) / fix10 (M2): the rows of a plan against the outcome (the ledger movement that
-        is about to be made): used before a restart commit and, since fix10, by _stage_plan before
+        """The rows of a plan against the outcome (the ledger movement that
+        is about to be made): used before a restart commit and by _stage_plan before
         every live commit. Raises before anything is saved or moved.
-        DEFS fix11 (L2): the outcome's own numbers are checked here too, before the commit: every
+        : the outcome's own numbers are checked here too, before the commit: every
         paid row has units above zero (_check_plan_rows), the total is no more than the job's lock
         holds, tax_bp is 0 to 10,000, and a seeded task (payer "seed": Treasury money) carries no
         job tax. payer is the entry's payer ("seed" / "escrow"); None skips only the seeded-tax line."""
@@ -11372,7 +11366,7 @@ class Marketplace:
               f"job {job_id}: the settlement outcome pays {total} units but the lock holds {locked[1] if locked else 0}")
 
     def _check_plan(self, job_id: str, entry: Mapping[str, Any], paid: Sequence[Any], close: Any) -> None:
-        """DEFS fix9 (L2): a kept plan is used only after it is checked: against its own hash, against
+        """: a kept plan is used only after it is checked: against its own hash, against
         the ledger close it was committed for (the close names the plan hash at the end of its note,
         so the plan is bound into the hash-chained ledger; a committed entry names its close), and
         row for row against that close (count, supplier, units, split flag, unique ids). Anything
@@ -11399,26 +11393,26 @@ class Marketplace:
 
     def _stage_plan(self, job_id: str, job: _Job, plan: dict[str, Any], *, refund: bool = False,
                     movement: Mapping[str, Any] | None = None) -> str:
-        """DEFS fix9 (L3): BEFORE the ledger commit the Desk entry keeps what the live settle is about to
+        """: BEFORE the ledger commit the Desk entry keeps what the live settle is about to
         write: the outcome, the plan and the plan hash, phase "staged". A failed write refuses the
         settle (nothing moved). A plain accepted (non-review) job gets its entry here (kind "settle",
         decided). Returns the plan hash, which the ledger close then names in its note.
-        DEFS fix10 (L1): a staged entry is a decided settle. If the process stops before the commit,
+        : a staged entry is a decided settle. If the process stops before the commit,
         the restart finishes it from this checked plan (_apply_outcome); it is never dropped.
-        DEFS fix10 (L2): a write that was renamed but not flushed (DeskFlushError) still refuses the
+        : a write that was renamed but not flushed (DeskFlushError) still refuses the
         settle before the ledger moves; the staged entry stays in memory as it is in the file.
-        DEFS fix10 (M2): the plan is checked FIRST, against the outcome that is about to be committed:
+        : the plan is checked FIRST, against the outcome that is about to be committed:
         every record id is this job's own id or <job id>/draw-N and a valid id in full, one record per
         payout, the same supplier, unique ids. A bad plan is refused here: nothing is saved and the
         ledger does not move (v9 found an overlength result id only after the payouts committed).
-        DEFS fix11 (L2): the outcome's units and tax_bp are checked with it (_check_plan_outcome), and
+        : the outcome's units and tax_bp are checked with it (_check_plan_outcome), and
         the staged entry keeps decision_sha256 (job, outcome, plan as one), which a restart checks
         before it finishes this settle."""
         assert job.accept_bp is not None and job.quality_bp is not None
-        # FIX-H NC-F5: a person-decided REFUND (held decision HOLD_REFUND, part decision REFUND_WHOLE) is staged and
+        # a person-decided REFUND (held decision HOLD_REFUND, part decision REFUND_WHOLE) is staged and
         # checked as a REFUND (no records), never as the payment the job's accept_bp / mark would give
         outcome = {"kind": "refund"} if refund else self._outcome(job, job.accept_bp, job.quality_bp)
-        # FIX-N (merge bug, an owner ruling v15r5i/l kept with the decision): the outcome staged and checked is
+        # (merge bug, /l kept with the decision): the outcome staged and checked is
         # the ledger movement this settle() is ABOUT TO MAKE (movement). The merge recomputed it with the defs _outcome
         # from TODAY's parameters and job.co, while the judges' settle pays a person's pay decision by the gate, rank
         # shares and way of paying (_splits) KEPT with that decision: the two disagreed (refund vs split, split flag,
@@ -11431,10 +11425,10 @@ class Marketplace:
             outcome = {key: ([list(item) for item in value] if key == "payouts" else value)
                        for key, value in movement.items()}
         previous = self._review_due.get(job_id)
-        # DEFS r13 (L2): a saved plan marked committed while its ledger lock is still open is a split book: refused
+        # a saved plan marked committed while its ledger lock is still open is a split book: refused
         _need(not (previous is not None and previous.get("phase") == "committed" and self._ledger.job_locked(job_id) is not None),
               f"job {job_id}: a committed settlement plan but the lock is still open (refused)")
-        # FIX-AA2 item 3 (RC3 audit review H-2): a staged plan is reused ONLY for the same person's decision (the same
+        # item 3: a staged plan is reused ONLY for the same person's decision (the same
         # signed record) - a plan staged for an earlier decision that lapsed and was REPLACED is not this settle's
         # retry: it is set aside (_superseded_stage: only while the lock is open; anything else refused) and this
         # settle stages its own. `previous` stays what the Desk file holds (the rollbacks below put back exactly that)
@@ -11445,10 +11439,10 @@ class Marketplace:
             if in_force is None or not isinstance(named, Mapping) or named.get("record_sha256") != in_force["record_sha256"]:
                 base = self._superseded_stage(job_id, job, previous)
         if base is not None and base.get("phase") == "staged":
-            # DEFS fix12 (L3): a live retry of a STAGED decision keeps that decision as it was staged, as a
+            # a live retry of a STAGED decision keeps that decision as it was staged, as a
             # restart does: the plan, and the credit_to inside it, are not resampled. The caller's plan object
             # becomes the staged plan (the ledger close and the publication name that one)
-            self._saved_plan_hash(job_id, base)  # DEFS r13 (L2): the separate plan hash is checked too, as a restart does
+            self._saved_plan_hash(job_id, base)  # the separate plan hash is checked too, as a restart does
             self._check_decision(job_id, base)
             _need(base.get("outcome") == outcome,
                   f"job {job_id}: the staged settlement decision no longer matches the job (refused)")
@@ -11458,19 +11452,19 @@ class Marketplace:
         self._check_plan_outcome(job_id, plan, outcome,
                                  "seed" if job.record["demand_class"] == CLASS_SEED else "escrow")
         digest = plan_sha256(plan)
-        if base is None:  # FIX-AA2 item 3: also when the superseded stage had made the entry itself
+        if base is None:  # item 3: also when the superseded stage had made the entry itself
             payer = "seed" if job.record["demand_class"] == CLASS_SEED else "escrow"
             entry: dict[str, Any] = {"job_id": job_id, "due_utc": self._clock(), "kind": "settle", "payer": payer, "decided": True}
         else:
             entry = dict(base)
         entry.update(outcome=outcome, plan=plan, plan_sha256=digest, phase="staged")
-        # FIX-Z1-b (RC2 audit review H1): a plan that executes a PERSON's pay/refund decision names that decision, so that a
+        # -b: a plan that executes a PERSON's pay/refund decision names that decision, so that a
         # restart recovery of it (job not in memory) is admitted by the same rules as settle() (_recovery_admission)
         binding = self._person_decision_binding(job)
         if binding is None:
             entry.pop(PERSON_DECISION_KEY, None)
             entry.pop(PERSON_DECISION_PROOF_KEY, None)
-            # FIX-AD1 H1: an ordinary plan (no person's decision) keeps this Desk's signed classification of it, so a
+            # H1: an ordinary plan (no person's decision) keeps this Desk's signed classification of it, so a
             # restart recovery without the live job can tell it from a person's decision whose binding was removed
             # (a retry of the same staged plan keeps the statement it already has when it still names this entry)
             if STAGE_CLASS_KEY not in entry or self._stage_class_problem(job_id, entry) is not None:
@@ -11478,28 +11472,28 @@ class Marketplace:
         else:
             entry.pop(STAGE_CLASS_KEY, None)
             entry[PERSON_DECISION_KEY] = binding
-            # FIX-AA1-1 (RC3 audits review H1 + review H1; an owner ruling): and the PROOF: the person's signed decision itself
+            # and the PROOF: the person's signed decision itself
             # and the inputs of the hold id it names (refused here, nothing moved, when the signed record is not held)
             entry[PERSON_DECISION_PROOF_KEY] = self._person_decision_proof(job_id, job, binding)
-            # FIX-AC1 H1 (RC4 audit finding H1): and this Desk's signed statement of the exact movement (payee, units, tax,
+            # H1 (finding H1): and this Desk's signed statement of the exact movement (payee, units, tax,
             # split rows, lock, wait) and the facts it comes from: a no-journal recovery checks the movement against it
             entry[PERSON_DECISION_PROOF_KEY][PERSON_DECISION_MOVEMENT_KEY] = self._recovery_movement(
                 job_id, job, binding, outcome, digest, entry["payer"])
-        # DEFS fix11 (L2) / fix12 (L2): the whole decision, with the entry's own due time, decided flag and payer
-        # FIX-AA1-1: entry_decision_sha256 = decision_sha256 for an entry with no person's decision; with one, the binding
+        # the whole decision, with the entry's own due time, decided flag and payer
+        # entry_decision_sha256 = decision_sha256 for an entry with no person's decision; with one, the binding
         # and its proof are hashed with it (an entry that loses either no longer matches)
         entry["decision_sha256"] = entry_decision_sha256(job_id, entry)
         entry.pop("close", None)
         self._review_due[job_id] = entry
-        # FIX-O: what was there before this stage, so that a refusal of the ledger's movement gate (which moves and
+        # what was there before this stage, so that a refusal of the ledger's movement gate (which moves and
         # writes nothing in the ledger) can put the Desk file back as it was (_unstage_refused_plan)
-        # FIX-T (FIX-O follow-up, judges v15r5h/i 'the three files as they were'): also the Desk file's exact text
+        # (follow-up, judges /i 'the three files as they were'): also the Desk file's exact text
         self._last_stage = (job_id, None if previous is None else dict(previous), self._desk_file_text())
         try:
             self._save_desk_counts()
         except MarketError as exc:
             if isinstance(exc, DeskFlushError):
-                raise  # DEFS fix10 (L2): the file holds the new state: memory keeps it (no rollback)
+                raise  # the file holds the new state: memory keeps it (no rollback)
             if previous is None:
                 self._review_due.pop(job_id, None)
             else:
@@ -11508,17 +11502,17 @@ class Marketplace:
         return digest
 
     def _commit_plan(self, job_id: str, close: Any) -> None:
-        """DEFS fix9 (L3): right after the ledger commit the kept plan is marked committed and names its
+        """: right after the ledger commit the kept plan is marked committed and names its
         close (written with the next Desk save; the ledger close itself stays the authority)."""
         entry = self._review_due.get(job_id)
         if entry is not None:
             entry.update(phase="committed", close=close.hash)
 
     def _pin_refund_owed(self, job_id: str, entry_hash: str | None) -> None:
-        """FIX-AB1 item 3: pin a committed REFUND plan as publication owed (see _close_refunded). Only when the kept plan
+        """item 3: pin a committed REFUND plan as publication owed (see _close_refunded). Only when the kept plan
         is in the Desk entry, the lock is closed and the ledger's close of this job IS the refund entry named. Memory only
         (the marker save that follows writes the kept entry; a restart derives the debt again from the plan the close
-        names: FIX-Y3 finding 8)."""
+        names)."""
         entry = self._review_due.get(job_id)
         if entry_hash is None or not isinstance(entry, Mapping) or entry.get("plan") is None:
             return
@@ -11529,7 +11523,7 @@ class Marketplace:
             self._publish_owed[job_id] = close.hash
 
     def _journal_has_refund(self, job_id: str) -> bool:
-        """FIX-AB1 item 3 (review L7): True when the journal holds this job's refund record (each item parsed once)."""
+        """item 3: True when the journal holds this job's refund record (each item parsed once)."""
         for item in self._journal:
             record = S.parse(item).record()
             if record.get("schema") == REFUND_SCHEMA and record.get("job_id") == job_id:
@@ -11537,7 +11531,7 @@ class Marketplace:
         return False
 
     def _refund_record_owed(self, job_id: str, job: _Job) -> bool:
-        """FIX-AB1 item 3 (RC4 audit review H; an owner ruling item 3 'a retried refund writes its missing refund
+        """Refund retry (a retried refund writes its missing refund
         record'): True for a LIVE refund the escrow ledger committed from a kept plan whose refund record could not be
         signed inside _close_refunded: that call already set the job REFUNDED in memory and saved its finished-job
         marker WITHOUT a record copy, so settle()'s accepted-status test refused every retry and the sweep skipped the
@@ -11563,19 +11557,19 @@ class Marketplace:
         return not self._journal_has_refund(job_id)
 
     def _settle_saved(self, job_id: str, job: _Job) -> tuple[bool, SettledJob | None]:
-        """DEFS fix7 (M3): a live settle whose ledger move committed but whose records were not all
+        """: a live settle whose ledger move committed but whose records were not all
         written: finish writing them from the kept plan (the lock is never moved again)."""
         entry = self._review_due.get(job_id)
         if entry is None or entry.get("plan") is None or self._ledger.job_locked(job_id) is not None:
             return False, None
-        close = self._closed_entry(job_id)  # DEFS fix8 (L2): a kept plan with no close raises, never dropped
+        close = self._closed_entry(job_id)  # a kept plan with no close raises, never dropped
         paid, refund_hash = self._close_results(close)
         plan = entry["plan"]
-        # FIX-AA1-4 (RC3 audit review H3; an owner ruling 'the job finished marker BEFORE the closing journal entry',
-        # an owner ruling; judges v15 S1b decision 10): a live RETRY after the ledger committed (signing, the marker save or the
+        # ('the job finished marker BEFORE the closing journal entry',
+        # decision 10): a live RETRY after the ledger committed (signing, the marker save or the
         # outbox failed the first time; also the review-timeout retry) keeps the order of the first try and of the
         # ledger-only finisher: the closing records are signed FIRST, the finished-job marker with their copy is saved
-        # (with a journal file a failed save STOPS: _mark_terminal_live), and only then is anything published. RC3 called
+        # (with a journal file a failed save STOPS: _mark_terminal_live), and only then is anything published. earlier release called
         # _publish here directly: a settlement could reach the journal with no durable marker
         if close.kind == E.KIND_SETTLE:
             presigned = self._presign_closing(job_id, plan, paid, close)
@@ -11586,8 +11580,8 @@ class Marketplace:
             lead = [s for s in written if s.supplier == job.supplier]
             return True, (lead[0] if lead else (written[0] if written else None))
         self._publish(job_id, plan, [], refund_hash, close)  # the plan's incidents (written once)
-        if not self._journal_has_refund(job_id):  # FIX-AB1 item 3 (review L7): each journal item parsed once
-            # FIX-AA1-4: the refund record that ends the job, marker first (a live failed save STOPS: _close_refunded)
+        if not self._journal_has_refund(job_id):  # item 3: each journal item parsed once
+            # the refund record that ends the job, marker first (a live failed save STOPS: _close_refunded)
             self._close_refunded(job_id, job, self._settle_refund_reason(job), close.hash, close.time)
         job.status = STATUS_REFUNDED
         return True, None
@@ -11596,11 +11590,11 @@ class Marketplace:
         job = self._jobs.get(job_id)
         if (self._journal_path is not None and job is not None and job.status in (STATUS_SETTLED, STATUS_REFUNDED)
                 and job_id in self._terminal and self._ledger.job_locked(job_id) is None):
-            # FIX-O (merge bug; v15 S1b / FIX-N M-2): with a journal file no Desk save follows
+            # Marker ordering: with a journal file no Desk save follows
             # the closing unit. The job's finished-job marker is on disk (saved before that unit) and its lock is
             # closed, so the entry is dropped from memory only; every later Desk save prunes it from the file
             # (_save_desk_counts: closed_here), and a start that still reads it finds the lock closed and the
-            # closing record in the journal (FIX-N: finished from the plan, never moved again)
+            # closing record in the journal (finished from the plan, never moved again)
             self._review_due.pop(job_id, None)
             return
         if self._review_due.pop(job_id, None) is not None:
@@ -11610,31 +11604,31 @@ class Marketplace:
                 self._sweep_error("_desk_file", self._clock(), exc)
 
     def recover_deadlines(self) -> list[str]:
-        """DEFS fix4 (review M3): after a restart a job that was in review is not in memory; its
+        """: after a restart a job that was in review is not in memory; its
         persisted review deadline still refunds the lock to the customer (poster escrow, or the
         Treasury seed) with no credit and no incident once it passes. Each job on its own;
         errors go to overdue_errors() and are tried again on the next tick.
-        DEFS fix10 (L1): a staged settle (kind "settle") is finished from its checked plan; an entry
+        : a staged settle (kind "settle") is finished from its checked plan; an entry
         for which nothing could be moved ("not-committed") is KEPT and listed in overdue_errors()
         on every tick: an entry with a lock is removed only when that lock is closed."""
         now = self._clock()
         done = []
         fence = self._ledger_fence()
         if fence is not None:
-            # DEFS r15 (M1): the ledger's last commit is uncertain: memory may be one entry behind the disk. A sweep
+            # the ledger's last commit is uncertain: memory may be one entry behind the disk. A sweep
             # on that memory would drop a record whose lock is on disk ("names no lock") or close a lock a second
             # time. Nothing is recovered, nothing is dropped; the reason is listed on every tick until the reload
             self._sweep_error("_ledger", now, MarketError("no lock is recovered: " + fence))
             return done
         collisions = self._store_collisions()
         if collisions:
-            # DEFS r16 (615 gate): the two books share a path: a ledger close or a Desk write here would move or
+            # (615 gate): the two books share a path: a ledger close or a Desk write here would move or
             # overwrite the other book. Nothing is recovered, nothing is dropped; listed on every tick
             self._sweep_error("_stores", now, MarketError("no lock is recovered: " + "; ".join(collisions)))
             return done
         self._overdue_errors.pop("_stores", None)
         if (self._live or self._network is not None) and not getattr(self._ledger, "durable", False):
-            # DEFS r14 (M ledger durability): live, or on a named network, no kept review and no lock record is
+            # (M ledger durability): live, or on a named network, no kept review and no lock record is
             # closed from a ledger that only lives in memory: the close could be lost while the Desk file had
             # already dropped its record. Nothing moves; the reason is listed on every tick until the ledger is bound
             self._sweep_error("_ledger", now, MarketError(
@@ -11642,17 +11636,17 @@ class Marketplace:
             return done
         self._overdue_errors.pop("_ledger", None)
         if self._live or self._network is not None:
-            # DEFS r18f (review V18E F1): live, or on a named network, NO recovery runs before the activation is checked.
-            # r18e asked for the fence, the two files and a durable ledger only: a marketplace whose Desk file was
+            # live, or on a named network, NO recovery runs before the activation is checked.
+            # asked for the fence, the two files and a durable ledger only: a marketplace whose Desk file was
             # not migrated or attested, or that had any other open activation problem, still swept its tracked
             # locks (post_job refused, the recovery did not). Now the recovery asks what post_job asks
             # (activation_problems()): while anything is listed nothing is recovered, nothing is dropped, neither
             # book is written; the reason is listed on every tick. The repair calls (migrate_legacy_desk,
             # reconcile_open_locks, reconcile_held_proof) are not sweeps and stay open
-            # DEFS r18h (an owner ruling): SPLIT. A STRUCTURAL problem (_structural_problems: the Desk file not
+            # SPLIT. A STRUCTURAL problem (_structural_problems: the Desk file not
             # migrated or attested, the ledger not durable, the network file, the signer) still freezes every
-            # money move here, as in r18f/r18g. A problem of ONE held job (held_job_problems: an expired or
-            # mismatched held-lock decision) freezes that job only (below); r18g froze every unrelated refund and
+            # money move here, as in /. A problem of ONE held job (held_job_problems: an expired or
+            # mismatched held-lock decision) freezes that job only (below); froze every unrelated refund and
             # settlement with it
             blockers = self._structural_problems()
             if blockers:
@@ -11665,17 +11659,17 @@ class Marketplace:
         self._overdue_errors.pop("_activation", None)
         held_pending = sorted(getattr(self, "_pending_held", ()))
         if held_pending:
-            # FIX-Y (an owner ruling; rel1 audits 1/4/6): a held pending acceptance's job id is FROZEN in both sweeps
+            # a held pending acceptance's job id is FROZEN in both sweeps
             # (its kept review, its lock record with the acceptance's saved plan): the journal does not hold the job, so
             # nothing of it is paid, refunded or dropped by a sweep. Listed on every tick. Live or not, named network or not
             frozen = {**frozen, **{job_id: [*frozen.get(job_id, []), PENDING_HELD_TEXT] for job_id in held_pending}}
         for job_id, problems in frozen.items():
-            # DEFS r18h (an owner ruling): held for a person, listed (overdue_errors, daily report held_jobs_frozen)
+            # held for a person, listed (overdue_errors, daily report held_jobs_frozen)
             self._sweep_error(job_id, now, MarketError(
-                f"job {job_id}: held for a person, nothing moves for this job only (owner ruling #11028): "
+                f"job {job_id}: held for a person, nothing moves for this job only: "
                 + "; ".join(problems[:5])))
         for job_id in sorted(self._publish_owed):
-            # FIX-Y3 finding 8: the closing records owed by a ledger-only close (checked at start); nothing moves
+            # the closing records owed by a ledger-only close (checked at start); nothing moves
             if job_id in frozen:
                 continue
             try:
@@ -11688,15 +11682,15 @@ class Marketplace:
             self._overdue_errors.pop(job_id, None)
             done.append(job_id)
         for job_id, entry in sorted(self._review_due.items()):
-            # DEFS fix5 (review M2): a decided verdict's outcome is applied at once; a marked review's
+            # a decided verdict's outcome is applied at once; a marked review's
             # appeal-timeout outcome (the requester's own part) at its due time; else Q3 refund
             if job_id in self._jobs or job_id in frozen or (now < entry["due_utc"] and not entry.get("decided")):
                 continue
             close_kw: dict[str, Any] | None = None
             if entry.get(PERSON_DECISION_KEY) is not None and self._ledger.job_locked(job_id) is not None:
-                # FIX-Z1-b (RC2 audit review H1; an owner ruling): the staged plan of a
+                # -b: the staged plan of a
                 # PERSON's pay/refund decision (part dispute or held judges job) whose ledger move never committed. The
-                # signed decision ended the hold (an owner ruling), so its plan is finished here as settle() would
+                # signed decision ended the hold, so its plan is finished here as settle() would
                 # finish it - and ONLY under settle()'s admission: the decision less than 72 h old and not future-dated
                 # (and, held-judges, past its notice wait), asked now AND by the escrow ledger at the one reading it
                 # writes with. Refused: nothing moves, the entry is kept and listed on every tick (never dropped).
@@ -11708,41 +11702,41 @@ class Marketplace:
                     continue
             elif (entry.get("kind", "review") == "review" and entry.get("no_verdict") is True and not entry.get("decided")
                     and self._ledger.job_locked(job_id) is not None):
-                # MERGE FIX-C (an owner ruling): a part acceptance on the escrow rail (Rail E; Rail F takes none)
+                # MERGE: a part acceptance on the escrow rail (Rail E; Rail F takes none)
                 # is a DISPUTE for the judges. The live path (_mark_review sets disputed; _settle_now pays a disputed job
                 # only on a judges' verdict) never pays its saved no-verdict B3 plan at the review due time. The restart
                 # path does the same: the entry and its lock are KEPT (nothing moves, nothing is dropped) and the reason
                 # is listed on every tick until a verdict's outcome replaces the entry. A plan the ledger already
                 # committed (lock closed) is still only finished by _apply_outcome (moves no money).
-                # Rail G B3 (accepted part paid on time, an owner ruling) lives in the Gamma Clerk and is not touched here.
-                # MERGE FIX-E (an owner ruling QA): past the decision deadline it is HELD for a person, as live
+                # Rail G B3 (accepted part paid on time) lives in the Gamma Clerk and is not touched here.
+                # MERGE (QA): past the decision deadline it is HELD for a person, as live
                 if "phase" in entry and self._person_decided_lane(job_id):
-                    # FIX-AA1-1 (an owner ruling): a plan settle() STAGED (phase) for a decided part dispute with no
-                    # binding (an RC2-staged plan, or the binding removed): the same hold, said as such, noted every start
+                    # a plan settle() STAGED (phase) for a decided part dispute with no
+                    # binding (an earlier release-staged plan, or the binding removed): the same hold, said as such, noted every start
                     self._recovery_hold_note(job_id, now, PART_DISPUTE_HELD)
                     continue
                 self._sweep_error(job_id, now, MarketError(f"job {job_id}: {PART_DISPUTE_HELD}; the lock is kept"))
                 continue
             elif (entry.get(PERSON_DECISION_KEY) is None and self._ledger.job_locked(job_id) is not None
                     and self._person_decided_lane(job_id)):
-                # FIX-AA1-1 (RC3 audits review H1 + review H1; an owner ruling): the Desk lane names a person's decision on
-                # this job, but its kept entry has no binding to a signed decision (an RC2-staged plan, or the binding
+                # the Desk lane names a person's decision on
+                # this job, but its kept entry has no binding to a signed decision (an earlier release-staged plan, or the binding
                 # removed): NO movement (not the plan, not a review-deadline refund). Kept, listed on every tick, and noted
                 # at every start: a person must review
                 self._recovery_hold_note(job_id, now)
                 continue
             elif (entry.get(PERSON_DECISION_KEY) is None and self._ledger.job_locked(job_id) is not None
-                    and _money_setting_entry(entry)):  # FIX-AE1 H1: not only a phase that says "staged" (unsigned)
-                # FIX-AD1 H1: a STAGED plan with an open lock, no live job and no person's binding. The two unsigned
+                    and _money_setting_entry(entry)):  # FIX- H1: not only a phase that says "staged" (unsigned)
+                # H1: a STAGED plan with an open lock, no live job and no person's binding. The two unsigned
                 # signs of a person's decision (the binding in the entry, the person keys in the Desk lane) may both be
                 # gone, so the plan moves money only when this Desk's signed classification says it is an ordinary plan
                 # and names exactly this entry and this lock. Else: nothing moves, kept, listed, noted at every start
                 # FIX-AD1c: the older, more specific integrity checks run FIRST (no money moves on any of them), so the
-                # report keeps their reason: a staged settle with nothing to finish it from (DEFS fix10 L1), an outcome
+                # report keeps their reason: a staged settle with nothing to finish it from, an outcome
                 # without its plan, a plan off its hash, a decision off its decision hash, the outcome's own numbers against the
-                # lock and the payer (DEFS fix9/fix11 L2); all are read-only checks the plan meets later anyway
+                # lock and the payer; all are read-only checks the plan meets later anyway
                 if entry.get("phase", "staged") != "staged":
-                    # FIX-AE1 H1: the refusal _apply_outcome gives a committed plan on an open lock (kept, listed, nothing moves)
+                    # FIX- H1: the refusal _apply_outcome gives a committed plan on an open lock (kept, listed, nothing moves)
                     self._sweep_error(job_id, now, MarketError(f"job {job_id}: a committed settlement plan but the lock is still open"))
                     continue
                 if entry.get("kind", "review") != "review" and (entry.get("plan") is None or "outcome" not in entry):
@@ -11765,17 +11759,17 @@ class Marketplace:
                     self._recovery_hold_note(job_id, now, reason=f"{STAGE_CLASS_MISSING} ({unclassified})")
                     continue
             applied = "none"
-            # DEFS r13 (L3): the payer is always "seed" or "escrow" (fix12 refuses "none" at load): no dead branch
-            # FIX-AE1 (review-05 L): an entry with a plan or an outcome, a phase, a classification or a decided verdict has already
+            # the payer is always "seed" or "escrow" ("none" is refused at load): no dead branch
+            # FIX- (review-05 L): an entry with a plan or an outcome, a phase, a classification or a decided verdict has already
             # passed the checks above (its classification is required there); the default refund below is the plain review
             # deadline's Q3 refund only (runbook section 7)
             try:
-                applied = self._apply_outcome(job_id, entry, close_kw=close_kw)  # FIX-Z1-b: the admission, if any
+                applied = self._apply_outcome(job_id, entry, close_kw=close_kw)  # -b: the admission, if any
             except Exception as exc:
                 self._sweep_error(job_id, now, exc)
                 continue
             if applied == "not-committed":
-                # DEFS fix10 (L1): nothing moved and the lock is open: the entry stays (v9 dropped it)
+                # nothing moved and the lock is open: the entry stays (v9 dropped it)
                 self._sweep_error(job_id, now, MarketError(
                     f"job {job_id}: a staged settlement has no outcome or plan to finish it from; the lock is still open"))
                 continue
@@ -11783,18 +11777,18 @@ class Marketplace:
             self._overdue_errors.pop(job_id, None)
             self._recovered.append({"job_id": job_id, "due_utc": entry["due_utc"], "closed_utc": now, "payer": entry["payer"],
                                     "outcome": applied if applied != "none" else (entry.get("outcome") or {"kind": "refund"})["kind"],
-                                    # DEFS fix7 (L2): closed with no verdict (Q3 refund or B3 part)
+                                    # closed with no verdict (Q3 refund or B3 part)
                                     "verdict_missing": not entry.get("decided") and (bool(entry.get("no_verdict"))
                                                                                      or "outcome" not in entry),
                                     "supplier": (entry.get("outcome") or {}).get("supplier")})
             done.append(job_id)
         try:
-            # DEFS r14 (L1): whatever the lock sweep raises, the closes made above are still saved below
-            done.extend(self._refund_orphan_locks(now, skip=frozen))  # DEFS r13 (M1); r18h: frozen jobs skipped
+            # whatever the lock sweep raises, the closes made above are still saved below
+            done.extend(self._refund_orphan_locks(now, skip=frozen))  # frozen jobs skipped
             self._overdue_errors.pop("_lock_sweep", None)
         except Exception as exc:  # noqa: BLE001
             self._sweep_error("_lock_sweep", now, exc)
-        if done or self._lock_sweep_dropped:  # DEFS r14: a dropped record leaves the file in this pass too
+        if done or self._lock_sweep_dropped:  # a dropped record leaves the file in this pass too
             try:
                 self._save_desk_counts()
             except MarketError as exc:
@@ -11802,8 +11796,8 @@ class Marketplace:
         return done
 
     def _refund_orphan_locks(self, now: str, skip: Mapping[str, Any] | None = None) -> list[str]:
-        """DEFS r13 (M1): an escrow lock that no live job and no kept review holds (the process restarted) was stranded
-        for ever. DEFS r14 (H1): the sweep closes such a lock BY THE OWNER RULES, from the job's durable life in its
+        """: an escrow lock that no live job and no kept (the process restarted) was stranded
+        for ever.: the sweep closes such a lock BY THE OWNER RULES, from the job's durable life in its
         lock record, and it refunds on its own ONLY a job that was never delivered:
 
         never delivered (life None)   refund to the payer once deadline + ORPHAN_LOCK_GRACE_HOURS has passed
@@ -11812,7 +11806,7 @@ class Marketplace:
                                       (_apply_outcome): payer silence is acceptance at the end of the window and
                                       the supplier is paid; both keys settle at the mark; a seeded task with no
                                       mark goes back to the Treasury, and only 24 h after the LATER of its deadline
-                                      and the end of the requester's window. DEFS r15 (an owner ruling): when no
+                                      and the end of the requester's window.: when no
                                       running process observed the end of a seeded requester's window, its
                                       eligibility is the LAST one written into the record before the window end
                                       (eligible: silence turned the key; a member: refund, J2); with no such
@@ -11820,7 +11814,7 @@ class Marketplace:
         in review / a kept decision   left to recover_deadlines (the review deadline, B3, the appeal timeout, a
                                       staged settle own the lock). A record that says "review" with no kept review
                                       is HELD and reported: nothing is guessed
-        r13-form record, a record that does not match its hash, a held (migrated) lock: HELD, never moved
+        -form record, a record that does not match its hash, a held (migrated) lock: HELD, never moved
 
         (L1) each record on its own: one bad record (an id, a time out of range, a ledger error) is reported in
         overdue_errors() and never stops the others. Entries whose lock is closed or never moved are dropped."""
@@ -11828,17 +11822,17 @@ class Marketplace:
         before = set(self._lock_due)
         for job_id, entry in sorted(self._lock_due.items()):
             if skip and job_id in skip:
-                continue  # DEFS r18h (an owner ruling): a held job with its own problem: frozen alone, kept, listed
+                continue  # a held job with its own problem: frozen alone, kept, listed
             try:
                 if self._recover_lock(job_id, entry, now):
                     closed.append(job_id)
-            except Exception as exc:  # noqa: BLE001 - DEFS r14 (L1): one record never stops the others
+            except Exception as exc:  # noqa: BLE001 -: one record never stops the others
                 self._sweep_error(job_id, now, exc)
         self._lock_sweep_dropped = bool(before - set(self._lock_due) - set(closed))
         return closed
 
     def _recover_lock(self, job_id: str, entry: dict[str, Any], now: str) -> bool:
-        """DEFS r14 (H1): one lock record of the sweep. True when the lock was closed here."""
+        """: one lock record of the sweep. True when the lock was closed here."""
         if job_id in self._jobs or job_id in self._review_due:
             return False
         if self._ledger.job_locked(job_id) is None:
@@ -11857,7 +11851,7 @@ class Marketplace:
             self._lock_due.pop(job_id, None)  # never moved, or closed already: nothing to move
             self._overdue_errors.pop(job_id, None)
             return False
-        _need("life" in entry, f"job {job_id}: an open lock with a record of the r13 form (no delivery record): held "
+        _need("life" in entry, f"job {job_id}: an open lock with a legacy lock record (no delivery record): held "
                                "until the Desk migration names it (migrate_legacy_desk)")
         _need(entry.get("sha256") == lock_life_sha256(entry),
               f"job {job_id}: the lock record does not match its hash: held (nothing is moved from it)")
@@ -11871,7 +11865,7 @@ class Marketplace:
             self._ledger.refund(job_id, note="orphan lock after a restart: never delivered, deadline passed (DEFS r14)")
             return self._lock_recovered(job_id, row)
         if life["state"] == LIFE_AWARDED:
-            # DEFS r15 (L2): the lead never delivered; co-results were taken. The same refund as above (live: expire()
+            # the lead never delivered; co-results were taken. The same refund as above (live: expire()
             # refunds a task whose lead did not deliver, whatever its co-results), but the row names the co-results
             if now <= add_hours(entry["deadline_utc"], ORPHAN_LOCK_GRACE_HOURS):
                 return False
@@ -11883,14 +11877,14 @@ class Marketplace:
             resolved = life.get("decision")
             if resolved is None:
                 return False  # a migrated lock the operator did not attest: listed in the daily report, never moved
-            # DEFS r18d (review V18C H1 = review V18C M3; an owner ruling): a SEEDED migrated held lock is
+            # (=): a SEEDED migrated held lock is
             # reopen only. Its record names no delivery and no mark, so no passing result can be shown: the
-            # never-delivered refund route of an owner ruling does not apply to it ("an owner ruling wins"), whatever a signed
+            # never-delivered refund route of does not apply to it (" wins"), whatever a signed
             # decision of an older version says. No Treasury money moves; the lock stays held and is listed
-            # (held_reasons(), reopen_only_locks()). A payer's migrated lock keeps an owner ruling, unchanged, below
+            # (held_reasons(), reopen_only_locks()). A payer's migrated lock keeps, unchanged, below
             if self._reopen_only(job_id, entry) is not None:
                 return False
-            # DEFS r17: a signed held-lock decision attested this migrated lock as NEVER DELIVERED (the attestation
+            # a signed held-lock decision attested this migrated lock as NEVER DELIVERED (the attestation
             # the migration itself takes, here signed by the configured signer). The never-delivered rule
             # applies, unchanged: back to its payer once deadline + 24 h has passed. Nothing moves before the
             # Desk write that carries the decision is flushed
@@ -11898,9 +11892,9 @@ class Marketplace:
                   f"job {job_id}: the held-lock decision is not flushed to the Desk file yet: nothing moves before it is")
             if now <= add_hours(entry["deadline_utc"], ORPHAN_LOCK_GRACE_HOURS):
                 return False
-            # DEFS r18: the signed record itself is kept (never pruned) and the ledger refund names it by its hash
+            # the signed record itself is kept (never pruned) and the ledger refund names it by its hash
             self._held_proof_kept(job_id, HELD_NEVER_DELIVERED, resolved["decision_sha256"])
-            # DEFS r18f (review V18E F3): the 72 h rule is asked again by the ledger, with the time of the refund itself
+            # the 72 h rule is asked again by the ledger, with the time of the refund itself
             self._ledger.refund(job_id, note=HELD_REFUND_NOTE + resolved["decision_sha256"],
                                 **self._held_close_kw(job_id, HELD_NEVER_DELIVERED, resolved["decision_sha256"]))
             return self._lock_recovered(job_id, dict(row, held_decision={
@@ -11911,27 +11905,27 @@ class Marketplace:
         row.update(due_utc=life["due_utc"], supplier=life["supplier"], verdict_missing=bool(life["verdict_missing"]))
         decided = life.get("boundary_decision")
         if decided is not None:
-            # DEFS r17: EVERY recorded window-end decision is durable before any money follows it, the process's own
+            # EVERY recorded window-end decision is durable before any money follows it, the process's own
             # "eligible" too (v16 left that one out: the no-mark refund that follows it has no Desk write of its
             # own). While a Desk write is not flushed nothing moves from a decided record (listed, tried again)
             _need(not self._desk_flush_owed,
                   f"job {job_id}: the window-end decision is not flushed to the Desk file yet: nothing moves before it is")
             if decided["by"] == BOUNDARY_BY_PERSON:
-                # DEFS r18d (review V18C H1 = review V18C M3; an owner ruling): this seeded task WAS held
+                # (=): this seeded task WAS held
                 # for a person. With no passing result it is reopen only: none of the refunds below is made for
                 # it (the J2 refund of "not eligible", the no-verdict refund, a saved decision that is a
-                # refund). r18c made each of them on the person's eligibility decision, which is not a fresh
+                # refund). made each of them on the person's eligibility decision, which is not a fresh
                 # verdict. Nothing moves; the lock stays held and is listed. With a passing result the rules
-                # of an owner ruling follow, unchanged. Asked BEFORE the kept record is checked: a reopen-only hold is
+                # of follow, unchanged. Asked BEFORE the kept record is checked: a reopen-only hold is
                 # held whatever the state or the age of its decision, and is not an error of the sweep
                 if self._reopen_only(job_id, entry) is not None:
                     return False
-                # DEFS r18: a person's decision moves money only while its signed record is kept (the same hash)
-                # DEFS r18d (an owner ruling): and only while it is less than 72 hours old at this moment (_held_use_problem)
+                # a person's decision moves money only while its signed record is kept (the same hash)
+                # and only while it is less than 72 hours old at this moment (_held_use_problem)
                 self._held_proof_kept(job_id, HELD_ELIGIBLE if decided["eligible"] is True else HELD_INELIGIBLE,
                                       decided["decision_sha256"])
         if decided is not None and (decided["eligible"] is not True or decided["by"] == BOUNDARY_BY_PERSON):
-            # DEFS r16 (an owner ruling): the end of the requester's window IS decided on record: by the process
+            # the end of the requester's window IS decided on record: by the process
             # that observed it ("not eligible"; its refund did not commit before it stopped) or by a person's signed
             # held-lock decision. The decision is durable before any money follows it (the check just above)
             row["window_end_decision"] = {"eligible": decided["eligible"], "by": decided["by"],
@@ -11941,13 +11935,13 @@ class Marketplace:
             # "not eligible" is final. The ONLY thing a recovery may do is make the J2 refund (again): never the saved
             # payout decision (this record keeps none), never the older snapshot, never the member list of now. A
             # refund that fails is listed and tried again on the next sweep; the lock stays locked meanwhile
-            # DEFS r18b (review V18 L1): after a PERSON's decision the refund names the signed record by its hash
+            # after a PERSON's decision the refund names the signed record by its hash
             # (HELD_J2_REFUND_NOTE; replayed at start). The note is the only change: the refund is the same
             self._ledger.refund(job_id, note=(
                 HELD_J2_REFUND_NOTE + decided["decision_sha256"] if decided["by"] == BOUNDARY_BY_PERSON
                 else "J2: the requester became a member before its key turned "
                      "(decided at the window end; refund made after a restart)"),
-                # DEFS r18f (review V18E F3): after a PERSON's decision the ledger asks the 72 h rule with the time of
+                # after a PERSON's decision the ledger asks the 72 h rule with the time of
                 # the refund itself; a process's decision has no signed record and no age (no keyword at all)
                 **(self._held_close_kw(job_id, HELD_INELIGIBLE, decided["decision_sha256"])
                    if decided["by"] == BOUNDARY_BY_PERSON else {}))
@@ -11956,9 +11950,9 @@ class Marketplace:
                                                      reconcile="J2 requester-member refund of a delivered task"
                                                      + (" (marked)" if life["quality_bp"] is not None else "")))
         if self._window_end_unobserved(entry, now):
-            # DEFS r15 (M2 + an owner ruling): the end of the requester's window has passed and NO realization of it is on
+            # (M2): the end of the requester's window has passed and NO realization of it is on
             # record: no running process observed it (had one, the record would say so, for either outcome:
-            # _note_window_end, DEFS r16, and this branch is never entered).
+            # _note_window_end, and this branch is never entered).
             # Ruling, word for word: "if no running process observed the payer's window
             # end (restart across it), recovery uses the LAST PERSISTED requester eligibility recorded before the
             # window end; if none exists, the job is HELD for a person to decide - no refund and no payment until
@@ -11970,9 +11964,9 @@ class Marketplace:
                 return False  # HELD for a person (held_locks(), the daily report): no refund, no payment
             row["requester_seen_utc"] = seen["utc"]
             if seen["eligible"] is not True:
-                # J2 (DEFS fix4 review M5), as _accept_by_silence: by the last record before the window end the
+                # J2, as _accept_by_silence: by the last record before the window end the
                 # requester was a member, so its key did not turn. The ledger refund is the durable realization.
-                # DEFS r15 (L3): the row names the supplier whose delivery goes unpaid and is flagged
+                # the row names the supplier whose delivery goes unpaid and is flagged
                 self._ledger.refund(job_id, note="J2: the requester became a member before its key turned (recovered after a restart)")
                 self._requester_refunds.append(job_id)
                 return self._lock_recovered(job_id, dict(row, outcome="refund", verdict_missing=False,
@@ -11996,14 +11990,14 @@ class Marketplace:
         # a saved decision: finished exactly as a staged settle is (hashes, units, tax, the plan named in the close)
         promoted = json.loads(json.dumps(saved))
         self._review_due[job_id] = promoted
-        # DEFS r18d (review V18C L1): the close that follows a PERSON's "requester-eligible" names the signed record by
+        # the close that follows a PERSON's "requester-eligible" names the signed record by
         # its hash at the start of its ledger note (HELD_ELIGIBLE_CLOSE_NOTE; the plan hash stays at the end),
-        # and the replay at start checks it (_replay_held_refunds). r18c gave it the ordinary note: the ledger
+        # and the replay at start checks it (_replay_held_refunds). gave it the ordinary note: the ledger
         # entry named nothing
         prefix = ""
         if decided is not None and decided["by"] == BOUNDARY_BY_PERSON and decided["eligible"] is True:
             prefix = HELD_ELIGIBLE_CLOSE_NOTE + decided["decision_sha256"] + ": "
-        # DEFS r18f (review V18E F3): the close that follows a PERSON's "requester-eligible" is admitted by the ledger with
+        # the close that follows a PERSON's "requester-eligible" is admitted by the ledger with
         # the time of the entry itself (the settle, the split, or the refund of a saved decision)
         more: dict[str, Any] = {} if not prefix else {
             "close_kw": self._held_close_kw(job_id, HELD_ELIGIBLE, decided["decision_sha256"])}
@@ -12017,7 +12011,7 @@ class Marketplace:
         return self._lock_recovered(job_id, dict(row, outcome=applied))
 
     def _publication_owed(self, job_id: str, entry: Mapping[str, Any]) -> dict[str, Any] | None:
-        """DEFS r14 (H1): the saved decision of a lock record whose lock is CLOSED, when the ledger close names that
+        """: the saved decision of a lock record whose lock is CLOSED, when the ledger close names that
         decision's plan (the close was made from it by the sweep, or by a live settle of the same plan). Its
         outputs may be owed: the sweep writes them from the close (already written ones are known by their keys
         and never written twice). None for every other closed lock (a refund, another plan): nothing is owed."""
@@ -12037,9 +12031,9 @@ class Marketplace:
         return json.loads(json.dumps(life["plan_entry"]))
 
     def _window_end_unobserved(self, entry: Mapping[str, Any], now: str) -> bool:
-        """DEFS r15 (an owner ruling): a delivered seeded task whose requester did not answer, whose window has ended, and
+        """: a delivered seeded task whose requester did not answer, whose window has ended, and
         whose record holds no realization of that end (silence_realized): no running process observed it.
-        DEFS r16: and no decision of that end (boundary_decision): a process that observed it and found the
+        and no decision of that end (boundary_decision): a process that observed it and found the
         requester NOT eligible writes that down too, and a person's signed decision closes the question."""
         life = entry.get("life")
         return (isinstance(life, dict) and life.get("state") == LIFE_DELIVERED and entry.get("payer") == "seed"
@@ -12048,7 +12042,7 @@ class Marketplace:
                 and life.get("boundary_decision") is None)
 
     def _lock_held_for_person(self, job_id: str, entry: Mapping[str, Any], now: str) -> bool:
-        """DEFS r15 (an owner ruling): the window end was observed by no process AND the record holds no requester
+        """: the window end was observed by no process AND the record holds no requester
         eligibility from before it: HELD for a person to decide. No sweep moves the lock (no refund, no payment)."""
         return (job_id not in self._jobs and job_id not in self._review_due
                 and self._ledger.job_locked(job_id) is not None
@@ -12056,7 +12050,7 @@ class Marketplace:
                 and self._window_end_unobserved(entry, now) and entry["life"].get("requester_seen") is None)
 
     def _held_migrated(self, job_id: str, entry: Mapping[str, Any]) -> bool:
-        """DEFS r17: a MIGRATED held lock that no decision has resolved yet: an open lock, not live in this process,
+        """a MIGRATED held lock that no decision has resolved yet: an open lock, not live in this process,
         whose record matches its hash and says "held" and nothing else."""
         return (job_id not in self._jobs and job_id not in self._review_due
                 and self._ledger.job_locked(job_id) is not None
@@ -12069,10 +12063,10 @@ class Marketplace:
         self._recovered.append(row)
         return True
 
-    # ------------------------------------------------------------------ DEFS r14: reconciliation, migration, activation
+    # ------------------------------------------------------------------: reconciliation, migration, activation
 
     def _find_untracked_locks(self) -> dict[str, dict[str, Any]]:
-        """DEFS r14: the open ledger locks that neither a lock record nor a kept review covers (at start)."""
+        """the open ledger locks that neither a lock record nor a kept review covers (at start)."""
         open_jobs = getattr(self._ledger, "open_jobs", None)
         if open_jobs is None:
             return {}
@@ -12088,40 +12082,40 @@ class Marketplace:
         return out
 
     def untracked_locks(self) -> list[dict[str, Any]]:
-        """DEFS r14: open escrow locks found at start with no recovery record, still open and still without one.
+        """open escrow locks found at start with no recovery record, still open and still without one.
         No sweep moves them; the migration (migrate_legacy_desk) gives each a record."""
         return [dict(row) for job_id, row in sorted(self._untracked_locks.items())
                 if job_id not in self._lock_due and job_id not in self._review_due and job_id not in self._jobs
                 and self._ledger.job_locked(job_id) is not None]
 
     def _legacy_lock_records(self) -> list[str]:
-        """DEFS r14: open locks whose record is of the r13 form (no delivery record): held until migrated."""
+        """open locks whose record is of the form (no delivery record): held until migrated."""
         return sorted(job_id for job_id, v in self._lock_due.items()
                       if "life" not in v and job_id not in self._jobs and self._ledger.job_locked(job_id) is not None)
 
     def held_locks(self) -> list[str]:
-        """DEFS r14: migrated locks the operator did not attest as never delivered: no sweep moves them.
-        DEFS r15 (an owner ruling): and seeded locks whose window end no process observed and whose record holds no
+        """migrated locks the operator did not attest as never delivered: no sweep moves them.
+        : and seeded locks whose window end no process observed and whose record holds no
         requester eligibility from before it (held for a person; held_reasons() says which is which)."""
         return sorted(self.held_reasons())
 
     def held_reasons(self) -> dict[str, str]:
-        """DEFS r15 (an owner ruling): every held lock with the reason a person has to decide it."""
+        """: every held lock with the reason a person has to decide it."""
         now = self._clock()
         out: dict[str, str] = {}
         for job_id, v in self._lock_due.items():
             if isinstance(v.get("life"), dict) and v["life"].get("state") == LIFE_HELD:
-                if v["life"].get("decision") is None:  # DEFS r17: one a signed decision resolved is not held any more
+                if v["life"].get("decision") is None:  # one a signed decision resolved is not held any more
                     out[job_id] = "migrated lock not attested as never delivered"
             elif "life" in v and self._lock_held_for_person(job_id, v, now):
                 out[job_id] = ("no running process observed the end of the requester's window and the record holds no "
-                               "requester eligibility from before it (#10687): no refund and no payment until a "
+                               "requester eligibility from before it: no refund and no payment until a "
                                "person decides")
-        # DEFS r18d (review V18C L1; an owner ruling): a lock that a person's decision resolved is held AGAIN, and
+        # a lock that a person's decision resolved is held AGAIN, and
         # listed here with its reason, when (a) it is reopen only (no refund follows that decision), or (b) the
         # decision may not move money now (_held_proof_problem: no kept record, a signer or tenure that is not
         # configured, another network, a future date, a record that was not a hold or is not the one the decision
-        # leads to). r18c listed (b) under activation_problems() only, and had no (a)
+        # leads to). listed (b) under activation_problems() only, and had no (a)
         for job_id, v in self._lock_due.items():
             if job_id in out or "life" not in v or job_id in self._jobs or job_id in self._review_due:
                 continue
@@ -12129,9 +12123,9 @@ class Marketplace:
                 continue
             reason = self._reopen_only(job_id, v) or self._held_proof_problem(job_id, v)
             if reason is None and job_id in self._held_proofs:
-                reason = self._held_use_problem(self._held_proofs[job_id])  # DEFS r18d (an owner ruling): expired before its use
+                reason = self._held_use_problem(self._held_proofs[job_id])  # expired before its use
                 if reason is not None and self._held_proofs[job_id]["decided_utc"] <= now:
-                    # DEFS r18d follow-up (an owner ruling): what a person can still do about it
+                    # follow-up: what a person can still do about it
                     reason += ("; it already replaced an expired decision: a second replacement is refused ("
                                + HELD_REPLACE_RULING + "), the lock stays held"
                                if "replaces" in self._held_proofs[job_id] or job_id in self._held_replaced
@@ -12142,9 +12136,9 @@ class Marketplace:
         return out
 
     def window_end_refunds_owed(self) -> list[str]:
-        """DEFS r16 (an owner ruling): open locks whose record says the requester was NOT eligible at the end of
+        """: open locks whose record says the requester was NOT eligible at the end of
         its window: the J2 refund is owed and is tried again on every sweep (nothing else can close them).
-        DEFS r18h (review V18G L2): only refunds that ARE owed: a reopen-only hold (no refund follows it),
+        : only refunds that ARE owed: a reopen-only hold (no refund follows it),
         a person's decision that may not move money (_held_proof_problem) or that is too old to be used now
         (_held_use_problem) is not listed here; held_reasons() lists it with its reason."""
         out = []
@@ -12163,11 +12157,11 @@ class Marketplace:
         return sorted(out)
 
     def held_decisions(self) -> list[dict[str, Any]]:
-        """DEFS r16: the signed held-lock decisions this process has taken (the whole envelopes, detached copies)."""
+        """the signed held-lock decisions this process has taken (the whole envelopes, detached copies)."""
         return json.loads(json.dumps(self._held_decisions))
 
     def resolve_held_lock(self, job_id: str, decision: Any) -> dict[str, Any]:
-        """DEFS r16 (an owner ruling): resolve a lock that is HELD for a person because no running process observed
+        """: resolve a lock that is HELD for a person because no running process observed
         the end of the requester's window and the record holds no requester eligibility from before it.
 
         The ONLY input that resolves it is a SIGNED decision record (envelope roa.signed/1, signing domain
@@ -12181,10 +12175,10 @@ class Marketplace:
                                       Desk file): a decision for another state of the record is refused
             signer                    the signing address (the configured one)
             decision                  "requester-eligible" or "requester-ineligible"
-            decided_utc               when the person decided: not before the window end, not after now (DEFS r17:
+            decided_utc when the person decided: not before the window end, not after now (
                                       not one second after the market time: no skew is allowed; and less
                                       than HELD_DECISION_MAX_AGE_HOURS (72) hours before it: 72 hours old OR MORE is
-                                      refused, at the recording and again at the use: #10803, #10933)
+                                      refused, at the recording and again at the use)
 
         The decision supplies the ONE missing fact, the requester's eligibility at the window end, and nothing
         else. It is written into the lock record (life.boundary_decision, by "person", with the hash of the signed
@@ -12202,7 +12196,7 @@ class Marketplace:
         Refused while the ledger is fenced, while the two books collide, and (live or on a named network) while
         the escrow ledger has no durable file. Returns the row that held_decisions() and the daily report list.
 
-        DEFS r17: the same signed path resolves a MIGRATED held lock (life "held": an open lock of an older Desk file
+        the same signed path resolves a MIGRATED held lock (life "held": an open lock of an older Desk file
         that the migration did not attest as never delivered). Same signer, same record, same checks (subnet,
         network, job, the hash of the lock record as held, the time, one shot, durable before any money). Its
         record names no supplier, no delivery and no payout decision, so the ONE decision taken for it is
@@ -12213,7 +12207,7 @@ class Marketplace:
         and the two eligibility decisions are refused for it, as "never-delivered" is refused for a lock held for
         the requester's eligibility. A migrated lock whose work WAS delivered is not resolved here: it stays held.
 
-        DEFS r18d follow-up (an owner ruling (b)): the ONE exception to "one shot". A kept decision that EXPIRED
+        follow-up ((b)): the ONE exception to "one shot". A kept decision that EXPIRED
         UNUSED (72 hours old or more at the market time, its lock still open: the money never moved) and is
         otherwise a good decision of this marketplace (_held_proof_problem finds nothing) may be REPLACED ONCE by
         one fresh signed decision, given to this same call. Same signer, same record, same checks; lock_sha256 is
@@ -12231,8 +12225,8 @@ class Marketplace:
             record = S.open_signed(envelope, S.DOMAIN_HELD_LOCK, signer=self._held_lock_signer)
         except S.SignedError as exc:
             raise MarketError(f"the held-lock decision is refused: {exc}") from None
-        _need(envelope.key_type == HELD_DECISION_KEY_TYPE,  # DEFS r18h (an owner ruling)
-              "the held-lock decision is refused: it is not signed with an sr25519 key (owner ruling #10916)")
+        _need(envelope.key_type == HELD_DECISION_KEY_TYPE,  #
+              "the held-lock decision is refused: it is not signed with an sr25519 key")
         _fields(record, set(HELD_DECISION_FIELDS), "held-lock decision")
         _need(record["schema"] == HELD_DECISION_SCHEMA, f"held-lock decision schema must be {HELD_DECISION_SCHEMA}")
         _need(type(record["netuid"]) is int and record["netuid"] == self._netuid, "this record is for another subnet")
@@ -12253,7 +12247,7 @@ class Marketplace:
             self._save_desk_counts()  # an owed flush first: a failure raises, nothing is decided
         now = self._clock()
         entry = self._lock_due.get(job_id)
-        # DEFS r18d follow-up (an owner ruling): a lock whose kept decision EXPIRED UNUSED takes one fresh
+        # follow-up: a lock whose kept decision EXPIRED UNUSED takes one fresh
         # decision on the SAME hold. lapsed = the expired kept row (None on the ordinary path); from here `entry`
         # is then the lock record AS IT WAS HELD (the record whose hash both decisions sign), and `current` stays
         # the record of now (the one that is put back when the Desk write fails)
@@ -12263,27 +12257,27 @@ class Marketplace:
             entry = json.loads(json.dumps(lapsed["held_record"]))
         migrated = entry is not None and "life" in entry and self._held_migrated(job_id, entry)
         _need(entry is not None and "life" in entry and (migrated or self._lock_held_for_person(job_id, entry, now)),
-              f"job {job_id} is not a lock held for a person's decision (the requester's eligibility under owner "
-              "ruling #10687, or a migrated lock that was not attested as never delivered)")
+              f"job {job_id} is not a lock held for a person's decision (the requester's eligibility snapshot, "
+              "or a migrated lock that was not attested as never delivered)")
         assert entry is not None
         _need(record["lock_sha256"] == entry["sha256"], "the held-lock decision names another state of the lock record (lock_sha256)")
-        # DEFS r18d (review V18C H1 = review V18C M3; an owner ruling): a REOPEN-ONLY hold takes
+        # (=): a REOPEN-ONLY hold takes
         # none of the three decisions. Each of them could only end in a refund of Treasury money (never-delivered:
-        # the refund of an owner ruling; not eligible: the J2 refund; eligible with no passing result: the no-verdict
-        # refund), and "no refund, no Treasury money moves without a fresh verdict". r18c took them all. The lock
+        # the refund of; not eligible: the J2 refund; eligible with no passing result: the no-verdict
+        # refund), and "no refund, no Treasury money moves without a fresh verdict". took them all. The lock
         # stays held, its record is untouched and its one decision is not used up. This marketplace has no reopen
-        # step of its own: the fresh verdict comes through the judging side's signed reopen (an owner ruling)
+        # step of its own: the fresh verdict comes through the judging side's signed reopen
         reopen = self._reopen_only(job_id, entry) or (None if lapsed is None else self._reopen_only(job_id, current))
         _need(reopen is None, f"job {job_id}: no held-lock decision is taken: {reopen}")
         held = entry["life"]
-        # DEFS r17: no skew. v16 took a decision dated up to ANSWER_SKEW_SECONDS after the market time, against its
+        # no skew. v16 took a decision dated up to ANSWER_SKEW_SECONDS after the market time, against its
         # own contract ("not after now"). And a maximum age: a decision is taken while it is fresh
         _need(record["decided_utc"] <= now, "decided_utc is after the market time")
-        # DEFS r18d (an owner ruling): 72 hours old OR MORE is refused (r18c took exactly 72 h)
+        # 72 hours old OR MORE is refused (took exactly 72 h)
         _need(_seconds_between(record["decided_utc"], now) < HELD_DECISION_MAX_AGE_HOURS * 3600,
               f"decided_utc is {HELD_DECISION_MAX_AGE_HOURS} hours or more before the market time: the decision is "
               "too old (sign it again)")
-        # DEFS r18d follow-up (an owner ruling): a replacement is ANOTHER signed record, decided after the expired one
+        # follow-up: a replacement is ANOTHER signed record, decided after the expired one
         _need(lapsed is None or (envelope.payload_sha256 != lapsed["decision_sha256"]
                                  and record["decided_utc"] > lapsed["decided_utc"]),
               f"job {job_id}: the fresh held-lock decision must be another signed record, decided after the expired "
@@ -12300,7 +12294,7 @@ class Marketplace:
             _need(held["window_end_utc"] <= record["decided_utc"], "decided_utc is before the end of the requester's window")
             eligible = record["decision"] == HELD_ELIGIBLE
             life = json.loads(json.dumps(held))
-            life.setdefault("silence_realized", None)  # a record of the r14 form gets the keys of the r16 form
+            life.setdefault("silence_realized", None)  # a record of the form gets the keys of the form
             life.setdefault("requester_seen", None)
             life["boundary_decision"] = {"eligible": eligible, "observed_utc": now, "window_end_utc": held["window_end_utc"],
                                          "by": BOUNDARY_BY_PERSON, "decision_sha256": envelope.payload_sha256}
@@ -12311,8 +12305,8 @@ class Marketplace:
         row = {"job_id": job_id, "decision": record["decision"], "decision_sha256": envelope.payload_sha256,
                "signer": envelope.signer, "decided_utc": record["decided_utc"], "recorded_utc": now,
                "lock_sha256": entry["sha256"], "envelope": envelope.to_dict()}
-        # DEFS r18: one signed decision per job is kept for ever; a job that has one is never decided again
-        # DEFS r18d follow-up (an owner ruling): except the ONE replacement of a decision that expired unused
+        # one signed decision per job is kept for ever; a job that has one is never decided again
+        # follow-up: except the ONE replacement of a decision that expired unused
         _need(lapsed is not None or job_id not in self._held_proofs,
               f"job {job_id}: a signed held-lock decision is kept for this job already")
         replaced_before = self._held_replaced
@@ -12321,8 +12315,8 @@ class Marketplace:
             row["replaces"] = {"decision_sha256": lapsed["decision_sha256"], "utc": now}
             self._held_replaced = dict(replaced_before, **{job_id: json.loads(json.dumps(lapsed))})
         self._lock_due[job_id] = self._life_record(entry, life)
-        # DEFS r18: the whole signed record goes into the SAME Desk write as the decision (kept for ever, never pruned)
-        # DEFS r18b (review V18 M3): the kept row also holds the lock record AS IT WAS HELD (the record whose hash the
+        # the whole signed record goes into the SAME Desk write as the decision (kept for ever, never pruned)
+        # the kept row also holds the lock record AS IT WAS HELD (the record whose hash the
         # person signed): a restart works the decided record out again from it (_held_proof_problem). The row
         # that is returned and listed (held_decisions(), the daily report) is unchanged
         self._held_proofs[job_id] = json.loads(json.dumps(dict(row, held_record=entry)))
@@ -12334,7 +12328,7 @@ class Marketplace:
                 raise _answer_taken(exc, dict(row))
             self._lock_due[job_id] = current
             self._held_proofs.pop(job_id, None)
-            if lapsed is not None:  # DEFS r18d follow-up (an owner ruling): the expired decision is the kept one again
+            if lapsed is not None:  # follow-up: the expired decision is the kept one again
                 self._held_proofs[job_id] = lapsed
                 self._held_replaced = replaced_before
             raise
@@ -12342,25 +12336,25 @@ class Marketplace:
         return dict(row)
 
     def activation_problems(self) -> list[str]:
-        """DEFS r14: what stands between this marketplace and its activation (empty = none). A LIVE marketplace, and
+        """what stands between this marketplace and its activation (empty = none). A LIVE marketplace, and
         one on any named network (the testnet too), takes no job while this is not empty (post_job). Fail closed: an
         empty or new Desk file is NOT proof that nothing came before it; the operator attests the history once
         (migrate_legacy_desk), also when it is empty.
-        DEFS r18h (an owner ruling): this is the WHOLE list, a DIAGNOSTIC view (the daily report). DEFS r18j (review
-        V18I L): no gate asks the whole list. post_job(), require_activation(), recover_deadlines() and the ledger gate
-        (_ledger_gate: every ledger entry of any kind, an owner ruling Q1) ask _structural_problems() only;
+        : this is the WHOLE list, a DIAGNOSTIC view (the daily report).
+        No gate asks the whole list. post_job(), require_activation(), recover_deadlines() and the ledger gate
+        (_ledger_gate: every ledger entry of any kind) ask _structural_problems() only;
         held_job_problems() freezes only the job it names (recovery). funded_problems() is listed for a live
-        marketplace and for one on a named network that is not local testing (r18i)."""
+        marketplace and for one on a named network that is not local testing."""
         problems = self._structural_head()
-        problems.extend(self._held_refund_problems[:20])  # DEFS r18: refunds by a signed decision with no kept record
-        # DEFS r18b (review V18 L1): open locks whose person's decision may not move money (no kept record, a signer that
+        problems.extend(self._held_refund_problems[:20])  # refunds by a signed decision with no kept record
+        # open locks whose person's decision may not move money (no kept record, a signer that
         # is not configured, another network, another lock record): known at the start, not at the first sweep
         problems.extend(self.held_proof_problems()[:20])
         problems.extend(self._structural_tail())
         return problems
 
     def _structural_head(self) -> list[str]:
-        """DEFS r18h (an owner ruling): the problems of the whole marketplace that come first in
+        """: the problems of the whole marketplace that come first in
         activation_problems(): no Desk file, a Desk file not migrated or attested, a ledger with no durable file, the
         two books colliding, a fenced ledger. Reads only."""
         problems = []
@@ -12371,10 +12365,10 @@ class Marketplace:
         if not getattr(self._ledger, "durable", False):
             problems.append("the escrow ledger has no durable file (EscrowLedger.persist_to, or load(durable=True))")
         else:
-            # DEFS r15 (M1): the two books are two files (one path for both would let each write destroy the other)
-            # DEFS r16 (615 gate): and neither book's file is the other book's write path (.tmp), by path or by
+            # the two books are two files (one path for both would let each write destroy the other)
+            # (615 gate): and neither book's file is the other book's write path (.tmp), by path or by
             # file identity (_store_collisions); the bound ledger file is there, and both are regular files
-            # DEFS r18k (review V18J L4): inside the ledger gate the collision list was read a moment ago, by this
+            # inside the ledger gate the collision list was read a moment ago, by this
             # thread, and was empty (_ledger_gate returns before this otherwise): it is not read a second time
             if self.__dict__.get("_gate_collisions_clear") != threading.get_ident():
                 problems.extend(self._store_collisions())
@@ -12382,11 +12376,11 @@ class Marketplace:
             if ledger_path is not None and not os.path.isfile(ledger_path):
                 problems.append("the escrow ledger's durable file does not exist or is not a regular file")
             elif (ledger_path is not None and self._funded_mode()
-                  # FIX-AD1 (stricter): the same modes as _ledger_disk_check - every funded start that is not the
+                  # (stricter): the same modes as _ledger_disk_check - every funded start that is not the
                   # three-file set-up (which checks its named ledger file at start) - also a journal with no ledger_path
                   and (self.__dict__.get("_journal_path") is None or self.__dict__.get("_ledger_path") is None)
                   and self.__dict__.get("_gate_collisions_clear") != threading.get_ident()):
-                # FIX-AC1 H4 (RC4 audit finding H4): a funded start with no journal file checks the bound ledger file
+                # H4 (finding H4): a funded start with no journal file checks the bound ledger file
                 # against the ledger's book (entry by entry, byte for byte) as the three-file start does: a changed or
                 # other-form file is structural (the start and every movement are refused). Inside the ledger gate the
                 # same check has just run (_ledger_disk_check)
@@ -12398,66 +12392,66 @@ class Marketplace:
                 problems.append("the Desk file's path is not a regular file")
         fence = self._ledger_fence()
         if fence is not None:
-            problems.append(fence)  # DEFS r15 (M1)
+            problems.append(fence)  #
         return problems
 
     def _structural_tail(self) -> list[str]:
-        """DEFS r18h (an owner ruling): the problems of the whole marketplace that come last in activation_problems():
-        open locks with no recovery record or an r13-form record, and (live) funded_problems(). Reads only."""
+        """: the problems of the whole marketplace that come last in activation_problems():
+        open locks with no recovery record or an -form record, and (live) funded_problems(). Reads only."""
         problems = []
         untracked = [row["job_id"] for row in self.untracked_locks()]
         if untracked:
             problems.append("open escrow locks with no recovery record: " + ", ".join(untracked[:20]))
         legacy = self._legacy_lock_records()
         if legacy:
-            problems.append("open escrow locks with an r13-form record: " + ", ".join(legacy[:20]))
-        # DEFS r18i (an owner ruling; r18h test run 1): every marketplace that may hold funds (live, or a named
+            problems.append("open escrow locks with a legacy lock record: " + ", ".join(legacy[:20]))
+        # (test run 1): every marketplace that may hold funds (live, or a named
         # network that is not local testing) lists funded_problems() HERE, so activation_problems() (the whole list)
-        # and _structural_problems() (what require_activation() asks) name the same missing network file; r18h
+        # and _structural_problems() (what require_activation() asks) name the same missing network file;
         # listed it only live, and a named 615 marketplace was refused with an empty list
-        # DEFS r18k (review V18I H2; an owner ruling: "local testing recognised by giving the service only the local
+        # ("local testing recognised by giving the service only the local
         # network file (no separate switch)"): named local testing is recognised from the local file the marketplace
-        # read itself, not from the label "local". r18j exempted every non-live marketplace NAMED "local", file or not
+        # read itself, not from the label "local". exempted every non-live marketplace NAMED "local", file or not
         if not self._local_testing():
-            problems.extend(self.funded_problems())  # DEFS r18h (an owner ruling, review V18G H1)
+            problems.extend(self.funded_problems())  #
         return problems
 
     def _funded_mode(self) -> bool:
-        """FIX-AC1 H4: True for every marketplace that may hold funds (live, or a named network that is not local
+        """H4: True for every marketplace that may hold funds (live, or a named network that is not local
         testing): the ones activation asks funded_problems() of. Reads only."""
         return not self._local_testing()
 
     def _local_testing(self) -> bool:
-        """DEFS r18k (owner rulings #10939 (c), (d)): True for the marketplaces that never hold funds and are therefore
+        """((d)): True for the marketplaces that never hold funds and are therefore
         not asked funded_problems() in the structural list: not live, AND either no network name (unit tests, the
-        demo: #10939 (c)) or the local network built from the LOCAL network file read by the marketplace itself
-        through the trusted loader (#10939 (d)). Reads only."""
+        demo) or the local network built from the LOCAL network file read by the marketplace itself
+        through the trusted loader. Reads only."""
         if self._live:
             return False
         if self._network is None:
             return True
-        # DEFS r18l (review V18K L1): the same LOCAL_NETWORKS test as the constructor and funded_problems()
-        # DEFS r18m (review V18L L2): the file's own network label must BE "local"; a config object with no label (None)
+        # the same LOCAL_NETWORKS test as the constructor and funded_problems()
+        # the file's own network label must BE "local"; a config object with no label (None)
         # is not a local file
         return (self._network in LOCAL_NETWORKS and self._network_file_loaded
                 and getattr(self._network_config, "network", None) == LOCAL_NETWORK)
 
     def _structural_problems(self) -> list[str]:
-        """DEFS r18h (an owner ruling): the STRUCTURAL problems: those of the whole marketplace (the Desk file not
-        migrated or attested, the ledger not durable, the books colliding, a fenced ledger, untracked or r13-form
+        """: the STRUCTURAL problems: those of the whole marketplace (the Desk file not
+        migrated or attested, the ledger not durable, the books colliding, a fenced ledger, untracked or -form
         locks, a held-refund row with no readable job id) and, on every marketplace that may hold funds (live, or
         a named network that is not local testing), funded_problems() (no network file, the local file, no
         Council signer, a file the marketplace did not read itself). While one is listed NO money moves at all: the
-        recovery returns first, and the ledger gate (_ledger_gate, DEFS r18j) refuses every ledger entry of any kind
-        (an owner ruling Q1), whoever makes the call. It is also the activation and intake gate (post_job,
+        recovery returns first, and the ledger gate (_ledger_gate) refuses every ledger entry of any kind
+        whoever makes the call. It is also the activation and intake gate (post_job,
         require_activation). Reads only."""
         problems = self._structural_head()
         problems.extend([text for job_id, text in self._held_refund_rows if job_id is None][:20])
-        problems.extend(self._structural_tail())  # DEFS r18i: funded_problems() now comes from the tail (no duplicate)
+        problems.extend(self._structural_tail())  # funded_problems() now comes from the tail (no duplicate)
         return problems
 
     def held_job_problems(self) -> dict[str, list[str]]:
-        """DEFS r18h (an owner ruling): the problems that belong to ONE held job (by job id): a person's decision on
+        """: the problems that belong to ONE held job (by job id): a person's decision on
         an open lock that may not move money (held_proof_problems: expired at its recording, a signer or network
         that is not this marketplace's, a record it does not lead to, a bad replaced row), and a ledger close of
         that job whose kept decision does not fit (held_refund_problems). Such a job is frozen ALONE: it is held
@@ -12470,31 +12464,29 @@ class Marketplace:
         return {job_id: out[job_id] for job_id in sorted(out)}
 
     def funded_problems(self) -> list[str]:
-        """DEFS r18h (owner rulings #10977 (2), #10939 (d); review V18G H1): why this marketplace may NOT hold or move funds
+        """: why this marketplace may NOT hold or move funds
         (empty = it may): it was not built from its network file, the file is the LOCAL test file (local testing only,
         never funded), the marketplace did not read the file ITSELF through the trusted loader (network_file; DEFS
-        r18k, an owner ruling Q2: a network file object handed in by the caller is an unfunded test path), or it
+        a network file object handed in by the caller is an unfunded test path), or it
         has no Council signer. Asked by require_funded_start(), by the
-        recovery itself (recover_deadlines, through _structural_problems), by the ledger gate (DEFS r18j) and, live or
-        on a named network that is not local testing (DEFS r18i), by activation_problems() and _structural_problems().
+        recovery itself (recover_deadlines, through _structural_problems), by the ledger gate and, live or
+        on a named network that is not local testing, by activation_problems() and _structural_problems().
         Reads only."""
         config = self._network_config
         if config is None:
             return ["no funded start: this marketplace was not built from its network file (network_config), so its "
-                    "held-lock signer is not bound to the Council signer of the network (owner rulings #10868, #10916)"]
+                    "held-lock signer is not bound to the Council signer of the network"]
         if getattr(config, "network", None) in LOCAL_NETWORKS:
-            return ["no funded use: the network file is the local test file (local testing only, owner rulings #10939 "
-                    "(d), #10977 (2))"]
+            return ["no funded use: the network file is the local test file (local testing only)"]
         if not self._network_file_loaded:
             return ["no funded start: this marketplace did not read its network file itself through the trusted loader "
-                    "(network_file); a network file object handed in by the caller is an unfunded test path (owner "
-                    "ruling #11204 Q2)"]
+                    "(network_file); a network file object handed in by the caller is an unfunded test path"]
         if self._held_lock_signer is None:
             return ["no funded use: this marketplace has no Council signer (held_lock_signer)"]
         return []
 
     def require_activation(self) -> None:
-        """DEFS r15 (615 harness precondition, #10579): raise unless this marketplace is on a NAMED network (or live)
+        """(615 harness precondition): raise unless this marketplace is on a NAMED network (or live)
         AND activation_problems() == []. The 615 test harness builds its marketplace with network="test" and calls
         this before its first post_job: a marketplace with no network name and live=False is exempt from the
         activation gate (unit tests, the demo), so a harness built that way would test nothing of the gate. Reads
@@ -12502,38 +12494,38 @@ class Marketplace:
         _need(self._live or self._network is not None,
               "the activation gate does not apply to this marketplace (no network name, not live): "
               "build it with network='test' (615) or live=True")
-        # DEFS r18h (an owner ruling): the start is refused only by STRUCTURAL problems; a held job's own problem
+        # the start is refused only by STRUCTURAL problems; a held job's own problem
         # keeps that job held (held_job_problems(), the daily report) and does not stop the start
         problems = self._structural_problems()
         _need(problems == [], "the marketplace is not activated: " + "; ".join(problems))
 
     def require_funded_start(self) -> None:
-        """DEFS r18f (review V18E M1, review V18E F1): the ONE gate of a funded start (testnet 615 with funds, mainnet). Raise
-        unless this marketplace READ ITS NETWORK FILE ITSELF through the trusted loader (network_file, DEFS r18k, owner
-        ruling #11204 Q2; the constructor has then checked the network, the subnet and that the held-lock signer is
+        """the ONE gate of a funded start (testnet 615 with funds, mainnet). Raise
+        unless this marketplace READ ITS NETWORK FILE ITSELF through the trusted loader (network_file, owner
+        the constructor has then checked the network, the subnet and that the held-lock signer is
         the Council signer the file names) AND
         require_activation() passes. The entry point calls this before its first post and before its first tick.
         A marketplace built with a signer typed by its caller and no network file is refused here, whatever the
         address. Reads only; changes nothing."""
-        # DEFS r18h (review V18G H1): the funded check is funded_problems() (also asked by the recovery itself): no file, the
+        # the funded check is funded_problems() (also asked by the recovery itself): no file, the
         # local file, no signer
         funded = self.funded_problems()
         _need(not funded, "; ".join(funded))
         self.require_activation()
 
     def _open_lock_rows(self, open_locks: Any) -> dict[str, dict[str, Any]]:
-        """DEFS r14: the operator's attestation of open locks, checked for form (job id, deadline, true / false)."""
+        """the operator's attestation of open locks, checked for form (job id, deadline, true / false)."""
         _need(open_locks is None or isinstance(open_locks, Mapping), "open_locks maps a job id to its deadline and attestation")
         rows: dict[str, dict[str, Any]] = {}
         for job_id, given in dict(open_locks or {}).items():
             _need(isinstance(job_id, str) and _ID.fullmatch(job_id) is not None, "open_locks holds a malformed job id")
-            # DEFS r15 (L1): the attestation is a real boolean. v14 tested "in (True, False)" and then bool(): a JSON 1
+            # the attestation is a real boolean. v14 tested "in (True, False)" and then bool(): a JSON 1
             # passed and became the permission to refund the lock as "never delivered"
             _need(isinstance(given, Mapping) and set(given) == {"deadline_utc", "never_delivered"}
                   and type(given["never_delivered"]) is bool,
                   f"open_locks[{job_id}] holds exactly deadline_utc and never_delivered (true or false)")
             deadline = _utc(given["deadline_utc"], "deadline_utc")
-            # DEFS r15 (L1): the attested deadline is a real time whose refund time (deadline + 24 h) exists
+            # the attested deadline is a real time whose refund time (deadline + 24 h) exists
             try:
                 _dt.datetime.strptime(deadline, "%Y-%m-%dT%H:%M:%SZ")
             except ValueError:
@@ -12543,9 +12535,9 @@ class Marketplace:
         return rows
 
     def _attested_lock_records(self, rows: Mapping[str, Mapping[str, Any]]) -> dict[str, dict[str, Any]]:
-        """DEFS r14: the lock records after an attestation. Fail closed: EVERY open lock that has no r14 record (found
-        at start with none, or with an r13-form record) is named, nothing else is named, and a named deadline and
-        the ledger's payer agree with a kept r13-form record. Changes nothing itself."""
+        """the lock records after an attestation. Fail closed: EVERY open lock that has no record (found
+        at start with none, or with an -form record) is named, nothing else is named, and a named deadline and
+        the ledger's payer agree with a kept -form record. Changes nothing itself."""
         untracked = {row["job_id"]: row for row in self.untracked_locks()}
         wanted = set(untracked) | set(self._legacy_lock_records())
         missing, unknown = sorted(wanted - set(rows)), sorted(set(rows) - wanted)
@@ -12563,14 +12555,14 @@ class Marketplace:
         return locks
 
     def reconcile_open_locks(self, open_locks: Mapping[str, Mapping[str, Any]]) -> list[str]:
-        """DEFS r14 (start-up reconciliation): give a recovery record to open locks that a start found with none
+        """(start-up reconciliation): give a recovery record to open locks that a start found with none
         AFTER the Desk file was migrated (a Desk file put back from a copy, or damaged: with a durable ledger the
         Desk file never forgets a record before the close is on disk). The same attestation and the same fail-closed
         checks as the migration (every such lock is named, nothing else, deadline and payer agree): never delivered
         (true) = back to its payer after deadline + 24 h; false = held. The retired Rail F ids and the migration
         mark are not touched. Returns the ids that got a record."""
         _need(self._desk_counter_path is not None, "the reconciliation needs a Desk file (desk_counter_path)")
-        self._refuse_store_collision("the reconciliation")  # DEFS r16 (615 gate): before anything is read or written
+        self._refuse_store_collision("the reconciliation")  # (615 gate): before anything is read or written
         _need(self._desk_schema is not None, "the Desk file is not migrated yet: run migrate_legacy_desk (it names the open locks too)")
         rows = self._open_lock_rows(open_locks)
         _need(bool(rows), "open_locks names no lock")
@@ -12589,8 +12581,8 @@ class Marketplace:
     def migrate_legacy_desk(self, *, retired_rail_f_ids: Sequence[str] = (),
                             open_locks: Mapping[str, Mapping[str, Any]] | None = None,
                             fee_job_ids: Sequence[str] = ()) -> dict[str, Any]:
-        """DEFS r14 (M legacy state): the ONE-SHOT, fail-closed migration of a Desk file written before r14 (a v12
-        file has no lock records and no retired Rail F ids; an r13 file has lock records with no delivery record),
+        """(M legacy state): the ONE-SHOT, fail-closed migration of a Desk file written before (a v12
+        file has no lock records and no retired Rail F ids; an file has lock records with no delivery record),
         and the attestation of a new one. Run once at the start, before any job is live in this process.
 
         retired_rail_f_ids  every Rail F job id this network has ever posted (from the authoritative records: the
@@ -12598,7 +12590,7 @@ class Marketplace:
         fee_job_ids         the job ids that hold a fee claim (the fee tx registry's values). Each must be retired
                             by this call or already: a fee claim with no retired id refuses the migration.
         open_locks          job id -> {"deadline_utc": ..., "never_delivered": True | False} for EVERY open ledger
-                            lock that has no r14 record, and for nothing else. never_delivered True (the operator
+                            lock that has no record, and for nothing else. never_delivered True (the operator
                             attests it from the signed records): the lock gets a never-delivered record and goes
                             back to its payer after deadline + 24 h. False: the lock is HELD (no sweep ever moves
                             it; it is listed in the daily report) until it is reconciled by hand.
@@ -12610,7 +12602,7 @@ class Marketplace:
         nothing and says so; a repeat with other inputs is refused. An activation with NO history is attested the
         same way, with empty inputs: a new or empty Desk file alone proves nothing."""
         _need(self._desk_counter_path is not None, "the migration needs a Desk file (desk_counter_path)")
-        # DEFS r16 (615 gate): a file collision between the two books refuses the migration BEFORE anything is read,
+        # (615 gate): a file collision between the two books refuses the migration BEFORE anything is read,
         # attested or written (v15: the migration's own Desk write went through <Desk file>.tmp, which could be the
         # bound ledger file, and moved it away; the activation gate then passed on what was left)
         self._refuse_store_collision("the Desk migration")
@@ -12634,7 +12626,7 @@ class Marketplace:
         for job_id in retired:
             _need(not self._ledger.has_job(job_id) and job_id not in self._review_due and job_id not in self._lock_due,
                   f"conflict: {job_id} is named as a historical Rail F id but the escrow side holds it")
-        # DEFS r15 (L1): the ids the Desk file ALREADY keeps as retired are checked the same way as the named ones
+        # the ids the Desk file ALREADY keeps as retired are checked the same way as the named ones
         kept_conflict = sorted(x for x in self._retired_rail_f if self._ledger.has_job(x))
         _need(not kept_conflict, "conflict: the Desk file keeps as retired Rail F ids that the escrow ledger holds: "
               + ", ".join(kept_conflict[:20]))
@@ -12656,34 +12648,34 @@ class Marketplace:
         return dict(self._desk_schema, already=False)
 
     def tick(self) -> dict[str, list[str]]:
-        """DEFS fix4 (review M3/M4): the ONE production sweep entry a running validator calls on every
+        """: the ONE production sweep entry a running validator calls on every
         tick. Every step and every job is isolated: an error is kept in overdue_errors() (bounded)
         and never stops another job or step. Order: bid close, silence, deadline refunds, verdict
-        and review deadlines (Q3), review deadlines recovered after a restart; then (DEFS fix9, M1),
+        and review deadlines (Q3), review deadlines recovered after a restart; then (M1),
         when an outbox sink is configured, the waiting outputs are handed to it ("delivered")."""
-        self._refuse_if_stale()  # DEFS r18: a replaced marketplace runs no sweep
-        # MERGE FIX-C (N3 STOP): a stopped marketplace runs no sweep (no owed-flush retry, no refund, no award, no drain)
+        self._refuse_if_stale()  # a replaced marketplace runs no sweep
+        # MERGE (N3 STOP): a stopped marketplace runs no sweep (no owed-flush retry, no refund, no award, no drain)
         self._refuse_if_stopped()
         out: dict[str, list[str]] = {}
         steps = [("bid_closed", self._close_bidding_isolated), ("silence", self.auto_accept),
                  ("expired", self._expire_isolated), ("overdue", self.close_overdue_verdicts),
                  ("recovered", self.recover_deadlines)]
-        if self._outbox_sink is not None:  # DEFS fix9 (M1): hand the waiting outputs to the durable sink
+        if self._outbox_sink is not None:  # hand the waiting outputs to the durable sink
             steps.append(("delivered", self.drain_outbox))
         collisions = self._store_collisions()
         if collisions:
-            # DEFS r16 (615 gate): the two books share a path: no step of this tick writes either of them
+            # (615 gate): the two books share a path: no step of this tick writes either of them
             self._sweep_error("_stores", self._clock(), MarketError("no sweep runs: " + "; ".join(collisions)))
             return {name: [] for name, _step in steps}
         if self._desk_flush_owed:
-            # DEFS fix10 (L2): a Desk write was renamed but its directory flush failed: write and flush
+            # a Desk write was renamed but its directory flush failed: write and flush
             # again before the sweeps (a failure is listed under "_desk_file" and tried on the next tick)
             try:
                 self._save_desk_counts()
             except MarketError as exc:
                 self._sweep_error("_desk_file", self._clock(), exc)
         for name, step in steps:
-            try:  # DEFS fix5 (review M3 / review M4): no step's error ever stops a later step (Q3 refunds)
+            try:  # no step's error ever stops a later step (Q3 refunds)
                 out[name] = step()
                 self._overdue_errors.pop(f"_tick:{name}", None)
             except Exception as exc:  # noqa: BLE001
@@ -12692,10 +12684,10 @@ class Marketplace:
         return out
 
     def gate_change_preflight(self, new_gate_bp: int) -> list[str]:
-        """FIX-Z3-2 (an owner ruling): gate_change_blockers on THIS marketplace's three stores as they stand in
+        """-2: gate_change_blockers on THIS marketplace's three stores as they stand in
         memory (job lanes, the whole journal, the open review / lock / pending / outbox / marker entries), from its own
         gate to new_gate_bp. Reads only (copies). Every job listed keeps the old setting until it closes; a CLOSED job in
-        the list blocks the change for good on this build (RUNBOOK-JUDGES-V15R5T.md section 1)."""
+        the list blocks the change for good on this build (RUNBOOK-JUDGES-.md section 1)."""
         desk = json.loads(json.dumps({JOB_LANES_KEY: self._job_lanes, REVIEW_DUE_KEY: self._review_due,
                                       LOCK_DUE_KEY: self._lock_due, PENDING_KEY: self._pending,
                                       OUTBOX_KEY: list(self._outbox.values()), TERMINAL_KEY: self._terminal}))
@@ -12703,7 +12695,7 @@ class Marketplace:
                                     old_gate_bp=self._params.quality_gate_bp, desk_file=desk)
 
     def daily_report(self) -> dict[str, Any]:
-        """DEFS fix4 (review L4 / review L1): the market part of the daily report: jobs closed with no
+        """: the market part of the daily report: jobs closed with no
         verdict, the sweeps' open errors (bounded, + how many were dropped), open review deadlines,
         review deadlines closed after a restart, and seeded tasks refunded because the requester
         became a member. Sorted, so it can be published and hashed (daily_report_sha256)."""
@@ -12714,25 +12706,25 @@ class Marketplace:
             "verdict_missing": sorted(self.verdict_missing_jobs(), key=lambda row: row["job_id"]),
             "overdue_errors": self.overdue_error_rows(),
             "overdue_errors_dropped": self._overdue_errors_dropped,
-            # DEFS fix7 (L2): a public projection (the plan's unsigned record templates stay internal)
+            # a public projection (the plan's unsigned record templates stay internal)
             "review_due": [{"job_id": v["job_id"], "due_utc": v["due_utc"], "kind": v["kind"], "payer": v["payer"],
                             "decided": bool(v.get("decided")), "outcome": (v.get("outcome") or {"kind": None})["kind"]}
                            for _key, v in sorted(self._review_due.items())],
             "recovered": list(self._recovered),
             "requester_refunds": sorted(self._requester_refunds),
-            # DEFS fix9 (M1): outputs in the durable outbox that no sink has confirmed yet
+            # outputs in the durable outbox that no sink has confirmed yet
             "outbox_pending": len(self._outbox),
-            # DEFS r14: the lock records (open escrow locks with their recovery record), the locks that are held or
-            # have no record, the size of the permanent Rail F id list (review L-2), the ledger's durability and
+            # the lock records (open escrow locks with their recovery record), the locks that are held or
+            # have no record, the size of the permanent Rail F id list, the ledger's durability and
             # the Desk file's migration mark
             "lock_records": len(self._lock_due),
             # a public projection of each record (the saved decision itself stays internal): what the sweep does
             # with the lock when its job is not in memory, and when ("never-delivered": refund after deadline + 24 h)
             "lock_life": [{"job_id": job_id, "payer": v["payer"], "deadline_utc": v["deadline_utc"],
                            "state": ("r13-form" if "life" not in v else "never-delivered" if v["life"] is None
-                                     # DEFS r15 (L2): not "never delivered": co-results came, the lead did not deliver
+                                     # not "never delivered": co-results came, the lead did not deliver
                                      else "co-results-no-lead-delivery" if v["life"]["state"] == LIFE_AWARDED
-                                     # DEFS r17: a migrated held lock that a signed decision resolved
+                                     # a migrated held lock that a signed decision resolved
                                      else "never-delivered-by-decision" if v["life"].get("decision") is not None
                                      else v["life"]["state"]),
                            "due_utc": (v.get("life") or {}).get("due_utc"),
@@ -12740,33 +12732,33 @@ class Marketplace:
                            "outcome": (((v.get("life") or {}).get("plan_entry") or {}).get("outcome") or {}).get("kind")}
                           for job_id, v in sorted(self._lock_due.items())],
             "held_locks": self.held_locks(),
-            "held_reasons": self.held_reasons(),  # DEFS r15 (an owner ruling): why each one waits for a person
-            # DEFS r16 (an owner ruling): open locks whose window end is decided "requester not eligible" and
+            "held_reasons": self.held_reasons(),  # why each one waits for a person
+            # open locks whose window end is decided "requester not eligible" and
             # whose J2 refund is still owed (tried again on every sweep), and the signed held-lock decisions taken
             "window_end_refunds_owed": self.window_end_refunds_owed(),
             # (the row without its envelope: the signed record itself is read with held_decisions())
             "held_decisions": [{name: value for name, value in row.items() if name != "envelope"}
                                for row in self._held_decisions],
-            # DEFS r18: the signed held-lock decisions kept in the Desk file for ever (count; held_lock_proofs() reads
+            # the signed held-lock decisions kept in the Desk file for ever (count; held_lock_proofs() reads
             # them), and the ledger refunds by such a decision that the start found without their kept record
             "held_lock_proofs": len(self._held_proofs),
             "held_refund_problems": list(self._held_refund_problems),
-            # DEFS r18h (review V18G M2; an owner ruling): what stands between this marketplace and its activation,
+            # what stands between this marketplace and its activation,
             # read directly (never only through the bounded overdue_errors), split as the sweep uses it: the
             # structural problems (every money move frozen) and the held jobs frozen alone (job id -> reasons)
             "activation_problems": self.activation_problems(),
             "structural_problems": self._structural_problems(),
             "held_jobs_frozen": self.held_job_problems(),
-            # DEFS r18b (review V18 L1): open locks whose person's decision may not move money now (held_proof_problems)
+            # open locks whose person's decision may not move money now (held_proof_problems)
             "held_proof_problems": self.held_proof_problems(),
-            # DEFS r18d (an owner ruling): open locks that are reopen only (no refund, no decision that
+            # open locks that are reopen only (no refund, no decision that
             # could only lead to one), and the kept decisions that were brought back after the fact (archival)
             "reopen_only_locks": self.reopen_only_locks(),
-            # DEFS r18d follow-up (an owner ruling): EVERY kept decision that was linked after the fact (an r17
+            # follow-up: EVERY kept decision that was linked after the fact (an
             # refund or close, an open lock), with the ledger entry it stands behind and whether it cleared the
             # activation problem: listed every day, never hidden
             "held_proof_reconciled_after_the_fact": self.held_proof_reconciled_after_the_fact(),
-            # DEFS r18d follow-up (an owner ruling): kept decisions that expired unused (and whether ONE fresh
+            # follow-up: kept decisions that expired unused (and whether ONE fresh
             # decision may still replace them), and every replacement that was made (both records, linked by hash)
             "held_decisions_lapsed": self.held_decisions_lapsed(),
             "held_decisions_replaced": self.held_decisions_replaced(),
@@ -12774,46 +12766,46 @@ class Marketplace:
             "legacy_lock_records": self._legacy_lock_records(),
             "retired_rail_f_count": len(self._retired_rail_f),
             "ledger_durable": bool(getattr(self._ledger, "durable", False)),
-            # DEFS r15 (M1): the ledger entry whose commit could not be proved (None = none): the ledger is fenced
+            # the ledger entry whose commit could not be proved (None = none): the ledger is fenced
             "ledger_commit_uncertain": getattr(self._ledger, "commit_uncertain", None),
-            "desk_flush_owed": bool(self._desk_flush_owed),  # review L4: a renamed Desk write whose flush is owed
+            "desk_flush_owed": bool(self._desk_flush_owed),  # a renamed Desk write whose flush is owed
             "desk_schema": None if self._desk_schema is None else self._desk_schema["version"],
-            # DEFS r18l (an owner ruling): the network file this marketplace read at its start: its real path, the
+            # the network file this marketplace read at its start: its real path, the
             # sha256 of the bytes read, and whether it lies in the repo's own config/networks folder (None = no file)
             "network_file": self.network_file_record(),
         }
-        return json.loads(json.dumps(report, sort_keys=True))  # DEFS fix5 (review L1): a detached snapshot
+        return json.loads(json.dumps(report, sort_keys=True))  # a detached snapshot
 
     def network_file_record(self) -> dict[str, Any] | None:
-        """DEFS r18l (an owner ruling): a copy of {real_path, sha256, in_repo_folder} of the network file read at the
+        """: a copy of {real_path, sha256, in_repo_folder} of the network file read at the
         start (network_file), or None when the marketplace read none. Reads only."""
         record = self.__dict__.get("_network_file_record")
         return None if record is None else dict(record)
 
     def daily_report_sha256(self, report: Mapping[str, Any] | None = None) -> str:
-        """DEFS fix5 (review L1): the hash of THE snapshot that is published (pass it); with none, a
+        """: the hash of THE snapshot that is published (pass it); with none, a
         new snapshot is taken (use daily_report_published() to get both from one snapshot)."""
         body = self.daily_report() if report is None else report
         return hashlib.sha256(json.dumps(body, sort_keys=True, separators=(",", ":")).encode("utf-8")).hexdigest()
 
     def daily_report_published(self) -> dict[str, Any]:
-        """DEFS fix5: one snapshot and its hash, for the validator to publish together."""
+        """one snapshot and its hash, for the validator to publish together."""
         report = self.daily_report()
         return {"report": report, "sha256": self.daily_report_sha256(report)}
 
     def appeal_record_sha256(self, job_id: str) -> str | None:
-        """DEFS fix5 (review H1): the appeal_sha256 the market derives from the requester's signed
+        """: the appeal_sha256 the market derives from the requester's signed
         refusal (None when the job has none: no appeal is possible)."""
         job = self._job(job_id)
         return None if job.refusal is None else DEF.appeal_record_sha256(job.refusal)
 
     def verdict_missing_jobs(self) -> list[dict[str, Any]]:
-        """DEFS fix3 (review L4): the daily report lists every job closed with no verdict (the
+        """: the daily report lists every job closed with no verdict (the
         supplier was not paid or got no credit because no mark came in time)."""
         live = [{"job_id": job_id, "status": job.status, "demand_class": job.record["demand_class"],
                  "supplier": job.supplier, "key_utc": job.key_utc, "review_utc": job.review_utc}
                 for job_id, job in self._jobs.items() if job.verdict_missing]
-        # DEFS fix7 (L2): review deadlines closed with no verdict after a restart are listed too
+        # review deadlines closed with no verdict after a restart are listed too
         recovered = [{"job_id": row["job_id"], "status": "recovered-" + str(row["outcome"]),
                       "demand_class": CLASS_SEED if row["payer"] == "seed" else None, "supplier": row.get("supplier"),
                       "key_utc": None, "review_utc": None}
@@ -12831,7 +12823,7 @@ class Marketplace:
         assert mark is not None
         if job.verdict_missing:
             return 0, 0, None
-        # MERGE FIX-E (D-2): the same gate as credit_award_bp (_credit_gate: the kept plan's, else the market's)
+        # the same gate as credit_award_bp (_credit_gate: the kept plan's, else the market's)
         share = DEF.gated_credit_bp(job.share_how, job.accept_bp, mark, self._credit_gate(job), job.customer_part_bp)
         money = job.accept_bp or 0
         credit_bp = 0 if money <= 0 else min(BP, share * BP // money)
@@ -12842,51 +12834,51 @@ class Marketplace:
 
     def _keys_fields(self, job: _Job, mark_bp: int | None = None) -> dict[str, Any]:
         """DEFS: the two keys as the signed settlement states them (customer, how, share, credit).
-        credit_award_bp (fix4: renamed from credit_bp) is 0 unless the mark is at or above the gate."""
+        credit_award_bp (renamed from credit_bp) is 0 unless the mark is at or above the gate."""
         mark = job.quality_bp if mark_bp is None else mark_bp
-        credit = self._credit_award(job, mark)  # MERGE FIX-E (D-2): one rule, live and at replay
+        credit = self._credit_award(job, mark)  # one rule, live and at replay
         return {
             "customer": self._customer(job),
             "share_how": job.share_how,
-            # DEFS fix4 (review L4): the credited part of the ORIGINAL AWARD. Named apart from
+            # the credited part of the ORIGINAL AWARD. Named apart from
             # SettledJob.credit_bp, which is the credited part of the SETTLED GROSS (one meaning per name)
             "credit_award_bp": credit,
             **({"wrong_category": True} if job.category_flag else {}),
             **({"quality_bp": None, "verdict_missing": True} if job.verdict_missing else {}),
             **({"criterion": job.criterion} if job.criterion is not None else {}),
-            # DEFS fix3 (review L1): the part the customer accepted itself, on the dispute path
+            # the part the customer accepted itself, on the dispute path
             **({"customer_part_bp": job.customer_part_bp} if job.share_how == DEF.HOW_DISPUTE else {}),
             **({"appeal_upheld": job.appeal_upheld} if job.appeal_upheld is not None else {}),
-            **(dict(job.appeal_evidence) if job.appeal_evidence else {}),  # DEFS fix4 (review H1)
+            **(dict(job.appeal_evidence) if job.appeal_evidence else {}),  #
         }
 
     def _credit_gate(self, job: Any) -> int:
-        """MERGE FIX-E (an owner ruling): the quality gate a job's credit is worked out at: the gate kept with
+        """MERGE: the quality gate a job's credit is worked out at: the gate kept with
         the plan of a person's pay decision (_plan_rules), else the marketplace's own gate (an ordinary staged plan
         keeps no gate; a gate change is checked at start by the upgrade rule / gate_change_blockers)."""
-        return self._effective_gate(job)  # FIX-Y3 finding 9: the one shared gate
+        return self._effective_gate(job)  # the one shared gate
 
     def _credit_award(self, job: Any, mark: Any) -> int:
-        """MERGE FIX-E (D-2): credit_award_bp of a settlement record (DEFS fix4): 0 with no verdict, else the gated
+        """credit_award_bp of a settlement record: 0 with no verdict, else the gated
         credited share (DEF.gated_credit_bp) of the job's keys at this mark."""
         if job.verdict_missing:
             return 0
         return DEF.gated_credit_bp(job.share_how, job.accept_bp, mark, self._credit_gate(job), job.customer_part_bp)
 
     def _hold_for_appeal(self, job: Any, now: str) -> None:
-        """v15r3 (audit V15R2 review F1; owner rule: appeal 72 h once; ruling #10275 (3)): a FIRST verdict of the
+        """Appeal hold (72 h once): a FIRST verdict of the
         judges - paid or refunded - is held while it can still be appealed. mark_appeal() refuses a settled
-        job, so in v15r2 a settle() right after the verdict ended the appeal right of both parties. The hold
-        ends when the window has closed. v15r4 (an owner ruling): that is AT the 72-hour mark after
+        job, so in a settle() right after the verdict ended the appeal right of both parties. The hold
+        ends when the window has closed.: that is AT the 72-hour mark after
         _appeal_base() - an appeal at exactly 72 hours is late, so from that same instant the job is settled
-        (v15r3 held it one second longer and took the appeal at the mark). A recovered verdict whose window
+        (held it one second longer and took the appeal at the mark). A recovered verdict whose window
         has not started (parties not told yet) is held until it has. An appeal panel's verdict (job.appealed)
         has no further appeal and is not held; a program's verdict and an acceptance by the buyer or by
-        silence were never appealable. A job that is HELD for a person (an owner ruling) is refused by
+        silence were never appealable. A job that is HELD for a person is refused by
         settle() itself, before this check.
         Called by settle() BEFORE the ledger moves. Replay does not check it for a verdict the parties saw when it
-        was made (a journal has the settlements it has: that grandfathering is explicit and stays). v15r5d (audit
-        V15R5C review Medium): for a RECOVERED first verdict replay does check it, against the closing record's own
+        was made (a journal has the settlements it has: that grandfathering is explicit and stays). (audit
+        ): for a RECOVERED first verdict replay does check it, against the closing record's own
         time (_recovered_closure_in_order): no live path closes such a job before its notice + 72 hours."""
         if job.method == METHOD_JUDGES and job.verdict_utc is not None and not job.appealed:
             base = self._appeal_base(job)
@@ -12895,7 +12887,7 @@ class Marketplace:
                   f"{APPEAL_WINDOW_HOURS} hour appeal window has not started (record_verdict_notice), so it is not settled")
             assert base is not None
             if getattr(job, "hold_outcome", None) in (HOLD_PAY, HOLD_REFUND):
-                # v15r5e (audit V15R5D review Low): a person decided this held job. No appeal of it is taken any more
+                # a person decided this held job. No appeal of it is taken any more
                 # (mark_appeal refuses), so the text does not say it can still be appealed: it is waiting time only
                 _need(_seconds_between(base, now) >= APPEAL_WINDOW_HOURS * 3600,
                       f"a person decided this held job ({job.hold_outcome}): no appeal of it is taken any more, and it is "
@@ -12906,7 +12898,7 @@ class Marketplace:
                   f"appeal window has closed (at {add_hours(base, APPEAL_WINDOW_HOURS)})")
 
     def _recovered_closure_in_order(self, job: Any, when: str, what: str) -> None:
-        """v15r5d (audit V15R5C review Medium; owner rulings #10677 and #10708): replay's check of a record (or a ledger
+        """: replay's check of a record (or a ledger
         entry) that CLOSES a job whose standing first verdict of the judges was recovered at a restart. The live
         settle() closes such a job only after its notice and from the 72-hour mark after it (_hold_for_appeal); a
         closure dated earlier was written by no live path and stops the start. Only for a recovered verdict: the
@@ -12924,7 +12916,7 @@ class Marketplace:
         """Pay an accepted job out of its lock with the tax withheld, or refund a refused
         one. Returns the settled job, or None when the job was refunded.
 
-        DEFS fix5 (review M2 / review L1): a persisted review deadline is cleared only AFTER the
+        : a persisted review deadline is cleared only AFTER the
         ledger committed (a crash before keeps the restart path)."""
         outer = getattr(self, "_kept_later", None)
         self._kept_later: list[str] | None = [] if outer is None else outer
@@ -12935,14 +12927,14 @@ class Marketplace:
             if outer is None:
                 later, self._kept_later = self._kept_later or [], None
                 for kept_id in later:
-                    self._terminal_kept(kept_id)  # FIX-V: in memory only; the copy goes with the next save
+                    self._terminal_kept(kept_id)  # in memory only; the copy goes with the next save
         return result
 
     def _settle_now(self, job_id: str) -> SettledJob | None:
-        self._refuse_if_stopped()  # v15 S1c: before the ledger moves
+        self._refuse_if_stopped()  # before the ledger moves
         job = self._job(job_id)
         if self._refund_record_owed(job_id, job):
-            # FIX-AB1 item 3 (RC4 audit review H; an owner ruling item 3): a committed refund whose refund record could
+            # a committed refund whose refund record could
             # not be signed (the job is REFUNDED in memory, its marker has no record copy): the retry writes that ONE
             # record from the kept plan (_settle_saved -> _close_refunded: marker with the copy first, a failed live save
             # STOPS), with settle()'s own reason; the ledger never moves again. Every other non-accepted job is refused
@@ -12950,49 +12942,49 @@ class Marketplace:
             if saved:
                 return saved_result
         _need(job.status == STATUS_ACCEPTED, "this job is not ready to settle")
-        # MERGE FIX-C (27 Nov, C2): a close the ledger already COMMITTED (its lock is closed, the kept plan is in the
+        # MERGE (27 Nov, C2): a close the ledger already COMMITTED (its lock is closed, the kept plan is in the
         # Desk file) whose records were not all written is FINISHED first (_settle_saved moves no money: it only writes
         # the rest of the committed plan). Before, the judges' "already settled" refusal below ran first: a split whose
         # lead row was written (self._settled has the job) and whose next row failed could never be finished live.
-        saved, saved_result = self._settle_saved(job_id, job)  # DEFS fix7 (M3): committed before: finish writing
+        saved, saved_result = self._settle_saved(job_id, job)  # committed before: finish writing
         if saved:
             return saved_result
-        # v15r2 (audit V15 H1, owner rule: disputes go to the judges): a disputed job is paid or refunded only on
+        # (H1, owner rule: disputes go to the judges): a disputed job is paid or refunded only on
         # a verdict of the judges, whatever else its acceptance says
-        # MERGE FIX-G (an owner ruling): ... or, for a Rail E part dispute HELD past the judges' deadline, on the
+        # MERGE... or, for a Rail E part dispute HELD past the judges' deadline, on the
         # person's signed decision (apply_part_decision) - the only other exit of that hold
         _need(not job.disputed or job.method == METHOD_JUDGES or job.part_outcome in (PART_PAY, PART_REFUND),
               "this job is disputed: it is paid or refunded only on a verdict of the judges")
-        # v13 (judges audit V12): never paid while an appeal is open, never paid twice
+        # v13 (judges): never paid while an appeal is open, never paid twice
         _need(not (self._job_lanes.get(job_id) or {}).get("appeal_open"), "an appeal of this job is open: it waits for the appeal verdict")
         _need(job_id not in self._settled, "this job is already settled (never paid twice)")
         assert job.supplier is not None and job.accept_bp is not None and job.quality_bp is not None
         now = self._clock()
         # MERGE (release 27 Nov): the judges' gates come next, BEFORE any new ledger movement (a committed close
         # above is only finished, never moved again).
-        # v15r4 (an owner ruling): a job that is held for a person is neither paid nor refunded. Its own
+        # a job that is held for a person is neither paid nor refunded. Its own
         # check, BEFORE the ledger moves and before the 72-hour hold (it is not part of _hold_for_appeal).
         _need(not self._held_for_person(job), self._held_text(job))
-        self._hold_for_appeal(job, now)  # v15r3 (audit V15R2 F1): BEFORE the ledger moves
-        # v15r5f (an owner ruling): the 72-hour limit of a person's signed decision is checked AGAIN here, where
+        self._hold_for_appeal(job, now)  # BEFORE the ledger moves
+        # the 72-hour limit of a person's signed decision is checked AGAIN here, where
         # the decision is used to move money (pay or refund): 72 hours old or more, or dated in the future, on the
-        # market's clock NOW = nothing moves. v15r5e checked it at acceptance only. BEFORE the ledger moves.
+        # market's clock NOW = nothing moves. checked it at acceptance only. BEFORE the ledger moves.
         unusable = self._decision_use_problem(job, str(now))
         _need(unusable is None, str(unusable))
-        # FIX-Y2 finding 7 (an owner ruling): a seeded task's part-dispute hold is REOPEN ONLY
+        # a seeded task's part-dispute hold is REOPEN ONLY
         # (_check_part_decision); should a pay/refund part decision ever stand on one, no Treasury money moves
         _need(job.part_outcome not in (PART_PAY, PART_REFUND) or job.record["demand_class"] != CLASS_SEED,
               f"{HOLD_REOPEN_ONLY}: a seeded task held in a part-acceptance dispute moves no Treasury money without a "
-              "fresh passing verdict (owner rulings #10868, #10894): nothing is moved, a person must review")
-        # v15r5h (an owner ruling; audit V15R5G review High 3): the check above is an early refusal only (this call's
+              "fresh passing verdict: nothing is moved, a person must review")
+        # (3): the check above is an early refusal only (this call's
         # own clock reading, before the price and the ledger). What counts is the moment the escrow ledger RECORDS the
         # movement: the ledger reads its clock ONCE inside its lock, asks the gate about that reading, and writes the
-        # entry with it. The closing record carries the same time (v15r5g wrote this call's earlier reading).
+        # entry with it. The closing record carries the same time (wrote this call's earlier reading).
         moved = self._movement_gate(job)
-        if job.hold_outcome == HOLD_REFUND or job.part_outcome == PART_REFUND:  # v15r5 (JH1) / FIX-G REFUND_WHOLE
+        if job.hold_outcome == HOLD_REFUND or job.part_outcome == PART_REFUND:  # / REFUND_WHOLE
             # MERGE: through the defs staged plan (saved before the ledger moves; the close names its hash)
             plan = {"records": [], "incidents": []}
-            digest = self._stage_plan(job_id, job, plan, refund=True)  # FIX-H NC-F5: checked as a refund
+            digest = self._stage_plan(job_id, job, plan, refund=True)  # checked as a refund
             try:
                 entry = self._ledger.refund(job_id, note=f"person decision plan={digest}", **moved)
             except E.EscrowError as exc:
@@ -13001,9 +12993,9 @@ class Marketplace:
             self._publish(job_id, plan, [], entry.hash, entry)
             self._close_refunded(job_id, job, REFUND_PERSON_DECISION, entry.hash, entry.time if moved else now)
             return None
-        # v15r5d (audit V15R5C review L2 / review): a job the person decided to PAY is never refunded by this call. The
+        # a job the person decided to PAY is never refunded by this call. The
         # decision was taken only on a verdict that pays (_check_hold_decision); should that no longer hold, nothing moves
-        # v15r5i (audit V15R5H review High 1): the way of paying (one payment, or the split of a seeded task) of a job
+        # (1): the way of paying (one payment, or the split of a seeded task) of a job
         # under a pay decision is the one the decision was taken on (_splits), not what job.co says today: a drawn
         # result delivered after the decision does not turn 'the award' into 'award x quality'
         split = self._splits(job)
@@ -13014,40 +13006,40 @@ class Marketplace:
             # ... and what is paid is exactly the plan kept with the decision; anything else moves nothing
             self._pay_as_signed(job_id, job)
         # MERGE: the judges' way of paying (_splits) and the defs rule that a no-verdict task pays the lead only
-        if split and not job.verdict_missing:  # fix6 B3: lead only
+        if split and not job.verdict_missing:  # lead only
             return self._settle_seeded_split(job_id, job, now, moved)
         if job.rail == RAIL_FEE:
             return self._settle_fee(job_id, job, now)  # Rail F moves no escrow: this call's reading is the moment
         money_bp = job.accept_bp
-        # FIX-N (merge bug; v15r5l kept rules): under a person's pay decision the gate is the one KEPT with it (the split
+        # (merge bug; kept rules): under a person's pay decision the gate is the one KEPT with it (the split
         # path below and _pay_plan use it already); every other job: the marketplace's parameters, as before
-        gate_now = self._effective_gate(job)  # FIX-Y3 finding 9: the one gate, live and at replay
+        gate_now = self._effective_gate(job)  # the one gate, live and at replay
         if job.record["demand_class"] == CLASS_SEED and job.quality_bp < gate_now and not job.verdict_missing:
-            # (DEFS fix6 B3: a no-verdict part acceptance pays the requester's signed part, no mark)
-            money_bp = 0  # DEFS J2: the Treasury pays a seeded result only at or above the gate (fix3 L4: local)
+            # (B3: a no-verdict part acceptance pays the requester's signed part, no mark)
+            money_bp = 0  # DEFS J2: the Treasury pays a seeded result only at or above the gate
         if money_bp == 0:
             plan = {"records": [], "incidents": [[INCIDENT_JUNK, job.supplier, job.proof_sha256]]}
-            digest = self._stage_plan(job_id, job, plan, movement={"kind": "refund"})  # DEFS fix9 (L3); FIX-N
+            digest = self._stage_plan(job_id, job, plan, movement={"kind": "refund"})  # ;
             try:
-                # FIX-Y2 finding 5: a decided job's refund here is gated at the ledger's reading too ({} for any other job)
+                # a decided job's refund here is gated at the ledger's reading too ({} for any other job)
                 entry = self._ledger.refund(job_id, note=f"delivery refused plan={digest}", **moved)
             except E.EscrowError as exc:
                 raise MarketError(f"job {job_id} could not be refunded: {exc}") from None
             self._commit_plan(job_id, entry)
-            # DEFS fix8 (M1/L1): the JUNK incident goes through the shared publisher: close time + close key
+            # (M1/L1): the JUNK incident goes through the shared publisher: close time + close key
             self._publish(job_id, plan, [], entry.hash, entry)
-            # MERGE: judges v15 S1b refund record + finished-job marker (the incident is the plan's, written once)
+            # MERGE: refund record + finished-job marker (the incident is the plan's, written once)
             self._close_refunded(job_id, job, REFUND_REFUSED, entry.hash, entry.time)
             return None
         gross = _round_half_up(Fraction(job.award_units * money_bp, BP))
         if gross == 0:
-            # DEFS fix7 (M1): the accepted share rounds to nothing (award_units x bp < 5000): the whole lock
+            # the accepted share rounds to nothing (award_units x bp < 5000): the whole lock
             # goes back (as _split_payouts does), no credit, no incident; the job never stays locked
             plan = {"records": [], "incidents": []}
-            digest = self._stage_plan(job_id, job, plan, movement={"kind": "refund"})  # DEFS fix9 (L3); FIX-N
+            digest = self._stage_plan(job_id, job, plan, movement={"kind": "refund"})  # ;
             try:
                 entry = self._ledger.refund(job_id, note=f"the accepted share rounds to nothing plan={digest}",
-                                            **moved)  # FIX-Y2 finding 5: gated as above
+                                            **moved)  # gated as above
             except E.EscrowError as exc:
                 raise MarketError(f"job {job_id} could not be refunded: {exc}") from None
             self._commit_plan(job_id, entry)
@@ -13057,10 +13049,10 @@ class Marketplace:
             return None
         seeded = job.record["demand_class"] == CLASS_SEED
         tax_bp = 0 if seeded else self._params.job_tax_bp
-        plan = {"records": [self._single_template(job)], "incidents": []}  # DEFS fix6: shared builder
-        # DEFS fix9 (L3): the plan is on disk BEFORE the ledger commit (a failed write refuses the settle);
+        plan = {"records": [self._single_template(job)], "incidents": []}  # shared builder
+        # the plan is on disk BEFORE the ledger commit (a failed write refuses the settle);
         # (L2) the close names the plan hash, so the kept plan is bound to this close
-        digest = self._stage_plan(job_id, job, plan, movement={"kind": "settle", "supplier": job.supplier,  # FIX-N
+        digest = self._stage_plan(job_id, job, plan, movement={"kind": "settle", "supplier": job.supplier,  #
                                                                 "gross_units": gross, "tax_bp": tax_bp})
         try:
             result = self._ledger.settle(job_id, job.supplier, tax_bp=tax_bp, gross_units=gross,
@@ -13069,20 +13061,20 @@ class Marketplace:
             raise MarketError(f"job {job_id} could not be settled: {exc}") from None
         close = self._closed_entry(job_id)
         self._commit_plan(job_id, close)
-        # FIX-N M-2 (an owner ruling; v15 S1b): the finished-job marker is saved BEFORE the
+        # the finished-job marker is saved BEFORE the
         # closing record goes to the journal (the merge saved it after). The same save keeps the committed plan (the
         # job is not yet SETTLED in memory, so its review entry is not pruned): a crash between this save and the
         # outbox save is finished from that plan at the next start, the lock never moving again
-        # FIX-T R-1 (judges S1b decision 10): the closing record is SIGNED first and its copy kept with the marker
+        # Closing record ordering: the closing record is SIGNED first and its copy kept with the marker
         presigned = self._presign_closing(job_id, plan, [result], close)
-        self._mark_terminal_live(job_id, job, STATUS_SETTLED, close.time, self._marker_copies(presigned))  # FIX-Z3-4
-        settled = self._publish(job_id, plan, [result], None, close, presigned)[0]  # fix8 M1: close time
+        self._mark_terminal_live(job_id, job, STATUS_SETTLED, close.time, self._marker_copies(presigned))  # -4
+        settled = self._publish(job_id, plan, [result], None, close, presigned)[0]  # close time
         job.status = STATUS_SETTLED
         self._terminal_kept(job_id)  # the journal holds the record now: the marker's copy goes with the next save
         return settled
 
     def _single_template(self, job: _Job) -> dict[str, Any]:
-        """DEFS fix6: the signed settlement record (ledger fields None) and SettledJob fields of a
+        """the signed settlement record (ledger fields None) and SettledJob fields of a
         one-supplier escrow settlement; shared by the live settle and the restart plan."""
         job_id = job.record["job_id"]
         assert job.supplier is not None
@@ -13112,13 +13104,13 @@ class Marketplace:
             "demand_class": job.record["demand_class"], "origin": job.record["origin"], "kind": job.record["kind"],
             "check": job.record["check"], "quality_bp": view[0], "credit_bp": view[1], "category_flag": view[2],
             "award_factor_bp": job.award_factor_bp,
-            "job_sha256": job.sha256,  # FIX ROUND 5 (F2): the posting hash the signed settlement commits to
-            "requester": job.requester if seeded else None,  # DEFS fix3 (review M3)
+            "job_sha256": job.sha256,  # the posting hash the signed settlement commits to
+            "requester": job.requester if seeded else None,  #
         }
         return {"record": record, "settled": settled, "split": False}
 
     def _split_template(self, job: _Job, supplier: str, quality: int, proof: str | None, settled_id: str) -> dict[str, Any]:
-        """DEFS fix6: one seeded split payout's signed record (ledger fields None) and SettledJob fields."""
+        """one seeded split payout's signed record (ledger fields None) and SettledJob fields."""
         record = {
             "schema": SETTLEMENT_SCHEMA,
             "netuid": self._netuid,
@@ -13143,12 +13135,12 @@ class Marketplace:
             "job_id": settled_id, "poster": job.record["poster"], "credit_to": record["credit_to"], "supplier": supplier,
             "demand_class": job.record["demand_class"], "origin": job.record["origin"], "kind": job.record["kind"],
             "check": job.record["check"], "quality_bp": view[0], "credit_bp": view[1], "category_flag": view[2],
-            "job_sha256": job.sha256, "requester": job.requester,  # DEFS fix3 (review M3)
+            "job_sha256": job.sha256, "requester": job.requester,  #
         }
         return {"record": record, "settled": settled, "split": True}
 
     def _settlement_record(self, template: Mapping[str, Any], paid: Any, now: str) -> dict[str, Any]:
-        """DEFS fix6: the settlement record to sign: the plan's template with its ledger fields filled
+        """the settlement record to sign: the plan's template with its ledger fields filled
         from the ledger result (the same record on the live settle, its retry and after a restart)."""
         split = template["split"]
         record = dict(template["record"])
@@ -13159,14 +13151,14 @@ class Marketplace:
         return record
 
     def _settled_row(self, template: Mapping[str, Any], paid: Any, now: str, digest: str) -> SettledJob:
-        """DEFS fix6: the scoring row of a settlement record (digest = the record's payload hash)."""
+        """the scoring row of a settlement record (digest = the record's payload hash)."""
         split = template["split"]
         return SettledJob(**template["settled"], asset=paid.asset, gross_units=paid.gross_units,
                           gross_usd_micro=paid.gross_usd_micro, tax_usd_micro=0 if split else paid.tax_usd_micro,
                           settled_utc=now, settlement_sha256=digest)
 
     def _scoring_row(self, template: Mapping[str, Any], paid: Any, now: str) -> SettledJob:
-        """DEFS fix9 (M1, review I1): the scoring row of a record whose delivery is already confirmed,
+        """(M1, review I1): the scoring row of a record whose delivery is already confirmed,
         rebuilt from the plan and the ledger close WITHOUT the signer (settlement_sha256 is the hash of
         the same canonical payload). Nothing is signed or emitted again."""
         try:
@@ -13176,7 +13168,7 @@ class Marketplace:
         return self._settled_row(template, paid, now, digest)
 
     def _signed_settlement(self, template: Mapping[str, Any], paid: Any, now: str) -> S.Signed:
-        """FIX-T R-1 (v15 S1b): the signed settlement record of one plan row. A record the
+        """the signed settlement record of one plan row. A record the
         journal already holds (taken at a start from the finished-job marker's copy) is that very envelope: the same
         payload is never signed a second time (one record per payment, also after a crash in the marker/outbox gap)."""
         record = self._settlement_record(template, paid, now)
@@ -13194,7 +13186,7 @@ class Marketplace:
         return S.seal(record, S.DOMAIN_SETTLE, self._desk)
 
     def _presign_closing(self, job_id: str, plan: Mapping[str, Any], paid: Sequence[Any], close: Any) -> dict[str, S.Signed]:
-        """FIX-T R-1 (owner task, v15 S1b): the closing settlement records are SIGNED BEFORE
+        """The closing settlement records are SIGNED BEFORE
         the finished-job marker is saved, so the marker keeps their copy: a journal cut after the marker never loses
         the payment record (replay takes it from the marker) and the outbox later writes the SAME envelope. Only the
         rows not already written (outbox / emitted / published) are signed; nothing is emitted here."""
@@ -13209,7 +13201,7 @@ class Marketplace:
 
     @staticmethod
     def _marker_copies(presigned: Mapping[str, S.Signed]) -> list[S.Signed]:
-        """FIX-T R-1: the copies a marker can hold (its form allows 1 to 5 records; a set larger than that keeps no
+        """the copies a marker can hold (its form allows 1 to 5 records; a set larger than that keeps no
         copy and falls back to the outbox / ledger, as before)."""
         records = list(presigned.values())
         return records if 1 <= len(records) <= 5 else []
@@ -13217,15 +13209,15 @@ class Marketplace:
     def _finish_settlement(self, template: Mapping[str, Any], paid: Any, now: str,
                            signed: S.Signed | None = None,
                            deferred: list[dict[str, Any]] | None = None) -> SettledJob:
-        """DEFS fix6: fill the ledger fields from the ledger result, seal, keep and register the
+        """fill the ledger fields from the ledger result, seal, keep and register the
         settled job (the live settle and the restart recovery write the same record).
-        DEFS fix9 (M1): the signed envelope and its scoring row go to the durable outbox FIRST and are
+        : the signed envelope and its scoring row go to the durable outbox FIRST and are
         emitted (journal, scoring) only after that write; they are emitted again after a restart until
         the sink confirms the delivery. A failed outbox write emits nothing (raises: retried)."""
         if signed is None:
             signed = self._signed_settlement(template, paid, now)
         else:
-            # FIX-T R-1: a presigned envelope must be exactly this row's record (else nothing is written)
+            # a presigned envelope must be exactly this row's record (else nothing is written)
             try:
                 digest = sha256_hex(canonical_json(self._settlement_record(template, paid, now)))
             except TypeError as exc:
@@ -13236,19 +13228,19 @@ class Marketplace:
         self._outbox_put({"key": f"{paid.entry_hash}:{settled.job_id}", "job_id": paid.job_id, "kind": OUTBOX_SETTLEMENT,
                           "signed": signed.to_dict(), "settled": settled.to_dict()}, deferred)
         if deferred is not None:
-            return SettledJob.from_dict(settled.to_dict())  # FIX-T: emitted with the rest of its close (_emit_many)
+            return SettledJob.from_dict(settled.to_dict())  # emitted with the rest of its close (_emit_many)
         return self._settled[settled.job_id]
 
     def _merge_terminal(self, job_id: str, job: _Job, status: str, when: str) -> None:
-        """MERGE (release 27 Nov): the judges' finished-job marker (v15 S1b, an owner decision) for a close that the
+        """MERGE (release 27 Nov): the judges' finished-job marker for a close that the
         defs publisher wrote (its settlement records reached the journal through the durable outbox, _emit). The
         marker keeps the value at posting and the award factor that replay needs; it carries no copy of the
         records (the outbox holds them until their delivery is confirmed)."""
-        self._mark_terminal_live(job_id, job, status, when, [])  # FIX-Z3-4 (dead code kept: the same rule)
+        self._mark_terminal_live(job_id, job, status, when, [])  # -4 (dead code kept: the same rule)
         self._terminal_kept(job_id)
 
     def _unstage_refused_plan(self) -> None:
-        """FIX-O (merge bug; an owner ruling, judges v15r5h/i H3/H2): the escrow ledger's movement gate refused the
+        """(merge bug;, judges /i H3/H2): the escrow ledger's movement gate refused the
         movement at the reading it writes with: NOTHING moved and nothing was written in the ledger. The defs staged
         plan (_stage_plan, saved just before the ledger call) is then not a decided settle any more: it is put back to
         what the Desk file held before this stage (no entry, or the earlier one) and the Desk file is saved again, so
@@ -13266,13 +13258,13 @@ class Marketplace:
             self._review_due.pop(job_id, None)
         else:
             self._review_due[job_id] = previous
-        # FIX-T: the file goes back BYTE FOR BYTE to the text it held before this stage (the stage save was the only
+        # the file goes back BYTE FOR BYTE to the text it held before this stage (the stage save was the only
         # write of this settle call; a plain save would also write the prunes memory had pending, so the Desk file would
-        # differ although nothing was decided). No earlier text known: a plain save of the restored memory, as FIX-O.
+        # differ although nothing was decided). No earlier text known: a plain save of the restored memory, as.
         self._save_desk_counts(text_before)
 
     def _superseded_stage(self, job_id: str, job: Any, entry: Mapping[str, Any]) -> dict[str, Any] | None:
-        """FIX-AA2 item 3 (RC3 audit review H-2): the review entry with the plan an EARLIER (lapsed, replaced) person's
+        """item 3: the review entry with the plan an EARLIER (lapsed, replaced) person's
         decision staged taken out: its stage, outcome, plan, hashes, binding and proof (STALE_STAGE_KEYS). Returns the
         entry unchanged when it names no person's decision; None when the entry was made by that stage alone (kind
         "settle": no review entry was there before it). Refused (MarketError, nothing changed) unless the binding names
@@ -13293,7 +13285,7 @@ class Marketplace:
         return kept
 
     def _drop_superseded_stage(self, job_id: str, job: Any) -> None:
-        """FIX-AA2 item 3: apply _superseded_stage to the job's kept review entry IN MEMORY (the caller's save writes it
+        """item 3: apply _superseded_stage to the job's kept review entry IN MEMORY (the caller's save writes it
         with the decision; the caller's rollback puts the entry back)."""
         entry = self._review_due.get(job_id)
         if entry is None or (PERSON_DECISION_KEY not in entry and PERSON_DECISION_PROOF_KEY not in entry):
@@ -13305,7 +13297,7 @@ class Marketplace:
             self._review_due[job_id] = kept
 
     def _person_decision_binding(self, job: Any) -> dict[str, Any] | None:
-        """FIX-Z1-b: the PERSON's pay/refund decision a staged plan of this job executes (PERSON_DECISION_KEY), or None.
+        """-b: the PERSON's pay/refund decision a staged plan of this job executes (PERSON_DECISION_KEY), or None.
         Read from the job as settle() is about to use it: the outcome, its signed time, its record's hash, whether it is
         itself the one replacement, and for a held-judges decision the end of its verdict's notice wait (the instant
         _hold_for_appeal lets the money move from; settle() asked that rule already before staging)."""
@@ -13326,7 +13318,7 @@ class Marketplace:
         return None
 
     def _person_decision_proof(self, job_id: str, job: Any, binding: Mapping[str, Any]) -> dict[str, Any]:
-        """FIX-AA1-1 (RC3 audits review H1 + review H1; an owner ruling): the PROOF a staged plan keeps beside its binding: the
+        """the PROOF a staged plan keeps beside its binding: the
         person's signed decision envelope (the record the binding names, as the journal - or the pending copy - holds it)
         and the exact inputs of the hold id that record signs (part: hold kind, job, review start, accepted part, decision
         deadline; held judges: job, verdict hash, notice time, appeal cutoff). No signed record held = MarketError (the
@@ -13350,7 +13342,7 @@ class Marketplace:
         return {"signed": json.loads(json.dumps(dict(signed))), "hold": hold}
 
     def _person_decision_proof_problem(self, job_id: str, entry: Mapping[str, Any], binding: Mapping[str, Any]) -> str | None:
-        """FIX-AA1-1 (RC3 audits review H1 + review H1; an owner ruling): None when the staged entry's PROOF shows that its
+        """None when the staged entry's PROOF shows that its
         binding names the person's SIGNED decision; otherwise why not. Checked: the proof's form; the envelope through the
         same reader as a live decision (_open_hold_decision: configured signer and key type, signature, decision domain,
         schema of the binding's kind, field shape, subnet); its payload hash = record_sha256; the record's job, outcome,
@@ -13400,7 +13392,7 @@ class Marketplace:
 
     def _recovery_movement(self, job_id: str, job: Any, binding: Mapping[str, Any], outcome: Mapping[str, Any],
                            plan_digest: str, payer: str) -> dict[str, Any]:
-        """FIX-AC1 H1 (RC4 audit finding H1; an owner ruling): this Desk's SIGNED statement, made by settle() while it
+        """H1 (finding H1): this Desk's SIGNED statement, made by settle() while it
         stages a person's pay/refund decision (the job and its signed records in memory), of the exact ledger movement it
         is about to make and the job facts the live rules work it out from: payee, award, accepted share, mark, class,
         way of paying (split rows kept with a pay decision), gate, tax, the open lock (asset, units) the residual comes
@@ -13432,12 +13424,12 @@ class Marketplace:
                               "staged, nothing is moved") from None
 
     def _stage_class(self, job_id: str, entry: Mapping[str, Any]) -> dict[str, Any]:
-        """FIX-AD1 H1: this Desk's SIGNED classification of a plan settle() stages with NO person's decision (see
+        """H1: this Desk's SIGNED classification of a plan settle() stages with NO person's decision (see
         STAGE_CLASS_KEY): it names the job, the entry's kind, due time and decided flag, the outcome, the plan hash, the
         payer and the open lock. A signing failure refuses the settle (nothing staged, nothing moved)."""
         locked = self._ledger.job_locked(job_id)
         try:
-            outcome = json.loads(json.dumps(dict(entry["outcome"])))  # FIX-AE1 (L): a non-JSON outcome is a refusal, not a crash
+            outcome = json.loads(json.dumps(dict(entry["outcome"])))  # FIX- (L): a non-JSON outcome is a refusal, not a crash
         except (KeyError, TypeError, ValueError) as exc:
             raise MarketError(f"job {job_id}: the plan outcome cannot be classified ({exc}): the settlement is not staged, "
                               "nothing is moved") from None
@@ -13454,7 +13446,7 @@ class Marketplace:
                               "staged, nothing is moved") from None
 
     def _stage_class_problem(self, job_id: str, entry: Mapping[str, Any]) -> str | None:
-        """FIX-AD1 H1: None when the staged entry keeps this Desk's signed classification "no person decision" of exactly
+        """H1: None when the staged entry keeps this Desk's signed classification "no person decision" of exactly
         this entry (kind, due time, decided flag, outcome, plan hash, payer) and of the ledger's open lock now; otherwise
         why not. Reads only."""
         from roa.common.keys import signer_key_type
@@ -13487,7 +13479,7 @@ class Marketplace:
 
     def _movement_by_live_rules(self, binding: Mapping[str, Any], facts: Mapping[str, Any],
                                 hold: Mapping[str, Any]) -> tuple[dict[str, Any] | None, str | None]:
-        """FIX-AC1 H1: the ledger movement settle() makes for this person's decision, worked out AGAIN from the signed
+        """H1: the ledger movement settle() makes for this person's decision, worked out AGAIN from the signed
         facts by the live rules (_settle_now / _settle_seeded_split / _outcome / _part_take): (movement, None), or
         (None, why it cannot be). A refund decision refunds whole. A part pay pays the payer's SIGNED accepted part
         (the hold the person signed) with no mark; it refunds only when that share rounds to nothing. A held pay
@@ -13506,7 +13498,7 @@ class Marketplace:
             return None, "the tax of the signed facts is not the tax the live rules take"
         pay_payouts = facts["pay_payouts"]
         if decision == PART_PAY:
-            # FIX-AD1 (stricter): a part pay keeps no held-pay rows
+            # (stricter): a part pay keeps no held-pay rows
             if not (hold.get("customer_part_bp") == facts["customer_part_bp"] == facts["accept_bp"]
                     and facts["verdict_missing"] is True and facts["split"] is False and pay_payouts is None):
                 return None, "the paid share is not the accepted part the person's signed hold names"
@@ -13523,7 +13515,7 @@ class Marketplace:
                 return None, "a split payment on a decision that is not a held pay decision"
             return {"kind": "split", "payouts": [[p[0], p[1]] for p in pay_payouts]}, None
         award, accept, quality = facts["award_units"], facts["accept_bp"], facts["quality_bp"]
-        # FIX-AD1 (stricter): a payee that is not a text is malformed (held), never read as a refund
+        # (stricter): a payee that is not a text is malformed (held), never read as a refund
         if not (whole(award) and whole(accept) and accept <= BP and whole(quality) and whole(facts["gate_bp"])
                 and isinstance(facts["supplier"], str) and bool(facts["supplier"])):
             return None, "the signed facts are malformed"
@@ -13542,10 +13534,10 @@ class Marketplace:
 
     def _recovery_movement_problem(self, job_id: str, entry: Mapping[str, Any], binding: Mapping[str, Any]
                                    ) -> tuple[str | None, str | None]:
-        """FIX-AC1 H1 (RC4 audit finding H1; an owner ruling: recovery executes only the SIGNED person decision, through
+        """H1 (finding H1;: recovery executes only the SIGNED person decision, through
         the same 72 h + notice-wait admission as settle()): (problem, None) or (None, the instant the money may move from,
         None for a part decision). Asked by _recovery_admission after the signed decision itself held
-        (_person_decision_proof_problem). Checks: the Desk-signed movement statement is there (an entry staged by RC5 or
+        (_person_decision_proof_problem). Checks: the Desk-signed movement statement is there (an entry staged by earlier release or
         older has none: held), signed by THIS Desk in its own domain, for this subnet, job and decision record; its
         movement, plan hash and payer are the staged entry's; its lock is the ledger's open lock now (same asset and
         units: the residual refund is lock - paid); the movement worked out again from its facts by the live rules is
@@ -13607,7 +13599,7 @@ class Marketplace:
 
     def _recovery_hold_note(self, job_id: str, now: str, held: str | None = None, *,
                             reason: str = RECOVERY_BINDING_MISSING) -> None:
-        """FIX-AA1-1 (an owner ruling): a person-decided (or person-held) job whose kept entry has no binding to a signed
+        """a person-decided (or person-held) job whose kept entry has no binding to a signed
         decision: listed on every tick (overdue_errors) and noted ONCE per start in replay_notes() (a new process starts
         with no notes, so every start says it again). Nothing moves, nothing is dropped. held = the hold text the row
         also carries (PART_DISPUTE_HELD for a part dispute: the public lists of held work read it)."""
@@ -13619,14 +13611,14 @@ class Marketplace:
             notes.append(text)
 
     def _person_decided_lane(self, job_id: str) -> bool:
-        """FIX-AA1-1 (an owner ruling): True when the job's Desk lane names a person's decision on it - the held-judges
+        """True when the job's Desk lane names a person's decision on it - the held-judges
         decision in force (HOLD_DECISION_KEY), a lapsed one (HOLD_LAPSED_KEY), or any part-dispute decision
         (PART_ACCEPTED_KEY; never pruned). Such a job's staged plan with no binding is never moved by a restart recovery."""
         lane = self._job_lanes.get(job_id) or {}
         return bool(lane.get(HOLD_DECISION_KEY)) or bool(lane.get(HOLD_LAPSED_KEY)) or bool(lane.get(PART_ACCEPTED_KEY))
 
     def _recovery_admission(self, job_id: str, entry: Mapping[str, Any], now: str) -> dict[str, Any]:
-        """FIX-Z1-b (RC2 audit review H1): the admission of a restart recovery that would move the money of a PERSON's
+        """-b: the admission of a restart recovery that would move the money of a PERSON's
         decision (its job not in memory). ONE rule with settle(): _decision_use_problem (less than
         HOLD_DECISION_MAX_AGE_HOURS after the signed time, never before it) and, for a held-judges decision, not before
         the end of its verdict's notice wait. Also: the Desk lane still names this very decision as taken, inside its
@@ -13640,13 +13632,13 @@ class Marketplace:
         binding = entry.get(PERSON_DECISION_KEY)
         _need(_person_decision_ok(binding), f"job {job_id}: {RECOVERY_DECISION_REFUSED}: the kept decision is malformed")
         assert isinstance(binding, dict)
-        # FIX-Z4-2 (RC2 audit review M6; an owner ruling; FIX-Y2 finding 7): a seeded task's part-dispute
+        # Seeded task part-dispute rule: a seeded task's part-dispute
         # hold takes REOPEN ONLY (_check_part_decision refuses pay/refund live and at replay: a journal holding one STOPS).
         # A kept plan bound to a part pay/refund decision of a SEEDED task (a Desk file no live path of this code writes)
         # is refused here too: no restart recovery moves Treasury money on it; held, listed, a person must review
         _need(not (binding["kind"] == "part" and entry.get("payer") == "seed"),
               f"job {job_id}: {RECOVERY_DECISION_REFUSED}: {HOLD_REOPEN_ONLY}: a seeded task held in a part-acceptance "
-              "dispute moves no Treasury money without a fresh passing verdict (owner rulings #10868, #10894): nothing "
+              "dispute moves no Treasury money without a fresh passing verdict: nothing "
               "is moved (a person must review)")
         lane = self._job_lanes.get(job_id) or {}
         sha, decided, outcome = binding["record_sha256"], binding["decided_utc"], binding["outcome"]
@@ -13661,12 +13653,12 @@ class Marketplace:
         _need(0 <= _seconds_between(decided, accepted) < HOLD_DECISION_MAX_AGE_HOURS * 3600,
               f"job {job_id}: {RECOVERY_DECISION_REFUSED}: the decision was not taken inside its "
               f"{HOLD_DECISION_MAX_AGE_HOURS} hours: held, nothing is moved")
-        # FIX-AA1-1 (RC3 audits review H1 + review H1; an owner ruling): the binding is the Desk's summary; the move needs the
+        # the binding is the Desk's summary; the move needs the
         # person's SIGNED decision it names (kept beside it, verified again here) and the signed notice / deadline
         unproved = self._person_decision_proof_problem(job_id, entry, binding)
         _need(unproved is None, f"job {job_id}: {RECOVERY_DECISION_REFUSED}: {unproved}: held, nothing is moved (a person "
                                 "must review)")
-        # FIX-AC1 H1 (RC4 audit finding H1; an owner ruling): and the exact movement (payee, units, tax, split rows, the
+        # H1 (finding H1): and the exact movement (payee, units, tax, split rows, the
         # residual from the lock) and the wait (max(verdict, notice) + 72 h) as this Desk signed them at staging, worked
         # out again by the live rules
         wrong, wait_end = self._recovery_movement_problem(job_id, entry, binding)
@@ -13684,7 +13676,7 @@ class Marketplace:
         view = SimpleNamespace(part_outcome=outcome if part else None, part_decided_utc=decided if part else None,
                                part_replaced=replaced if part else [], hold_outcome=None if part else outcome,
                                hold_decided_utc=None if part else decided, hold_replaced=[] if part else replaced)
-        not_before = binding["not_before_utc"] if wait_end is None else wait_end  # FIX-AC1 H1: max(verdict, notice) + 72 h
+        not_before = binding["not_before_utc"] if wait_end is None else wait_end  # H1: max(verdict, notice) + 72 h
 
         def rules(when: Any) -> None:
             problem = self._decision_use_problem(view, str(when))
@@ -13698,18 +13690,18 @@ class Marketplace:
         return {"gate": rules}
 
     def _movement_gate(self, job: Any) -> dict[str, Any]:
-        """v15r5h (an owner ruling; audit V15R5G review High 3): what settle() hands to the escrow ledger with a
+        """(3): what settle() hands to the escrow ledger with a
         movement on a person's pay or refund decision: {"gate": check}. The ledger calls check(time) inside its lock
         with the ONE clock reading the entry is then written with (EscrowLedger._movement_time); the check is the one
         rule of use (_decision_use_problem): 72 hours old or more, or dated in the future, at THAT moment = a
         MarketError, nothing written, nothing moved. A job without such a decision: {} (the ledger call is the one
         older versions made).
-        v15r5i: the same check asks the wait of the verdict's notice (_hold_for_appeal) about that very reading.
-        FIX-Y2 finding 5 (rel1 audits 1/2/4/6; owner rulings #11697 G-1 with #10933): a person's PART-dispute pay or
+        the same check asks the wait of the verdict's notice (_hold_for_appeal) about that very reading.
+        Part-dispute movement gate: a person's PART-dispute pay or
         refund decision (PART_PAY / PART_REFUND) is gated the same way: its 72 hours are asked about the ledger's own
         reading, so the decision is never used at or after 72 hours however long settle() took (the frozen tree asked
         settle()'s earlier reading only and the ledger wrote its own later one). The refund's closing record and its
-        marker then carry the ledger entry's time (an owner ruling). The notice wait (_hold_for_appeal) belongs
+        marker then carry the ledger entry's time. The notice wait (_hold_for_appeal) belongs
         to the held-judges decision and is asked for that kind only (a part dispute has no recovered verdict to wait
         on; settle() asked its own _hold_for_appeal before, unchanged)."""
         judges_decided = job.hold_outcome in (HOLD_PAY, HOLD_REFUND)
@@ -13721,14 +13713,14 @@ class Marketplace:
             try:
                 rules(when)
             except MarketError:
-                self._unstage_refused_plan()  # FIX-O: the ledger moved nothing: the Desk file goes back as it was
+                self._unstage_refused_plan()  # the ledger moved nothing: the Desk file goes back as it was
                 raise
 
         def rules(when: str) -> None:
             problem = self._decision_use_problem(job, str(when))
             _need(problem is None, str(problem))
-            # v15r5i (audits V15R5H review High 2 = review M-1; an owner ruling): the notice and the 72 hours
-            # from it are asked about the SAME reading, the one the entry is written with. v15r5h asked them about
+            # (audits 2 =): the notice and the 72 hours
+            # from it are asked about the SAME reading, the one the entry is written with. asked them about
             # settle()'s earlier reading only: a ledger clock behind it moved the money inside the wait and wrote a
             # closure no start takes (_recovered_closure_in_order). The held check is asked here as well, in
             # settle()'s own order (it reads no clock and is False for a job with an outcome: asked so that every
@@ -13740,7 +13732,7 @@ class Marketplace:
         return {"gate": check}
 
     def _settle_fee(self, job_id: str, job: _Job, now: str) -> SettledJob | None:
-        """RAIL-F (#6917): fee-only settlement. No escrow moves: the buyer pays the supplier
+        """RAIL-F: fee-only settlement. No escrow moves: the buyer pays the supplier
         off-protocol. The settlement fixes the declared value (gross units x quote) and the
         Treasury fee due on it (job_tax_bp); the job then counts only with a good fee read
         (fee_reader.read_fee -> selfdeal.count_jobs / contribution.score_members)."""
@@ -13800,7 +13792,7 @@ class Marketplace:
         )
         self._settled[job_id] = settled
         job.status = STATUS_SETTLED
-        self._mark_terminal_live(job_id, job, STATUS_SETTLED, now, [signed])  # v15 S1b: Desk file first, then the journal
+        self._mark_terminal_live(job_id, job, STATUS_SETTLED, now, [signed])  # Desk file first, then the journal
         self._keep(signed)
         self._terminal_kept(job_id)
         return settled
@@ -13818,8 +13810,8 @@ class Marketplace:
     def _split_payouts(self, job: _Job, accept_bp: int, quality_bp: int, gate_bp: int | None = None,
                        shares_bp: Sequence[int] | None = None) -> list[tuple[str, int, int, str | None, str]]:
         """The seeded split's payouts (supplier, units, quality, proof, settled id) for a share and
-        the lead's mark (DEFS fix5: shared by settle and the persisted restart outcome).
-        MERGE (release 27 Nov): gate_bp / shares_bp = the rules kept with a person's pay decision (judges v15r5l);
+        the lead's mark (shared by settle and the persisted restart outcome).
+        MERGE (release 27 Nov): gate_bp / shares_bp = the rules kept with a person's pay decision (judges);
         None = the marketplace's parameters."""
         gate = self._params.quality_gate_bp if gate_bp is None else gate_bp
         rank_shares = self._params.seed_draw_shares_bp if shares_bp is None else tuple(shares_bp)
@@ -13828,7 +13820,7 @@ class Marketplace:
         shares = scaled_seed_shares(rank_shares, len(passing)) if passing else []
         payouts = []
         # DEFS two keys: the money share the requester's key (or the dispute verdict) released.
-        # DEFS fix3 (review L3): largest remainder, so the total is the floor of the exact total and
+        # largest remainder, so the total is the floor of the exact total and
         # never above it (each payout rounded on its own could exceed the lock by up to n/2 units)
         exact = [Fraction(job.award_units * quality * share * accept_bp, BP * BP * BP)
                  for (_, quality, _, _, _), share in zip(passing, shares)]
@@ -13844,7 +13836,7 @@ class Marketplace:
 
     def _seeded_payouts(self, job_id: str, job: _Job, gate_bp: int | None = None,
                         shares_bp: Sequence[int] | None = None) -> tuple[list[tuple[Any, ...]], list[tuple[Any, ...]]]:
-        """v15 S1b: the ONE rank rule of a seeded task, used by the live split and by the replay. Returns
+        """the ONE rank rule of a seeded task, used by the live split and by the replay. Returns
         (results, payouts): results = the lead's and every MARKED co-result as (supplier, quality, draw position,
         proof, settlement id); payouts = the results at or above the gate, in rank order (quality, then draw
         position), each with its units: (supplier, units, quality, proof, settlement id).
@@ -13870,18 +13862,18 @@ class Marketplace:
         refund records and the finished-job marker.
         """
         assert job.supplier is not None and job.quality_bp is not None and job.accept_bp is not None
-        kept_gate, kept_shares = self._plan_rules(job)  # v15r5l: a pay decision pays by the rules kept with it
-        gate = self._effective_gate(job)  # FIX-Y3 finding 9: the one shared gate (= kept_gate, else the market's)
+        kept_gate, kept_shares = self._plan_rules(job)  # a pay decision pays by the rules kept with it
+        gate = self._effective_gate(job)  # the one shared gate (= kept_gate, else the market's)
         if job.accept_bp == 0:
             # DEFS two keys / J2: the requester refused and the panel upheld it: the judges' marks
             # alone never pay (as on the single path); the Treasury's seed money comes back
-            # DEFS fix9 (L1): this refusal's JUNK incident goes through the shared publisher like every
+            # this refusal's JUNK incident goes through the shared publisher like every
             # other refund: stamped with the refund entry's own time (Entry.time), keyed by the close,
             # written to the durable outbox; (L3) its plan is saved before the refund commits
-            # MERGE: v15r5l (audit V15R5K review L-4): never for a job the person decided to PAY
+            # MERGE: never for a job the person decided to PAY
             _need(job.hold_outcome != HOLD_PAY, HELD_PAY_NEVER_REFUNDED)
             plan = {"records": [], "incidents": [[INCIDENT_JUNK, job.supplier, job.proof_sha256 or job.sha256]]}
-            digest = self._stage_plan(job_id, job, plan, movement={"kind": "refund"})  # FIX-N
+            digest = self._stage_plan(job_id, job, plan, movement={"kind": "refund"})  #
             try:
                 refunded = self._ledger.refund(job_id, note=f"the requester's refusal stands plan={digest}",
                                                **(moved or {}))
@@ -13891,31 +13883,31 @@ class Marketplace:
             self._publish(job_id, plan, [], refunded.hash, refunded)
             self._close_refunded(job_id, job, REFUND_REFUSED, refunded.hash, refunded.time)  # MERGE: judges record
             return None
-        results, payouts = self._seeded_payouts(job_id, job, kept_gate, kept_shares)  # v15 S1b: the one rule
-        # DEFS fix5 (review L2 / review L3): the below-gate incidents are written only AFTER the
-        # ledger commit (a retried settle never duplicates them; judges v15r5i: the same rule)
+        results, payouts = self._seeded_payouts(job_id, job, kept_gate, kept_shares)  # the one rule
+        # the below-gate incidents are written only AFTER the
+        # ledger commit (a retried settle never duplicates them; judges: the same rule)
         junk = [[INCIDENT_JUNK, supplier, proof or job.sha256] for supplier, quality, _, proof, _ in results if quality < gate]
         if not payouts:
-            # v15r5l (audit V15R5K review L-4): never for a job the person decided to PAY, whatever the checks before
+            # never for a job the person decided to PAY, whatever the checks before
             _need(job.hold_outcome != HOLD_PAY, HELD_PAY_NEVER_REFUNDED)
             plan = {"records": [], "incidents": junk}
-            digest = self._stage_plan(job_id, job, plan, movement={"kind": "refund"})  # DEFS fix9 (L3); FIX-N
+            digest = self._stage_plan(job_id, job, plan, movement={"kind": "refund"})  # ;
             try:
                 refunded = self._ledger.refund(job_id, note=f"no seeded result passed the quality gate plan={digest}",
                                                **(moved or {}))
             except E.EscrowError as exc:
                 raise MarketError(f"job {job_id} could not be refunded: {exc}") from None
             self._commit_plan(job_id, refunded)
-            # DEFS fix8 (M1/L1): shared publisher (close time + close key)
+            # (M1/L1): shared publisher (close time + close key)
             self._publish(job_id, plan, [], refunded.hash, refunded)
             self._close_refunded(job_id, job, REFUND_NONE_PASSED, refunded.hash, refunded.time)  # MERGE: judges record
             return None
         plan = {"records": [self._split_template(job, supplier, quality, proof, settled_id)
                             for supplier, _, quality, proof, settled_id in payouts], "incidents": junk}
-        # DEFS fix9 (L3): the plan is on disk BEFORE the ledger commit; (L2) the close names its hash.
-        # DEFS fix7 (M3): incidents and records are written by the shared publisher (a failed write is
+        # the plan is on disk BEFORE the ledger commit; the close names its hash.
+        # incidents and records are written by the shared publisher (a failed write is
         # retried with the same records, never duplicated)
-        digest = self._stage_plan(job_id, job, plan, movement={"kind": "split",  # FIX-N: the split that is paid
+        digest = self._stage_plan(job_id, job, plan, movement={"kind": "split",  # the split that is paid
                                                                 "payouts": [[p[0], p[1]] for p in payouts]})
         try:
             results_paid = self._ledger.settle_split(job_id, [(p[0], p[1]) for p in payouts],
@@ -13924,16 +13916,16 @@ class Marketplace:
             raise MarketError(f"job {job_id} could not be settled: {exc}") from None
         close = self._closed_entry(job_id)
         self._commit_plan(job_id, close)
-        # FIX-N M-2: marker BEFORE the closing record; FIX-T R-1: the records are signed first, their copies in the marker
+        # Marker BEFORE the closing record; the records are signed first with their copies in the marker
         presigned = self._presign_closing(job_id, plan, list(results_paid), close)
-        self._mark_terminal_live(job_id, job, STATUS_SETTLED, close.time, self._marker_copies(presigned))  # FIX-Z3-4
-        written = self._publish(job_id, plan, list(results_paid), None, close, presigned)  # fix8 M1
+        self._mark_terminal_live(job_id, job, STATUS_SETTLED, close.time, self._marker_copies(presigned))  # -4
+        written = self._publish(job_id, plan, list(results_paid), None, close, presigned)
         first: SettledJob | None = None
         for (supplier, *_rest), settled in zip(payouts, written):
             if first is None or supplier == job.supplier:
                 first = settled  # the lead's settlement when the lead was paid
         job.status = STATUS_SETTLED
-        self._terminal_kept(job_id)  # FIX-N M-2: the marker was saved before the closing record (above)
+        self._terminal_kept(job_id)  # the marker was saved before the closing record (above)
         return first
 
     # ------------------------------------------------------------------ 8. audits of buyer-accepted jobs
@@ -13945,7 +13937,7 @@ class Marketplace:
         counts for: a mark below the gate counts for nobody, and both sides are reported
         to policing, because a buyer who accepts junk is the usual sign of self-dealing.
         """
-        self._refuse_if_stopped()  # v15 S1c
+        self._refuse_if_stopped()  #
         job = self._job(job_id)
         _need(job.status == STATUS_SETTLED, "only a settled job can be audited")
         _need(job.share_how in (DEF.HOW_SIGNED, DEF.HOW_SILENCE), "only customer-accepted jobs are audited")
@@ -13963,10 +13955,10 @@ class Marketplace:
 
 
 def _refuses_when_replaced(method: Callable[..., Any]) -> Callable[..., Any]:
-    """DEFS r18b (review V18 L-B): a public method of the marketplace that first asks whether this marketplace was
+    """: a public method of the marketplace that first asks whether this marketplace was
     replaced on its ledger (Marketplace._replaced) and then refuses with MarketError, before it reads anything."""
-    # DEFS r18d (review V18C M1): the WHOLE public operation runs under the ledger's lock (EscrowLedger.book_lock, the one
-    # lock of the two books; re-entrant), and the stale check is made INSIDE it. r18b locked each Desk write and each
+    # the WHOLE public operation runs under the ledger's lock (EscrowLedger.book_lock, the one
+    # lock of the two books; re-entrant), and the stale check is made INSIDE it. locked each Desk write and each
     # ledger entry on its own: an operation of the old marketplace that had passed its stale check and was
     # waiting for the ledger's lock while a handover ran then made its entry under the NEW marketplace's gate,
     # and a post was split (Desk write, ledger lock, the job in memory) around the swap. Now the handover
@@ -13985,7 +13977,7 @@ def _refuses_when_replaced(method: Callable[..., Any]) -> Callable[..., Any]:
 
 
 def _refuses_when_replaced_property(member: property) -> property:
-    """DEFS r18d (review V18C L2): a public PROPERTY whose getter first asks whether this marketplace was replaced. r18b
+    """a public PROPERTY whose getter first asks whether this marketplace was replaced.
     fenced plain functions only: a public property that reads the market's memory would have answered from a stale
     snapshot. A getter takes no lock (it reads; the public methods that act hold the lock)."""
     getter = member.fget
@@ -13999,31 +13991,31 @@ def _refuses_when_replaced_property(member: property) -> property:
     return property(fenced, member.fset, member.fdel, member.__doc__)
 
 
-#: DEFS r18d (review V18C L2): the public properties that stay readable on a replaced marketplace: constants of the
+#: the public properties that stay readable on a replaced marketplace: constants of the
 #: object that read nothing of the market's memory (desk_address: the Desk key's address)
 _UNFENCED_PROPERTIES = frozenset({"desk_address"})
 
-#: DEFS r18e: the public STATIC methods of the class, by name. A static method is handed no marketplace: it has no
+#: the public STATIC methods of the class, by name. A static method is handed no marketplace: it has no
 #: object to ask "were you replaced?" and can read nothing of a market's memory, so there is nothing to fence.
 #: rail_problems: a pure check of its own arguments (the rail name and the network settings handed in); it is also
 #: called on the class itself, with no marketplace at all. The call that reads THIS market's settings is
 #: rail_open, a plain public method, which is fenced. A name is added here only with such a written reason; the
-#: guard test (test_fix18d_opus_l2) fails for a public staticmethod that is not listed and for any classmethod
-#: hold_id_of (RELEASE MERGE 27 Nov, from the judges line v15r5 JH1): a pure hash of its own arguments (the job id and
+#: guard test (test_public_properties_are_fenced_and_no_public_member_escapes_the_fence) fails for a public staticmethod that is not listed and for any classmethod
+#: hold_id_of (RELEASE MERGE 27 Nov, from the judges line): a pure hash of its own arguments (the job id and
 #: the job's verdict hash, notice time and appeal cutoff); it reads no marketplace state and is called with no
 #: marketplace in replay checks. The calls that read THIS market's holds (hold decisions, replay) are fenced.
-#: judge_round_for (RELEASE MERGE 27 Nov, from the judges line v15r3): the drand round fixed by a job's signed deadline
+#: judge_round_for (RELEASE MERGE 27 Nov, from the judges line): the drand round fixed by a job's signed deadline
 #: alone (pinned quicknet genesis + period, roa.judges.drand); it reads no marketplace state; fix_judge_round, the
 #: call that writes THIS market's job, is a plain public method and is fenced.
-#: part_hold_id_of (MERGE FIX-G, an owner ruling): as hold_id_of, a pure hash of its own arguments (job id, review start, accepted
+#: part_hold_id_of (MERGE): as hold_id_of, a pure hash of its own arguments (job id, review start, accepted
 #: part, decision deadline); it reads no marketplace state. apply_part_decision, which acts on THIS market, is fenced.
 _UNFENCED_STATICS = frozenset({"rail_problems", "hold_id_of", "judge_round_for", "part_hold_id_of"})
 
 
 def _construct_under_book_lock(init: Callable[..., None]) -> Callable[..., None]:
-    """DEFS r18d (review V18C M1): the WHOLE construction of a marketplace runs under the lock of the ledger it is built
+    """: the WHOLE construction of a marketplace runs under the lock of the ledger it is built
     on (EscrowLedger.book_lock): the read of the Desk file, the handover pre-check, the start-up reconciliation of
-    the two books (_find_untracked_locks, _replay_held_refunds) and the swap of the gate with its checks. r18b took
+    the two books (_find_untracked_locks, _replay_held_refunds) and the swap of the gate with its checks. took
     the lock for the swap only: the reconciliation ran outside it, on books that an operation of the old
     marketplace could still change. The ledger is the fourth positional argument, or ledger=..."""
     @functools.wraps(init)
@@ -14036,17 +14028,17 @@ def _construct_under_book_lock(init: Callable[..., None]) -> Callable[..., None]
 
 
 def _fence_public_methods(cls: type) -> None:
-    """DEFS r18b (review V18 L-B): r18 said a replaced (stale) marketplace "refuses every use", and refused its ledger,
+    """said a replaced (stale) marketplace "refuses every use", and refused its ledger,
     tick() and every Desk write; status, held_locks, daily_report, drain_outbox and every other public method that
     reads or acts on its memory alone still answered, from a snapshot that was no longer the market's. Now EVERY
     public method (a plain function of the class whose name does not start with "_") refuses on a replaced
     marketplace. It is done here, once, for the whole class, so that a method added later is covered without
     being remembered. Properties (desk_address: a constant of the object) and private helpers are not wrapped:
     the private ones reach the ledger or the Desk write, which refuse on their own."""
-    # DEFS r18d (review V18C L2): public properties are fenced too (their getters), except the named constants
+    # public properties are fenced too (their getters), except the named constants
     # (_UNFENCED_PROPERTIES). A public staticmethod or classmethod has no marketplace to ask and cannot be fenced.
-    # DEFS r18e: the class has ONE public staticmethod, rail_problems (stateless: _UNFENCED_STATICS says why), and
-    # no public classmethod; the guard test (test_fix18d_opus_l2) fails if another is ever added without being
+    # the class has ONE public staticmethod, rail_problems (stateless: _UNFENCED_STATICS says why), and
+    # no public classmethod; the guard test (test_public_properties_are_fenced_and_no_public_member_escapes_the_fence) fails if another is ever added without being
     # listed there by name
     for name, member in list(vars(cls).items()):
         if name.startswith("_"):
@@ -14060,7 +14052,7 @@ def _fence_public_methods(cls: type) -> None:
 _fence_public_methods(Marketplace)
 Marketplace.__init__ = _construct_under_book_lock(Marketplace.__init__)  # type: ignore[method-assign]
 class DeskFileJudgeFields:
-    """v15r5e (an owner ruling; audit V15R5D review M-A / review High): the READ-ONLY market record source of the
+    """: the READ-ONLY market record source of the
     judge gateway ('python -m roa.judges serve --network-config ... --market-desk-file ...').
 
     The gateway holds no key and is never the writer of a marketplace's files (one process per set of files: the
@@ -14081,7 +14073,7 @@ class DeskFileJudgeFields:
         _need(isinstance(council_signer, str) and is_valid_ss58(council_signer)
               and isinstance(council_signer_key_type, str) and council_signer_key_type in ALLOWED_KEY_TYPES,
               "the market record source is built only for a network with a Council signer (a valid address and its "
-              "key type): start refused (owner ruling #10868)")
+              "key type): start refused")
         path = os.fspath(desk_counter_path)
         _need(isinstance(path, str) and bool(path.strip()), "the market record source needs the path of the Desk file")
         self.desk_counter_path = path

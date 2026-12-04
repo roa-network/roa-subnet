@@ -1,4 +1,4 @@
-"""CANONICAL-V3 alignment tests (memory/r99/CANONICAL-V3.md).
+"""CANONICAL-V3 alignment tests.
 
 The core one: the self-dealing invariant holds at canonical values - a member that
 trades with itself ALWAYS loses money, on both rails, at every Welfare return the WF
@@ -119,7 +119,7 @@ def test_the_ceiling_can_never_reach_one_or_be_switched_off() -> None:
 def test_unearned_emission_is_burned_and_reconciled_weekly() -> None:
     world = make_world()
     shares = C.row_shares(C.score_members([], world.members, launch_params(), DAY), {}, launch_params(), has_treasury_uid=True)
-    # v3.1 (CN-MI10, CN-TX2): with no credit nothing goes to the Treasury and all but the alive floor is burned
+    # v3.1 (CN-TX2): with no credit nothing goes to the Treasury and all but the alive floor is burned
     members = len(shares.members)
     assert shares.burned == 1 - Fraction(members, 320_000) and shares.treasury_tax == 0 and shares.treasury_unplaced == 0
     lines = [B.BurnLine(f"2026-11-{9 + d:02d}", 1_000_000, Fraction(81, 100), "ab" * 32) for d in range(7)]  # a typical day
@@ -193,7 +193,7 @@ def test_welfare_vote_tally_and_payment_gate() -> None:
 
 @pytest.mark.parametrize("name", ["test"])
 def test_commit_reveal_is_on_in_network_configs(name) -> None:
-    # an owner ruling item 1, testnet 615 only since an owner ruling item 4 (C1/V3 run on testnet 615 only).
+    # testnet 615 only since (C1/V3 run on testnet 615 only).
     raw = json.loads((ROOT / "config" / "networks" / f"{name}.json").read_text())
     assert raw["expect_commit_reveal"] is True and "burn_uid" in raw
 
@@ -208,7 +208,7 @@ def test_the_loader_takes_commit_reveal_on(name) -> None:
 
 @pytest.mark.parametrize("name", ["finney"])
 def test_commit_reveal_is_off_in_network_configs(name) -> None:
-    # an owner ruling item 4 (2026-11-17): commit-reveal stays OFF on mainnet.
+    # (2026-11-17): commit-reveal stays OFF on mainnet.
     raw = json.loads((ROOT / "config" / "networks" / f"{name}.json").read_text())
     assert raw["expect_commit_reveal"] is False and "burn_uid" in raw
 

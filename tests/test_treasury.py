@@ -331,7 +331,7 @@ def test_payments_transfers_and_what_stops_them():
 
 
 def test_every_inflow_is_split_half_buyback_half_welfare():
-    """v3.1 fix pass (audit T1): 50% Buyback (alpha burned), 50% Miner Welfare Fund; no
+    """Treasury split: 50% Buyback (alpha burned), 50% Miner Welfare Fund; no
     operations half and no 2%-of-liquid limit on the split (docs 12 s2, CANONICAL-V31 row 14)."""
     budget = weekly_budget(week_of="2026-11-30", income_cents=100_000, carry_in_cents=20_000,
                            liquid_treasury_cents=50_000_000, alpha_set_aside_cents=80_000,

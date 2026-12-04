@@ -1,9 +1,9 @@
-"""Judges v15r4, the gateway's drand round source (audit V15R2 review NEW-L2).
+"""Judges, the gateway's drand round source (NEW-L2).
 
-v15r3: 'serve' built HttpRoundSource(parse_relays(os.environ.get("ROA_DRAND_RELAYS"))) - also under
+'serve' built HttpRoundSource(parse_relays(os.environ.get("ROA_DRAND_RELAYS"))) - also under
 --roa-keys-only - and the gateway drew from whatever pulse the relays agreed on: require_authentic() was never
 asked. (Safe only because 'serve' passes market=None, so every market job is answered 503 before a pulse is read.)
-v15r4, closed BEFORE a live market is wired into the gateway:
+closed BEFORE a live market is wired into the gateway:
 - drand.AuthenticRoundSource: a pulse is handed on only after require_authentic() passed with the verifier this
   code builds itself (the pinned quicknet key + the BLS check);
 - drand.serve_round_source: under roa_keys_only the pinned relays only; a start with ROA_DRAND_RELAYS set is refused;
@@ -13,8 +13,8 @@ v15r4, closed BEFORE a live market is wired into the gateway:
 tests/conftest.py puts "no BLS library" in place for every test; the tests that need a verifier put a stand-in BLS
 check there themselves (the Table of tests/test_judges_v15r2_drand.py: yes exactly for two real quicknet rounds).
 
-Every test here reads a name v15r3 does not have (AuthenticRoundSource, serve_round_source): on v15r3 they fail on
-those names, except the test of the 'serve' command's source text, which fails on what v15r3's text says."""
+Every test here reads a name does not have (AuthenticRoundSource, serve_round_source): on they fail on
+those names, except the test of the 'serve' command's source text, which fails on what 's text says."""
 
 from __future__ import annotations
 
@@ -45,14 +45,14 @@ def _static(*pairs):
     return D.StaticRoundSource({number: signature for number, signature in pairs})
 
 
-def test_v15r4_l2_without_a_verifier_no_pulse_is_handed_on():
+def test_without_a_verifier_no_pulse_is_handed_on():
     source = D.AuthenticRoundSource(_static(R1000))
     assert D.default_pulse_verifier() is None  # a host without the BLS library
     with pytest.raises(DrandError, match="no drand signature verifier is installed: the pulse cannot be vouched for"):
         source.pulse(1000)  # a REAL round: still refused, nobody checked it
 
 
-def test_v15r4_l2_only_a_pulse_the_verifier_vouches_for_is_handed_on(monkeypatch):
+def test_only_a_pulse_the_verifier_vouches_for_is_handed_on(monkeypatch):
     table = _with_verifier(monkeypatch)
     asked = len(table.calls)
     source = D.AuthenticRoundSource(_static(R1000, R20M))
@@ -68,7 +68,7 @@ def test_v15r4_l2_only_a_pulse_the_verifier_vouches_for_is_handed_on(monkeypatch
         source.pulse(7)
 
 
-def test_v15r4_l2_a_source_that_answers_with_another_round_or_with_no_pulse_is_refused(monkeypatch):
+def test_a_source_that_answers_with_another_round_or_with_no_pulse_is_refused(monkeypatch):
     _with_verifier(monkeypatch)
 
     class Other:
@@ -87,14 +87,14 @@ def test_v15r4_l2_a_source_that_answers_with_another_round_or_with_no_pulse_is_r
         D.AuthenticRoundSource(object())
 
 
-def test_v15r4_l2_nothing_switches_the_check_off():
+def test_nothing_switches_the_check_off():
     assert list(inspect.signature(D.AuthenticRoundSource.__init__).parameters) == ["self", "source"]
     source = inspect.getsource(D.AuthenticRoundSource)
     assert "require_authentic(pulse, default_pulse_verifier())" in source
     assert "environ" not in source and "getenv" not in source and "import os" not in inspect.getsource(D)
 
 
-def test_v15r4_l2_a_keys_only_gateway_uses_the_pinned_relays_and_refuses_an_ambient_list():
+def test_a_keys_only_gateway_uses_the_pinned_relays_and_refuses_an_ambient_list():
     made = D.serve_round_source({}, roa_keys_only=True)
     assert isinstance(made, D.AuthenticRoundSource) and isinstance(made._source, D.HttpRoundSource)
     assert made._source._relays == D.DOCUMENTED_RELAYS
@@ -106,7 +106,7 @@ def test_v15r4_l2_a_keys_only_gateway_uses_the_pinned_relays_and_refuses_an_ambi
     assert D.serve_round_source({"PATH": "/usr/bin"}, roa_keys_only=True)._source._relays == D.DOCUMENTED_RELAYS
 
 
-def test_v15r4_l2_without_keys_only_the_variable_is_read_as_before_and_every_pulse_is_still_checked():
+def test_without_keys_only_the_variable_is_read_as_before_and_every_pulse_is_still_checked():
     made = D.serve_round_source({D.RELAYS_ENV: "https://relay-a.test, https://relay-b.test"}, roa_keys_only=False)
     assert isinstance(made, D.AuthenticRoundSource)
     assert made._source._relays == ("https://relay-a.test", "https://relay-b.test")
@@ -117,7 +117,7 @@ def test_v15r4_l2_without_keys_only_the_variable_is_read_as_before_and_every_pul
         D.serve_round_source({}, True)  # roa_keys_only is given by name: no silent default, no positional mix-up
 
 
-def test_v15r4_l2_the_serve_command_builds_its_round_source_this_way_and_no_other():
+def test_the_serve_command_builds_its_round_source_this_way_and_no_other():
     source = inspect.getsource(cli.cmd_serve)
     assert "rounds = serve_round_source(os.environ, roa_keys_only=bool(args.roa_keys_only))" in source
     assert source.count("rounds =") == 1 and "rounds=rounds" in source

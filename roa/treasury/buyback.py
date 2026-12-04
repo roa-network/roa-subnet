@@ -13,14 +13,14 @@ The rule (7.4.4):
   was published, inside signing hours that are not published;
 - a tranche that fails twice is not tried again: the week's remainder is carried over.
 
-The split (v3.1; docs 12 s2, docs 13; CANONICAL-V31 row 14; fixed by the v3.1 fix pass,
-audit T1): every unit that enters the Treasury is split at the next daily close, 50% to
+The split (v3.1; docs 12 s2, docs 13; CANONICAL-V31 row 14): every unit that enters the
+Treasury is split at the next daily close, 50% to
 the Buyback account and 50% to the Miner Welfare Fund. There is no operations half and
 no spending limit on the split: it is compulsory. Of the ALPHA inflow, the Buyback half
 is BURNED (CANONICAL-V3 row 15: bought or kept-for-buyback alpha is burned, NEVER locked
 toward any hotkey) and the Welfare half is held; Welfare alpha is sold or converted only
 for a voted Welfare spend, inside the shared monthly cap where Welfare has the first
-claim (owner decision #5947 Q1). Of the inflow that is NOT ROA alpha, the Buyback half buys alpha
+claim. Of the inflow that is NOT ROA alpha, the Buyback half buys alpha
 on the market by the tranche rule below - only once the six conditions of docs 12 s3
 hold, otherwise it waits as the backlog - and the Welfare half is held.
 
@@ -81,7 +81,7 @@ def _cents(value: int, what: str) -> int:
 
 
 # ----------------------------------------------------------------------------
-# The Buyback / Welfare split (docs 12 s2; v3.1 fix pass, audit T1)
+# The Buyback / Welfare split (docs 12 s2)
 # ----------------------------------------------------------------------------
 
 

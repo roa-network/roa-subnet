@@ -1,12 +1,12 @@
-"""CR10 fix tests (2026-11-16): owner decision an owner ruling STRICT AUDITS - "every vote-count audit (weekly + Council)
+"""tests (2026-11-16): STRICT AUDITS - "every vote-count audit (weekly + Council)
 must be given the official registered-voter set of the round (registered_at_round) or it refuses".
 
-Binding owner decisions (unchanged by CR10): commit-reveal stays ON; the first marked ballot counts (an owner ruling);
-in one block the earlier extrinsic index wins (an owner ruling option A); an identical copy counts once (an owner ruling);
-old-format ballots are refused on their own (an owner ruling); the Oath rules (an owner ruling); the Council
-ballot line (an owner ruling); public output is aggregate-only.
+Binding (unchanged by): commit-reveal stays ON; the first marked ballot counts;
+in one block the earlier extrinsic index wins (option A); an identical copy counts once;
+old-format ballots are refused on their own; the Oath rules; the Council
+ballot line; public output is aggregate-only.
 
-NOT RUN by the writer (no host commands there): the test server runs the full suite.
+NOT RUN by the writer (no host commands there): the test suite runs the full suite.
 """
 
 from __future__ import annotations
@@ -94,7 +94,7 @@ def test_no_registered_voters_must_be_exactly_true_or_false(flag):
 
 def test_a_counted_voter_outside_the_set_is_refused_even_with_no_recorded_set():
     record, chain, _reveals, tally, _r = C7._week((BM.HK1, "Y", 1200), deadline=1500)
-    no_set = replace(tally, registered_voters=None)  # a tally counted before CR7: only the auditor's set checks it
+    no_set = replace(tally, registered_voters=None)  # a tally counted before: only the auditor's set checks it
     not_hk1 = [key for key in BM.ROLL if key != BM.HK1]
     with pytest.raises(SV.SealedVoteError, match="never counted"):
         T.audit_commit_reveal_from_chain(chain, record, no_set, registered_at_round=not_hk1)
@@ -140,7 +140,7 @@ def test_the_helper_refuses_bytes_and_empty_entries():
     assert SV.official_registered_set("5HK") == frozenset({"5HK"})
 
 
-# ------------------------------------------------------------------ CR10b (an owner ruling): the partial audit helpers too
+# ------------------------------------------------------------------ CR10b: the partial audit helpers too
 
 
 def _partial_case():
@@ -182,7 +182,7 @@ def test_the_partial_helpers_refuse_a_counted_voter_outside_the_set():
                             **window)
 
 
-def test_the_partial_helpers_take_the_flag_only_as_in_6760():
+def test_the_partial_helpers_take_the_strict_audit_flag_only():
     commits, window, result = _partial_case()
     for flag in ("True", 1, None):
         with pytest.raises(SV.SealedVoteError, match="no_registered_voters is exactly True or False"):

@@ -1,4 +1,4 @@
-"""The weekly jobs (BUILD-NOTES items 5 and 6): burn reconciliation and the vector step.
+"""The weekly jobs: burn reconciliation and the vector step.
 
 1. burn_week - read the week's published evidence files, take each day's burned share of
    the miner row, multiply by that day's miner emission, and compare with what the chain
@@ -7,7 +7,7 @@
    burned share is 1, so the week's whole miner emission must show as burned.
 2. split_step - the weekly step rule of the emission vector: last week's earned share of
    ALL emission (the share of the miner row paid for earned work, times the miner part in
-   force; v3.1 fix pass, audits C3 and EC-2) and the daily root baselines give the next
+   force) and the daily root baselines give the next
    vector (economy/split.py step_vector). The job prints the one sudo call; the owner
    signs it (never an agent); the chain allows one change per 50,400 blocks.
 3. check_burn_uid - at registration: the burn UID must exist, be owned by the subnet
@@ -55,17 +55,17 @@ def _week_days(week_of: str) -> list[str]:
 def _checked(evidence_files: Sequence[Mapping[str, Any]], week_of: str,
              legacy_before_day: str | None = None, clerk_ss58: str | None = None,
              vetted_rule_approved: bool = False, rebuild_kwargs: Mapping[str, Any] | None = None) -> list[Mapping[str, Any]]:
-    """FIX ROUND 2: every file goes through pipeline.rebuild, so through invariant.epoch_gate:
+    """every file goes through pipeline.rebuild, so through invariant.epoch_gate:
     an earned day whose parameters break the 0.85 budget is never used. legacy_before_day is
     the network's cut-over day (network file); without it an earned day published under the
-    old floor rule is refused. FIX ROUND 5 (F4): vetted_rule_approved is the network file's switch
-    (#9370); a file that states the approval itself is refused without it.
+    old floor rule is refused. vetted_rule_approved is the network file's switch
+    a file that states the approval itself is refused without it.
     Rail F build: rebuild_kwargs (network, treasury_fee_address, fee_source from the reader's own
     network file and chain) go to every rebuild, so a week with credited Rail F fee rows is checked
     in full; without them such a file is refused (fail closed)."""
     days = set(_week_days(week_of))
     kept = []
-    # Rail F FIX-2 (RF-06): one fee transfer credits one job across ALL the files given, and each
+    # Rail F: one fee transfer credits one job across ALL the files given, and each
     # file is rebuilt knowing the transfers credited on earlier days
     try:
         ordered = sorted(evidence_files, key=lambda item: str(item["day"]))
@@ -123,10 +123,10 @@ def earned_share_of(evidence: Mapping[str, Any]) -> Fraction:
     """The share of one day's miner row paid for earned work (members' shares plus the
     Treasury allocation carved from them): 1 - burned - Treasury unplaced - stranded.
 
-    GFIX2 review GF-11 (rule text): a share HELD under #6836 counts as earned in its week; if the
+    (rule text): a share HELD under counts as earned in its week; if the
     hold is later lost, the burned part was still counted as earned that week (the hold payout
     record, policing.pay_hold, shows the burn).
-    GFIX3 (review GF2-04, review GF2-10): this holds on owed-reserve days too (#6852, no Treasury
+    : this holds on owed-reserve days too (no Treasury
     UID yet): the held share sits in outputs.burned there, so outputs.held_owed is added back -
     a burned-and-owed share counts as earned in its week, like a share held on the Treasury UID."""
     outputs = evidence["outputs"]
@@ -139,17 +139,17 @@ def earned_share_of(evidence: Mapping[str, Any]) -> Fraction:
 
 
 def earned_total_share(earned_row_share: Fraction, current: SP.SplitVector) -> Fraction:
-    """The step rule's "earned share" (CANONICAL-V31 row 2, fixed by the v3.1 fix pass): earned
+    """The step rule's "earned share" (CANONICAL-V31 row 2): earned
     alpha divided by ALL emission = the earned share of the miner row times the miner part
     of the vector in force. Taking the miner row alone would raise M while most of the row
     is still unearned, moving alpha from the vector's burn slot to the owner-UID burn,
-    which the chain counts in MinerBurned (audit C3)."""
+    which the chain counts in MinerBurned."""
     _need(0 <= earned_row_share <= 1, "the earned share of the miner row must be between 0 and 1")
     return earned_row_share * Fraction(current.miner_bp, SP.BP)
 
 
 def lane_a_over_budget_from(evidence_files: Sequence[Mapping[str, Any]]) -> bool:
-    """G9 (review G-09, review G-14): N02 COMPUTED, never typed: True when Lane A was scaled down
+    """G9: N02 COMPUTED, never typed: True when Lane A was scaled down
     to its budget (s < 1) on any day of the week (outputs.lane_a_scaled in the published
     evidence; absent = not scaled)."""
     flag = False
@@ -218,7 +218,7 @@ def _price_line(price_line: Any) -> dict[str, Any]:
 
 
 def full_row_price(week_value_usd_micro: int, row_alpha_units: int, price_usd_micro: int) -> dict[str, Any]:
-    """N19 (#6340 X-12, #6817): the full-row price line of the weekly record. "Full-row price:
+    """the full-row price line of the weekly record. "Full-row price:
     the alpha price at which last week's credit and seeded value would have filled the
     miner row. Today's price above it means the difference is burned."
 

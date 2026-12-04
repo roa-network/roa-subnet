@@ -159,7 +159,7 @@ def register_citizen(driver: Any, *, payer_address: str, hotkey_address: str) ->
     """Step 5.1: register one demo citizen. Returns its UID.
 
     Refuses, before anything is sent, when the payer is the owner's account: the chain
-    burns the miner rewards of keys that belong to the owner's wallet [docs/14, V10].
+    burns the miner rewards of keys that belong to the owner's wallet [docs/14, ].
     """
     if driver.owner is None:
         raise Missing("no subnet has been founded yet")

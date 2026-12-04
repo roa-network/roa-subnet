@@ -1,11 +1,10 @@
-"""FIX-AA part 2, item 3 (RC3 audit review H-2), HELD-JUDGES part (v15r5h replace-once; an owner ruling,
-an owner ruling): job k held for a person; the first HOLD_PAY decision's settle() STAGES its plan (with its
+"""part 2, item 3, HELD-JUDGES part (replace-once;,
+): job k held for a person; the first HOLD_PAY decision's settle() STAGES its plan (with its
 person_decision binding + proof) and the ledger call fails; at exactly 72 h the decision has lapsed and the ONE
-replacement is taken. On CANDIDATE-RELEASE-3 (an earlier candidate tree) apply_hold_decision left the staged plan: a
+replacement is taken. On an earlier release (an earlier candidate tree) apply_hold_decision left the staged plan: a
 HOLD_REFUND replacement was refused by _stage_plan for ever ('no longer matches the job'), and a HOLD_REOPEN replacement
-kept the stage + binding, which _note_outcome then copied onto the fresh verdict's entry. Every test FAILS on fixZ.
-Set-up copied from tests/test_judges_v15r5h.py (_replaced_once, s1c Host, real files). Written on a host without pytest:
-NOT run here; the test server decides. Throwaway keys only.
+kept the stage + binding, which _note_outcome then copied onto the fresh verdict's entry. Every test FAILS on an earlier release.
+NOT run here; the test suite decides. Throwaway keys only.
 """
 
 from __future__ import annotations
@@ -22,7 +21,7 @@ from roa.economy import market as M
 
 V15R3_RULES = True   # conftest: the real appeal hold and the real derived round (as test_judges_v15r5h)
 V15R5E_RULES = True  # conftest: the real start gate of the marketplace (the Council signer)
-# FIX-AA3: conftest (FIX-M): this module drives the judges' Host (s1c) with category code/1 open (as v15r5h, whose
+# conftest: this module drives the judges' Host (s1c) with category code/1 open (as, whose
 # module name opts in by itself). Without it every post_job is refused by DEFS J4 before the test reaches its subject.
 ROA_JUDGES_OPEN_CATEGORIES = True
 end_every_process = s1c.end_every_process
@@ -66,19 +65,19 @@ def _hold_staged_then_lapsed(tmp_path, monkeypatch):
     return host, w, d1
 
 
-def test_fixAA2_3_a_hold_pay_replaced_by_a_refund_drops_the_stage_and_refunds_once(tmp_path, monkeypatch, configured):
+def test_a_hold_pay_replaced_by_a_refund_drops_the_stage_and_refunds_once(tmp_path, monkeypatch, configured):
     host, w, d1 = _hold_staged_then_lapsed(tmp_path, monkeypatch)
     m = w.market
     m.apply_hold_decision(r5._decision("k", m._jobs["k"], M.HOLD_REFUND, decided=USE_MARK,
                                        **{M.HOLD_REPLACES_KEY: d1["payload_sha256"]}))
     entry = _entry(host.desk, "k")
-    assert _no_stale_stage(entry, d1["payload_sha256"]), entry  # fixZ: D1's stage + binding kept
-    assert m.settle("k") is None  # fixZ: refused ('no longer matches the job')
+    assert _no_stale_stage(entry, d1["payload_sha256"]), entry  # earlier release: D1's stage + binding kept
+    assert m.settle("k") is None  # earlier release: refused ('no longer matches the job')
     assert m.status("k") == M.STATUS_REFUNDED and w.ledger.job_locked("k") is None
     host.restart(w, "2026-11-26T12:30:00Z")
 
 
-def test_fixAA2_3_a_hold_reopen_replacement_carries_no_stale_binding(tmp_path, monkeypatch, configured):
+def test_a_hold_reopen_replacement_carries_no_stale_binding(tmp_path, monkeypatch, configured):
     host, w, d1 = _hold_staged_then_lapsed(tmp_path, monkeypatch)
     m = w.market
     stale = json.loads(json.dumps(m._review_due["k"]))
@@ -86,12 +85,12 @@ def test_fixAA2_3_a_hold_reopen_replacement_carries_no_stale_binding(tmp_path, m
                                        **{M.HOLD_REPLACES_KEY: d1["payload_sha256"]}))
     assert m.status("k") == M.STATUS_REVIEW
     entry = _entry(host.desk, "k")
-    assert _no_stale_stage(entry, d1["payload_sha256"]), entry  # fixZ: kept (and copied onto the fresh verdict)
-    # an RC3-written Desk entry (the stale stage still there) and the fresh verdict's outcome: never carried over
+    assert _no_stale_stage(entry, d1["payload_sha256"]), entry  # earlier release: kept (and copied onto the fresh verdict)
+    # an earlier release-written Desk entry (the stale stage still there) and the fresh verdict's outcome: never carried over
     m._review_due["k"] = stale
     job = m._jobs["k"]
     view = replace(job, status=M.STATUS_ACCEPTED, accept_bp=M.BP, quality_bp=9000, method=M.METHOD_JUDGES)
     m._note_outcome(job, view, decided=True)
     after = m._review_due.get("k")
-    assert _no_stale_stage(after, d1["payload_sha256"]), after  # fixZ: dict(previous, ...) kept binding + stage
+    assert _no_stale_stage(after, d1["payload_sha256"]), after  # earlier release: dict(previous,...) kept binding + stage
     assert after is None or after.get("phase") is None

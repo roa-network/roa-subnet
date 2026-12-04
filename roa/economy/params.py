@@ -20,23 +20,23 @@ from roa.common.canonical import hash_canonical
 from roa.common.errors import ConfigError
 
 PARAMS_SCHEMA = "roa.economy-params/2"
-#: v3.1 fix pass (audit L12, charge words of CANONICAL-V31): the published parameter file never
+#: Charge naming (CANONICAL-V31): the published parameter file never
 #: says "tax". Python attribute name -> published name. The two charges are the Treasury fee (on
 #: every settled job) and the Treasury allocation (on credited emission).
 PUBLISHED_NAMES = {"emission_tax_bp": "treasury_allocation_bp", "job_tax_bp": "treasury_fee_bp"}
 _ATTRIBUTE_NAMES = {published: name for name, published in PUBLISHED_NAMES.items()}
 BP = 10_000
-#: v15r5o (audits V15R5N review L-4 / review L-4): how many rank shares a seeded task's draw may hold (seed_draw_shares_bp),
+#: How many rank shares a seeded task's draw may hold (seed_draw_shares_bp),
 #: ONE pair for the start check below and for the pay plan a person's pay decision keeps (roa.economy.market)
 SEED_DRAW_SHARES_MIN = 1
 SEED_DRAW_SHARES_MAX = 5
-#: v15r5r (audit V15R5Q review L-2 / review L-1): the published quality gate (CANONICAL-V3: panel median below 50 =
+#: the published quality gate (CANONICAL-V3: panel median below 50 =
 #: zero credit). The default of quality_gate_bp, and the floor a pay plan kept in the Desk file is held to at replay
 #: (roa.economy.market): a kept gate below both this and the gate of the start is refused.
 QUALITY_GATE_PUBLISHED_BP = 5000
 MICRO = 1_000_000
 
-# FLOORFIX round 2 (an owner ruling): the rule the extended Invariant (Art 2.5, CN-MI25) is
+# round 2: the rule the extended Invariant (Art 2.5) is
 # computed under is PUBLISHED with the parameters, so a day's evidence names its rule.
 #   RULE_LEGACY    the rule of every file published before the fix: alive floor bought per USD
 #                  of Treasury fee = 0.85 - credit, no combined check. A parameter file WITHOUT
@@ -50,7 +50,7 @@ RULE_LEGACY = "sd1-f1b/1"
 RULE_FLOORFIX = "floorfix/2"
 INVARIANT_RULES = (RULE_LEGACY, RULE_FLOORFIX)
 # What happens when the Treasury allocation (te) is so low that credit + the full Welfare cap
-# pass 0.85 (below 9.15% at kappa 0.70). Owner ruling (D-F1 = B):
+# pass 0.85 (below 9.15% at kappa 0.70).
 #   LOW_TE_SCALE_WELFARE  (B, the default) the Welfare cap in force is scaled down for that day,
 #                         so the whole 5-15% band of Art 7.4 stays usable;
 #   LOW_TE_REFUSE         (A) such a te is refused. Only by writing it in the parameter file.
@@ -142,10 +142,10 @@ DEFAULT_LADDER = (
 # ceiling is >= 1 (10,000 bp); there is no uncapped class.
 RAIL_ESCROW = "escrow"
 RAIL_BURN = "burn"
-# N09 (an owner ruling approved, an owner ruling; new CN-JB2a): Rail F, fee only. Payer and Supplier settle
+# N09 (approved,; new CN-JB2a): Rail F, fee only. Payer and Supplier settle
 # between themselves; the poster sends the Treasury fee (job_tax_bp of the declared value,
 # in TAO) with the job id. Credit, judging and ceilings are those of the escrow rail. It
-# opens with a configured treasury_fee_address only (owner HARD RULE an owner ruling: never gated on the
+# opens with a configured treasury_fee_address only (owner: never gated on the
 # Entity; supersedes "opens once the Entity holds the Treasury"), before any contract audit. The Republic holds
 # nobody's money.
 RAIL_FEE = "fee"
@@ -156,7 +156,7 @@ PRICE_7D_DAYS = 7
 
 
 def price_7d_avg(daily_prices_usd_micro) -> int:
-    """#6826 item 6 / N11: the 7-day average price, one shared rule for the bond (N11) and
+    """/ N11: the 7-day average price, one shared rule for the bond (N11) and
     Rail F (N09). Exactly PRICE_7D_DAYS daily readings (USD micro per whole unit, each a whole
     number above 0), oldest first; the average is rounded down. Fewer days are refused: a
     "7-day" average is never taken over fewer days. The caller publishes the readings."""
@@ -173,7 +173,7 @@ PRICE_ASSETS = ("alpha", "tao")
 
 
 def price_7d_from_readings(readings, *, asset, want_asset: str, fix_day: str) -> int:
-    """GFIX2 review GF-09: the 7-day average from DATED readings of a NAMED asset. readings is
+    """: the 7-day average from DATED readings of a NAMED asset. readings is
     [{"day": YYYY-MM-DD, "usd_micro": n}] x 7, oldest first, on 7 consecutive days ending the day
     before fix_day or on fix_day itself; asset must be want_asset ("alpha" for the bond, "tao"
     for Rail F). The average itself is price_7d_avg."""
@@ -201,13 +201,13 @@ def rail_open_problems(rail: str, *, contract_audits_done: bool, entity_holds_tr
     """Whether a rail may take jobs now. [] = open. Rail G (burn) needs no condition here;
     the escrow rail needs the contract audits; Rail F needs nothing here (its only condition is a
     configured treasury_fee_address: networks.rail_f_problems).
-    RAIL-F (owner HARD RULE #6926): no mechanism is gated on the Entity. entity_holds_treasury is
+    RAIL-F (owner rule): no mechanism is gated on the Entity. entity_holds_treasury is
     kept as a parameter for older callers and is ignored (supersedes the CN-JB2a Entity gate).
-    G11 (#6926 sweep): it is now OPTIONAL (default None, ignored), so no caller has to state an
+    G11 (sweep): it is now OPTIONAL (default None, ignored), so no caller has to state an
     Entity fact to open a rail."""
     if rail not in RAILS:
         return ["rail must be escrow, burn or fee"]
-    del entity_holds_treasury  # an owner ruling: never a gate
+    del entity_holds_treasury  # never a gate
     problems = []
     if rail == RAIL_ESCROW and contract_audits_done is not True:
         problems.append("the escrow rail opens only after the contract audits")
@@ -219,39 +219,39 @@ class EconomyParams:
     # --- slots: Null consensus, one validator, as many members as the chain allows ---
     max_uids: int = 2500
 
-    # --- the miner row (v3.1: doc 09 sections 4.2, 5.2, 8; CN-MI5..MI13, CN-TX2) ---
+    # --- the miner row (v3.1: doc 09 sections 4.2, 5.2, 8;..MI13, CN-TX2) ---
     # The Treasury allocation te: this share of every PAID credit goes to the Treasury UID
     # (CN-TX2: "Treasury UID units = 10% of awarded units"; the v3 code took it from the whole row).
     emission_tax_bp: int = 1000
     # Lane B (Seeded Work) budget b x M: 40% in months 1-3 counted from day S, then 5 points
-    # less each month down to a 10% floor (CN-MI7, MI8). Lane A (Open Market) budget: what
-    # is awarded, at most M x (1 - b - 1%) (CN-MI6).
+    # less each month down to a 10% floor (MI8). Lane A (Open Market) budget: what
+    # is awarded, at most M x (1 - b - 1%).
     lane_b_start_bp: int = 4000
     lane_b_flat_months: int = 3
     lane_b_step_bp: int = 500
     lane_b_floor_bp: int = 1000
-    # The alive floor (CN-MI9, canonical row 30): 1 unit of a row of alive_floor_row_units
+    # The alive floor (canonical row 30): 1 unit of a row of alive_floor_row_units
     # (doc 09 4.3: S = 320,000) per active UID with a full role bond, at most 1% of M in all.
     alive_floor_max_bp: int = 100
     alive_floor_row_units: int = 320_000
-    # Operator caps (CN-MI11, MI12; CN-MI2: per Operator cluster, summed over its UIDs):
+    # Operator caps (MI12;: per Operator cluster, summed over its UIDs):
     # Lane A 15% of the day's Lane A budget, waived while fewer than 20 Operators are active;
     # Lane B max(5%, 1.5 / n) of the day's Lane B budget, n = Operators with Lane B credit.
     lane_a_operator_cap_bp: int = 1500
     lane_a_cap_min_operators: int = 20
     lane_b_operator_cap_bp: int = 500
     lane_b_operator_cap_n_bp: int = 15_000
-    # What nobody earned, and what the caps or the scale-down remove, is BURNED (CN-MI10;
+    # What nobody earned, and what the caps or the scale-down remove, is BURNED (
     # burn slot first, remainder via the burn UID, reconciled weekly against MinerBurned).
     unplaced_policy: str = UNPLACED_BURN
 
     # --- timing ---
-    window_days: int = 30  # CN-MI19: flows between Operator clusters are netted over a rolling 30 days
-    hold_days: int = 3  # CN-MI13: a credit is held 72 hours, then paid over the next 20 tempos (one day)
+    window_days: int = 30  # flows between Operator clusters are netted over a rolling 30 days
+    hold_days: int = 3  # a credit is held 72 hours, then paid over the next 20 tempos (one day)
 
     # --- jobs ---
-    job_tax_bp: int = 1000  # CANONICAL-V3 row 3: the Treasury fee (an owner ruling), 10% at settlement (bounds 5-15%)
-    # Lane A credit of one job (doc 09 8.1; CN-MI24): DC = kD x I x a x n x [q > 0] and
+    job_tax_bp: int = 1000  # CANONICAL-V3 row 3: the Treasury fee, 10% at settlement (bounds 5-15%)
+    # Lane A credit of one job (doc 09 8.1): DC = kD x I x a x n x [q > 0] and
     # SP = kS x I x a x n x q, with I the Treasury fee (escrow rail, Rail E) or the whole
     # spend (burn rail, Rail G). kD + kS = kappa of the rail (checked below).
     credit_dc_escrow_bp: int = 2500
@@ -277,7 +277,7 @@ class EconomyParams:
     # One counterparty's share of a member's counted value. At 2,500 a member needs four
     # unrelated counterparties before all of its open trade counts.
     pair_cap_bp: int = 2500
-    cycle_max_len: int = 4  # CN-MI19 (v3.1): rings of up to 4 Operator clusters are netted out
+    cycle_max_len: int = 4  # (v3.1): rings of up to 4 Operator clusters are netted out
     rate_ceiling_multiple_bp: int = 30000  # a job is counted up to 3 x its kind's rate
 
     # --- bond and penalties ---
@@ -323,14 +323,14 @@ class EconomyParams:
     # reads how a UID was registered; every rule keys on bonds, judged work and time
     # (economy/admission.py). Registration alone earns nothing.
     floor_requires_bond: bool = True  # the alive floor goes only to UIDs with a full role bond (row 30)
-    floor_active_days: int = 7  # "active" = a settled, accepted job as supplier or demand creator (CN-MI9)
-    # v3.1 THE ENTRANT (CN-MI28, canonical row 29; the three amounts are [A], open as P2):
+    floor_active_days: int = 7  # "active" = a settled, accepted job as supplier or demand creator
+    # v3.1 THE ENTRANT (canonical row 29; the three amounts are [A], open as P2):
     entrant_task_max_usd_micro: int = 5 * MICRO  # an Entrant-lane task is worth at most USD 5
     entrant_lane_bp: int = 1000  # the Entrant lane is 10% of the Lane B budget
     entrant_cluster_day_max_usd_micro: int = 10 * MICRO  # all Entrants of one Operator cluster: USD 10 a day
     entrant_bond_fill_bp: int = 10000  # an Entrant's first credit fills its Supplier bond (all of it, until full)
     graduation_clean_days: int = 7  # graduation: the bond full and 7 days without a sanction
-    probation_days: int = 30  # CN-MI14: the first 30 days of an Operator...
+    probation_days: int = 30  # the first 30 days of an Operator...
     probation_day_max_usd_micro: int = 50 * MICRO  # ...credit at most USD 50 a day
     welfare_vote_graduated_days: int = 30  # a cluster votes once a member has been graduated 30 days
     bids_per_day: int = 20  # per member, both routes alike (code-only anti-flood limit)
@@ -338,12 +338,12 @@ class EconomyParams:
     qualification_valid_days: int = 30  # a passed known-answer task opens the seeded draws this long
     seed_draw_one_per_cluster: bool = True  # one place per coldkey cluster among a seeded job's draw
 
-    # --- FLOORFIX round 2: the extended-Invariant rule in force (see RULE_* above) ---
+    # --- round 2: the extended-Invariant rule in force (see RULE_* above) ---
     invariant_rule: str = RULE_FLOORFIX
     # The first day this file's rule applies to (YYYY-MM-DD); a day before it is refused under
     # this file. None = from the first day (a network with no published day under the old rule).
     invariant_rule_from_day: str | None = None
-    low_te_rule: str = LOW_TE_SCALE_WELFARE  # an owner ruling D-F1 = B
+    low_te_rule: str = LOW_TE_SCALE_WELFARE
 
     def __post_init__(self) -> None:
         _whole(self.max_uids, "max_uids", 1, CHAIN_MAX_UIDS_NULL)
@@ -501,7 +501,7 @@ class EconomyParams:
         raise ConfigError("rail must be escrow, burn or fee")
 
     def rule_for_posted_day(self, posted_day: str | None) -> str:
-        """FIX ROUND 3 (#9351 d, grandfathering): the extended-Invariant rule a JOB settles under
+        """(grandfathering): the extended-Invariant rule a JOB settles under
         is the rule in force on the day it was POSTED. Under a floorfix/2 file with a start day
         (invariant_rule_from_day), a job posted before that day keeps the old rule's terms; every
         other job, and every job whose posting day is not known, has the rule of the file. A
@@ -548,7 +548,7 @@ class EconomyParams:
         given = set(raw) - {"schema"}
         legacy = not given & set(RULE_FIELDS)
         if legacy:
-            # FLOORFIX round 2: a file published before the fix. Read as the old rule; never
+            # round 2: a file published before the fix. Read as the old rule; never
             # upgraded in silence (a day computed under it must keep rebuilding to the same bytes).
             published -= set(RULE_FIELDS)
         if given - published:

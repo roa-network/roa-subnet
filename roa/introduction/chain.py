@@ -18,7 +18,7 @@ TESTNET ASSUMPTION (testnet 615, L0) - what a reader must trust the Clerk for:
   these without the Clerk's member history.
 - A pending (lodged, not yet bound) card's envelope is private; a reader sees only the
   Clerk-attested lodge entry, i.e. the Clerk's signed statement that it holds a signed card.
-- Completeness (fix round 3): every UTC day from the first has a day file carrying the
+- Completeness: every UTC day from the first has a day file carrying the
   Clerk's signed checkpoint (ROA-INTRO-CHECKPOINT/1), so without the Clerk key no day can
   be added, emptied or dropped in the middle; the reader passes the Clerk address and the
   params sha256 it trusts (never read from the files) and through_day to refuse a series

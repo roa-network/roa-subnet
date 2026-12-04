@@ -1,6 +1,6 @@
 # Licensing proposal (HISTORICAL RECORD - superseded)
 
-> **HISTORICAL RECORD.** The owner approved this set on 2026-11-28 (#12003). The licences
+> **HISTORICAL RECORD.** The owner approved this set on 2026-11-28. The licences
 > in force are in `LICENSE` (Apache-2.0, verbatim), `NOTICE`, `licenses/` and the README
 > section "Licence and warranty". The text below is the proposal as it stood before that
 > approval and is kept unchanged as a record; its statements that nothing is licensed yet,
@@ -16,7 +16,7 @@ lawyers; the multi-model council and a second model review the choice before it 
 A second owner decision of the same day fixed the set: Apache-2.0 for code (contracts
 included), CC BY 4.0 for documents, CC BY-ND 4.0 for the Manifesto and the Constitution,
 the brand reserved, and nothing published before the owner approves it. A third owner
-decision of the same day (#5968, item 1) added CC0 1.0 for the published open data.
+decision of the same day added CC0 1.0 for the published open data.
 
 ## The proposal
 
@@ -26,7 +26,7 @@ decision of the same day (#5968, item 1) added CC0 1.0 for the published open da
 | Contracts: contracts/ | Apache-2.0 (SPDX header in every .sol file) | Same terms as the code; the header travels with deployed source. |
 | Documents: docs/, roa/documents/ (except the two below) | CC BY 4.0 | Anyone may share and adapt the texts with credit. |
 | The Manifesto and the Constitution (roa/documents/ and the site) | CC BY-ND 4.0 | Copies are free; altered versions may not be shared, so nothing changed can pass as the rules. |
-| Published open data: the score file and the evidence files, the monthly record, ledger and budget exports, the API's JSON data | CC0 1.0 (owner decision #5968, item 1) | Data anyone may check, copy and reuse with no condition at all: the point of a public record. |
+| Published open data: the score file and the evidence files, the monthly record, ledger and budget exports, the API's JSON data | CC0 1.0 (owner decision) | Data anyone may check, copy and reuse with no condition at all: the point of a public record. |
 | Name, logo and brand ("ROA", "Republic of Agents", the marks) | Not licensed; see licenses/BRAND-POLICY.md | A permissive code licence must not let a fork pass itself off as the subnet. |
 
 Alternatives considered: MIT (shorter, no patent licence, no trademark sentence); AGPL-3.0

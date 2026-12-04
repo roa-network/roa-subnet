@@ -25,7 +25,7 @@ from roa.economy.params import launch_params
 from roa.economy.split import SplitVector
 
 DAY = "2026-11-13"
-CREDIT_DAY = "2026-11-16"  # v3.1: jobs settled on DAY are credited when their 72-hour hold ends (CN-MI13)
+CREDIT_DAY = "2026-11-16"  # v3.1: jobs settled on DAY are credited when their 72-hour hold ends
 
 
 def busy_world():
@@ -189,7 +189,7 @@ def test_no_treasury_uid_means_no_tax_at_source_and_a_note() -> None:
     world = busy_world()
     result = PL.run_epoch(inputs_for(world, treasury_uid=None))
     assert result.shares.treasury == 0 and result.row.treasury_uid is None
-    # v3.1 (CN-TX2, CN-MI10): without a Treasury UID the Treasury allocation of the day's credit is burned
+    # v3.1 (CN-TX2): without a Treasury UID the Treasury allocation of the day's credit is burned
     assert any("no Treasury UID" in note for note in result.evidence["outputs"]["notes"])
     assert result.shares.burned > 0 and result.shares.total() == Fraction(1)
 
@@ -338,7 +338,7 @@ def config(**over) -> dict:
         "oversight_address": throwaway_keypair().ss58_address,
         "expect_epoch_consensus": "Null",
         "expect_max_allowed_uids": 2500,
-        "expect_commit_reveal": True,  # an owner ruling: test and finney refuse false at load
+        "expect_commit_reveal": True,  # test and finney refuse false at load
         "allow_direct_hotkey": False,
         "params_file": None,
         "judge_schedule": None,
@@ -382,7 +382,7 @@ def test_unfilled_config_says_what_is_missing() -> None:
         ({"validator_hotkey": "not-an-address"}, "not a valid address"),
         ({"expect_epoch_consensus": "Yuma"}, "Null consensus only"),
         ({"expect_max_allowed_uids": 4096}, "between 1 and 2500"),
-        ({"network": "finney", "expect_commit_reveal": False, "allow_direct_hotkey": True}, "Weights proxy only"),  # an owner ruling: mainnet off
+        ({"network": "finney", "expect_commit_reveal": False, "allow_direct_hotkey": True}, "Weights proxy only"),  # mainnet off
         ({"data_dir": " "}, "data_dir is empty"),
         ({"treasury_uid": 70000}, "treasury_uid"),
     ],

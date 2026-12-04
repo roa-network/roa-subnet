@@ -1,31 +1,31 @@
-"""Judges v15r3 (audit V15R2 of v15r2, six seats: review).
+"""Judges (of, six seats: review).
 
 M2. (review; reproduced by a second review.) The Desk file was replaced and only the sync of its folder failed:
     the caller got a plain error, memory went back, and the marketplace WENT ON. Silence then accepted and
     settle() paid a job whose signed dispute was in the Desk file; a second, opposite verdict overwrote the first
-    signed one. v15r3: that failure STOPS the marketplace (MarketStopped) like a failed journal write. Nothing
+    signed one.: that failure STOPS the marketplace (MarketStopped) like a failed journal write. Nothing
     more is taken on that memory; the next start decides from the files.
-F1. (review; review LOW-1, review L1.) Nothing held a judged job during the 72 hour appeal window: a
-    settle() right after the verdict ended the appeal right. v15r3: a FIRST verdict of the judges is settled only
+- Nothing held a judged job during the 72 hour appeal window: a
+    settle() right after the verdict ended the appeal right.: a FIRST verdict of the judges is settled only
     after the window has closed; the appeal is refused only after it. A verdict a start recovered from the Desk
     file gets a Desk-signed "recovered" record, the parties must be told, and the window of such a verdict runs
-    from the notice (an owner ruling of 2026-11-24: when both parties are told).
-    v15r4 (an owner ruling; CHANGED by design in this file): an appeal at EXACTLY 72 hours is
+    from the notice (of 2026-11-24: when both parties are told).
+    (CHANGED by design in this file): an appeal at EXACTLY 72 hours is
     late and the job is settled from that instant; the tests of the two removed bases are gone
     (tests/test_judges_v15r4.py has the tests of the fixed rule, of the appeal cutoff and of the hold for a person).
-M1. (review.) fix_judge_round took any number. v15r3: the round is derived from the job's
+M1. (review.) fix_judge_round took any number.: the round is derived from the job's
     deadline (first quicknet round after it); any other number is refused. (drand side: test_judges_v15r3_drand.py)
 N1 + N2. (review; reproduced by a second review.) A verdict time in the Desk file without its record (a file from before
-    v15r2) gave the job back as "delivered" with an EMPTY replay_notes(). v15r3: review + a note. And the dead
+    ) gave the job back as "delivered" with an EMPTY replay_notes().: review + a note. And the dead
     write of that time is gone.
 
 Real files and real restarts, with the helpers of test_judges_v15_s1c.py. This file runs with the REAL rules of
-v15r3 (V15R3_RULES: conftest's seam for the older files is off here).
+(V15R3_RULES: conftest's seam for the older files is off here).
 
 Two kinds of test, told apart by name:
-- a test NOT named test_v15r3_keep_* fails on the v15r2 market code, on what the code DOES. The few that can only
+- regression tests verify the updated market rules on behaviour. The few that can only
   fail on a missing name say so in their docstring;
-- test_v15r3_keep_* guard what v15r2 already did and must keep doing. They are no must-fail evidence."""
+- guard tests verify existing behaviour that must keep working."""
 
 from __future__ import annotations
 
@@ -33,11 +33,11 @@ import json
 import os
 
 import pytest
-from conftest import j6_applications_closed, payer_accepts  # FIX-B2 (J6, Q1)
+from conftest import j6_applications_closed, payer_accepts  # (J6, Q1)
 
 import test_judges_v15_s1c as s1c
 from _eco_util import H, NETUID
-from roa.economy import escrow as E  # FIX-T: the plain marketplace's own copy of the ledger file
+from roa.economy import escrow as E  # the plain marketplace's own copy of the ledger file
 from roa.economy import market as M
 from roa.economy import signed as S
 from roa.economy.params import launch_params
@@ -49,7 +49,7 @@ end_every_process = s1c.end_every_process  # no lock is left held after a test o
 PENDING = "_pending"
 T1 = "2026-11-17T00:00:00Z"        # the verdicts of this file are given here
 LAST = "2026-11-19T23:59:59Z"      # the last second of the appeal window of a verdict at T1
-END = "2026-11-20T00:00:00Z"       # T1 + 72 hours exactly: the window HAS closed (v15r4, an owner ruling)
+END = "2026-11-20T00:00:00Z"       # T1 + 72 hours exactly: the window HAS closed
 AFTER = "2026-11-20T00:00:01Z"     # one second later
 SILENT = "2026-11-19T13:00:00Z"    # more than accept_hours (72) after a delivery at CLOSE
 ROUND = 34109813                   # the first quicknet round after the test jobs' deadline 2026-11-20T00:00:00Z
@@ -76,8 +76,8 @@ def _recovered_note(job_id):
 
 
 def _lost_note(job_id, when, status):
-    return (f"job {job_id}: the Desk file holds a verdict time ({when}) without its signed record (a file from before "
-            f"v15r2, cut at a verdict): no verdict was taken; the job is '{status}' and must be judged again (a person "
+    return (f"job {job_id}: the Desk file holds a verdict time ({when}) without its signed record (a legacy desk file "
+            f"cut at a verdict): no verdict was taken; the job is '{status}' and must be judged again (a person "
             "must review)")
 
 
@@ -97,9 +97,9 @@ def _delivered(tmp_path, *more):
 def _judged(tmp_path, *more, check=M.CHECK_JUDGES, fix=True, refuse=()):
     """Job k (and every job named in more): checked by the judges, awarded by rule at the bid close, delivered at T1,
     its judging round fixed (fix=False: not yet; such a job has no judging record in the Desk file).
-    FIX-I (an owner ruling, NC-F4; rule an owner ruling b / an owner ruling unchanged): a job named in `refuse` is REFUSED by its
+    (rule b / unchanged): a job named in `refuse` is REFUSED by its
     payer (accept_bp 0, the dispute path) instead of accepted in full. After a full acceptance the payer's key pays
-    whatever the mark (D-3), so a test about a refusing verdict that refunds builds its case with this refusal."""
+    whatever the mark, so a test about a refusing verdict that refunds builds its case with this refusal."""
     host, w = s1c._first(tmp_path)
     for job_id in ("k", *more):
         s1c._post(w, job_id, ("bob", "cy", "dee"), check=check)
@@ -108,15 +108,15 @@ def _judged(tmp_path, *more, check=M.CHECK_JUDGES, fix=True, refuse=()):
     w.clock.now = T1
     for job_id in ("k", *more):
         s1c._deliver(w, job_id)
-        # FIX-B (27 Nov, DEFS two keys an owner ruling): the customer's key turns the money share; a judges mark alone never
+        # (27 Nov, DEFS two keys): the customer's key turns the money share; a judges mark alone never
         # moves money on a judges-checked payer job (test_two_keys_a_mark_alone...). Accepted here, so the judges'
         # verdict that follows is the mark and the job is ready to settle, as these tests intend.
         if job_id in refuse:
-            w.market.accept(w.acceptance("ann", job_id, 0))  # FIX-I NC-F4: the payer refuses; the judges decide
+            w.market.accept(w.acceptance("ann", job_id, 0))  # the payer refuses; the judges decide
         else:
             w.market.accept(w.acceptance("ann", job_id))
         if fix:
-            assert w.market.fix_judge_round(job_id, ROUND) == ROUND  # (the number is given so that this helper also runs on v15r2 code)
+            assert w.market.fix_judge_round(job_id, ROUND) == ROUND  # (the number is given so that this helper also runs on code)
     return host, w
 
 
@@ -133,7 +133,7 @@ def _between_the_files(monkeypatch, step):
 
 
 class _SyncFault:
-    """The fault of audit V15R2 M2: the Desk file IS replaced (the rename succeeds) and the very next sync of its
+    """The fault of M2: the Desk file IS replaced (the rename succeeds) and the very next sync of its
     folder fails, ONCE (a transient I/O error; every later call works). `where` = "sync" (the M2 fault) or "rename"
     (the rename itself fails: nothing was replaced)."""
 
@@ -186,8 +186,8 @@ def _every_call_is_refused(host, w, job_id="j"):
 # ================================================================ M2: the Desk file replaced, its folder not synced
 
 @pytest.mark.parametrize("answer", ["dispute", "part acceptance", "refusal"])
-def test_v15r3_m2_a_dispute_whose_folder_sync_failed_stops_the_market_and_is_never_paid_by_silence(tmp_path, monkeypatch, answer):
-    """review's reproduction M2a. v15r2: MarketError, memory back to delivered, then auto_accept() took the job by
+def test_a_dispute_whose_folder_sync_failed_stops_the_market_and_is_never_paid_by_silence(tmp_path, monkeypatch, answer):
+    """review's reproduction M2a.: MarketError, memory back to delivered, then auto_accept() took the job by
     silence, settle() PAID it, that save erased the copy, and the next start was clean with no note."""
     host, w = _delivered(tmp_path)
     m = w.market
@@ -203,7 +203,7 @@ def test_v15r3_m2_a_dispute_whose_folder_sync_failed_stops_the_market_and_is_nev
     assert on_disk[M.JOB_LANES_KEY]["j"]["dispute"] is True and len(host.units()) == units
     assert S.parse(on_disk[PENDING]["j"]).domain == domain
     crashed = host.files()
-    # the SAME process, the disk fine again: silence accepts nothing and nothing is paid (v15r2 paid here)
+    # the SAME process, the disk fine again: silence accepts nothing and nothing is paid (paid here)
     w.clock.now = SILENT
     with pytest.raises(M.MarketStopped, match=SYNC_STOP):
         m.auto_accept()
@@ -215,7 +215,7 @@ def test_v15r3_m2_a_dispute_whose_folder_sync_failed_stops_the_market_and_is_nev
     w = host.boot(SILENT)
     m = w.market
     assert m.status("j") == M.STATUS_REVIEW and m.judge_fields("j")["dispute"] is True
-    assert m.replay_notes() == [_taken("j", domain), _appended(units + 1, 2)]  # FIX-Z4-3: + its Desk intake receipt
+    assert m.replay_notes() == [_taken("j", domain), _appended(units + 1, 2)]  # + its Desk intake receipt
     assert host.units()[-1]["records"][0] == json.loads(crashed[1])[PENDING]["j"]
     assert m.auto_accept() == [] and m.status("j") == M.STATUS_REVIEW
     with pytest.raises(M.MarketError, match="not ready to settle"):
@@ -224,8 +224,8 @@ def test_v15r3_m2_a_dispute_whose_folder_sync_failed_stops_the_market_and_is_nev
     assert w.market.status("j") == M.STATUS_REVIEW and w.market.settled_jobs() == []
 
 
-def test_v15r3_m2_a_verdict_whose_folder_sync_failed_stops_the_market_and_is_never_overwritten(tmp_path, monkeypatch):
-    """review's reproduction M2d. v15r2: memory back to delivered, the same process took the OPPOSITE verdict (3000)
+def test_a_verdict_whose_folder_sync_failed_stops_the_market_and_is_never_overwritten(tmp_path, monkeypatch):
+    """review's reproduction M2d.: memory back to delivered, the same process took the OPPOSITE verdict (3000)
     and the first signed verdict (9000) was overwritten in silence: two Desk-signed verdicts for one job."""
     host, w = _judged(tmp_path)
     m = w.market
@@ -251,7 +251,7 @@ def test_v15r3_m2_a_verdict_whose_folder_sync_failed_stops_the_market_and_is_nev
     assert [v["quality_bp"] for v in verdicts] == [9000]  # one verdict, the first one
 
 
-def test_v15r3_m2_an_appeal_verdict_whose_folder_sync_failed_stops_too(tmp_path, monkeypatch):
+def test_an_appeal_verdict_whose_folder_sync_failed_stops_too(tmp_path, monkeypatch):
     host, w = _judged(tmp_path)
     m = w.market
     m.verdict("k", 9000, M.METHOD_JUDGES, H)
@@ -267,13 +267,13 @@ def test_v15r3_m2_an_appeal_verdict_whose_folder_sync_failed_stops_too(tmp_path,
     assert (m.status("k"), m._jobs["k"].quality_bp, m._jobs["k"].verdict_utc) == (M.STATUS_ACCEPTED, 3000, "2026-11-17T03:00:00Z")
     assert m.replay_notes() == [_taken("k", S.DOMAIN_VERDICT), _appended(units + 1)]  # an appeal verdict: no "recovered"
     assert m.verdict_notices_due() == []
-    # FIX-T (two keys an owner ruling b / an owner ruling): the payer accepted in full (_judged), so the appeal panel's 3000 is the mark:
+    # (two keys b): the payer accepted in full (_judged), so the appeal panel's 3000 is the mark:
     # no further appeal, settled at once - the payer's share is paid, below the gate it earns no credit
     paid = m.settle("k")
     assert paid is not None and paid.credit_bp == 0 and paid.quality_bp == 0
 
 
-def test_v15r3_m2_an_appeal_whose_folder_sync_failed_stops_and_is_made_whole_at_the_start(tmp_path, monkeypatch):
+def test_an_appeal_whose_folder_sync_failed_stops_and_is_made_whole_at_the_start(tmp_path, monkeypatch):
     host, w = _judged(tmp_path)
     m = w.market
     m.verdict("k", 9000, M.METHOD_JUDGES, H)
@@ -282,13 +282,13 @@ def test_v15r3_m2_an_appeal_whose_folder_sync_failed_stops_and_is_made_whole_at_
     assert _desk(host)[M.JOB_LANES_KEY]["k"]["appeal_open"] is True
     w.clock.now = AFTER
     with pytest.raises(M.MarketStopped, match=SYNC_STOP):
-        m.settle("k")  # v15r2: memory said "accepted, not appealed" and this PAID a job whose appeal was on disk
+        m.settle("k")  # memory said "accepted, not appealed" and this PAID a job whose appeal was on disk
     w = host.boot("2026-11-17T03:00:00Z")
     assert w.market.status("k") == M.STATUS_REVIEW and w.market.judge_fields("k")["appeal"] is True
     assert w.market.replay_notes()[0] == "job k: the appeal's reopen record was written again from the Desk file (the journal did not hold it)"
 
 
-def test_v15r3_m2_any_desk_save_whose_folder_sync_failed_stops(tmp_path, monkeypatch):
+def test_any_desk_save_whose_folder_sync_failed_stops(tmp_path, monkeypatch):
     """The rule is in the one place every Desk save goes through: also a save that carries no signed record."""
     host, w = _judged(tmp_path, fix=False)
     m = w.market
@@ -300,16 +300,16 @@ def test_v15r3_m2_any_desk_save_whose_folder_sync_failed_stops(tmp_path, monkeyp
     assert w.market.fix_judge_round("k", ROUND) == ROUND
 
 
-def test_v15r3_m2_a_payment_whose_marker_save_lost_its_folder_sync_stops_and_is_paid_exactly_once(tmp_path, monkeypatch):
+def test_a_payment_whose_marker_save_lost_its_folder_sync_stops_and_is_paid_exactly_once(tmp_path, monkeypatch):
     """settle() saves the finished-job marker (with the closing records) after the ledger file and before the journal;
-    a failed save there is not raised (the ledger has moved). v15r2 went on and wrote the journal unit on a disk
-    state it did not know. v15r3 stops; the next start takes the settlement from the marker: paid once."""
+    a failed save there is not raised (the ledger has moved). went on and wrote the journal unit on a disk
+    state it did not know. stops; the next start takes the settlement from the marker: paid once."""
     host, w = s1c._accepted(tmp_path)
     m = w.market
     units = len(host.units())
     ledger_before = host.ledger.read_bytes()
     with monkeypatch.context() as patch:
-        # FIX-T: merged DEFS fix9 L3 saves the staged plan in the Desk file BEFORE the ledger moves; the fault of this
+        # merged L3 saves the staged plan in the Desk file BEFORE the ledger moves; the fault of this
         # test is the MARKER save, the first Desk save after the escrow ledger file took the payment
         fault = _SyncFault(patch, host)
         real_replace = os.replace
@@ -336,14 +336,14 @@ def test_v15r3_m2_a_payment_whose_marker_save_lost_its_folder_sync_stops_and_is_
     assert len(final.market.settled_jobs()) == 1
 
 
-def test_v15r3_m2_the_stop_has_its_text_and_is_raised_by_the_save_itself():
-    """Reads the new name DESK_SYNC_STOP (fails on v15r2 on that name: the pin of the text)."""
+def test_the_stop_has_its_text_and_is_raised_by_the_save_itself():
+    """Reads the new name DESK_SYNC_STOP (fails on that name: the pin of the text)."""
     assert M.DESK_SYNC_STOP == ("the Desk file was replaced but its folder could not be synced, so what the disk holds "
                                 "is not known")
     assert issubclass(M.MarketStopped, M.MarketError)
 
 
-def test_v15r3_keep_a_desk_save_that_fails_before_the_rename_is_a_plain_error_and_nothing_stops(tmp_path, monkeypatch):
+def test_a_desk_save_that_fails_before_the_rename_is_a_plain_error_and_nothing_stops(tmp_path, monkeypatch):
     """Nothing was replaced: the Desk file is as it was, memory goes back, the answer is simply sent again."""
     host, w = _delivered(tmp_path)
     m = w.market
@@ -359,9 +359,9 @@ def test_v15r3_keep_a_desk_save_that_fails_before_the_rename_is_a_plain_error_an
     assert w.market.status("j") == M.STATUS_REVIEW
 
 
-def test_v15r3_keep_a_marketplace_without_a_desk_file_has_nothing_to_sync(tmp_path):
+def test_a_marketplace_without_a_desk_file_has_nothing_to_sync(tmp_path):
     w_host, w = s1c._first(tmp_path)
-    # FIX-T (as FIX-R in s1c pre_v15): DEFS r18 (review V17 M1) refuses a second marketplace with no Desk path on the ledger
+    # (as in s1c pre_v15): refuses a second marketplace with no Desk path on the ledger
     # the host's market holds (a fencing rule); the plain marketplace gets its own loaded copy of the ledger file
     plain = M.Marketplace(netuid=NETUID, params=launch_params(), members=w.members,
                           ledger=E.EscrowLedger.load(w_host.ledger, w.oracle, w.clock), oracle=w.oracle,
@@ -370,10 +370,10 @@ def test_v15r3_keep_a_marketplace_without_a_desk_file_has_nothing_to_sync(tmp_pa
     assert plain._write_stop is None
 
 
-# ================================================================ F1: the settle hold of the appeal window
+# ================================================================ the settle hold of the appeal window
 
-def test_v15r3_f1_a_first_verdict_of_the_judges_is_not_settled_inside_its_appeal_window(tmp_path):
-    """review's probe: v15r2 settled 0 seconds after the verdict, and the appeal was then refused ("a settled,
+def test_a_first_verdict_of_the_judges_is_not_settled_inside_its_appeal_window(tmp_path):
+    """review's probe: settled 0 seconds after the verdict, and the appeal was then refused ("a settled,
     refunded or paid job cannot be appealed")."""
     host, w = _judged(tmp_path, "k2", "k3")
     m = w.market
@@ -393,22 +393,22 @@ def test_v15r3_f1_a_first_verdict_of_the_judges_is_not_settled_inside_its_appeal
     assert m.status("k2") == M.STATUS_REVIEW
     w = host.restart(w, LAST)
     m = w.market
-    # v15r4 (an owner ruling): at EXACTLY 72 hours the appeal is late, and from that instant the job is settled
+    # at EXACTLY 72 hours the appeal is late, and from that instant the job is settled
     w.clock.now = END
     with pytest.raises(M.MarketError, match=CLOSED):
         m.mark_appeal("k")
-    assert m.settle("k") is not None and m.settle("k3") is not None  # FIX-F (an owner ruling two keys, an owner ruling): the payer accepted in full; a refusing mark is the quality only: paid
+    assert m.settle("k") is not None and m.settle("k3") is not None  # (two keys): the payer accepted in full; a refusing mark is the quality only: paid
     with pytest.raises(M.MarketError, match="not ready to settle"):
         m.settle("k2")  # in review: it waits for the appeal panel
     # the appeal panel's verdict has no further appeal: it is settled at once
     m.verdict("k2", 9000, M.METHOD_JUDGES, H)
     assert m.settle("k2") is not None
     final = host.restart(w, "2026-11-20T01:00:00Z")
-    assert [final.market.status(job_id) for job_id in ("k", "k2", "k3")] == [M.STATUS_SETTLED] * 3  # FIX-F (D-3)
+    assert [final.market.status(job_id) for job_id in ("k", "k2", "k3")] == [M.STATUS_SETTLED] * 3
     assert len(final.market.settled_jobs()) == 3
 
 
-def test_v15r3_f1_a_disputed_job_the_judges_decided_is_held_too(tmp_path):
+def test_a_disputed_job_the_judges_decided_is_held_too(tmp_path):
     host, w = _delivered(tmp_path, "k")
     m = w.market
     m.dispute(w.dispute_record("bob", "j"))
@@ -419,26 +419,26 @@ def test_v15r3_f1_a_disputed_job_the_judges_decided_is_held_too(tmp_path):
         with pytest.raises(M.MarketError, match=HELD):
             m.settle(job_id)
     w = host.restart(w, AFTER)
-    # FIX-F (an owner ruling; FIX-D B2-3): a dispute verdict is never below the payer's accepted part: k's refusing
+    # (B2-3): a dispute verdict is never below the payer's accepted part: k's refusing
     # verdict pays the 5000 the payer accepted (the rest goes back); it does not refund the whole lock
     assert w.market.settle("j") is not None and w.market.settle("k") is not None
     assert w.market._jobs["k"].accept_bp == 5000
 
 
-def test_v15r3_f1_a_seeded_task_the_judges_marked_is_held_too(tmp_path):
+def test_a_seeded_task_the_judges_marked_is_held_too(tmp_path):
     host, w = s1c._first(tmp_path)
     m = w.market
     m.post_job(w.seed_job("s", 2))
     for name in ("bob", "cy", "dee"):
         m.bid(w.bid(name, "s"))
     names = [w.name_of(address) for address, _share in m.seed_draw("s")]
-    j6_applications_closed(w, "s")  # FIX-B2: J6, 24 h of applications before the award
+    j6_applications_closed(w, "s")  # J6, 24 h of applications before the award
     m.award(w.award("desk", "s", names[0]))
     for name in names[1:]:
         m.seed_codeliver(w.delivery(name, "s"))
     m.deliver(w.delivery(names[0], "s"))
-    m.accept(w.acceptance("requester", "s"))  # FIX-F (an owner ruling): the customer's key, then the mark decides
-    m.verdict("s", 8000, M.METHOD_JUDGES, H)  # at T0 + 24 h (FIX-B2: J6 moved the award, so every time below is +24 h)
+    m.accept(w.acceptance("requester", "s"))  # the customer's key, then the mark decides
+    m.verdict("s", 8000, M.METHOD_JUDGES, H)  # at T0 + 24 h (J6 moved the award, so every time below is +24 h)
     m.seed_coverdict("s", w.addr(names[1]), 9500, H)
     m.seed_coverdict("s", w.addr(names[2]), 7000, H)
     head = w.ledger.head_hash()
@@ -448,13 +448,13 @@ def test_v15r3_f1_a_seeded_task_the_judges_marked_is_held_too(tmp_path):
     with pytest.raises(M.MarketError, match=HELD):
         m.settle("s")
     assert w.ledger.head_hash() == head
-    w.clock.now = "2026-11-17T00:00:00Z"  # v15r4 (an owner ruling): settled AT the 72-hour mark
+    w.clock.now = "2026-11-17T00:00:00Z"  # settled AT the 72-hour mark
     assert m.settle("s") is not None
     new = host.restart(w, "2026-11-17T01:00:00Z")
     assert len(new.market.settled_jobs()) == 3
 
 
-def test_v15r3_keep_what_was_never_appealable_is_settled_at_once(tmp_path):
+def test_what_was_never_appealable_is_settled_at_once(tmp_path):
     """A program's verdict, the buyer's own acceptance and acceptance by silence are no verdicts of the judges."""
     host, w = _judged(tmp_path, check=M.CHECK_PROGRAM)
     w.market.verdict("k", 9000, M.METHOD_PROGRAM, H)
@@ -468,8 +468,8 @@ def test_v15r3_keep_what_was_never_appealable_is_settled_at_once(tmp_path):
     assert w3.market.auto_accept() == ["j"] and w3.market.settle("j") is not None
 
 
-def test_v15r3_the_seam_of_the_older_test_files_is_off_here_and_is_no_product_switch():
-    """(Reads the new names of v15r3: on v15r2 it fails on those names.)"""
+def test_the_seam_of_the_older_test_files_is_off_here_and_is_no_product_switch():
+    """(Reads the new names of: on it fails on those names.)"""
     import inspect
 
     import conftest
@@ -483,7 +483,7 @@ def test_v15r3_the_seam_of_the_older_test_files_is_off_here_and_is_no_product_sw
     assert "environ" not in source and "getenv" not in source
 
 
-# ---------------------------------------------------------------- F1: a verdict recovered at a start
+# ---------------------------------------------------------------- a verdict recovered at a start
 
 def _recovered(tmp_path, monkeypatch, boot_at):
     """Job k: its first judges' verdict (9000, at T1) reached the Desk file and never the journal; the process died;
@@ -496,7 +496,7 @@ def _recovered(tmp_path, monkeypatch, boot_at):
     return host, w
 
 
-def test_v15r3_f1_a_recovered_first_verdict_gets_a_signed_record_and_both_parties_must_be_told(tmp_path, monkeypatch):
+def test_a_recovered_first_verdict_gets_a_signed_record_and_both_parties_must_be_told(tmp_path, monkeypatch):
     host, w = _recovered(tmp_path, monkeypatch, "2026-11-17T05:00:00Z")
     m = w.market
     unit = host.units()[-1]["records"]
@@ -528,9 +528,9 @@ def test_v15r3_f1_a_recovered_first_verdict_gets_a_signed_record_and_both_partie
     assert w.market._jobs["k"].verdict_notice_utc == "2026-11-17T07:00:00Z" and w.market.verdict_notices_due() == []
 
 
-def test_v15r3_f1_the_window_of_a_recovered_verdict_runs_from_the_notice(tmp_path, monkeypatch):
-    """review's probe: after a recovered verdict and 73 hours down, v15r2 refused the appeal (window closed) and
-    settled at once. Owner ruling: the window starts when both parties are recorded as told.
+def test_the_window_of_a_recovered_verdict_runs_from_the_notice(tmp_path, monkeypatch):
+    """review's probe: after a recovered verdict and 73 hours down, refused the appeal (window closed) and
+    settled at once.: the window starts when both parties are recorded as told.
     (The job's appeal cutoff is 2026-11-24T00:00:00Z, 168 hours after its delivery at T1: this window ends
     before it. A window that would run past it: tests/test_judges_v15r4.py.)"""
     host, w = _recovered(tmp_path, monkeypatch, "2026-11-20T01:00:00Z")  # 73 hours after the verdict
@@ -549,27 +549,27 @@ def test_v15r3_f1_the_window_of_a_recovered_verdict_runs_from_the_notice(tmp_pat
         w.clock.now = now
         with pytest.raises(M.MarketError, match=HELD + " \\(at 2026-11-23T02:00:00Z\\)"):
             m.settle("k")
-    w = host.restart(w, "2026-11-23T02:00:00Z")  # v15r4 (an owner ruling): EXACTLY 72 hours after the notice
+    w = host.restart(w, "2026-11-23T02:00:00Z")  # EXACTLY 72 hours after the notice
     m = w.market
     with pytest.raises(M.MarketError, match=CLOSED):
         m.mark_appeal("k")
     assert m.held_for_person() == [] and m.settle("k") is not None
     final = host.restart(w, "2026-11-23T03:00:00Z")
     assert final.market.status("k") == M.STATUS_SETTLED
-    # v15r4 (an owner ruling): the rule is fixed; the setting and its list of values are gone
+    # the rule is fixed; the setting and its list of values are gone
     assert not hasattr(M, "RECOVERED_VERDICT_APPEAL_BASE") and not hasattr(M, "RECOVERED_VERDICT_APPEAL_BASES")
 
 
 @pytest.mark.parametrize("when", ["before the notice", "inside the window", "at its last second"])
-def test_v15r3_f1_a_recovered_verdict_can_be_appealed_until_its_window_has_closed(tmp_path, monkeypatch, when):
-    host, w = _recovered(tmp_path, monkeypatch, "2026-11-20T01:00:00Z")  # 73 hours after the verdict (v15r2: closed)
+def test_a_recovered_verdict_can_be_appealed_until_its_window_has_closed(tmp_path, monkeypatch, when):
+    host, w = _recovered(tmp_path, monkeypatch, "2026-11-20T01:00:00Z")  # 73 hours after the verdict (closed)
     m = w.market
     if when != "before the notice":
         w.clock.now = "2026-11-20T02:00:00Z"
         m.record_verdict_notice("k")
     w.clock.now = {"before the notice": "2026-11-21T00:00:00Z", "inside the window": "2026-11-21T00:00:00Z",
-                   "at its last second": "2026-11-23T01:59:59Z"}[when]  # v15r4: one second before the 72-hour mark
-    if when == "before the notice":  # v15r5 (audit V15R4 review): no appeal before the notice; the refused one is not used up
+                   "at its last second": "2026-11-23T01:59:59Z"}[when]  # one second before the 72-hour mark
+    if when == "before the notice":  # no appeal before the notice; the refused one is not used up
         with pytest.raises(M.MarketError, match="not recorded as told yet"):
             m.mark_appeal("k")
         assert m.status("k") == M.STATUS_ACCEPTED and not m._jobs["k"].appealed
@@ -580,17 +580,17 @@ def test_v15r3_f1_a_recovered_verdict_can_be_appealed_until_its_window_has_close
         m.record_verdict_notice("k")  # an appealed verdict is no longer waiting for a notice
     w = host.restart(w, "2026-11-23T03:00:00Z")  # the journal replays under the same rule
     w.market.verdict("k", 3000, M.METHOD_JUDGES, H)
-    # FIX-F (an owner ruling): after the payer's full acceptance an appeal verdict pays the whole award
+    # after the payer's full acceptance an appeal verdict pays the whole award
     # (the panel's refusing mark sets the quality and the credit, not the money)
     assert w.market.settle("k") is not None
     host.restart(w, "2026-11-23T04:00:00Z")
 
 
-# v15r4 (an owner ruling): three tests stood here, of the bases "restart" and "verdict" and of the constant that
+# three tests stood here, of the bases "restart" and "verdict" and of the constant that
 # chose between them. Those are removed from the code; the fixed rule is tested in tests/test_judges_v15r4.py.
 
 
-def test_v15r3_f1_replay_closes_the_window_of_a_recovered_verdict_after_its_notice(tmp_path, monkeypatch):
+def test_replay_closes_the_window_of_a_recovered_verdict_after_its_notice(tmp_path, monkeypatch):
     """The reopen record replay writes again from the Desk file's persisted appeal time is refused when that time is
     after the window (the Desk file is not signed: its time is checked like any other)."""
     host, w = _recovered(tmp_path, monkeypatch, "2026-11-18T00:00:00Z")
@@ -607,7 +607,7 @@ def test_v15r3_f1_replay_closes_the_window_of_a_recovered_verdict_after_its_noti
     raw[M.JOB_LANES_KEY]["k"]["appeal_utc"] = "2026-11-16T23:59:59Z"  # before the verdict itself
     host.files(crashed[0], json.dumps(raw).encode(), crashed[2])
     host.refused("the appeal window \\(72 hours after the judges' verdict\\) was closed")
-    # v15r4 (an owner ruling): EXACTLY 72 hours after the notice is late in replay too (v15r3 took it)
+    # EXACTLY 72 hours after the notice is late in replay too (took it)
     raw[M.JOB_LANES_KEY]["k"]["appeal_utc"] = "2026-11-21T01:00:00Z"
     host.files(crashed[0], json.dumps(raw).encode(), crashed[2])
     host.refused("the appeal window \\(72 hours after the judges' verdict\\) was closed")
@@ -627,7 +627,7 @@ def _journal_with(host, w, *records):
     host.files(ledger, json.dumps(raw).encode(), s1c._chain(units))
 
 
-def test_v15r3_f1_the_two_new_records_are_taken_only_where_they_belong(tmp_path, monkeypatch):
+def test_the_two_new_records_are_taken_only_where_they_belong(tmp_path, monkeypatch):
     host, w = _judged(tmp_path, "k2")
     m = w.market
     signed = m.verdict("k", 9000, M.METHOD_JUDGES, H)  # a verdict the parties saw: never recovered
@@ -672,13 +672,13 @@ def test_v15r3_f1_the_two_new_records_are_taken_only_where_they_belong(tmp_path,
     assert (job.verdict_recovered_utc, job.verdict_notice_utc) == ("2026-11-17T01:00:00Z", "2026-11-17T02:00:00Z")
 
 
-def test_v15r3_f1_a_new_verdict_clears_the_recovered_state_and_a_failed_save_puts_it_back(tmp_path, monkeypatch):
+def test_a_new_verdict_clears_the_recovered_state_and_a_failed_save_puts_it_back(tmp_path, monkeypatch):
     host, w = _recovered(tmp_path, monkeypatch, "2026-11-17T05:00:00Z")
     m = w.market
     job = m._jobs["k"]
     first = job.verdict_sha256
     w.clock.now = "2026-11-17T06:00:00Z"
-    # v15r5 (audit V15R4 review-2; CHANGED by design): the appeal of a recovered verdict needs its notice recorded first
+    # (-2; CHANGED by design): the appeal of a recovered verdict needs its notice recorded first
     with pytest.raises(M.MarketError, match="not recorded as told yet"):
         m.mark_appeal("k")
     m.record_verdict_notice("k")
@@ -701,19 +701,19 @@ def test_v15r3_f1_a_new_verdict_clears_the_recovered_state_and_a_failed_save_put
     assert w.market._jobs["k"].verdict_recovered_utc is None and w.market.verdict_notices_due() == []
 
 
-def test_v15r3_f1_a_recovered_dispute_gets_no_recovered_record(tmp_path, monkeypatch):
-    """(Reads the new call verdict_notices_due: on v15r2 it fails on that name.)"""
+def test_a_recovered_dispute_gets_no_recovered_record(tmp_path, monkeypatch):
+    """(Reads the new call verdict_notices_due: on it fails on that name.)"""
     host, w = _delivered(tmp_path)
     units = len(host.units())
     _between_the_files(monkeypatch, lambda: w.market.dispute(w.dispute_record("bob", "j")))
     w = host.boot(T1)
-    assert w.market.replay_notes() == [_taken("j", S.DOMAIN_DISPUTE), _appended(units + 1, 2)]  # FIX-Z4-3: + its receipt
+    assert w.market.replay_notes() == [_taken("j", S.DOMAIN_DISPUTE), _appended(units + 1, 2)]  # + its receipt
     assert w.market.verdict_notices_due() == []
 
 
-def test_v15r3_f1_a_recovered_program_verdict_is_no_verdict_of_the_judges(tmp_path, monkeypatch):
+def test_a_recovered_program_verdict_is_no_verdict_of_the_judges(tmp_path, monkeypatch):
     """Only a judges' verdict can be appealed: a program's recovered verdict gets no record and no hold.
-    (Reads the new call verdict_notices_due: on v15r2 it fails on that name.)"""
+    (Reads the new call verdict_notices_due: on it fails on that name.)"""
     host, w = _judged(tmp_path, check=M.CHECK_PROGRAM)  # with a judging record: the verdict's save carries its copy
     units = len(host.units())
     _between_the_files(monkeypatch, lambda: w.market.verdict("k", 9000, M.METHOD_PROGRAM, H))
@@ -724,8 +724,8 @@ def test_v15r3_f1_a_recovered_program_verdict_is_no_verdict_of_the_judges(tmp_pa
 
 # ================================================================ M1: the judging round is derived, never accepted
 
-def test_v15r3_m1_the_judging_round_is_the_first_round_after_the_deadline_and_no_other_is_taken(tmp_path):
-    """v15r2 took any number above 0, once: whoever called fix_judge_round chose the round (review M1)."""
+def test_the_judging_round_is_the_first_round_after_the_deadline_and_no_other_is_taken(tmp_path):
+    """took any number above 0, once: whoever called fix_judge_round chose the round."""
     host, w = _judged(tmp_path, fix=False)
     m = w.market
     assert m.job_record("k")["deadline_utc"] == "2026-11-20T00:00:00Z"
@@ -747,7 +747,7 @@ def test_v15r3_m1_the_judging_round_is_the_first_round_after_the_deadline_and_no
     assert w.market.judge_fields("k")["drand_round"] == ROUND
 
 
-def test_v15r3_m1_the_round_follows_the_jobs_own_signed_deadline(tmp_path):
+def test_the_round_follows_the_jobs_own_signed_deadline(tmp_path):
     host, w = s1c._first(tmp_path)
     s1c._post(w, "a", check=M.CHECK_JUDGES)
     s1c._post(w, "b", check=M.CHECK_JUDGES, deadline_utc="2026-11-20T00:00:01Z")
@@ -757,8 +757,8 @@ def test_v15r3_m1_the_round_follows_the_jobs_own_signed_deadline(tmp_path):
     assert M.Marketplace.judge_round_for("2026-11-20T00:00:03Z") == ROUND + 1
 
 
-def test_v15r3_m1_a_round_in_the_desk_file_that_is_not_the_derived_one_does_not_start(tmp_path):
-    """The Desk file is not signed. v15r2 took whatever number stood there as the job's round."""
+def test_a_round_in_the_desk_file_that_is_not_the_derived_one_does_not_start(tmp_path):
+    """The Desk file is not signed. took whatever number stood there as the job's round."""
     host, w = _judged(tmp_path)
     w.market.close()
     ledger, desk, journal = host.files()
@@ -772,8 +772,8 @@ def test_v15r3_m1_a_round_in_the_desk_file_that_is_not_the_derived_one_does_not_
     assert host.boot(T1).market.judge_fields("k")["drand_round"] == ROUND
 
 
-def test_v15r3_m1_no_round_is_fixed_when_it_cannot_be_derived(tmp_path, monkeypatch):
-    """Fail closed. (Reads the new function drand.first_round_after: on v15r2 it fails on that name.)"""
+def test_no_round_is_fixed_when_it_cannot_be_derived(tmp_path, monkeypatch):
+    """Fail closed. (Reads the new function drand.first_round_after: on it fails on that name.)"""
     from roa.judges import drand
 
     host, w = _judged(tmp_path, fix=False)
@@ -800,8 +800,8 @@ def test_v15r3_m1_no_round_is_fixed_when_it_cannot_be_derived(tmp_path, monkeypa
 # ================================================================ N1 + N2: a verdict time without its record
 
 def _v15r1_cut_verdict(tmp_path, monkeypatch, check=M.CHECK_JUDGES):
-    """The three files a v15r1 process left when it died at a first verdict of job k: the verdict's time in the
-    judging record, no signed verdict anywhere (v15r1 kept no copy), the journal ending at the delivery."""
+    """The three files a process left when it died at a first verdict of job k: the verdict's time in the
+    judging record, no signed verdict anywhere (kept no copy), the journal ending at the delivery."""
     host, w = _judged(tmp_path, check=check)
     method = M.METHOD_JUDGES if check == M.CHECK_JUDGES else M.METHOD_PROGRAM
     _between_the_files(monkeypatch, lambda: w.market.verdict("k", 9000, method, H))
@@ -813,14 +813,14 @@ def _v15r1_cut_verdict(tmp_path, monkeypatch, check=M.CHECK_JUDGES):
     return host
 
 
-def test_v15r3_n2_a_verdict_time_without_its_record_is_review_and_a_note_never_a_silent_delivered(tmp_path, monkeypatch):
-    """review N2, reproduced by a second review: v15r2 started, gave the job back as "delivered" and replay_notes() was EMPTY."""
+def test_a_verdict_time_without_its_record_is_review_and_a_note_never_a_silent_delivered(tmp_path, monkeypatch):
+    """review N2, reproduced by a second review: started, gave the job back as "delivered" and replay_notes() was EMPTY."""
     host = _v15r1_cut_verdict(tmp_path, monkeypatch)
     before = host.files()
     w = host.boot("2026-11-17T01:00:00Z")
     m = w.market
     assert m.replay_notes() == [_lost_note("k", T1, "review")]
-    # FIX-I (NC-F7; an owner ruling two keys): _judged gives the payer's FULL key before the verdict, so accept_bp holds the
+    # (two keys): _judged gives the payer's FULL key before the verdict, so accept_bp holds the
     # payer's own 10000 (never a share inferred from the stray verdict time); the mark itself is still not inferred
     assert m.status("k") == M.STATUS_REVIEW and m._jobs["k"].verdict_utc is None
     assert m._jobs["k"].quality_bp is None and m._jobs["k"].accept_bp in (None, 10000)
@@ -841,7 +841,7 @@ def test_v15r3_n2_a_verdict_time_without_its_record_is_review_and_a_note_never_a
     assert w.market.status("k") == M.STATUS_ACCEPTED and w.market._jobs["k"].verdict_utc == "2026-11-17T02:00:00Z"
 
 
-def test_v15r3_n2_a_program_checked_job_stays_delivered_but_is_never_silent(tmp_path, monkeypatch):
+def test_a_program_checked_job_stays_delivered_but_is_never_silent(tmp_path, monkeypatch):
     """A review would ask the judges for a verdict the next replay refuses ("this job is checked by program")."""
     host = _v15r1_cut_verdict(tmp_path, monkeypatch, check=M.CHECK_PROGRAM)
     w = host.boot("2026-11-17T01:00:00Z")
@@ -852,9 +852,9 @@ def test_v15r3_n2_a_program_checked_job_stays_delivered_but_is_never_silent(tmp_
     assert w.market.status("k") == M.STATUS_ACCEPTED
 
 
-def test_v15r3_n2_a_lost_appeal_verdict_time_is_a_note_too(tmp_path, monkeypatch):
-    """v15r1 at an appeal panel's verdict: the journal ends at the reopen record; the Desk file holds the lost
-    verdict's time. The job is in review (the journal says so); v15r2 said nothing."""
+def test_a_lost_appeal_verdict_time_is_a_note_too(tmp_path, monkeypatch):
+    """at an appeal panel's verdict: the journal ends at the reopen record; the Desk file holds the lost
+    verdict's time. The job is in review (the journal says so); said nothing."""
     host, w = _judged(tmp_path)
     m = w.market
     m.verdict("k", 9000, M.METHOD_JUDGES, H)
@@ -870,7 +870,7 @@ def test_v15r3_n2_a_lost_appeal_verdict_time_is_a_note_too(tmp_path, monkeypatch
     assert w.market.status("k") == M.STATUS_REVIEW and w.market._jobs["k"].verdict_utc == T1
 
 
-def test_v15r3_n2_a_verdict_time_on_a_buyer_checked_job_nobody_disputed_does_not_start(tmp_path):
+def test_a_verdict_time_on_a_buyer_checked_job_nobody_disputed_does_not_start(tmp_path):
     """Two stores, two stories: a buyer-checked job gets a verdict only after a dispute. Silence could accept it."""
     host, w = _delivered(tmp_path)
     w.market.fix_judge_round("j", ROUND)
@@ -883,8 +883,8 @@ def test_v15r3_n2_a_verdict_time_on_a_buyer_checked_job_nobody_disputed_does_not
                  "buyer-checked job, but the journal holds neither a dispute nor a verdict of it")
 
 
-def test_v15r3_n1_the_verdicts_time_is_not_written_into_the_judging_record(tmp_path):
-    """review N1: a dead write since v15r2 (nothing read it)."""
+def test_the_verdicts_time_is_not_written_into_the_judging_record(tmp_path):
+    """review N1: a dead write since (nothing read it)."""
     host, w = _judged(tmp_path)
     m = w.market
     m.verdict("k", 9000, M.METHOD_JUDGES, H)
@@ -898,8 +898,8 @@ def test_v15r3_n1_the_verdicts_time_is_not_written_into_the_judging_record(tmp_p
     host.restart(w, "2026-11-17T04:00:00Z")
 
 
-def test_v15r3_keep_a_desk_file_of_v15r2_with_the_time_of_the_verdict_the_journal_holds_starts_without_a_note(tmp_path):
-    """What v15r2 wrote in good order: the same time in the judging record and in the verdict record."""
+def test_a_legacy_desk_file_with_the_time_of_the_verdict_the_journal_holds_starts_without_a_note(tmp_path):
+    """What wrote in good order: the same time in the judging record and in the verdict record."""
     host, w = _judged(tmp_path)
     m = w.market
     m.verdict("k", 9000, M.METHOD_JUDGES, H)

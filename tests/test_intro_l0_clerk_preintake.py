@@ -1,4 +1,4 @@
-"""CLERK PRE-INTAKE (GO an owner ruling): the CLI prints the real chain-read / history cause (fix4b detail)
+"""CLERK PRE-INTAKE: the CLI prints the real chain-read / history cause
 on stderr, still exit 5; user:pass@host words never echoed. Fakes only; no network."""
 
 from __future__ import annotations

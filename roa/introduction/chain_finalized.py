@@ -3,7 +3,7 @@
 Clerk plug-in `chain_source` (clerk.py config, factory `finalized_source(network, netuid, options)`).
 It never signs and never sends: the only calls are rpc_request (chain_getFinalizedHead,
 chain_getHeader, chain_getBlockHash; JSON-RPC over websockets), and bittensor Subtensor.query /
-query_map at a block number pinned to a finalized block hash (CLERK FIX4: SdkTransport below; the
+query_map at a block number pinned to a finalized block hash (CLERK SdkTransport below; the
 live venv has NO async_substrate_interface). Imported lazily; unit tests inject a fake.
 
 Storage read (pallet SubtensorModule unless noted), always at a FINALIZED block hash:
@@ -28,7 +28,7 @@ LIMITS (testnet assumption, read with chain.py):
    very first registration if it re-registered). Every (hotkey, coldkey) owner seen is kept.
    A start after the finalized head, a cache for another start block, a cache watermark ahead of
    the head, a corrupt / foreign / wrong-owner cache: all refused (history-missing), never partial.
-   The sampling gap (1) is ACCEPTED for testnet 615 only (#9555); not for mainnet.
+   The sampling gap (1) is ACCEPTED for testnet 615 only; not for mainnet.
 3. operator_group is an off-chain declaration: always "" here. key_type is not on chain:
    every member gets options key_type (default sr25519).
 4. The member list = registered UIDs on chain (no membership-record check here).
@@ -50,14 +50,14 @@ from .errors import IntroError
 DEFAULT_NETWORK = "test"
 DEFAULT_NETUID = 615
 PALLET = "SubtensorModule"
-HISTORY_SCHEMA = "roa.intro-history/3"  # CLERK FIX1: owner history + coverage; FIX3: + sampling policy
+HISTORY_SCHEMA = "roa.intro-history/3"  # CLERK owner history + coverage; + sampling policy
 OPTION_KEYS = frozenset({"endpoint", "history_from_block", "history_file", "history_stride", "key_type",
                          "allow_finney"})
 
 
 def _v(obj: Any) -> Any:
     """Plain value of an SDK result (ScaleObj .value, nested up to 4 deep, or the value itself)."""
-    for _ in range(4):  # CLERK FIX4b: a ScaleObj may wrap another wrapper
+    for _ in range(4):  # a ScaleObj may wrap another wrapper
         if isinstance(obj, (str, bytes, int, list, tuple, dict)) or not hasattr(obj, "value"):
             break
         obj = obj.value
@@ -72,7 +72,7 @@ def _int(obj: Any) -> int | None:
         return None
     if isinstance(value, int):
         return value
-    if isinstance(value, numbers.Integral):  # CLERK FIX4b: numpy / SDK integer types
+    if isinstance(value, numbers.Integral):  # numpy / SDK integer types
         return int(value)
     if isinstance(value, str):
         try:
@@ -139,7 +139,7 @@ class FinalizedRead:
 
 
 class SdkTransport:
-    """CLERK FIX4: the live transport, built ONLY on what the live venv has (bittensor + websockets;
+    """CLERK the live transport, built ONLY on what the live venv has (bittensor + websockets;
     NO async_substrate_interface / substrateinterface / scalecodec). Same interface as before
     (rpc_request / query / query_map with block_hash=), so the fakes did not change.
 
@@ -201,7 +201,7 @@ class SdkTransport:
         except Exception as exc:  # noqa: BLE001 - fail closed, real cause kept
             raise IntroError("chain-read-missing", f"block {number}: SDK block_info failed: {_why(exc)}") from None
         sdk = getattr(info, "hash", None) if info is not None else None
-        if _hx(canon) != _hx(h) or _hx(sdk) != _hx(h):  # CLERK FIX4b: 0x / case / bytes normalised
+        if _hx(canon) != _hx(h) or _hx(sdk) != _hx(h):  # 0x / case / bytes normalised
             raise IntroError("chain-read-missing", f"block {number}: hash pin mismatch (not canonical): "
                              f"pinned={_short(h)} rpc={_short(canon)} sdk={_short(sdk)}")
         self._pinned[h] = number
@@ -213,7 +213,7 @@ class SdkTransport:
         n = self._block_of(block_hash)
         try:
             return _sync(self._client.query((module, item), list(params), block=n))
-        except Exception as exc:  # noqa: BLE001 - CLERK FIX4b: real cause in the refusal
+        except Exception as exc:  # noqa: BLE001 - real cause in the refusal
             raise IntroError("chain-read-missing", f"query {module}.{item} at block {n}: {_why(exc)}") from None
 
     def query_map(self, module: str, item: str, params: list, block_hash: str | None = None) -> list:
@@ -222,7 +222,7 @@ class SdkTransport:
         n = self._block_of(block_hash)
         try:
             return list(_sync(self._client.query_map((module, item), list(params), block=n)))
-        except Exception as exc:  # noqa: BLE001 - CLERK FIX4b: real cause in the refusal
+        except Exception as exc:  # noqa: BLE001 - real cause in the refusal
             raise IntroError("chain-read-missing", f"query_map {module}.{item} at block {n}: {_why(exc)}") from None
 
     def close(self) -> None:
@@ -235,14 +235,14 @@ class SdkTransport:
 
 
 def _short(value: Any, limit: int = 120) -> str:
-    """CLERK FIX4b: a short printable form for refusal details (chain data only; no secrets pass here)."""
+    """a short printable form for refusal details (chain data only; no secrets pass here)."""
     text = value.hex() if isinstance(value, (bytes, bytearray)) else repr(value)
     text = " ".join(text.split())
     return text if len(text) <= limit else text[:limit] + "..."
 
 
 def _why(exc: BaseException) -> str:
-    """CLERK FIX4b: exception type + short message (no traceback), so a live refusal names its cause."""
+    """exception type + short message (no traceback), so a live refusal names its cause."""
     msg = " ".join(w for w in str(exc).split() if "@" not in w)  # never echo a user:pass@host form
     return f"{type(exc).__name__}: {msg[:160]}" if msg else type(exc).__name__
 
@@ -255,7 +255,7 @@ def _rpc_err(reply: Mapping[str, Any]) -> str:
 
 
 def _hx(value: Any) -> str | None:
-    """CLERK FIX4b: one canonical hash form: lower-case hex without 0x (str or bytes)."""
+    """one canonical hash form: lower-case hex without 0x (str or bytes)."""
     value = _v(value)
     if isinstance(value, (bytes, bytearray)):
         return bytes(value).hex() or None
@@ -378,7 +378,7 @@ class FinalizedChainSource:
                  "scanned_through": None, "records": {}, "history_stride": self._stride_opt}
         if self._hfile is None:
             return empty
-        try:  # CLERK FIX1: one no-follow open, then fstat on that same descriptor
+        try:  # CLERK one no-follow open, then fstat on that same descriptor
             fd = os.open(self._hfile, os.O_RDONLY | os.O_NOFOLLOW | os.O_CLOEXEC)
         except FileNotFoundError:
             return empty
@@ -386,7 +386,7 @@ class FinalizedChainSource:
             raise IntroError("history-missing", "history_file cannot be opened (symlink or unreadable)") from None
         try:
             st = os.fstat(fd)
-            # CLERK FIX3: exact 0600 (was: no group/other bits)
+            # CLERK exact 0600 (was: no group/other bits)
             if not stat.S_ISREG(st.st_mode) or st.st_uid != os.geteuid() or stat.S_IMODE(st.st_mode) != 0o600:
                 raise IntroError("history-missing", "history_file must be a regular file of this user, mode 600")
             with os.fdopen(fd, "rb") as h:
@@ -405,7 +405,7 @@ class FinalizedChainSource:
                 or not all(isinstance(o, list) and o and all(isinstance(x, dict) and isinstance(x.get("coldkey"), str)
                                                           for x in o) for o in recs.values())):
             raise IntroError("history-missing", "history_file is corrupt or incomplete")
-        if data["history_stride"] != self._stride_opt:  # CLERK FIX3 (review): sampling policy pinned
+        if data["history_stride"] != self._stride_opt:  # sampling policy pinned
             raise IntroError("history-missing", "history_file was scanned with another history_stride; use a new file")
         return data
 
@@ -431,7 +431,7 @@ class FinalizedChainSource:
             tmp.unlink(missing_ok=True)
 
     def _sample(self, data: dict, block_hash: str) -> None:
-        """CLERK FIX1: keep EVERY (hotkey, coldkey) owner seen, not only the first one."""
+        """CLERK keep EVERY (hotkey, coldkey) owner seen, not only the first one."""
         recs = data["records"]
         for uid, hot in self.keys_at(block_hash).items():
             cold = self.coldkey_of(hot, block_hash)
@@ -440,7 +440,7 @@ class FinalizedChainSource:
                 owners.append({"coldkey": cold, "first_block": self.registration_block_at(uid, block_hash)})
 
     def history(self, head: int, head_hash: str) -> MemberHistory:
-        """Full member history or a refusal: an incomplete history is NEVER returned (CLERK FIX1)."""
+        """Full member history or a refusal: an incomplete history is NEVER returned."""
         data = self._load_history()
         genesis = self.genesis_hash()
         if data["genesis"] not in (None, genesis):
@@ -460,7 +460,7 @@ class FinalizedChainSource:
             data["from_block"] = self._from
         try:
             raw_imm = self._q(PALLET, "ImmunityPeriod", [self.netuid], head_hash)
-        except IntroError as exc:  # CLERK FIX4b: keep the real cause
+        except IntroError as exc:  # keep the real cause
             raise IntroError("history-missing", f"ImmunityPeriod could not be read: {exc}") from None
         immunity = _int(raw_imm)
         if immunity is None or immunity < 1:
@@ -478,7 +478,7 @@ class FinalizedChainSource:
         except IntroError as exc:  # any read failure inside the scan = incomplete history: refused
             if exc.code == "history-missing":
                 raise
-            # CLERK FIX4b: name the block and the real cause (old state is pruned on a non-archive node)
+            # name the block and the real cause (old state is pruned on a non-archive node)
             raise IntroError("history-missing", f"history scan failed at block {b} (head {head}): {exc}"
                              " [old blocks need an archive endpoint]") from None
         except Exception as exc:  # decode errors: fail closed
@@ -502,7 +502,7 @@ class FinalizedChainSource:
 
 
 def _transport(fn: Callable[[], Any]) -> Any:
-    """CLERK FIX3 (review F1): a socket / websocket / SDK error is a chain-read refusal, never an
+    """a socket / websocket / SDK error is a chain-read refusal, never an
     OSError (which the Clerk would report as not-durable) or a traceback."""
     try:
         return fn()

@@ -1,4 +1,4 @@
-"""FIX-Y part 1, finding 4 (an owner ruling; rel1 audits 1/4/6): a restart that finds a saved acceptance for a job the
+"""a restart that finds a saved acceptance for a job the
 journal does not hold HOLDS it: not taken, not dropped, the job id stays used, every start says so (note AND incident,
 and the daily check lists it), and no sweep moves anything for it.
 
@@ -19,7 +19,7 @@ from _eco_util import TAO
 from roa.economy import market as M
 from test_judges_v15_s1c import CLOSE, Host, _accepted, end_every_process  # noqa: F401 (the autouse fixture of that module)
 
-ROA_JUDGES_OPEN_CATEGORIES = True  # FIX-Y4 / conftest (FIX-M): this module drives the judges' Host (s1c) with category code/1 open (DEFS J4)
+ROA_JUDGES_OPEN_CATEGORIES = True  # / conftest: this module drives the judges' Host (s1c) with category code/1 open (DEFS J4)
 
 
 def _held(tmp_path):
@@ -33,7 +33,7 @@ def _held(tmp_path):
     return host, w, copy
 
 
-def test_merge_fixY1_x1_a_held_acceptance_is_reported_kept_and_frozen_at_every_start_and_sweep(tmp_path):
+def test_a_held_acceptance_is_reported_kept_and_frozen_at_every_start_and_sweep(tmp_path):
     host, _w, copy = _held(tmp_path)
     new = host.boot(CLOSE)  # the start does not stop: the acceptance is held, the rest of the files replay
     notes = " | ".join(new.market.replay_notes())

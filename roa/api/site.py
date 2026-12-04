@@ -318,7 +318,7 @@ def weights(store: PublishStore) -> dict[str, Any]:
 
 
 def _week(view: Mapping[str, Any]) -> dict[str, Any]:
-    counted = view.get("counted") is True  # an owner ruling: after the count only the aggregate is served
+    counted = view.get("counted") is True  # after the count only the aggregate is served
     record = view.get("record") if isinstance(view.get("record"), Mapping) else {}
     ballots = view.get("ballots") if isinstance(view.get("ballots"), list) else []
     results = view.get("results") if isinstance(view.get("results"), list) else []
@@ -343,7 +343,7 @@ def _week(view: Mapping[str, Any]) -> dict[str, Any]:
     if counted:
         if "size" not in roll and results:
             _put(roll, "size", results[0].get("roll_size"))
-        # Fix pass 3 (CG3-1): an unknown void count is not 0. Without a whole number on file the
+        # an unknown void count is not 0. Without a whole number on file the
         # week carries no "void" and the site says it is not published.
         if _whole(view.get("ballots_void")):
             week["void"] = view["ballots_void"]
@@ -391,7 +391,7 @@ def ballots(store: PublishStore) -> dict[str, Any]:
         try:
             view = views.ballots_view(vote.data, None if record is None else record.data)
         except BadPublication:
-            # Fix pass 3 (CG3-1): a counted vote that fails the aggregate-only check is not shown.
+            # a counted vote that fails the aggregate-only check is not shown.
             missing.append(f"the vote {vote_id}: refused, it is not in aggregate-only form")
             continue
         week = _week(view)

@@ -116,7 +116,7 @@ def test_sampled_half_is_about_half_and_repeatable():
 def test_median_of_three_marks():
     assert panel.median_bp([9000, 2000, 7000]) == 7000
     assert panel.median_bp([5000, 5000, 0]) == 5000
-    assert panel.median_bp([1000, 2001]) == 1500  # v13 (an owner ruling): two Entrant marks: the mean, rounded down
+    assert panel.median_bp([1000, 2001]) == 1500  # v13: two Entrant marks: the mean, rounded down
     for bad in ([1], [1, 2, 3, 4], [1, 2, 10_001], [1, 2, True], [1, 2, 0.5]):
         with pytest.raises(panel.PanelError):
             panel.median_bp(bad)

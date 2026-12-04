@@ -33,7 +33,7 @@ Registration route never matters here: a UID registered by proof of work and a U
 registered by burning TAO are the same to every rule in this package (the scoring
 inputs do not even carry the route).
 
-Launch-day order (PLAN-V31 12.5, fixed by the v3.1 fix pass, audits C4, X1, X2, K6): the
+Launch-day order (PLAN-V31 12.5): the
 burn route is the owner UID itself (no extra registration). Read the permit holder first;
 set the burn row and read it back from the chain BEFORE the start call; only after the
 row reads back - and after the testnet chain tests G1.19 and G1.22 passed - may the
@@ -42,7 +42,7 @@ holds those two gates (start-call and pow-open) and the CLI refuses to print eit
 owner command until its gate passes.
 
 The gate names below are gate G-V of the plan (PLAN-V31 2.2 and 13.2), item by item, plus
-the owner's own written GO (audit K3); the plan's gate list stays the authority and this
+the owner's own written GO; the plan's gate list stays the authority and this
 list must equal it.
 """
 
@@ -71,12 +71,12 @@ REQUIRED_GATES = (
     "burn-row-read-back",
     "judges-funded",
     "operator-terms-signed",
-    # v3.1 fix pass (audit K3): gate G-V of PLAN-V31 2.2 / 13.2, item by item
+    # Gate G-V of PLAN-V31 2.2 / 13.2, item by item
     "l1-stack-ready",  # scorer, router with caps, Entrant lane, ledger close, evidence hash, outside recompute, appeals stage 1
     "wave-l1-documents-final",
     "chain-tests-g1-15-17-20",
     "chain-tests-g2-11-15",
-    "chain-tests-g1-19-g1-22",  # hard gate (audit X1)
+    "chain-tests-g1-19-g1-22",  # hard gate
     "judge-families-3-live-incl-local",
     "verifier-bench-5-or-standby-rule",
     "owner-go",  # the hash of the owner's own written GO for V-START

@@ -62,9 +62,9 @@ def test_a_job_from_posting_to_settlement_with_tax() -> None:
     assert world.ledger.balance(E.TREASURY_TAX, "TAO") == TAO // 5
     assert world.market.status("job-1") == M.STATUS_SETTLED
     domains = [item["domain"] for item in world.market.journal()]
-    # FIX-L (an owner ruling): world.trade() is a BUYER-checked job: the buyer's whole acceptance IS the mark
+    # world.trade() is a BUYER-checked job: the buyer's whole acceptance IS the mark
     # (quality 10000, no judges' verdict, no appeal window), so no ROA-VERDICT/1 record (DEFS two keys: both turned)
-    # + judges v15 S1b: the Desk's receipt follows the job record and the delivery record (market time, value)
+    # +: the Desk's receipt follows the job record and the delivery record (market time, value)
     assert domains == ["ROA-JOB/1", "ROA-JOB/1", "ROA-BID/1", "ROA-AWARD/1", "ROA-DELIVERY/1", "ROA-DELIVERY/1",
                        "ROA-ACCEPT/1", "ROA-SETTLE/1"]
     schemas = [S.parse(item).record()["schema"] for item in world.market.journal()]
@@ -86,7 +86,7 @@ def test_award_below_budget_refunds_the_difference() -> None:
     world.award_to("ann", "job-2", "bob")  # 2 clusters: direct award at bid close
     world.market.deliver(world.delivery("bob", "job-2"))
     world.market.accept(world.acceptance("ann", "job-2"))
-    assert world.market.status("job-2") == M.STATUS_ACCEPTED  # FIX-L (an owner ruling): a BUYER-checked job: the buyer's acceptance IS the mark; settled at once
+    assert world.market.status("job-2") == M.STATUS_ACCEPTED  # a BUYER-checked job: the buyer's acceptance IS the mark; settled at once
     settled = world.market.settle("job-2")
     assert settled.gross_units == 3 * TAO
     assert world.ledger.balance(E.party(world.addr("ann")), "TAO") == 7 * TAO
@@ -174,7 +174,7 @@ def test_external_demand_is_computed_not_claimed_and_may_name_a_referrer() -> No
     world.award_to("zed", "job-x", "bob")
     world.market.deliver(world.delivery("bob", "job-x"))
     world.market.accept(world.acceptance("zed", "job-x"))
-    assert world.market.status("job-x") == M.STATUS_ACCEPTED  # FIX-L (an owner ruling): a BUYER-checked job: the buyer's acceptance IS the mark; settled at once
+    assert world.market.status("job-x") == M.STATUS_ACCEPTED  # a BUYER-checked job: the buyer's acceptance IS the mark; settled at once
     settled = world.market.settle("job-x")
     assert settled.origin == "external" and settled.credit_to == world.addr("ann")
 
@@ -183,7 +183,7 @@ def test_external_demand_is_computed_not_claimed_and_may_name_a_referrer() -> No
     world.award_to("zed", "job-y", "bob")
     world.market.deliver(world.delivery("bob", "job-y"))
     world.market.accept(world.acceptance("zed", "job-y"))
-    assert world.market.status("job-y") == M.STATUS_ACCEPTED  # FIX-L (an owner ruling): a BUYER-checked job: the buyer's acceptance IS the mark; settled at once
+    assert world.market.status("job-y") == M.STATUS_ACCEPTED  # a BUYER-checked job: the buyer's acceptance IS the mark; settled at once
     assert world.market.settle("job-y").credit_to is None  # no referrer: nobody earns demand credit
 
 
@@ -339,7 +339,7 @@ def test_a_supplier_dispute_and_a_failed_verdict_refund_the_buyer_and_report_jun
 
 
 def test_program_and_judges_checked_jobs_need_both_keys() -> None:
-    """DEFS two keys (an owner ruling): a program-checked job takes the program's mark AND the customer's
+    """DEFS two keys: a program-checked job takes the program's mark AND the customer's
     acceptance; neither alone settles it. (Replaces the old 'verdict, not an acceptance' test.)"""
     world = make_world()
     _awarded(world, check=M.CHECK_PROGRAM)
@@ -357,7 +357,7 @@ def test_program_and_judges_checked_jobs_need_both_keys() -> None:
     assert world.market.settle("job-1").quality_bp == 10000
 
     other = make_world()
-    _awarded(other, check=M.CHECK_JUDGES)  # FIX-L: the two-key flow is the judges-checked job's (an owner ruling)
+    _awarded(other, check=M.CHECK_JUDGES)  # the two-key flow is the judges-checked job's
     other.market.deliver(other.delivery("bob", "job-1"))
     other.market.accept(other.acceptance("ann", "job-1"))
     with pytest.raises(M.MarketError, match="not ready to settle"):
@@ -373,7 +373,7 @@ def test_silence_is_acceptance_after_the_window() -> None:
     assert world.market.auto_accept() == []
     world.clock.now = "2026-11-16T00:00:00Z"  # 72 hours after delivery
     assert world.market.auto_accept() == ["job-1"]
-    # FIX-L (an owner ruling, FIX-E E-2): on this BUYER-checked job silence is the buyer's acceptance = the mark
+    # (E-2): on this BUYER-checked job silence is the buyer's acceptance = the mark
     assert world.market.status("job-1") == M.STATUS_ACCEPTED
     with pytest.raises(M.MarketError, match="no delivery waiting for a verdict"):
         world.market.verdict("job-1", 10000, M.METHOD_JUDGES, H)
@@ -518,14 +518,14 @@ def test_references_give_each_party_the_hash_its_next_record_names() -> None:
     world.market.deliver(world.delivery("bob", "job-1"))
     refs = world.market.references("job-1")
     assert refs["bids"][world.addr("bob")]["ask_units"] == TAO
-    # judges v15 S1b: journal()[1] is the Desk's receipt of the job, so the bid and the award follow it
+    # journal()[1] is the Desk's receipt of the job, so the bid and the award follow it
     assert refs["bids"][world.addr("bob")]["bid_sha256"] == world.market.journal()[2]["payload_sha256"]
     assert refs["award_sha256"] == world.market.journal()[3]["payload_sha256"]
     assert refs["delivery_sha256"] == "cd" * 32 and refs["status"] == M.STATUS_DELIVERED
 
 
 # ---------------------------------------------------------------------------
-# WIRE2 (an owner ruling): open jobs close bidding half way; award after close, by draw
+# WIRE2: open jobs close bidding half way; award after close, by draw
 # ---------------------------------------------------------------------------
 
 

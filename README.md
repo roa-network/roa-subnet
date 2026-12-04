@@ -38,12 +38,16 @@ holds value.
 
 2. **Configuration.** `config/networks/test-615.json` is the file for this testnet:
    network `test`, netuid 615, Null consensus, up to 2,500 UIDs, commit-reveal on.
+   Pass `--network test-615` to `scripts/start.sh` to select it (`--network test`
+   selects the generic template `config/networks/test.json`, where `"netuid"` is `null`).
+   `validator_hotkey` and `validator_endpoint` in `config/networks/test-615.json` stay
+   `null` until our own validator tests on 615 complete.
 
 3. **Register a miner hotkey by proof of work, with no TAO.** `docs/REGISTER-POW.md`
    describes it:
 
    ```
-   scripts/start.sh register-pow --network test --hotkey <address> \
+   scripts/start.sh register-pow --network test-615 --hotkey <address> \
        --wallet <name> --wallet-hotkey <name>
    ```
 
@@ -53,23 +57,14 @@ holds value.
    asks you to unlock your own wallet on your own machine. The tool is CPU only. It
    never creates a key, never reads a key, never signs and never moves a coin.
 
-   **Known gap in this release.** `scripts/start.sh --network test` loads
-   `config/networks/test.json`, not `config/networks/test-615.json`. In this release
-   `test.json` has no netuid (`"netuid": null`), and `scripts/start.sh` refuses a
-   `--config` option. So no `scripts/start.sh` command in this release selects
-   `test-615.json`. This applies to every `--network test` command, `register-pow` and
-   `miner` included. A fix is planned for the next release; until then, report what you
-   find as a GitHub issue.
-
 4. **After you are registered.** Registration alone earns nothing. Until validation
    starts, the whole miner row is burned: the subnet sets one weight, on its burn UID.
-   You can register, set up and practise on seeded tasks, but no miner is paid by
-   emission before the published validation start day (`docs/REGISTER-POW.md`,
-   section 3). In `test-615.json` no validation start day is set
-   (`"validation_start": null`).
+   See `docs/TESTNET-615-STATUS.md` for current testnet 615 status (seeded tasks,
+   interim signed-record submission, and settings still waiting on validator testing).
+   In `test-615.json` no validation start day is set (`"validation_start": null`).
 
-5. **Read** `docs/MINING.md` (for members) and `docs/NETWORKS.md` (the networks and
-   what must be true on chain first).
+5. **Read** `docs/MINING.md` (for members), `docs/NETWORKS.md` (the networks and
+   what must be true on chain first) and `docs/TESTNET-615-STATUS.md` (live 615 status).
 
 ## What is in version 3
 
@@ -96,15 +91,18 @@ Read next:
 
 - `docs/INCENTIVE-V3.md` - the mechanism, rule by rule, with what is not solved.
 - `docs/MINING.md` - for members.
+- `docs/MEMBERS.md` - `ROA-MEMBER/1` schema, declarations and `members.json` format.
 - `docs/VALIDATING.md` - for the operator and the owner.
 - `docs/NETWORKS.md` - the three networks and what must be true on chain first.
+- `docs/TESTNET-615-STATUS.md` - current status on testnet 615.
 
 ## Commands
 
 ```
 scripts/start.sh demo
-scripts/start.sh miner     --network test|finney --hotkey ADDRESS [--evidence FILE]
-scripts/start.sh validator --network test|finney --inputs DIR --day YYYY-MM-DD [--live --key-path FILE]
+scripts/start.sh miner     --network test|test-615|finney --hotkey ADDRESS [--evidence FILE]
+scripts/start.sh validator --network test|test-615|finney --inputs DIR --day YYYY-MM-DD [--live --key-path FILE]
+scripts/start.sh register-pow --network test|test-615|finney --hotkey ADDRESS --wallet NAME --wallet-hotkey NAME [--live]
 scripts/start.sh check
 
 python -m roa.economy params
@@ -113,6 +111,11 @@ python -m roa.economy verify --evidence FILE
 python -m roa.economy record-verify --bundle FILE --owner ADDRESS [--operator ADDRESS]
 python -m roa.economy sign --domain ROA-BID/1 --record FILE --key-path FILE
 ```
+
+Note on `--inputs`: `scripts/start.sh validator` runs `python -m roa.economy validator`
+(v3 economy epoch validator), which takes `--inputs DIR --day YYYY-MM-DD`. The older
+v2 ranking module (`python -m roa.validator`) takes `--publish-dir DIR` and does not
+take `--inputs`.
 
 ## Safety rules
 
@@ -157,14 +160,14 @@ scripts/start.sh check
 The tests need no network, no docker and no key file.
 
 `scripts/start.sh check` runs `pytest -q` and does not pass the shell's proxy settings
-on to the tests. The three release test runs (pytest run directly on this release)
-each gave 5,227 passed, 4 skipped, 0 failed. The four skips are:
+on to the tests. Without Docker, a configured test chain, or the optional BLS library,
+four tests are skipped:
 
 | Skipped | Why |
 |---|---|
 | `tests/test_cli_acceptance.py`, 1 test | Needs the private chain in Docker (local mode). No chain image digest is pinned in this release, so local mode refuses to start |
 | `tests/test_intro_l0_plugins.py`, 1 test | Runs only when `ROA_INTRO_TEST_CHAIN` is set to the `ws://` or `wss://` address of a test chain |
-| `tests/test_judges_v15r2_drand.py`, 2 tests | Skipped when the BLS library is not installed. It was not installed for the release test runs, so the real check has not run for this release |
+| `tests/test_judges_v15r2_drand.py`, 2 tests | Skipped when the optional BLS library is not installed |
 
 ## What is not finished
 

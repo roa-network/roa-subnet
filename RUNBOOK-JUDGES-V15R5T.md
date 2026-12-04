@@ -1,6 +1,5 @@
 # RUNBOOK - judges v15r5t: kept pay plans, the quality-gate floor, upgrades, rollback
-Owner rulings referred to by the tests of this runbook: #11613 (gate floor), #10939 (b) (a lapsed decision is replaced once),
-#12015 (the ledger-layout repair). Replaces RUNBOOK-JUDGES-V15R5S.md.
+Policy rules covered by this runbook: quality-gate floor (5000 bp minimum on money-moving starts), lapsed-decision replacement (replaced once), and ledger-layout repair.
 RELEASE RUNBOOK of the release: section 4 lists every Desk key and journal record the recent fix rounds add; section 8 says
 how dispute verdicts get their five judges. Section 4b = the ledger-layout repair; section 8 = panel reader apart from the
 Q2 reader, resume, judge identity change; section 8b = a damaged answer-store line; section 1 = the gate pre-check needs the
@@ -8,7 +7,7 @@ whole Desk copy and refuses any malformed record.
 Keys in the Desk file: hold_pay_plan (in-force pay decision), hold_lapsed_pay_plan (lapsed pay decision replaced once).
 "Can move money" = the start has the person-decision signer, OR names a network (local included), OR is live.
 
-## 1. Quality gate (owner ruling #11613)
+## 1. Quality gate (published 5000 bp floor)
 - A start that can move money runs at the published gate (5000 bp) or higher; it refuses a lower quality_gate_bp.
 - A lower gate on such a network needs the owner's written approval for that network AND a reviewed code change. There is no runtime switch.
 - Kept pay plans on such a start must name a gate of at least 5000 bp; a plan below is refused (HELD_PLAN_GATE_LOW).
@@ -66,7 +65,7 @@ Keys in the Desk file: hold_pay_plan (in-force pay decision), hold_lapsed_pay_pl
 
 - An RC3 Desk file that still holds a plan staged for a person's decision that has since lapsed and been replaced: this build takes that stale stage out with the replacement (lock still open) or refuses (a person reviews). This holds for a part-dispute REOPEN too (refused when the kept stage is not the lapsed decision this one replaces). Do not edit the Desk file by hand.
 
-## 4b. Start refused: ledger file in another layout (one book of record; repair ruled in #12015)
+## 4b. Start refused: ledger file in another layout (one book of record; ledger-layout repair)
 Use this ONLY when the start (or the check before a ledger entry) stops with LEDGER_FILE_OTHER_FORM: "the escrow ledger file
 holds this very book, but not in the form the ledger writes". The old one-step repair (start again with
 `EscrowLedger.load(<file>, durable=True)`, which binds the file as it is) is refused by this build and is never used.
@@ -112,7 +111,7 @@ steps from this text. On a funded network, bring it to the owner as its own GO.
   (listed every tick, noted at every start).
 
 ## 6. Daily check (production validator)
-- Each day: list held jobs, their decision hashes, kept plan gates, and every replaced decision (#10939 (b): replaced ONCE). Check each replacement's signed replaces_sha256 against the report. Any refusal at start = stop and report.
+- Each day: list held jobs, their decision hashes, kept plan gates, and every replaced decision (lapsed decision replaced ONCE). Check each replacement's signed replaces_sha256 against the report. Any refusal at start = stop and report.
 
 ## 7. Limits
 - The Desk file is not signed. The checks bound what an edit can do (fixed 5000 bp floor on money-moving starts, plan matches the signed records, plan only beside a pay); they do not prove who wrote the file. Release identity is checked by the sha256 pin before paid action.

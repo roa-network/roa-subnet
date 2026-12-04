@@ -1,4 +1,4 @@
-"""Judges v15 S1b (audit V14 B2-B5 and the steps S1a had to refuse): every step of the live market has a journal
+"""(B2-B5 and the steps S1a had to refuse): every step of the live market has a journal
 record (Desk receipts at post and delivery, award by rule, acceptance by silence, refunds), a seeded task's
 co-results and split settlements replay, finished jobs are marked in the Desk file, settled_jobs() is rebuilt
 with amount checks, mark_appeal rolls back, and the fee-owed paths obey the STOP.
@@ -14,7 +14,7 @@ import json
 from fractions import Fraction
 
 import pytest
-from conftest import j6_applications_closed, payer_accepts  # FIX-B2 (J6, Q1)
+from conftest import j6_applications_closed, payer_accepts  # (J6, Q1)
 from bittensor import sp_core
 
 from _eco_util import H, NETUID, TAO, Clock, World
@@ -29,7 +29,7 @@ from roa.economy.params import BP, launch_params
 NAMES = ("ann", "bob", "cy", "dee")
 T0 = "2026-11-13T00:00:00Z"
 CLOSE = "2026-11-16T12:00:00Z"  # bid close of an open job posted at T0 with the default deadline (2026-11-20)
-REFUNDED_AT = "2026-11-19T12:00:00Z"  # FIX-O: CLOSE + 72 h (the judges' appeal window of a refusing verdict closed)
+REFUNDED_AT = "2026-11-19T12:00:00Z"  # CLOSE + 72 h (the judges' appeal window of a refusing verdict closed)
 FIELDS = ("record", "sha256", "status", "bids", "supplier", "award_units", "award_sha256", "delivery_sha256", "delivered_utc",
           "accept_bp", "quality_bp", "method", "proof_sha256", "draw", "co", "lane", "posted_value_usd_micro",
           "award_factor_bp", "bid_close_utc", "short_window", "rail", "appealed", "verdict_utc", "received_utc", "auto_awarded")
@@ -67,7 +67,7 @@ class Host:
         oracle = StaticOracle({"TAO": price * MICRO}, time=now)
         ledger = E.EscrowLedger.load(self.ledger, oracle, clock) if self.ledger.exists() else E.EscrowLedger(oracle, clock)
         keys = {name: _key(name) for name in NAMES}
-        keys["requester"] = _key("requester")  # FIX-B (27 Nov): DEFS J2 seeded tasks name a requester (not a member), as make_world does
+        keys["requester"] = _key("requester")  # (27 Nov): DEFS J2 seeded tasks name a requester (not a member), as make_world does
         members = Members(Member(uid=uid, hotkey=keys[name].ss58_address, coldkey=_key("cold " + name).ss58_address,
                                  admitted_day="2026-11-01") for uid, name in enumerate(NAMES, start=1))
         desk = _key("desk")
@@ -127,7 +127,7 @@ def _deliver(w, job_id, **over):
 
 def _stop(host, match, lines=None):
     """Boot from the files (or from these journal lines): the replay must STOP and change nothing.
-    FIX-W: a Desk file whose outbox holds an output of a ledger close that the ledger FILE does not have is refused when
+    a Desk file whose outbox holds an output of a ledger close that the ledger FILE does not have is refused when
     the files are LOADED, before any replay (a plain MarketError, the same refusal production takes). Nothing may change."""
     before_desk = host.desk.read_bytes() if host.desk.exists() else None
     try:
@@ -137,7 +137,7 @@ def _stop(host, match, lines=None):
         assert (host.desk.read_bytes() if host.desk.exists() else None) == before_desk
         return
     before = host.desk.read_bytes() if host.desk.exists() else None
-    # FIX-R (FIX-H NC-F2, as FIX-M in s1a _stopped): a boot on a ledger whose outbox holds an unconfirmed settlement shows
+    # (as in s1a _stopped): a boot on a ledger whose outbox holds an unconfirmed settlement shows
     # that owed re-send from its construction; the rule stays: the failed replay changes NOTHING
     owed = (w.market.journal(), w.market.settled_jobs())
     assert w.market._journal == []
@@ -179,20 +179,20 @@ def _at(lines, schema, job_id):
 
 # ---------------------------------------------------------------- (1) the two-level schema table
 
-def test_v15_s1b_the_replay_table_has_two_levels_and_lists_the_desk_schemas():
+def test_the_replay_table_has_two_levels_and_lists_the_desk_schemas():
     table, signer = M.Marketplace._REPLAY_SCHEMA, M.Marketplace._REPLAY_SIGNER
     assert set(table) == set(signer)  # the S1a rule still holds: one entry per kind in both tables
     names = [name for schemas in table.values() for name in schemas]
-    # v15r3 (audit V15R2 F1; this number CHANGED by design, 15 -> 17): the Desk's two records about a recovered
+    # the Desk's two records about a recovered
     # first judges' verdict (roa.verdict-recovered/1, roa.verdict-notice/1), both of the verdict kind
-    # judges r5: JH1 person-decision record (roa.hold-decision/1, dispute kind), an owner ruling; 17 -> 18 by design
-    # FIX-N: 18 -> 20 by design (merged owner rulings): roa.part-dispute-decision/1 (an owner ruling, FIX-G) and
-    # roa.part-dispute-late-verdict/1 (an owner ruling, FIX-H) are replayed records too
+    # judges r5: person-decision record (roa.hold-decision/1, dispute kind),; 17 -> 18 by design
+    # 18 -> 20 by design (merged): roa.part-dispute-decision/1 and
+    # roa.part-dispute-late-verdict/1 are replayed records too
     assert {M.PART_DECISION_SCHEMA, M.PART_LATE_VERDICT_SCHEMA} <= set(names)
-    # FIX-Z2-4 (RC2 audit review H5): 20 -> 21 by design: roa.review-timeout/1 (the Desk's record of a marked seeded review's
+    # -4: 20 -> 21 by design: roa.review-timeout/1 (the Desk's record of a marked seeded review's
     # appeal timeout, verdict kind, journaled before its money moves) is a replayed record too
     assert M.REVIEW_TIMEOUT_SCHEMA in table[S.DOMAIN_VERDICT]
-    # FIX-Z4-3 (RC2 audits review M3, review L3, review L): 21 -> 23 by design: the Desk's intake receipt of a review-opening
+    # 21 -> 23 by design: the Desk's intake receipt of a review-opening
     # answer is journaled right after it - roa.answer-intake/1 (acceptance kind) and roa.dispute-intake/1 (dispute kind),
     # one schema per kind (the rule below still holds)
     assert M.ANSWER_INTAKE_SCHEMA in table[S.DOMAIN_ACCEPT] and M.DISPUTE_INTAKE_SCHEMA in table[S.DOMAIN_DISPUTE]
@@ -202,7 +202,7 @@ def test_v15_s1b_the_replay_table_has_two_levels_and_lists_the_desk_schemas():
                                for fields in schemas.values())
     desk = M.Marketplace._REPLAY_DESK_SCHEMAS
     assert desk == {M.JOB_RECEIPT_SCHEMA, M.DELIVERY_RECEIPT_SCHEMA, M.AUTO_AWARD_SCHEMA, M.ACCEPT_SILENCE_SCHEMA,
-                    M.REFUND_SCHEMA, M.ANSWER_INTAKE_SCHEMA, M.DISPUTE_INTAKE_SCHEMA}  # FIX-Z4-3: + the two intake receipts
+                    M.REFUND_SCHEMA, M.ANSWER_INTAKE_SCHEMA, M.DISPUTE_INTAKE_SCHEMA}  # + the two intake receipts
     assert all("validator" in table[kind][name] for kind in table for name in table[kind] if name in desk)
     assert table[S.DOMAIN_JOB].keys() == {M.JOB_SCHEMA, M.JOB_RECEIPT_SCHEMA}
     assert table[S.DOMAIN_SETTLE].keys() == {M.SETTLEMENT_SCHEMA, M.REFUND_SCHEMA}
@@ -210,7 +210,7 @@ def test_v15_s1b_the_replay_table_has_two_levels_and_lists_the_desk_schemas():
 
 # ---------------------------------------------------------------- the whole market across three real restarts
 
-def test_v15_s1b_a_market_with_every_kind_of_job_survives_three_real_restarts(tmp_path):
+def test_a_market_with_every_kind_of_job_survives_three_real_restarts(tmp_path):
     host, w = _first(tmp_path)
     m = w.market
     three = ("bob", "cy", "dee")
@@ -235,7 +235,7 @@ def test_v15_s1b_a_market_with_every_kind_of_job_survives_three_real_restarts(tm
         for name in three:
             m.bid(w.bid(name, job_id))
         order[job_id] = [w.name_of(address) for address, _share in m.seed_draw(job_id)]
-    w.clock.now = "2026-11-14T00:00:00Z"  # FIX-B2: J6, the awards wait 24 h of applications (posted at T0)
+    w.clock.now = "2026-11-14T00:00:00Z"  # J6, the awards wait 24 h of applications (posted at T0)
     for job_id in ("seed-1", "seed-2"):
         m.award(w.award("desk", job_id, order[job_id][0]))
     lead, second, third = order["seed-1"]
@@ -253,7 +253,7 @@ def test_v15_s1b_a_market_with_every_kind_of_job_survives_three_real_restarts(tm
     m.verdict("seed-1", 8000, M.METHOD_JUDGES, H)
     m.seed_coverdict("seed-1", w.addr(second), 9500, H)
     m.seed_coverdict("seed-1", w.addr(third), 6000, H)
-    # FIX-N (DEFS two keys an owner ruling; an owner ruling): a seeded task is paid only when its requester's
+    # (DEFS two keys): a seeded task is paid only when its requester's
     # key is in too (the judges' marks alone never credit it, as DEFS J2); every result is delivered BEFORE the
     # acceptance (it freezes the result set)
     m.accept(w.acceptance("requester", "seed-1"))
@@ -262,7 +262,7 @@ def test_v15_s1b_a_market_with_every_kind_of_job_survives_three_real_restarts(tm
     assert _schemas(m, "seed-1")[-3:] == [M.SETTLEMENT_SCHEMA] * 3
     m.verdict("seed-2", 3000, M.METHOD_JUDGES, H)
     m.seed_coverdict("seed-2", w.addr(order["seed-2"][1]), 2000, H)
-    m.accept(w.acceptance("requester", "seed-2"))  # FIX-N: the requester's key (as seed-1)
+    m.accept(w.acceptance("requester", "seed-2"))  # the requester's key (as seed-1)
     assert m.settle("seed-2") is None and m.status("seed-2") == M.STATUS_REFUNDED
     w.clock.now = CLOSE
     assert len(m.close_bidding()) == 8  # every open job with a bid is frozen; 3 bidding clusters = awarded by rule
@@ -278,36 +278,36 @@ def test_v15_s1b_a_market_with_every_kind_of_job_survives_three_real_restarts(tm
     assert m._jobs["direct"].award_factor_bp == 5000 and m._jobs["drawn"].award_factor_bp == BP
     w.clock.now = "2026-11-17T00:00:00Z"
     for job_id in ("direct", "drawn", "judged", "refused", "disputed", "fee", "fee-refused"):
-        # FIX-O: the supplier types an earlier time, within the DEFS fix4 skew (ANSWER_SKEW_SECONDS = 600; a time further
+        # the supplier types an earlier time, within the skew (ANSWER_SKEW_SECONDS = 600; a time further
         # off is refused at once - a stricter merged rule); the market's own clock still counts
         _deliver(w, job_id, delivered_utc="2026-11-16T23:51:00Z")  # the supplier types an earlier time
     assert m._jobs["drawn"].delivered_utc == "2026-11-17T00:00:00Z"  # the market's own clock counts
     m.accept(w.acceptance("ann", "direct"))
     assert m.settle("direct").award_factor_bp == 5000
     m.accept(w.acceptance("ann", "disputed", 5000))
-    payer_accepts(w, "judged")  # FIX-R (an owner ruling, as FIX-B2 v14 _appealed): the payer's key, then the mark
+    payer_accepts(w, "judged")  # (as v14 _appealed): the payer's key, then the mark
     m.fix_judge_round("judged", 1000)
     m.verdict("judged", 3000, M.METHOD_JUDGES, H)
     m.mark_appeal("judged")
     m.verdict("refused", 2000, M.METHOD_PROGRAM, H)
-    # FIX-T (an owner ruling, two keys an owner ruling; as FIX-O every_refund): a program's mark alone moves no money;
+    # (two keys; as every_refund): a program's mark alone moves no money;
     # the refund comes from the poster's refusal and the judges' refusal of that rest, paid out after the 72-hour
     # appeal window of that first verdict (settled below, at 2026-11-20T00:00:00Z)
     payer_accepts(w, "refused", accept_bp=0)
     m.verdict("refused", 1000, M.METHOD_JUDGES, H)
     m.accept(w.acceptance("ann", "fee"))
     assert m.settle("fee").rail == "fee"
-    # FIX-T (an owner ruling): on Rail F the payer's refusal ends the job at once (no escrow, no panel); a
+    # on Rail F the payer's refusal ends the job at once (no escrow, no panel); a
     # judges' mark alone is no refusal under two keys
     payer_accepts(w, "fee-refused", accept_bp=0)
     assert m.status("fee-refused") == M.STATUS_REFUNDED
-    # FIX-V (an owner ruling): ... WITH the Desk refund record (rail fee, no escrow entry) and its finished-job
+    # ... WITH the Desk refund record (rail fee, no escrow entry) and its finished-job
     # marker in the Desk file
     assert _schemas(m, "fee-refused")[-2:] == [M.ACCEPT_SCHEMA, M.REFUND_SCHEMA]
     assert json.loads(host.desk.read_text())[M.TERMINAL_KEY]["fee-refused"]["status"] == M.STATUS_REFUNDED
 
     # ---- restart 2: an open appeal, a dispute in review and a delivery waiting for its buyer are carried over
-    # FIX-V (an owner ruling, MERGE FIX-G): the disputed part acceptance entered review at 2026-11-17T00:00:00Z; at
+    # (MERGE): the disputed part acceptance entered review at 2026-11-17T00:00:00Z; at
     # review + REVIEW_DUE_HOURS (24 h) it is HELD for a person and a judges' verdict is evidence only. The restart and the
     # verdict below therefore come before that deadline (the rule is unchanged; the test's clock was at the deadline)
     w = host.restart(w, "2026-11-17T23:00:00Z")
@@ -326,7 +326,7 @@ def test_v15_s1b_a_market_with_every_kind_of_job_survives_three_real_restarts(tm
     w.clock.now = "2026-11-20T00:00:00Z"  # 72 h after the market's own time of the delivery
     assert m.auto_accept() == ["drawn"] and m._jobs["drawn"].method == M.METHOD_SILENCE
     assert m.settle("drawn") is not None
-    assert m.settle("refused") is None  # FIX-T: the 72 hours of the judges' refusal (2026-11-17) have run
+    assert m.settle("refused") is None  # the 72 hours of the judges' refusal (2026-11-17) have run
     w.clock.now = "2026-11-20T00:00:01Z"
     assert sorted(m.expire()) == ["lapsed", "no-show"]
 
@@ -355,7 +355,7 @@ def test_v15_s1b_a_market_with_every_kind_of_job_survives_three_real_restarts(tm
 
 # ---------------------------------------------------------------- (2) Desk receipts: market time + posted value
 
-def test_v15_s1b_the_job_receipt_fixes_the_market_time_and_the_value_across_a_restart(tmp_path):
+def test_the_job_receipt_fixes_the_market_time_and_the_value_across_a_restart(tmp_path):
     host, w = _first(tmp_path)
     m = w.market
     w.clock.now = "2026-11-13T06:00:00Z"
@@ -394,14 +394,14 @@ def test_v15_s1b_the_job_receipt_fixes_the_market_time_and_the_value_across_a_re
           lines[:seed_r] + [_resign(lines[seed_r], w.desk, posted_value_usd_micro=1)])
 
 
-def test_v15_s1b_the_delivery_receipt_fixes_the_market_time_of_the_delivery(tmp_path):
+def test_the_delivery_receipt_fixes_the_market_time_of_the_delivery(tmp_path):
     host, w = _first(tmp_path)
     m = w.market
     _post(w, "j")
     w.clock.now = CLOSE
     m.award(w.award("ann", "j", "bob"))
     w.clock.now = "2026-11-17T00:00:00Z"
-    # FIX-O: 9 minutes earlier, inside the DEFS fix4 skew of 600 s (further off is refused: stricter merged rule)
+    # 9 minutes earlier, inside the skew of 600 s (further off is refused: stricter merged rule)
     _deliver(w, "j", delivered_utc="2026-11-16T23:51:00Z")
     assert _schemas(m, "j")[-2:] == [M.DELIVERY_SCHEMA, M.DELIVERY_RECEIPT_SCHEMA]
     lines = m.journal()
@@ -429,7 +429,7 @@ def test_v15_s1b_the_delivery_receipt_fixes_the_market_time_of_the_delivery(tmp_
 
 # ---------------------------------------------------------------- (3) journaled Desk steps
 
-def test_v15_s1b_the_award_by_rule_is_one_desk_record_with_a_restart_stable_hash(tmp_path):
+def test_the_award_by_rule_is_one_desk_record_with_a_restart_stable_hash(tmp_path):
     host, w = _first(tmp_path)
     m = w.market
     _post(w, "j", ("bob", "cy", "dee"))
@@ -475,11 +475,11 @@ def test_v15_s1b_the_award_by_rule_is_one_desk_record_with_a_restart_stable_hash
     _stop(host, "awarded by the Desk's rule first", lines[:-1] + [w.award("ann", "j", drawn)])
 
 
-def test_v15_s1b_acceptance_by_silence_is_a_desk_record_and_is_paid_once_after_a_restart(tmp_path):
-    """FIX-K (an owner ruling NC-I2, with an owner ruling b / an owner ruling): a buyer's silence is the customer's acceptance on
+def test_acceptance_by_silence_is_a_desk_record_and_is_paid_once_after_a_restart(tmp_path):
+    """(NC-I2, with b): a buyer's silence is the customer's acceptance on
     EVERY job. On the buyer-checked job j it is the whole acceptance and j is paid once (as before). On the
     judges-checked job k it turns ONLY the customer's key: the Desk records the silence for k too, but no money
-    moves until the judges' mark (the second key). CHANGED by design: until FIX-K auto_accept() skipped k and the
+    moves until the judges' mark (the second key). CHANGED by design: until auto_accept() skipped k and the
     replay refused a silence record of a judges-checked job ('not checked by its buyer')."""
     host, w = _first(tmp_path)
     m = w.market
@@ -499,7 +499,7 @@ def test_v15_s1b_acceptance_by_silence_is_a_desk_record_and_is_paid_once_after_a
                        "delivery_sha256": "cd" * 32, "accept_bp": BP, "accept_utc": w.clock.now}
     silence_k = S.open_signed(lines[at_k], S.DOMAIN_ACCEPT, signer=m.desk_address)
     assert silence_k["job_id"] == "k" and silence_k["accept_bp"] == BP and silence_k["validator"] == m.desk_address
-    # k: the customer's key is turned, the money waits for the judges' mark (two keys, an owner ruling)
+    # k: the customer's key is turned, the money waits for the judges' mark (two keys)
     with pytest.raises(M.MarketError):
         m.settle("k")
     assert w.ledger.job_locked("k") is not None and m.settled_jobs() == []
@@ -525,14 +525,14 @@ def test_v15_s1b_acceptance_by_silence_is_a_desk_record_and_is_paid_once_after_a
     _stop(host, "silence accepts the whole award", swapped(at_j, _resign(lines[at_j], w.desk, accept_bp=5000)))
     _stop(host, "names another delivery", swapped(at_j, _resign(lines[at_j], w.desk, delivery_sha256="ee" * 32)))
     _stop(host, "no delivery waiting for acceptance", lines + [lines[at_j]])
-    # FIX-K (NC-I2): k's silence is held to the same rules (once, whole award, Desk only); the old last line
+    # (NC-I2): k's silence is held to the same rules (once, whole award, Desk only); the old last line
     # ('not checked by its buyer') is replaced: a judges-checked job's silence is now a valid customer key
     _stop(host, "no delivery waiting for acceptance", lines + [lines[at_k]])
     _stop(host, "silence accepts the whole award", swapped(at_k, _resign(lines[at_k], w.desk, accept_bp=5000)))
     _stop(host, "only the Desk signs", swapped(at_k, _resign(lines[at_k], bob, validator=w.addr("bob"))))
 
 
-def test_v15_s1b_a_late_rail_f_refusal_keeps_only_the_desk_silence_record_and_replays(tmp_path):
+def test_a_late_rail_f_refusal_keeps_only_the_desk_silence_record_and_replays(tmp_path):
     host, w = _first(tmp_path)
     m = w.market
     _post(w, "f", ("bob", "cy", "dee"), rail="fee")
@@ -552,7 +552,7 @@ def test_v15_s1b_a_late_rail_f_refusal_keeps_only_the_desk_silence_record_and_re
     assert done.market.status("f") == M.STATUS_SETTLED and done.market.settled_jobs()[0].posted_utc == T0
 
 
-def test_v15_s1b_every_refund_that_ends_a_job_is_a_desk_record(tmp_path):
+def test_every_refund_that_ends_a_job_is_a_desk_record(tmp_path):
     host, w = _first(tmp_path)
     m = w.market
     _post(w, "r", check=M.CHECK_PROGRAM)  # refused by a program
@@ -563,9 +563,9 @@ def test_v15_s1b_every_refund_that_ends_a_job_is_a_desk_record(tmp_path):
         m.award(w.award("ann", job_id, "bob"))
         _deliver(w, job_id)
     m.verdict("p", 9000, M.METHOD_PROGRAM, H)
-    payer_accepts(w, "p")  # FIX-O (an owner ruling, two keys an owner ruling): the poster's full acceptance is the money key
+    payer_accepts(w, "p")  # (two keys): the poster's full acceptance is the money key
     m.verdict("r", 1000, M.METHOD_PROGRAM, H)
-    # FIX-O (an owner ruling): a program's refusal never refunds what the poster accepted. The refund of a
+    # a program's refusal never refunds what the poster accepted. The refund of a
     # refused delivery comes from the poster's refusal (nothing accepted) and the judges' refusal of that rest
     payer_accepts(w, "r", accept_bp=0)
     m.verdict("r", 1000, M.METHOD_JUDGES, H)
@@ -621,7 +621,7 @@ def _seeded(w, job_id, lead_q, co_q=(), unmarked=0):
     for name in ("bob", "cy", "dee"):
         m.bid(w.bid(name, job_id))
     names = [w.name_of(address) for address, _share in m.seed_draw(job_id)]
-    j6_applications_closed(w, job_id)  # FIX-B2: J6, 24 h of applications before the award
+    j6_applications_closed(w, job_id)  # J6, 24 h of applications before the award
     m.award(w.award("desk", job_id, names[0]))
     for name in names[1:1 + len(co_q) + unmarked]:
         m.seed_codeliver(w.delivery(name, job_id))
@@ -629,14 +629,14 @@ def _seeded(w, job_id, lead_q, co_q=(), unmarked=0):
     m.verdict(job_id, lead_q, M.METHOD_JUDGES, H)
     for name, quality in zip(names[1:], co_q):
         m.seed_coverdict(job_id, w.addr(name), quality, H)
-    # FIX-N (DEFS two keys an owner ruling; an owner ruling): a seeded task is paid only when its requester's
+    # (DEFS two keys): a seeded task is paid only when its requester's
     # key is in too (the judges' marks alone never credit it, as DEFS J2); every result is delivered BEFORE the
     # acceptance (it freezes the result set)
     m.accept(w.acceptance("requester", job_id))
     return names
 
 
-def test_v15_s1b_a_seeded_split_replays_only_as_the_exact_set_the_rank_rule_gives(tmp_path):
+def test_a_seeded_split_replays_only_as_the_exact_set_the_rank_rule_gives(tmp_path):
     host, w = _first(tmp_path)
     m, desk = w.market, w.desk
     m.post_job(w.job("ann", "o"))
@@ -650,12 +650,12 @@ def test_v15_s1b_a_seeded_split_replays_only_as_the_exact_set_the_rank_rule_give
     assert {r["escrow_entry_hash"] for r in sets} == {w.ledger.entries[-1].hash}  # ONE escrow entry for the set
     assert [r["refund_units"] for r in sets] == [2 * TAO - sum(r["gross_units"] for r in sets), 0, 0]
     assert all(S.parse(item).signer == m.desk_address for item in lines[a:])
-    new = host.restart(w, w.clock.now)  # FIX-B2: J6 moved the clock past T0; a restart never goes back in time
+    new = host.restart(w, w.clock.now)  # J6 moved the clock past T0; a restart never goes back in time
     assert [job.job_id for job in new.market.settled_jobs()] == ["seed-1/draw-2", "seed-1", "seed-1/draw-3"]
 
     # a crash after the Desk file took the set and before the journal file had more than its first record
     host.halt(w, drop=2)
-    crashed = host.boot(w.clock.now)  # FIX-B2: J6 moved the clock past T0
+    crashed = host.boot(w.clock.now)  # J6 moved the clock past T0
     assert crashed.market.journal() == lines and crashed.market.settled_jobs() == m.settled_jobs()
     assert crashed.market.replay_notes() == [
         "job seed-1: 2 closing record(s) taken from the Desk file (the journal did not hold them)"]
@@ -706,7 +706,7 @@ def test_v15_s1b_a_seeded_split_replays_only_as_the_exact_set_the_rank_rule_give
         _stop(host, match, journal)
 
 
-def test_v15_s1b_the_other_shapes_of_a_seeded_task_replay_too(tmp_path):
+def test_the_other_shapes_of_a_seeded_task_replay_too(tmp_path):
     host, w = _first(tmp_path)
     m = w.market
     _seeded(w, "none", 3000, (2000,))  # no result passes the gate: the lock goes back
@@ -720,7 +720,7 @@ def test_v15_s1b_the_other_shapes_of_a_seeded_task_replay_too(tmp_path):
     paid = m.settle("co-only")
     assert paid.job_id == "co-only/draw-2" and paid.supplier == w.addr(names[1])
     assert _schemas(m, "co-only")[-1] == M.SETTLEMENT_SCHEMA and m.status("co-only") == M.STATUS_SETTLED
-    new = host.restart(w, w.clock.now)  # FIX-B2: J6 moved the clock past T0; a restart never goes back in time
+    new = host.restart(w, w.clock.now)  # J6 moved the clock past T0; a restart never goes back in time
     assert [new.market.status(job_id) for job_id in ("none", "lead-only", "co-only")] == ["refunded", "settled", "settled"]
     assert [job.job_id for job in new.market.settled_jobs()] == ["lead-only", "co-only/draw-2"]
     for job_id in ("none", "lead-only", "co-only"):
@@ -728,16 +728,16 @@ def test_v15_s1b_the_other_shapes_of_a_seeded_task_replay_too(tmp_path):
             new.market.settle(job_id)
     _seeded(new, "later", 9000)  # a later seeded award is drawn from the same finished jobs after the restart
     assert new.market.settle("later").job_id == "later"
-    done = host.restart(new, new.clock.now)  # FIX-B2: as above
+    done = host.restart(new, new.clock.now)  # as above
     assert done.market.status("later") == M.STATUS_SETTLED and done.ledger.balance(E.TREASURY_SEED, "TAO") == before + 2 * TAO - (
         sum(job.gross_units for job in done.market.settled_jobs()))
 
 
-def test_v15_s1b_a_new_job_id_may_not_look_like_a_drawn_result_and_replay_takes_the_exact_id_first(tmp_path):
+def test_a_new_job_id_may_not_look_like_a_drawn_result_and_replay_takes_the_exact_id_first(tmp_path):
     host, w = _first(tmp_path)
     m = w.market
     for bad in ("x/draw-1", "seed-1/draw-2", "a/b/draw-0003"):
-        # FIX-N: the merged text (DEFS reserved ids: incidents, or <job id>/draw-N); the same refusal
+        # the merged text (DEFS reserved ids: incidents, or <job id>/draw-N); the same refusal
         with pytest.raises(M.MarketError, match=r"this job id is reserved \(incidents, or the form <job id>/draw-N"):
             m.post_job(w.job("ann", bad))
     for fine in ("x/draw-1x", "draw-1", "x/draws-2"):
@@ -772,7 +772,7 @@ def _accepted(tmp_path, ask=None):
     return host, w
 
 
-def test_v15_s1b_a_finished_job_is_marked_under_its_own_desk_file_key(tmp_path):
+def test_a_finished_job_is_marked_under_its_own_desk_file_key(tmp_path):
     host, w = _accepted(tmp_path)
     m = w.market
     raw = json.loads(host.desk.read_text())
@@ -783,7 +783,7 @@ def test_v15_s1b_a_finished_job_is_marked_under_its_own_desk_file_key(tmp_path):
     assert marker == {"status": "settled", "day": "2026-11-16", "utc": CLOSE, "posted_value_usd_micro": 400 * MICRO,
                       "award_factor_bp": 5000, "records": [m.journal()[-1]]}
     assert "j" not in raw[M.OPEN_DRAWS_KEY]  # the draw entry is pruned; the marker keeps its factor
-    w.ledger.save(host.ledger)  # FIX-W: the ledger file is written before the Desk file (the order every live step keeps)
+    w.ledger.save(host.ledger)  # the ledger file is written before the Desk file (the order every live step keeps)
     fresh = host.boot(CLOSE, replay=False)  # the file loads: the marker key is never read as a day
     assert fresh.market._terminal == {"j": marker} and M.TERMINAL_KEY not in fresh.market._desk_posts
     with pytest.raises(M.MarketError, match="already used \\(a finished job\\)"):
@@ -805,7 +805,7 @@ def test_v15_s1b_a_finished_job_is_marked_under_its_own_desk_file_key(tmp_path):
     _stop(host, "its credit factor is not known")
 
 
-def test_v15_s1b_a_crash_around_a_payment_never_loses_it_and_never_pays_twice(tmp_path):
+def test_a_crash_around_a_payment_never_loses_it_and_never_pays_twice(tmp_path):
     host, w = _accepted(tmp_path)
     m = w.market
 
@@ -868,10 +868,10 @@ def test_v15_s1b_a_crash_around_a_payment_never_loses_it_and_never_pays_twice(tm
     files(ledger1, desk1, b"")
     _stop(host, "marks this job as finished but the journal does not hold it")
     # (g) no marker, no journal: money still locked for a job nobody knows is reported for a person
-    # FIX-Y5 (an owner ruling, 'always reported as note/incident'): desk0 still holds the signed copy of the
-    # buyer's full acceptance (FIX-J H-3 an owner ruling: kept until a start whose journal holds it). The journal does not hold
+    # ('always reported as note/incident'): desk0 still holds the signed copy of the
+    # buyer's full acceptance (kept until a start whose journal holds it). The journal does not hold
     # the job, so that acceptance is HELD - not taken, not dropped, the id stays used - and EVERY start says so, whatever
-    # the ledger holds (before FIX-Y only when the ledger had no entry of the job). The orphan lock report is unchanged.
+    # the ledger holds (before only when the ledger had no entry of the job). The orphan lock report is unchanged.
     held = ("job j: the Desk file holds a pending acceptance of a job the journal does not hold; it was NOT taken and "
             "is kept (a person must review)")
     files(ledger0, desk0, b"")
@@ -883,7 +883,7 @@ def test_v15_s1b_a_crash_around_a_payment_never_loses_it_and_never_pays_twice(tm
     assert [(row["job_id"], row["lock_open"]) for row in g.market.pending_acceptances_held()] == [("j", True)]
     files(ledger1, desk0, b"")  # ... a lock that is closed in the ledger is history (no orphan lock note)
     closed = host.boot(CLOSE)
-    assert closed.market.replay_notes() == [held]  # X-1: the held acceptance is still reported
+    assert closed.market.replay_notes() == [held]  # the held acceptance is still reported
     assert [(row["job_id"], row["lock_open"]) for row in closed.market.pending_acceptances_held()] == [("j", False)]
     # (h) a marker holds closing records of its own job only
     other = json.loads(desk1)
@@ -892,7 +892,7 @@ def test_v15_s1b_a_crash_around_a_payment_never_loses_it_and_never_pays_twice(tm
     _stop(host, "marker of a finished job holds a record of another job")
 
 
-def test_v15_s1b_a_settlement_replays_only_with_the_amounts_the_job_and_the_ledger_give(tmp_path):
+def test_a_settlement_replays_only_with_the_amounts_the_job_and_the_ledger_give(tmp_path):
     host, w = _accepted(tmp_path, TAO // 2)  # the award is half the budget: the other half goes back
     m, desk = w.market, w.desk
     w.clock.now = CLOSE
@@ -902,7 +902,7 @@ def test_v15_s1b_a_settlement_replays_only_with_the_amounts_the_job_and_the_ledg
     m.award(w.award("ann", "f", "bob"))
     _deliver(w, "f")
     m.verdict("f", 9000, M.METHOD_PROGRAM, H)
-    payer_accepts(w, "f")  # FIX-O (an owner ruling, two keys an owner ruling): the poster's full acceptance is paid (Rail F fee)
+    payer_accepts(w, "f")  # (two keys): the poster's full acceptance is paid (Rail F fee)
     assert m.settle("f").rail == "fee"
     paid = m.settle("j")
     assert (paid.gross_units, paid.gross_usd_micro, paid.tax_usd_micro) == (TAO // 2, 200 * MICRO, 20 * MICRO)
@@ -918,7 +918,7 @@ def test_v15_s1b_a_settlement_replays_only_with_the_amounts_the_job_and_the_ledg
     whole = {"gross_units": TAO, "supplier_units": TAO - TAO // 10, "tax_units": TAO // 10, "refund_units": 0,
              "gross_usd_micro": 400 * MICRO, "tax_usd_micro": 40 * MICRO}
     for match, journal in [
-        ("does not pay the accepted share of the award", forged(**whole)),  # FIX-R: merged DEFS text (as FIX-O r5i)
+        ("does not pay the accepted share of the award", forged(**whole)),  # merged DEFS text (as r5i)
         ("refund is not the rest of the lock", forged(refund_units=0)),
         ("not the job's demand creator", forged(credit_to=w.addr("bob"))),
         ("do not add up to gross_units", forged(supplier_units=TAO // 2)),
@@ -945,7 +945,7 @@ def _no_disk(*_args, **_kwargs):
     raise OSError(28, "No space left on device")
 
 
-def test_v15_s1b_a_failed_save_takes_no_verdict_and_no_dispute_either(tmp_path, monkeypatch):
+def test_a_failed_save_takes_no_verdict_and_no_dispute_either(tmp_path, monkeypatch):
     host, w = _first(tmp_path)
     m = w.market
     _post(w, "k", check=M.CHECK_JUDGES)
@@ -968,7 +968,7 @@ def test_v15_s1b_a_failed_save_takes_no_verdict_and_no_dispute_either(tmp_path, 
     assert m._job_lanes == records and m.journal() == journal and host.desk.read_bytes() == on_disk
     with pytest.raises(M.MarketError, match="not ready to settle"):
         m.settle("k")  # nothing is paid on a verdict the journal does not hold
-    payer_accepts(w, "k")  # FIX-R (an owner ruling, two keys an owner ruling): the payer's key; the judges' verdict below is the mark
+    payer_accepts(w, "k")  # (two keys): the payer's key; the judges' verdict below is the mark
     m.verdict("k", 9000, M.METHOD_JUDGES, H)  # the same calls work once the disk does
     m.dispute(w.dispute_record("bob", "d"))
     new = host.restart(w, CLOSE)
@@ -976,7 +976,7 @@ def test_v15_s1b_a_failed_save_takes_no_verdict_and_no_dispute_either(tmp_path, 
     assert new.market.settle("k") is not None
 
 
-def test_v15_s1b_a_failed_save_leaves_the_appeal_unused_and_nothing_half_set(tmp_path, monkeypatch):
+def test_a_failed_save_leaves_the_appeal_unused_and_nothing_half_set(tmp_path, monkeypatch):
     host, w = _first(tmp_path)
     m = w.market
     _post(w, "j", check=M.CHECK_JUDGES)  # no persisted judging record before the appeal
@@ -987,7 +987,7 @@ def test_v15_s1b_a_failed_save_leaves_the_appeal_unused_and_nothing_half_set(tmp
         _deliver(w, job_id)
     m.fix_judge_round("k", 1000)
     for job_id in ("j", "k"):
-        payer_accepts(w, job_id)  # FIX-R (an owner ruling, as FIX-B2 v14 _appealed): the payer's key, then the mark, then the appeal
+        payer_accepts(w, job_id)  # (as v14 _appealed): the payer's key, then the mark, then the appeal
         m.verdict(job_id, 3000, M.METHOD_JUDGES, H)
     assert "j" not in m._job_lanes and m._job_lanes["k"]["appeal"] is False
     records, journal, on_disk = json.loads(json.dumps(m._job_lanes)), m.journal(), host.desk.read_bytes()
@@ -1022,7 +1022,7 @@ def test_v15_s1b_a_failed_save_leaves_the_appeal_unused_and_nothing_half_set(tmp
 
 # ---------------------------------------------------------------- (7) the fee-owed paths obey the STOP
 
-def test_v15_s1b_a_stopped_market_writes_nothing_through_the_fee_owed_paths(tmp_path):
+def test_a_stopped_market_writes_nothing_through_the_fee_owed_paths(tmp_path):
     host, w = _first(tmp_path)
     m = w.market
     _post(w, "f", ("bob", "cy", "dee"), rail="fee")

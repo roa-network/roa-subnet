@@ -20,11 +20,11 @@ Readings flagged [A]:
 - "the vote from the 15th day after its Oath": the UTC date of the Oath plus 15 days;
 - a returning citizen (same hotkey, same operator) keeps its citizen number.
 
-Oath fix (#6616, CR fix3 point 2; 2026-11-15): a citizen's oath_block is OathCheck.oath_block, on
+Oath fix (2026-11-15): a citizen's oath_block is OathCheck.oath_block, on
 acceptance and on an Oath renewal - never the block of the hotkey's latest write, which after a vote
 is a marked ballot.
 
-CR2 fix (CR2-04; an owner ruling item 3, "renewal records the block named in the newly signed Oath"): ONE
+("renewal records the block named in the newly signed Oath"): ONE
 meaning on every path - OathCheck.oath_block is the block named in the signed Oath (Form F-02), whether
 verify_oath proved the Oath from the slot, the links or the block reader. The block the Oath commitment
 was found in (OathCheck.commitment_block) is never recorded.
@@ -316,7 +316,7 @@ class Registry:
             return refused(GROUND_LEGAL_BAR, None)
 
         block = f02.signatures[0]
-        # CR2-04 (an owner ruling item 3): the block named in the signed Oath, on every path (verify_oath sets
+        # the block named in the signed Oath, on every path (verify_oath sets
         # OathCheck.oath_block to it) - never the block of a later write, such as a ballot, in the slot.
         oath_block = oath.oath_block if oath.oath_block is not None else block.block
         pseudonym = (
@@ -413,14 +413,14 @@ class Registry:
     ) -> Citizen:
         """Record a citizen's new Oath and Acceptance for the Constitution in force.
 
-        CR3-FIX (7): an Oath renewal is proven only by a NEW Oath. The newly signed Form F-02 must name
-        a block after the recorded Oath block P (#6636 item 3: the renewal records that newly named
+        an Oath renewal is proven only by a NEW Oath. The newly signed Form F-02 must name
+        a block after the recorded Oath block P (the renewal records that newly named
         block), and the Oath commitment that proves it must be written after P - or, when the
         Constitution's hash is unchanged (the earlier Oath carries the same hash), after
         P + OATH_WINDOW_AFTER, the latest block at which the earlier Oath can have been written. An
         older Oath with the same hash therefore never proves a renewal; a same-hash renewal sent less
         than one window after P is refused until a later one is on the chain (the short false refusal
-        of #6636 item 4)."""
+        )."""
         signatures = list(getattr(f02, "signatures", None) or ())
         signer = signatures[0] if len(signatures) == 1 else None
         previous = self.by_hotkey(signer.hotkey) if signer is not None else None
@@ -445,7 +445,7 @@ class Registry:
         citizen.form_hashes[F02] = f02.sha256
         citizen.form_hashes[F03] = f03.sha256
         citizen.oath_position = oath_position
-        # CR2-04 (an owner ruling item 3): the block named in the newly signed Oath (verify_oath), not the slot's
+        # the block named in the newly signed Oath (verify_oath), not the slot's
         # latest write.
         if oath.oath_block is not None:
             citizen.oath_block = oath.oath_block

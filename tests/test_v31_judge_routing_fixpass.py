@@ -1,4 +1,4 @@
-"""v3.1 fix pass (audit K2): the judge routing in the plan and CANONICAL row 10 must match the
+"""Judge routing parity: the judge routing in the plan and CANONICAL row 10 must match the
 code - four families (named in the judges' model config) through ONE OpenRouter key, four with their
 own keys - and the OpenRouter key's credit limit must equal the sum of the routed families'
 monthly caps."""
@@ -29,5 +29,5 @@ def test_the_routing_is_four_through_openrouter_and_four_direct() -> None:
 def test_the_openrouter_key_limit_is_the_sum_of_the_routed_caps() -> None:
     caps = json.loads((CONFIG / "caps.json").read_text())["month_usd"]
     routed = [f for f, r in _routes().items() if r == "openrouter"]
-    assert sum(caps[f] for f in routed) == 145  # OpenAI 45 + review 45 + review 25 + Qwen 30 (PLAN-V31 7.3, CANONICAL row 10)
+    assert sum(caps[f] for f in routed) == 145  # OpenAI 45 + + + Qwen 30 (PLAN-V31 7.3, CANONICAL row 10)
     assert sum(caps.values()) + json.loads((CONFIG / "caps.json").read_text())["reserve_usd"] == 300

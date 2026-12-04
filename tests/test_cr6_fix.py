@@ -1,12 +1,12 @@
-"""CR6 fix tests (2026-11-16): one group per CR6 item (CHANGE-LOG-CR6.md), from the CR5 audits
-(two CR5 audits).
+"""tests (2026-11-16): one group per item (CHANGE-LOG-.md), from the audits
+(two audits).
 
-Binding owner decisions (unchanged by CR6): commit-reveal stays ON; the first marked ballot counts (an owner ruling);
-in one block the earlier extrinsic index wins (an owner ruling option A); an identical copy counts once (an owner ruling);
-old-format ballots are refused on their own (an owner ruling); the Oath rules (an owner ruling); the Council
-ballot line (an owner ruling); public output is aggregate-only.
+Binding (unchanged by): commit-reveal stays ON; the first marked ballot counts;
+in one block the earlier extrinsic index wins (option A); an identical copy counts once;
+old-format ballots are refused on their own; the Oath rules; the Council
+ballot line; public output is aggregate-only.
 
-NOT RUN by the writer (no host commands there): the test server runs the full suite.
+NOT RUN by the writer (no host commands there): the test suite runs the full suite.
 """
 
 from __future__ import annotations
@@ -320,7 +320,7 @@ def test_the_weekly_tally_records_its_deadline_privately_and_the_audit_needs_one
     BM.close(chain)
     tally, _reading = T.count_commit_reveal_from_chain(chain, record, reveals, BM.ROLL, 1500)
     assert tally.audit_dict()["reveal_deadline_block"] == 1500
-    assert tally.to_dict()["reveal_deadline_block"] == 1500  # CR7 (review CR6-02): inside the record hash
+    assert tally.to_dict()["reveal_deadline_block"] == 1500  # inside the record hash
     untimed, _reading = T.count_commit_reveal_from_chain(chain, record, reveals, BM.ROLL)
     assert untimed.audit_dict()["reveal_deadline_block"] is None  # recorded: the count applied none
     T.audit_commit_reveal_from_chain(chain, record, untimed, reveals=reveals, registered_at_round=BM.ROLL, no_reveal_deadline=True)
@@ -342,7 +342,7 @@ def test_audit_opened_with_reveals_needs_a_deadline_or_an_explicit_none():
         SV.audit_opened([commit], opened, **window)
     with pytest.raises(SV.SealedVoteError, match="not both"):
         SV.audit_opened([commit], opened, reveal_deadline_block=300, no_reveal_deadline=True, **window)
-    # CR10b (an owner ruling): the passing audits are given the official set (v1 registered); the refusals above come first.
+    # CR10b: the passing audits are given the official set (v1 registered); the refusals above come first.
     SV.audit_opened([commit], opened, reveal_deadline_block=300, registered_at_round=["v1"], **window)
     SV.audit_opened([commit], opened, no_reveal_deadline=True, registered_at_round=["v1"], **window)
     assert SV.resolve_reveal_deadline(None, True, None) is None
@@ -397,7 +397,7 @@ def test_the_fake_chain_gives_a_finalised_anchor_to_record():
     assert chain.finalised_anchor() == (1005, "0x%064x" % 1005)
 
 
-# ------------------------------------------------------------------ (6) one void per Council voter (an owner ruling)
+# ------------------------------------------------------------------ (6) one void per Council voter
 
 
 def _elect(chain, reveals, **change):
@@ -422,7 +422,7 @@ def _three_ballots(third_line):
 
 @pytest.mark.parametrize("case", ["no-contribution", "not-standing", "off-the-active-roll"])
 def test_every_exclusion_path_voids_that_ballot_only(case):
-    """an owner ruling: the excluded ballot is refused on its own (one void) and the count goes on; never a voter
+    """the excluded ballot is refused on its own (one void) and the count goes on; never a voter
     dropped without a void, never a hard stop."""
     chain, reveals = _three_ballots(C3.line("c9") if case == "not-standing" else C3.line("c2"))
     change: dict = {}

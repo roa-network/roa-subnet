@@ -40,7 +40,7 @@ def check(families: Iterable[str], ask: Callable[[str, str], str | None]) -> dic
         try:
             reply = ask(fam, CANARY_PROMPT)
         except RunAborted:
-            raise  # v10 (audit V9 review L1 / review L1): the run-wide stop ends P0 loudly, never 'no-reply'
+            raise  # v10: the run-wide stop ends P0 loudly, never 'no-reply'
         except Exception:  # transport failure = not proven clean
             reply = None
         v = verdict(reply)

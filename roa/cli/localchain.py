@@ -1,4 +1,4 @@
-"""The ROA private local chain: one source for its pins (owner decision #6039 c, 2026-11-13).
+"""The ROA private local chain: one source for its pins (2026-11-13).
 
 Native subtensor v490 node binaries, taken from the pinned localnet image without Docker, run by the
 systemd template unit roa-localchain@<mode> on the build host, bound to the loopback only. The fetch

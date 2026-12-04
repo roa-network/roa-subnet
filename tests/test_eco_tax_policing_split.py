@@ -115,7 +115,7 @@ def test_everything_but_tao_and_own_alpha_is_queued_for_conversion() -> None:
     world.award_to("ann", "job-a", "bob")  # WIRE2: open job awarded at bid close
     world.market.deliver(world.delivery("bob", "job-a"))
     world.market.accept(world.acceptance("ann", "job-a"))
-    assert world.market.status("job-a") == M.STATUS_ACCEPTED  # FIX-L (an owner ruling): a BUYER-checked job: the buyer's acceptance IS the mark; settled at once
+    assert world.market.status("job-a") == M.STATUS_ACCEPTED  # a BUYER-checked job: the buyer's acceptance IS the mark; settled at once
     world.market.settle("job-a")
     world.ledger.deposit(E.TREASURY_MISSION, "ALPHA:77", 10 * TAO, world.ref(), source=E.SOURCE_OWNER_EMISSION)
     book = T.TreasuryBook(world.ledger, own_netuid=NETUID, clock=world.clock)

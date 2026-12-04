@@ -1,4 +1,4 @@
-"""Regression tests for fix round 3 (re-review 2 of 2026-11-21): I1 reader pins the Clerk
+"""Regression tests for (re- of 2026-11-21): I1 reader pins the Clerk
 and params; I2 Clerk-signed checkpoint for every day; I3 mainnet public projection;
 I4 crash-safe seal/export/state; I5 bind re-checks. Throwaway in-memory keys only."""
 

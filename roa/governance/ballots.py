@@ -29,18 +29,18 @@ that signs the transaction, and only from a hotkey registered on the subnet.
 Sizes (chain source): a sealed field holds at most 1,024 bytes; the timelock adds
 about 244 bytes. A ballot line is limited to 512 bytes here.
 
-Two ballot paths (caller switch, #6616/#6622; chain-reader fix pass 3):
+Two ballot paths (caller switch,; chain-reader):
 
-- The weekly vote is counted from COMMIT-REVEAL ballots (#6351 E4, #6387 item 2). A voter's
+- The weekly vote is counted from COMMIT-REVEAL ballots (E4). A voter's
   client builds one with commit_reveal_ballot() and sends it with CommitRevealCaster: the
   commitment is sealed_vote.ballot_info(commit) - the ballot marker first, then the commit hash,
   nothing else (the marked format, sealed_vote.BALLOT_FORMAT). That is the only form this module
   builds for a commit-reveal ballot, and require_marked_ballot_info() is checked again right
   before every send, so no unmarked ballot (the old format, one Sha256 field) leaves here. The
   counter (tally.count_commit_reveal_from_chain) reads marked ballots only, with the block
-  reader; the first marked ballot of a voter inside the window counts (#6506).
+  reader; the first marked ballot of a voter inside the window counts.
 - The TIMELOCK path below (seal_ballot, ballot_commitment, BallotCaster: a sealed field plus a
-  head hash) is the earlier design. Its tally is never published (F6-A-3) and the weekly
+  head hash) is the earlier design. Its tally is never published and the weekly
   commit-reveal count does not count it: such a write is listed as "not a ballot" and voids
   nobody. Note: after a marked ballot is a hotkey's latest write, its slot holds two Sha256
   fields, so current_head() returns None until the next Oath or head write (a slot reader, not a
@@ -226,7 +226,7 @@ def ballot_commitment(sealed: SealedBallot, previous_head: str) -> tuple[dict, s
 
 
 def _plan_says_yes(plan: Any) -> bool:
-    """CR8 (review CR7-08): a plan is ok only when its "ok" (else "composed") is exactly True or the text "ok"; a
+    """: a plan is ok only when its "ok" (else "composed") is exactly True or the text "ok"; a
     string such as "false" or "no", a 1, None or a missing key is a refusal."""
     if not isinstance(plan, Mapping):
         return False
@@ -235,7 +235,7 @@ def _plan_says_yes(plan: Any) -> bool:
 
 
 def _plan_violations(plan: Any) -> list:
-    """CR9 (review CR8 tests, review CR8 test 7): the reasons a refused plan gives, as text. A plan that is not a
+    """(review tests, review test 7): the reasons a refused plan gives, as text. A plan that is not a
     mapping (None, a list) is named as such, so cast() raises BallotError, never AttributeError."""
     if not isinstance(plan, Mapping):
         return [f"the chain plan is not a mapping ({type(plan).__name__})"]
@@ -248,7 +248,7 @@ def _plan_violations(plan: Any) -> list:
 class BallotCaster:
     """Casts one citizen's TIMELOCK ballot from its own hotkey. Dry run by default.
 
-    Caller switch (#6616): not the weekly vote's sender - the weekly vote counts commit-reveal
+    Caller switch: not the weekly vote's sender - the weekly vote counts commit-reveal
     ballots in the marked format only (CommitRevealCaster); a timelock ballot is never counted
     there and voids nobody."""
 
@@ -288,7 +288,7 @@ class BallotCaster:
             "sealed_bytes": len(sealed.encrypted),
             "info": info,
             "chain_plan": plan,
-            # CR7 (review CR5 list), CR8 (review CR7-08): only a plan that says yes is ok (_plan_says_yes).
+            # (review list),: only a plan that says yes is ok (_plan_says_yes).
             "ok": _plan_says_yes(plan),
         }
 
@@ -316,12 +316,12 @@ class BallotCaster:
 
 
 # ----------------------------------------------------------------------------
-# Commit-reveal ballots in the marked format (an owner ruling; chain-reader fix pass 3)
+# Commit-reveal ballots in the marked format (chain-reader)
 # ----------------------------------------------------------------------------
 
 
 def require_marked_ballot_info(info: Any) -> str:
-    """The gate every commit-reveal ballot passes before it is planned or sent (#6616/#6622).
+    """The gate every commit-reveal ballot passes before it is planned or sent.
 
     Returns the commit hash when info is exactly one ballot in the marked format
     (sealed_vote.ballot_info: a list of two Sha256 fields, the ballot marker first, then the
@@ -343,7 +343,7 @@ def require_marked_ballot_info(info: Any) -> str:
         pass
     raise BallotError(
         f"refused: a commit-reveal ballot is sent only in the ballot format {SV.BALLOT_FORMAT_TEXT}; "
-        f"the old format {SV.OLD_BALLOT_FORMAT_TEXT}, or any other shape, is never counted (#6616)"
+        f"the old format {SV.OLD_BALLOT_FORMAT_TEXT}, or any other shape, is never counted"
     )
 
 
@@ -373,7 +373,7 @@ class CommitRevealCaster:
 
     The salt belongs to the caller: it is never returned, printed or stored here. One ballot per
     window: the first marked ballot of a voter inside the window counts and a later one is only a
-    duplicate (#6506), so a client keeps every salt it used and sends the reveals of all of them."""
+    duplicate, so a client keeps every salt it used and sends the reveals of all of them."""
 
     def __init__(
         self,
@@ -400,7 +400,7 @@ class CommitRevealCaster:
             "ballot_format": SV.BALLOT_FORMAT,
             "info": info,
             "chain_plan": plan,
-            # CR7 (review CR5 list), CR8 (review CR7-08): only a plan that says yes is ok (_plan_says_yes).
+            # (review list),: only a plan that says yes is ok (_plan_says_yes).
             "ok": _plan_says_yes(plan),
         }
 
@@ -427,14 +427,14 @@ class CommitRevealCaster:
 
 
 # ----------------------------------------------------------------------------
-# Council ballots (CR5: review CR4-01 / review CR4-01; owner rule an owner ruling item 1)
+# Council ballots (owner rule)
 # ----------------------------------------------------------------------------
 
 
 def council_commit_reveal_ballot(scope: str, cluster_id: str, salt: bytes, approved: Sequence[str]) -> tuple[dict, str, str]:
     """The commitment of one Council ballot: (info, commit hash, line). Signs nothing, sends nothing.
 
-    Owner rule #6695 item 1: "Council ballot line format 'ROA-C1|<sorted candidate ids,
+    Owner rule: "Council ballot line format 'ROA-C1|<sorted candidate ids,
     comma-separated>' (prefix alone = abstain)" - the line is council.council_ballot_line(approved);
     an empty 'approved' gives the prefix alone (an abstention, which counts for quorum).
 
@@ -463,12 +463,12 @@ def council_commit_reveal_ballot(scope: str, cluster_id: str, salt: bytes, appro
 
 
 class CouncilBallotCaster:
-    """Casts one cluster's Council ballot from the cluster's ONE voting hotkey (PC-17, #6604 item 1),
+    """Casts one cluster's Council ballot from the cluster's ONE voting hotkey,
     in the marked format only. Dry run by default (prepare); cast() needs the write guard and the key
     the operator gave. The commit binds the cluster id (council_commit_reveal_ballot). The salt is the
     caller's: never returned, printed or stored here; the reveal is SV.Reveal(cluster_id, salt, line).
 
-    CR6 (review CR5-01, review CR5-02): a cluster's FIRST marked ballot is its only one (#6506/#6523), so
+    : a cluster's FIRST marked ballot is its only one, so
     nothing that the count would void is ever sent. Both are required (the election's own lists):
     - voting_keys: cluster id -> its ONE voting hotkey (the map count_election_from_chain takes). The
       signer must be the cluster's voting key: voter_of(signer) == cluster_id, where voter_of is the
@@ -477,7 +477,7 @@ class CouncilBallotCaster:
     - standing: the candidate ids standing in this election. Every approved id must be standing; else
       BallotError (the count would void it as not standing, council.VOID_NOT_STANDING).
 
-    CR7 (review CR6-06): the count also voids a cluster off the active roll (council.VOID_NOT_ACTIVE / the
+    : the count also voids a cluster off the active roll (council.VOID_NOT_ACTIVE / the
     sealed layer's not-on-roll), a cluster with no contribution (council.VOID_NO_CONTRIBUTION), and does not
     count a ballot outside the window. The caster checks these when the election's data is given (optional,
     keyword): active_roll (the cluster ids on the active roll), contribution (cluster id -> contribution, a
@@ -510,7 +510,7 @@ class CouncilBallotCaster:
             if not isinstance(cluster, str) or not cluster or not isinstance(hotkey, str) or not hotkey:
                 raise BallotError("voting_keys maps each cluster id to its one voting hotkey")
             if hotkey in owners:
-                raise BallotError("one hotkey is the voting key of two clusters (PC-17: one key each)")
+                raise BallotError("one hotkey is the voting key of two clusters (one voting key per cluster)")
             owners[hotkey] = cluster
         self._voter_of = owners.get  # the count's own rename: hotkey -> cluster id
         if standing is None or isinstance(standing, (str, bytes, bytearray)):
@@ -519,7 +519,7 @@ class CouncilBallotCaster:
         if any(not isinstance(cid, str) or not cid for cid in standing_ids):
             raise BallotError("a standing candidate id is non-empty text")
         self._standing = standing_ids
-        # CR7 (review CR6-06): the election's optional lists, checked only when given.
+        # the election's optional lists, checked only when given.
         if active_roll is not None and isinstance(active_roll, (str, bytes, bytearray)):
             raise BallotError("active_roll is a collection of cluster ids, not one string")
         self._active_roll = None if active_roll is None else frozenset(active_roll)
@@ -540,40 +540,39 @@ class CouncilBallotCaster:
             self._window = (first, last)
 
     def _check_voter_and_candidates(self, hotkey_ss58: str, cluster_id: str, line: str) -> None:
-        """CR6: the signer is the cluster's voting key, and every approved id is standing."""
+        """the signer is the cluster's voting key, and every approved id is standing."""
         from . import council as _council  # council.py is pure rules and never imports this module
 
         if self._voter_of(hotkey_ss58) != cluster_id:
             raise BallotError(
                 f"refused: the signing hotkey is not the voting key of cluster {cluster_id!r} (the count names the "
-                "voter from the signer, so this ballot would be another cluster's first ballot and void; #6506, "
-                "PC-17 #6604 item 1)"
+                "voter from the signer, so this ballot would be another cluster's first ballot and void; "
+                "one voting key per cluster)"
             )
         not_standing = sorted(set(_council.parse_council_line(line)) - self._standing)
         if not_standing:
             raise BallotError(
                 f"refused: {', '.join(not_standing)} not standing in this election (the count would void the "
-                "ballot as not standing, and a cluster's first ballot is its only one; #6506)"
+                "ballot as not standing, and a cluster's first ballot is its only one)"
             )
-        # CR7 (review CR6-06): the other voids of the count, when the election's data was given.
+        # the other voids of the count, when the election's data was given.
         if self._active_roll is not None and cluster_id not in self._active_roll:
             raise BallotError(
                 f"refused: cluster {cluster_id!r} is not on the active roll (the count would void its ballot, and a "
-                "cluster's first ballot is its only one; #6506)"
+                "cluster's first ballot is its only one)"
             )
         if self._contribution is not None:
             value = self._contribution.get(cluster_id)
-            # CR8 (review CR7-05): the count's own test (council._positive_whole), so the caster refuses exactly
+            # the count's own test (council._positive_whole), so the caster refuses exactly
             # what the count voids (a float such as 100.0 included: the count voids it, VOID_NO_CONTRIBUTION).
             if not _council._positive_whole(value):
                 raise BallotError(
-                    f"refused: cluster {cluster_id!r} has no contribution record (the count would void its ballot; "
-                    "#6506)"
+                    f"refused: cluster {cluster_id!r} has no contribution record (the count would void its ballot)"
                 )
         if self._window is not None:
             first, last = self._window
             current = int(self.chain.current_block())
-            landing = current + 1  # CR8 (review CR7-02): the ballot lands in the next block; both ends use it
+            landing = current + 1  # the ballot lands in the next block; both ends use it
             if landing < first or landing > last:
                 raise BallotError(
                     f"refused: block {current} is not inside the voting window {first} to {last} (the next block must "
@@ -583,7 +582,7 @@ class CouncilBallotCaster:
     def prepare(
         self, *, hotkey_ss58: str, scope: str, cluster_id: str, salt: bytes, approved: Sequence[str]
     ) -> dict:
-        """Build the marked Council commitment, check the signer and the candidates (CR6), and plan it.
+        """Build the marked Council commitment, check the signer and the candidates, and plan it.
         Signs nothing, sends nothing."""
         info, commit, line = council_commit_reveal_ballot(scope, cluster_id, salt, approved)
         self._check_voter_and_candidates(hotkey_ss58, cluster_id, line)
@@ -598,7 +597,7 @@ class CouncilBallotCaster:
             "ballot_format": SV.BALLOT_FORMAT,
             "info": info,
             "chain_plan": plan,
-            # CR7 (review CR5 list), CR8 (review CR7-08): only a plan that says yes is ok (_plan_says_yes).
+            # (review list),: only a plan that says yes is ok (_plan_says_yes).
             "ok": _plan_says_yes(plan),
         }
 

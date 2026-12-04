@@ -1,4 +1,4 @@
-"""judges v9 (audit V8: review 2H/5M/1L, review L1/INFO, review L1/INFO). Stdlib stub judges, no network."""
+"""judges v9 (5M/1L, /INFO, /INFO). Stdlib stub judges, no network."""
 
 from __future__ import annotations
 
@@ -65,7 +65,7 @@ def next_two(svc, item_id, first):
 
 # ---------------------------------------------------------------- H1: non-public, local never fills a seat
 
-def test_h1_non_public_vacancy_waits_and_the_local_mark_never_sets_q():
+def test_non_public_vacancy_waits_and_the_local_mark_never_sets_q():
     svc, stub, _ = build()
     a, b, c = first_three(svc)
     stub.behaviour.update({a: {"mark": 0.2}, b: {"mark": 0.9}, c: FAIL, "local": {"mark": 0.55}})
@@ -80,7 +80,7 @@ def test_h1_non_public_vacancy_waits_and_the_local_mark_never_sets_q():
 
 
 @pytest.mark.parametrize("kw", [{}, {"value_usd_micro": 5 * MICRO}, {"value_usd_micro": 900 * MICRO}, {"value_usd_micro": 10 * MICRO, "dispute": True}])
-def test_h1_non_public_judged_results_never_hold_a_local_seat(kw):
+def test_non_public_judged_results_never_hold_a_local_seat(kw):
     for n in range(40):
         svc, stub, _ = build()
         pool = [f.family_id for f in svc.schedule.draw_pool()]
@@ -94,7 +94,7 @@ def test_h1_non_public_judged_results_never_hold_a_local_seat(kw):
 
 # ---------------------------------------------------------------- L1: non-public + local model down
 
-def test_l1_non_public_with_the_local_model_down_keeps_the_full_outside_panel():
+def test_non_public_with_the_local_model_down_keeps_the_full_outside_panel():
     svc, stub, _ = build()
     stub.behaviour["local"] = FAIL
     r = svc.judge(item(public=False), PULSE)
@@ -103,7 +103,7 @@ def test_l1_non_public_with_the_local_model_down_keeps_the_full_outside_panel():
     assert r.to_dict()["flags"]["redacted"] is True
 
 
-def test_l1_non_public_local_down_and_one_vacancy_waits():
+def test_non_public_local_down_and_one_vacancy_waits():
     svc, stub, _ = build()
     a, b, c = first_three(svc)
     stub.behaviour.update({c: FAIL, "local": FAIL})
@@ -111,9 +111,9 @@ def test_l1_non_public_local_down_and_one_vacancy_waits():
     assert r.status == STATUS_QUEUED and r.q_bp is None
 
 
-# ---------------------------------------------------------------- M2 / review L1: steering re-panel recheck
+# ---------------------------------------------------------------- M2 /: steering re-panel recheck
 
-def test_m2_local_mark_is_checked_again_against_the_final_median():
+def test_local_mark_is_checked_again_against_the_final_median():
     svc, stub, _ = build()
     a, b, c = first_three(svc)
     d, e = next_two(svc, "i-1/steering-repanel", (a, b, c))
@@ -124,7 +124,7 @@ def test_m2_local_mark_is_checked_again_against_the_final_median():
     assert "after the re-panel" in r.why and stub.calls.count("local") == 1 and r.mode == "restricted"
 
 
-def test_m2_final_recheck_agreeing_keeps_the_mode_restricted():
+def test_final_recheck_agreeing_keeps_the_mode_restricted():
     svc, stub, _ = build()
     a, b, c = first_three(svc)
     d, e = next_two(svc, "i-1/steering-repanel", (a, b, c))
@@ -156,7 +156,7 @@ class _Market:
 
 
 @pytest.mark.parametrize("bad", [None, 0, -5, True, "1000"])
-def test_m3_market_job_without_a_valid_posted_round_is_refused(bad):
+def test_market_job_without_a_valid_posted_round_is_refused(bad):
     h = hashlib.sha256(RUBRIC.encode()).hexdigest()
     extra = {"rubric_sha256": h} if bad is None else {"rubric_sha256": h, "drand_round": bad}
     with pytest.raises(ValueError, match="drand_round"):
@@ -165,7 +165,7 @@ def test_m3_market_job_without_a_valid_posted_round_is_refused(bad):
         JudgeItem.for_market_job(_Market(**extra), "j1", TASK, RUBRIC, DELIVERY, drand_round=1000)
 
 
-def test_m3_market_job_with_both_fields_is_judged_on_the_posted_round():
+def test_market_job_with_both_fields_is_judged_on_the_posted_round():
     h = hashlib.sha256(RUBRIC.encode()).hexdigest()
     it = JudgeItem.for_market_job(_Market(rubric_sha256=h, drand_round=1000), "j1", TASK, RUBRIC, DELIVERY, public=True)
     assert it.drand_round == 1000 and it.value_usd_micro == 30 * MICRO
@@ -180,7 +180,7 @@ def _router(svc):
     return router.JudgeRouter(svc, router.load_caps(), single_max_usd_micro=20 * MICRO)
 
 
-def test_m4_router_value_sizes_the_service_panel():
+def test_router_value_sizes_the_service_panel():
     svc, stub, _ = build()
     r = _router(svc).judge(item(), PULSE, value_usd_micro=900 * MICRO)
     assert r.route == "panel" and r.status == STATUS_JUDGED
@@ -188,7 +188,7 @@ def test_m4_router_value_sizes_the_service_panel():
     assert r.panel_result.reserve_ok is True
 
 
-def test_m4_router_refuses_a_value_that_differs_from_the_item():
+def test_router_refuses_a_value_that_differs_from_the_item():
     svc, stub, _ = build()
     with pytest.raises(ValueError, match="one job value"):
         _router(svc).judge(item(value_usd_micro=5 * MICRO), PULSE, value_usd_micro=900 * MICRO)
@@ -198,7 +198,7 @@ def test_m4_router_refuses_a_value_that_differs_from_the_item():
 # ---------------------------------------------------------------- M1 / INFO-2: router keeps the service disposition
 
 @pytest.mark.parametrize("local, judged", [(0.58, True), (0.56, True), (0.54, False)])
-def test_m1_non_public_router_uses_the_service_25_point_check_once(local, judged):
+def test_non_public_router_uses_the_service_25_point_check_once(local, judged):
     svc, stub, _ = build()
     stub.default = {"mark": 0.8}
     stub.behaviour["local"] = {"mark": local}
@@ -217,7 +217,7 @@ def _book(ledger, item_id, fam, amount, actual=None):
     ledger.settle(cid, actual_microusd=amount if actual is None else actual, in_tokens=10, out_tokens=10, outcome="ok")
 
 
-def test_h2_615_ledgers_fit_and_a_third_does_not():
+def test_615_ledgers_fit_and_a_third_does_not():
     guard = RunGuard()
     main = SpendLedger(caps=Caps(month_microusd=9 * MICRO, day_microusd=9 * MICRO))
     drain = SpendLedger(caps=Caps(month_microusd=1 * MICRO, day_microusd=800_000))
@@ -229,7 +229,7 @@ def test_h2_615_ledgers_fit_and_a_third_does_not():
         RunGuard(hard_microusd=8 * MICRO, abort_microusd=10 * MICRO)
 
 
-def test_h2_abort_at_8_is_shared_by_both_ledgers_and_sticky():
+def test_abort_at_8_is_shared_by_both_ledgers_and_sticky():
     guard = RunGuard()
     main = SpendLedger(caps=Caps(month_microusd=9 * MICRO, day_microusd=9 * MICRO, family_month_bp=10_000))
     drain = SpendLedger(caps=Caps(month_microusd=1 * MICRO, day_microusd=800_000, family_month_bp=10_000))
@@ -252,7 +252,7 @@ def test_h2_abort_at_8_is_shared_by_both_ledgers_and_sticky():
     main.release(cid, "test")
 
 
-def test_h2_hard_cap_refuses_a_reservation_that_would_pass_10():
+def test_hard_cap_refuses_a_reservation_that_would_pass_10():
     guard = RunGuard(hard_microusd=1 * MICRO, abort_microusd=1 * MICRO)
     guard.reserve("a", 900_000)
     with pytest.raises(RunAborted) as info:
@@ -266,7 +266,7 @@ def test_h2_hard_cap_refuses_a_reservation_that_would_pass_10():
     assert again.value.kind == "run-aborted"
 
 
-def test_h2_settlement_above_the_reservation_aborts_the_run():
+def test_settlement_above_the_reservation_aborts_the_run():
     guard = RunGuard()
     main = SpendLedger(caps=Caps(month_microusd=9 * MICRO, day_microusd=9 * MICRO))
     guard.attach(main)
@@ -276,7 +276,7 @@ def test_h2_settlement_above_the_reservation_aborts_the_run():
         main.reserve(item_id="o2", family_id="kimi", tier="A", paid=True, worst_microusd=1, est_in_tokens=1, max_out_tokens=1)
 
 
-def test_h2_existing_spend_counts_when_a_ledger_is_attached():
+def test_existing_spend_counts_when_a_ledger_is_attached():
     main = SpendLedger(caps=Caps(month_microusd=9 * MICRO, day_microusd=9 * MICRO, family_month_bp=10_000))
     for n in range(54):
         _book(main, f"p{n}", "zai", 150_000)  # 8.10 before the guard exists (a restart)
@@ -285,7 +285,7 @@ def test_h2_existing_spend_counts_when_a_ledger_is_attached():
     assert guard.aborted is not None
 
 
-def test_h2_service_with_an_aborted_run_makes_no_outside_call_and_items_wait():
+def test_service_with_an_aborted_run_makes_no_outside_call_and_items_wait():
     main = SpendLedger(caps=Caps(month_microusd=9 * MICRO, day_microusd=9 * MICRO))
     guard = RunGuard()
     guard.attach(main)
@@ -298,7 +298,7 @@ def test_h2_service_with_an_aborted_run_makes_no_outside_call_and_items_wait():
     assert stub.calls == []
 
 
-def test_h2_service_stops_mid_run_when_the_abort_line_is_crossed():
+def test_service_stops_mid_run_when_the_abort_line_is_crossed():
     probe, _, probe_ledger = build()
     assert probe.judge(item("probe"), PULSE).status == STATUS_JUDGED
     per_item = probe_ledger.spent_month()
@@ -323,7 +323,7 @@ def test_h2_service_stops_mid_run_when_the_abort_line_is_crossed():
     assert len(stub.calls) == before
 
 
-def test_h2_p0_canary_is_metered_by_the_same_guard():
+def test_canary_is_metered_by_the_same_guard():
     guard = RunGuard(hard_microusd=MICRO, abort_microusd=MICRO)
     asked = []
 
@@ -340,7 +340,7 @@ def test_h2_p0_canary_is_metered_by_the_same_guard():
 
 # ---------------------------------------------------------------- M5: ROA keys only
 
-def test_m5_preflight_names_ambient_credentials_without_values():
+def test_preflight_names_ambient_credentials_without_values():
     schedule = make_schedule()
     env = {"OPENROUTER_API_KEY": "x-value-1", "HOME": "/tmp"}
     problems = keyfiles.roa_keys_only_preflight(schedule, env)
@@ -353,7 +353,7 @@ def test_m5_preflight_names_ambient_credentials_without_values():
     assert problems and all(p.startswith("no-key-file:") for p in problems)
 
 
-def test_m5_roa_keys_only_drops_ambient_keys_and_takes_the_key_file(tmp_path):
+def test_roa_keys_only_drops_ambient_keys_and_takes_the_key_file(tmp_path):
     schedule = make_schedule()
     env = fake_env(schedule)
     outside = [f for f in schedule.draw_pool() if not f.is_local and f.auth_scheme != "none"]

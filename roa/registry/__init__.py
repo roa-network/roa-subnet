@@ -28,8 +28,20 @@ from .oath import (
     read_oath_status,
     verify_oath,
 )
-from .revocation import GazetteStanding, Revocation, detect_removed, expel, leave, legal_bar
+from .revocation import (
+    GROUND_LINEAGE_BAR,
+    GROUND_P3_SUSPENSION,
+    GazetteStanding,
+    LineageBarNotice,
+    P3Suspension,
+    Revocation,
+    detect_removed,
+    expel,
+    leave,
+    legal_bar,
+)
 from .store import (
+    EXCLUSION_LEVEL_P4,
     Application,
     Citizen,
     Decision,
@@ -37,6 +49,7 @@ from .store import (
     Registry,
     RegistryError,
     RollImpossible,
+    public_exclusion_register,
 )
 
 __all__ = [
@@ -44,8 +57,12 @@ __all__ = [
     "Citizen",
     "Decision",
     "DocumentSet",
+    "EXCLUSION_LEVEL_P4",
     "FormError",
+    "GROUND_LINEAGE_BAR",
+    "GROUND_P3_SUSPENSION",
     "GazetteStanding",
+    "LineageBarNotice",
     "OATH_LINE_6_V2",
     "OATH_LINE_6_V3",
     "OATH_STATUS_CURRENT",
@@ -56,6 +73,7 @@ __all__ = [
     "OATH_VERSION_V2",
     "OATH_VERSION_V3",
     "OathStatus",
+    "P3Suspension",
     "Registry",
     "RegistryError",
     "Revocation",
@@ -73,6 +91,7 @@ __all__ = [
     "oath_text",
     "oath_version_of",
     "parse_document",
+    "public_exclusion_register",
     "read_oath_status",
     "sign_text",
     "verify_block",

@@ -91,7 +91,7 @@ def test_built_forms_are_well_formed_and_have_no_open_fields():
     assert forms.field_value(f01a, "UID") == "3"
     assert forms.field_value(f01a, "Operator's pseudonym") == "Operator One"
     assert "My Oath is recorded on-chain at block 1000, position 2." in f01a.split("\n")
-    assert f03.split("\n")[-1].startswith("7. the Keeper holds a veto")
+    assert f03.split("\n")[-1].startswith("7. the Treasury Council holds the emergency brake")
     assert f"the Constitution, version 1.0, SHA-256 {CONSTITUTION};" in f03.split("\n")
 
 
@@ -239,16 +239,31 @@ def test_revocation_notice_by_rank_says_it_is_not_a_sanction():
     forms.check_signed_text(text)
     assert forms.form_id_of(text) == F09
     lines = text.split("\n")
-    assert "Ground: revocation by rank (Constitution III.7)" in lines
+    assert "Ground: UID removal by the chain (Constitution 3.10)" in lines
     assert "This is not a sanction. Nothing is recorded against you." in lines
-    assert "and your ladder entry was 1 unit(s)." in lines
-    assert "your rank was 236 of 236," in text
+    assert "In the published record of 2026-12-09 your score was 0.031250000," in lines
+    assert "and your weight row entry was 1 unit(s)." in lines
+    assert "recorded position" not in text
+    assert "180" not in text
     assert "For a legal bar: not applicable." in lines
 
 
 def test_revocation_notice_needs_its_fields():
-    with pytest.raises(FormError):
-        _notice(rank=None)
+    # rank and citizens are no longer printed in F-09 and are not required
+    for optional_none in ({"rank": None}, {"citizens": None}, {"rank": None, "citizens": None}):
+        text = _notice(**optional_none)
+        forms.check_signed_text(text)
+        assert "recorded position" not in text
+    for required_field in (
+        "removed_uid",
+        "replacing_hotkey",
+        "replacing_block",
+        "gazette_date",
+        "smoothed_score",
+        "ladder_units",
+    ):
+        with pytest.raises(FormError):
+            _notice(**{required_field: None})
     with pytest.raises(FormError):
         _notice(ground="because")
     expelled = _notice(ground=forms.GROUND_EXPULSION, removed_uid=None, replacing_hotkey=None,
@@ -256,7 +271,10 @@ def test_revocation_notice_needs_its_fields():
                        citizens=None, ladder_units=None, jury_finding_date="2026-12-01",
                        vote_date="2026-12-05", reasons_address="https://roa.example/r/1")
     assert "The chain removed your UID not applicable" in expelled
-    assert "the jury's finding of 2026-12-01 and the vote of 2026-12-05" in expelled
+    assert (
+        "the panel or jury finding of 2026-12-01 and the Council confirmation of 2026-12-05"
+        in expelled
+    )
 
 
 def test_officer_block_without_uid():

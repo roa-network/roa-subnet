@@ -32,3 +32,10 @@ Testnet 615 is open for registration and practice. The parts that take in work a
 - `scripts/start.sh validator` runs `python -m roa.economy validator` (which takes `--inputs DIR --day YYYY-MM-DD`); the older v2 ranking CLI (`python -m roa.validator`) takes `--publish-dir DIR` and does not take `--inputs`.
 
 We read issues every 2 hours. Test TAO has no value; nothing here concerns mainnet.
+
+## #6 Where signed forms go, and which Acceptance (7 Dec 2026)
+- Paste your signed F-01-A, F-03 and your ROA-MEMBER/1 declaration on the issue. Nothing is sent anywhere else.
+- The v3 Acceptance is published in commit bcb23f0 and replaces the earlier text (no tithe, no Keeper veto). A form signed on the older text is not accepted; generate F-03 again from v3 and sign it.
+- Links between UIDs are declared in the ROA-MEMBER/1 declaration (docs/MEMBERS.md and Laws 1.3).
+- The Oath is v3. Its on-chain record is one set_commitment from your hotkey whose Sha256 is the hash of the v3 Oath text; the block and position go in your declaration.
+- Testnet 615 only. These documents are drafts and not in force. Test TAO has no value.

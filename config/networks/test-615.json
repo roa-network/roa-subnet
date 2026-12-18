@@ -3,7 +3,7 @@
   "network": "test",
   "endpoint": null,
   "netuid": 615,
-  "validator_hotkey": null,
+  "validator_hotkey": "5FZKvHwkzAsfxoEjUWnyWMTjLXfuwc9hjFzzn4MQ5yyjhnjC",
   "validator_endpoint": null,
   "treasury_uid": null,
   "burn_uid": 0,

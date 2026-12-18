@@ -4,7 +4,7 @@
   "endpoint": null,
   "netuid": 615,
   "validator_hotkey": "5FZKvHwkzAsfxoEjUWnyWMTjLXfuwc9hjFzzn4MQ5yyjhnjC",
-  "validator_endpoint": null,
+  "validator_endpoint": "https://vmi3794960.contaboserver.net/v1/validator/status",
   "treasury_uid": null,
   "burn_uid": 0,
   "oversight_address": null,

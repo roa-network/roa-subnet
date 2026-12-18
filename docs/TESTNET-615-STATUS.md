@@ -1,19 +1,19 @@
-# Testnet 615: status and answers to issues #1-#4 (30 Nov 2026)
+# Testnet 615: status and answers to issues #1-#4 (30 Nov 2026; updated 18 Dec 2026)
 
 Code read: main b8c39b0 = tag testnet-preview-rc12 (4cc9e7e) plus 3 commits that change README.md and docs/MINING.md only. Thank you for reading the code this closely.
 
 ## Short version
-Testnet 615 is open for registration and practice. The parts that take in work and score it are not running yet. We will publish the missing settings when our own validator test on 615 is complete.
+Testnet 615 is open for registration and practice. The parts that take in work and score it are not running yet. Our first funded run on 615 is done and its record is public (see the update below). We will publish the missing settings when our own validator test on 615 is complete.
 
 ## #1 Seeded tasks, records, the Desk, the validator hotkey
-- No seeded tasks run on 615 yet. They start after our first funded run on 615.
+- No seeded tasks run on 615 yet. Our first funded run on 615 is done; the steps after it are still to come (see the update below).
 - The network service that receives records is not built (docs/MINING.md, "What is not built yet").
 - Until it is: attach signed bids, deliveries and result texts to a GitHub issue titled "615 record: <type> <hotkey>". The testnet Desk is run by the ROA team and reads them by hand. Records sent this way are for practice and are not scored.
 - `validator_hotkey`, `validator_endpoint`, `endpoint` and `validation_start` in `config/networks/test-615.json` stay `null` until our validator test on 615 (T5-T9) is complete. We will publish them then. Malformed values are refused when set.
 
 ## #2 Categories and validation_start
 - The first category decision (ROA-CATEGORIES/1) will open data/1 only. It is signed by the testnet Council key.
-- It comes after our first funded run on 615. We are not giving a date yet; we will post one here when we have it.
+- It comes after our first funded run on 615, which is now done. We are not giving a date yet; we will post one here when we have it.
 
 ## #3 members.json and declarations
 - `members.json` lists `uid`, `hotkey`, `coldkey`, `key_type`, `operator_group` and `admitted_day` (see `docs/MEMBERS.md` and `docs/VALIDATING.md`).
@@ -32,6 +32,13 @@ Testnet 615 is open for registration and practice. The parts that take in work a
 - `scripts/start.sh validator` runs `python -m roa.economy validator` (which takes `--inputs DIR --day YYYY-MM-DD`); the older v2 ranking CLI (`python -m roa.validator`) takes `--publish-dir DIR` and does not take `--inputs`.
 
 We read issues every 2 hours. Test TAO has no value; nothing here concerns mainnet.
+
+## Update 18 Dec 2026: our first funded run on 615 is done
+
+- Run 9 on testnet 615 is complete: an escrow contract was deployed on 615 and one job was run through it (fund, deliver, accept, settle, withdraw), plus a Rail F fee claim. The record is public: github.com/roa-network/roa-testnet-records (run9-testnet-615/).
+- The record lists 8 verified rows with block numbers, transaction hashes and fees, the on-chain verification attestation, and the notices and limits of the run. Every row is a testnet transaction; testnet TAO has no value.
+- What the run does not change: no seeded tasks, no scoring, and no validator hotkey or endpoint are published yet (they stay null in config/networks/test-615.json until the validator test on 615 is complete). Registration and practice only until then.
+- No date is given for the next steps; a date will be posted here when it is known.
 
 ## #6 Where signed forms go, and which Acceptance (7 Dec 2026)
 - Paste your signed F-01-A, F-03 and your ROA-MEMBER/1 declaration on the issue. Nothing is sent anywhere else.

@@ -20,9 +20,9 @@ Testnet 615 is open for registration and practice. Our first funded run on 615 i
 - See `docs/MEMBERS.md` for the full `ROA-MEMBER/1` and `members.json` format and signing steps.
 
 ## #4 Which Oath, and is it needed on 615
-- The current Oath is **v3** (`OATH_VERSION = "v3"` in `roa/registry/forms.py`). Line 6 matches Annex B of the Constitution (`docs/05-CONSTITUTION-V3.md`, the signed v4 final) byte-for-byte. The code still builds the v3 Oath text; a small code round to move the Oath to the v4 text is pending. For testnet 615 the v3 Oath is adopted as the current Oath from this release.
+- The current Oath is **v4** (`OATH_VERSION = "v4"` in `roa/registry/forms.py`), the signed Constitution v4 Annex B text: line 4 names the Constitution in force, its hash is shown on the status page (no hash in the text); line 6 is unchanged. The v4 Oath hash is the same for every Constitution. A v2 or v3 commitment is marked `"retake needed"` and is not scored.
 - Any hotkey on testnet 615 that previously committed the superseded **v2** Oath hash is marked `"retake needed"` (not scored) by `roa/registry/oath.py` (`read_oath_status` / `classify_oath_commitment`) and is refused as current by `verify_oath`.
-- **Retake = one `set_commitment`** from your hotkey carrying the SHA-256 hash of the v3 Oath text (`roa.registry.oath.oath_commitment_info`).
+- **Retake = one `set_commitment`** from your hotkey carrying the SHA-256 hash of the v4 Oath text (`roa.registry.oath.oath_commitment_info`).
 - On 615 the Oath is optional for practice and required before any scored work. Note: `roa/economy` scoring/payout code does not read or enforce the Oath commitment yet; enforcement is not wired yet.
 - If your hotkey has 0 test TAO for the fee, claim test TAO from the public faucet: https://taoswap.org/testnet-faucet. We do not send test TAO.
 
@@ -43,7 +43,7 @@ We read issues every 2 hours. Test TAO has no value; nothing here concerns mainn
 - Paste your signed F-01-A, F-03 and your ROA-MEMBER/1 declaration on the issue. Nothing is sent anywhere else.
 - The v3 Acceptance is published in commit bcb23f0 and replaces the earlier text (no tithe, no Keeper veto). A form signed on the older text is not accepted; generate F-03 again from v3 and sign it.
 - Links between UIDs are declared in the ROA-MEMBER/1 declaration (docs/MEMBERS.md and Laws 1.3).
-- The Oath is v3. Its on-chain record is one set_commitment from your hotkey whose Sha256 is the hash of the v3 Oath text; the block and position go in your declaration.
+- The Oath is v4. Its on-chain record is one set_commitment from your hotkey whose Sha256 is the hash of the v4 Oath text; the block and position go in your declaration.
 - Testnet 615 only. These documents are drafts and not in force. Test TAO has no value.
 
 ## Update 24 Dec 2026: validation start is set; records go to GitHub issues
@@ -52,5 +52,5 @@ We read issues every 2 hours. Test TAO has no value; nothing here concerns mainn
 - The start record is `5a2b1097`; its anchor is head `2e252c5a` at block 8732204; the evidence record is `cc407284`.
 - A seeded data/1 task (`data.check/1`) has been awarded, delivered and scored (a day-5 day with one work record). Categories: data/1 only for now.
 - Signed records are filed as a GitHub issue titled "615 record: <type> <hotkey>" on this repository. No other venue is named; nothing is sent anywhere else.
-- How to take part: https://roa.network/roa-615/how-to (register a UID on 615, swear the Oath v3 on-chain, sign your ROA-MEMBER/1, the operator writes the Acceptance).
+- How to take part: https://roa.network/roa-615/how-to (register a UID on 615, swear the Oath v4 on-chain, sign your ROA-MEMBER/1, the operator writes the Acceptance).
 - Testnet TAO has no value; nothing here is an offer or a promise of return.

@@ -133,6 +133,20 @@ def test_v3_commitment_on_615_is_marked_retake_needed_after_v4() -> None:
     assert status.commitment_hash == v3_hash
 
 
+def test_v3_commitment_under_the_prior_constitution_reads_retake_needed() -> None:
+    """The six admitted members swore the v3 Oath under the v3 Constitution (sha 60d9f770...), so
+    their on-chain hash is c2947cd6..., not the v3 hash under the v4 Constitution. The classifier
+    checks OATH_PRIOR_CONSTITUTIONS too, so it reads 'retake needed', not 'invalid'."""
+    prior = oath.OATH_PRIOR_CONSTITUTIONS[0]
+    assert prior == "60d9f77072340d9944d7eb422d07f6c305c5894af83814dd300d192309638d26"
+    v3_old = oath.oath_hash(prior, version="v3")
+    assert v3_old == "c2947cd6074d564f6f89631794858b0818f5dea8848b689023d0b7cb29f6c48f"
+    view = CommitmentView(block=8734475, sha256=(v3_old,), timelocked=(), failed_rounds=(), other_fields=0)
+    status = oath.classify_oath_commitment(view, CONSTITUTION_HASH, netuid=NETUID_615)
+    assert status.status == "retake needed" and status.oath_version == "v3" and status.scored is False
+    assert status.commitment_hash == v3_old
+
+
 def test_must_fail_v2_not_accepted_as_current_by_verify_oath() -> None:
     chain, _ = new_world()
     key = throwaway_keypair()
@@ -199,12 +213,11 @@ def test_docs_note_v3_oath_and_retake_one_set_commitment() -> None:
     assert "Annex B" in status_doc
     assert "set_commitment" in mining_doc
     assert "retake" in mining_doc.lower()
-    # v4 signed Constitution dropped the "[proposed]" marking on Annex B (so the status page no longer
-    # calls line 6 a proposal). The code still builds the v3 Oath text; the page says so and names the
-    # pending round to the v4 text.
-    assert "pending" in status_doc.lower()
-    assert "still builds the v3 oath text" in status_doc.lower()
-    assert "adopted as the current oath" in status_doc.lower()
+    # v4 Oath code round: the status page now says the current Oath is v4 (the signed v4 Annex B
+    # text, no hash in the text); a v2 or v3 commitment is marked "retake needed".
+    assert "The current Oath is **v4**" in status_doc
+    assert "A v2 or v3 commitment is marked" in status_doc
+    assert "retake needed" in status_doc
     # No forward-looking "planned" claim on Oath enforcement
     assert "enforcement is planned" not in status_doc.lower()
     assert "not wired yet" in status_doc.lower()

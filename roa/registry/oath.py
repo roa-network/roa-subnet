@@ -110,6 +110,14 @@ OATH_STATUS_RETAKE_NEEDED = "retake needed"
 OATH_STATUS_MISSING = "missing"
 OATH_STATUS_INVALID = "invalid"
 
+#: v4: the v2/v3 Oath text embedded the Constitution's hash, so a superseded commitment was hashed
+#: with the Constitution in force THEN. The signed v4 Constitution (sha256 76d3f921...) no longer
+#: gives the same v3/v2 hash: a member who swore the v3 Oath under the previous Constitution (sha256
+#: 60d9f770...) reads "invalid" unless that older hash is checked here. Read-only: no scoring change.
+OATH_PRIOR_CONSTITUTIONS = (
+    "60d9f77072340d9944d7eb422d07f6c305c5894af83814dd300d192309638d26",  # v3 Constitution (docs/05 before the v4 commit)
+)
+
 #: Oath fix [A]: when the slot does not prove the Oath, the block reader looks for the Oath
 #: commitment from OATH_WINDOW_BEFORE blocks before to OATH_WINDOW_AFTER blocks after the block named
 #: in Form F-02 (one day of 12-second blocks each way; the Oath is sent just before Form F-02 is
@@ -165,8 +173,14 @@ def classify_oath_commitment(
     *,
     netuid: int,
     hotkey: str = "",
+    prior_constitutions: Optional[Sequence[str]] = None,
 ) -> OathStatus:
-    """Classify one on-chain commitment view against the current v4 Oath and the superseded v3/v2 Oaths."""
+    """Classify one on-chain commitment view against the current v4 Oath and the superseded v3/v2 Oaths.
+
+    A superseded v2/v3 commitment was hashed with the Constitution in force when it was sworn (the old
+    text embedded the Constitution hash). prior_constitutions (default: OATH_PRIOR_CONSTITUTIONS) lists
+    those older Constitution hashes, so a member's v3 commitment still reads 'retake needed'.
+    """
     if not is_sha256_hex(constitution_in_force):
         raise FormError("the hash of the Constitution in force is not a SHA-256 hash")
     if view is None:
@@ -190,36 +204,40 @@ def classify_oath_commitment(
             commitment_block=view.block,
             note="current v4 Oath commitment",
         )
-    v3_hash = oath_hash(constitution_in_force, version=OATH_VERSION_V3)
-    if holds_oath(view, v3_hash):
-        return OathStatus(
-            hotkey=hotkey,
-            netuid=netuid,
-            status=OATH_STATUS_RETAKE_NEEDED,
-            oath_version=OATH_VERSION_V3,
-            scored=False,
-            commitment_hash=v3_hash,
-            commitment_block=view.block,
-            note=(
-                f"superseded v3 Oath commitment on netuid {netuid}; retake needed "
-                "(one set_commitment with the v4 Oath hash); not scored"
-            ),
-        )
-    v2_hash = oath_hash(constitution_in_force, version=OATH_VERSION_V2)
-    if holds_oath(view, v2_hash):
-        return OathStatus(
-            hotkey=hotkey,
-            netuid=netuid,
-            status=OATH_STATUS_RETAKE_NEEDED,
-            oath_version=OATH_VERSION_V2,
-            scored=False,
-            commitment_hash=v2_hash,
-            commitment_block=view.block,
-            note=(
-                f"superseded v2 Oath commitment on netuid {netuid}; retake needed "
-                "(one set_commitment with the v4 Oath hash); not scored"
-            ),
-        )
+    prior = OATH_PRIOR_CONSTITUTIONS if prior_constitutions is None else prior_constitutions
+    for old_sha in (constitution_in_force, *prior):
+        if not is_sha256_hex(old_sha):
+            continue
+        v3_hash = oath_hash(old_sha, version=OATH_VERSION_V3)
+        if holds_oath(view, v3_hash):
+            return OathStatus(
+                hotkey=hotkey,
+                netuid=netuid,
+                status=OATH_STATUS_RETAKE_NEEDED,
+                oath_version=OATH_VERSION_V3,
+                scored=False,
+                commitment_hash=v3_hash,
+                commitment_block=view.block,
+                note=(
+                    f"superseded v3 Oath commitment on netuid {netuid}; retake needed "
+                    "(one set_commitment with the v4 Oath hash); not scored"
+                ),
+            )
+        v2_hash = oath_hash(old_sha, version=OATH_VERSION_V2)
+        if holds_oath(view, v2_hash):
+            return OathStatus(
+                hotkey=hotkey,
+                netuid=netuid,
+                status=OATH_STATUS_RETAKE_NEEDED,
+                oath_version=OATH_VERSION_V2,
+                scored=False,
+                commitment_hash=v2_hash,
+                commitment_block=view.block,
+                note=(
+                    f"superseded v2 Oath commitment on netuid {netuid}; retake needed "
+                    "(one set_commitment with the v4 Oath hash); not scored"
+                ),
+            )
     found_hash = view.sha256[0] if view.sha256 else None
     return OathStatus(
         hotkey=hotkey,
@@ -239,10 +257,13 @@ def read_oath_status(
     netuid: int,
     hotkey: str,
     constitution_in_force: str,
+    prior_constitutions: Optional[Sequence[str]] = None,
 ) -> OathStatus:
-    """Read a hotkey's commitment slot and classify it (v3 = current/scored; v2 = retake needed/not scored)."""
+    """Read a hotkey's commitment slot and classify it (v4 = current/scored; v3/v2 = retake needed/not scored)."""
     slot = chain.commitment(netuid, hotkey)
-    return classify_oath_commitment(slot, constitution_in_force, netuid=netuid, hotkey=hotkey)
+    return classify_oath_commitment(
+        slot, constitution_in_force, netuid=netuid, hotkey=hotkey, prior_constitutions=prior_constitutions
+    )
 
 
 # ----------------------------------------------------------------------------

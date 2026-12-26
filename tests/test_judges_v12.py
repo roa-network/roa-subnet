@@ -513,8 +513,10 @@ def test_appeal_reopens_a_judges_verdict_once_and_unknown_jobs_are_refused(tmp_p
 # ---------------------------------------------------------------- (10): spec 09 S4
 
 def test_spec_09_s4_entrant_lane_is_two_outside_tier_a_judges_in_both_copies():
+    # v4 (spec 09 S4): "the cheapest panel (the local judge and two tier-A judges)"
     root = Path(__file__).resolve().parents[1]
     a = (root / "docs" / "09-INCENTIVE-MECHANISM-SPEC.md").read_text()
     b = (root / "roa" / "documents" / "09-INCENTIVE-MECHANISM-SPEC.md").read_text()
     assert a == b
-    assert "two outside tier-A judges" in a and "the local judge and two tier-A judges" not in a
+    assert "the local judge and two tier-A judges" in a
+    assert "two outside tier-A judges" not in a

@@ -270,7 +270,8 @@ class JudgeRouter:
 
         The service runs the drand round check, the secret / personal-data / instruction prescans and
         the budget rules before any call, then the full outside panel (three or more families); v10: the
-        local model never fills a seat (every vacancy waits for an outside judge). On the single route the local model is asked
+        local model never fills a seat (every vacancy waits for an outside judge) - v4 exception: the
+        Entrant lane panel is "the local judge and two tier-A judges". On the single route the local model is asked
         as an extra check only: its mark never sets q, a spread above agree_bp holds the item, and
         a local model that is down leaves the full panel's result standing. Too few outside
         families answering means the item waits; no mark is invented.

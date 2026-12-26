@@ -503,7 +503,10 @@ def test_cli_run615_preflight_needs_pins_and_overbill(tmp_path, capsys):
 # ---------------------------------------------------------------- (8) docs
 
 def test_spec_09_says_a_vacancy_waits_and_never_a_local_seat():
+    # v4 dropped the v3 vacancy paragraph and the "never fills a seat" sentence; the v4 S4 text
+    # now names "the local judge and two tier-A judges" for the Entrant lane.
     from pathlib import Path
 
     text = (Path(__file__).resolve().parents[1] / "roa" / "documents" / "09-INCENTIVE-MECHANISM-SPEC.md").read_text()
-    assert "vacant" in text and "never fills a seat" in text
+    assert "the local judge and two tier-A judges" in text
+    assert "never fills a seat" not in text

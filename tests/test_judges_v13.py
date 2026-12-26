@@ -315,41 +315,51 @@ def test_caps_and_phases_are_pinned_across_resume(tmp_path):
     r2.close()
 
 
-# ---------------------------------------------------------------- (3) Entrant: exactly two outside tier-A
+# ---------------------------------------------------------------- (3) Entrant: v4 - the local judge and two tier-A
 
 def test_entrant_panel_plan_is_exactly_two_tier_a():
+    # v4 (spec 09 S4): "the cheapest panel (the local judge and two tier-A judges)" - the plan
+    # draws two outside tier-A seats and adds the local judge's seat (local_seat=True).
     plan = panel.panel_plan(2 * MICRO, lane="entrant")
-    assert plan.tiers == ("A", "A") and plan.size == panel.SIZE_ENTRANT and plan.judged
+    assert plan.tiers == ("A", "A") and plan.size == panel.SIZE_ENTRANT and plan.judged and plan.local_seat
     assert panel.panel_plan(2 * MICRO, lane="entrant", cap_used_bp=8_000).tiers == ("A", "A")
     assert not panel.panel_plan(2 * MICRO, lane="entrant", cap_used_bp=10_000).judged
     assert panel.panel_plan(2 * MICRO, lane="entrant", dispute=True).tiers == panel.TIERS_LARGE
+    assert not panel.panel_plan(2 * MICRO, lane="entrant", dispute=True).local_seat
     with pytest.raises(panel.PanelError, match="at most USD 5"):
         panel.panel_plan(6 * MICRO, lane="entrant")
     assert panel.median_bp([7000, 8001]) == 7500 and panel.needs_review_two([5000, 7600])
 
 
-def test_entrant_item_is_judged_by_two_outside_tier_a_and_the_median_of_two():
+def test_entrant_item_is_judged_by_the_local_judge_and_two_tier_a_median_of_three():
     svc, stub, _ = v10.build()
     stub.default = {"mark": 0.7}
     result = svc.judge(v10.item("ent-1", value_usd_micro=2 * MICRO, lane="entrant"), v10.PULSE)
-    assert result.status == STATUS_JUDGED and result.why.startswith("median-of-two")
-    assert [s.tier for s in result.seats] == ["A", "A"] and all(s.source == "drawn" for s in result.seats)
-    assert len({s.family_id for s in result.seats}) == 2 and "local" not in stub.calls
+    assert result.status == STATUS_JUDGED and result.why.startswith("median-of-three")
+    # the two outside seats are tier-A; the local seat is the schedule's local family (tier S in the
+    # fixture; spec 09 s7.1 calls the local model tier A)
+    assert [s.tier for s in result.seats[:2]] == ["A", "A"]
+    assert [s.source for s in result.seats] == ["drawn", "drawn", "local"]
+    assert len({s.family_id for s in result.seats}) == 3 and "local" in stub.calls
     assert result.q_bp == 7000
 
 
 def test_entrant_marks_far_apart_or_one_flag_are_held():
+    # v4: the Entrant panel is a 3-seat panel (the local judge and two tier-A judges), so it
+    # follows the standard 3-seat rules: a spread above 25 points, or one steering flag, adds
+    # two tier-S judges (re-panel, median-of-five); two or more flags hold the item.
     svc, stub, _ = v10.build()
     first = panel.draw_panel("ent-2", v10.SEED, [f.family_id for f in svc.schedule.draw_pool()], tiers=("A", "A")).seats
     stub.behaviour[first[0].family_id] = {"mark": 0.9}
     stub.behaviour[first[1].family_id] = {"mark": 0.3}
     held = svc.judge(v10.item("ent-2", value_usd_micro=2 * MICRO, lane="entrant"), v10.PULSE)
-    assert held.status == STATUS_QUEUED and held.held_q_bp is not None and len(held.seats) == 2
+    assert held.status == STATUS_JUDGED and "median-of-five" in held.why and len(held.seats) == 5
     svc2, stub2, _ = v10.build()
     first = panel.draw_panel("ent-3", v10.SEED, [f.family_id for f in svc2.schedule.draw_pool()], tiers=("A", "A")).seats
     stub2.behaviour[first[0].family_id] = {"mark": 0.8, "steering": True}
+    stub2.behaviour[first[1].family_id] = {"mark": 0.8, "steering": True}
     flagged = svc2.judge(v10.item("ent-3", value_usd_micro=2 * MICRO, lane="entrant"), v10.PULSE)
-    assert flagged.status == STATUS_QUEUED and len(flagged.seats) == 2  # never grown, never a lone mark
+    assert flagged.status == STATUS_QUEUED and flagged.held_q_bp is not None  # two flags hold the item
 
 
 def test_entrant_task_above_usd_5_is_refused():

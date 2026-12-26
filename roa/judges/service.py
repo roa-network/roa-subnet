@@ -9,7 +9,9 @@ The steps for a public item (plan v2 5.4, Papers P-6):
 4. Call each drawn judge. A failed call or a reply in the wrong form is retried
    once. After that the seat is vacant.
 5. If ANY seat is vacant (provider or budget guard), the item waits for an outside judge
-   (v10/v11, owner rule 1: the local model never fills a seat and never sets the median).
+   (v10/v11, owner rule 1: the local model never fills a seat and never sets the median;
+   v4 exception: the Entrant lane panel is "the local judge and two tier-A judges", so the
+   local judge holds one seat there).
 6. The item's quality is the median of the three seat marks.
 
 An item WAITS (status "queued") instead of getting a made-up mark when:
@@ -22,7 +24,8 @@ No item is ever judged by one model. Anything that looks like it holds a secret,
 personal data, is refused before any call. Anything that is not public data gets the same
 full outside panel as a public item (same seats, tiers, draw, scoring, holds, disputes,
 appeals) plus the local model as an extra check (a spread above 25 points holds it); its
-record is redacted. The local mark never fills a seat (any vacancy: wait).
+record is redacted. The local mark never fills a seat (any vacancy: wait) - except the v4 Entrant lane,
+where the local judge holds one seat beside two tier-A judges.
 At the cap no paid seat can be booked, so every item waits (critical ones too).
 
 v3.1 JOBS (doc 09 section 7.3): an item that carries the job's value (value_usd_micro),
@@ -778,9 +781,10 @@ class JudgeService:
     def _local_check(self, result: ItemResult, prompt: JudgePrompt) -> ItemResult:
         """JG-G4: for a non-public item the local model is an EXTRA check beside the full outside panel,
         never a judge on its own. Its mark never sets q; a spread above 25 points from the panel's q
-        holds the item for review. v12: since v10 the local model never holds a seat (a seat
-        marked 'local' exists only in old records, whose mark is reused). Local model unavailable: the
-        panel's result stands, noted in why."""
+        holds the item for review. v12: since v10 the local model never holds a seat on the standard
+        panels (a seat marked 'local' exists only in old records, whose mark is reused; v4: the Entrant
+        lane panel is "the local judge and two tier-A judges" - the local judge holds one seat there).
+        Local model unavailable: the panel's result stands, noted in why."""
         if result.public or result.status != STATUS_JUDGED or result.q_bp is None:
             return result
         result.mode = MODE_RESTRICTED
@@ -836,11 +840,8 @@ class JudgeService:
             # at the cap no paid call can be booked: the job waits, never a lone local mark
             result.why = f"{policy.reason}: job waits for paid seats (never judged by one model)"
             return result
-        self._panel(result, prompt, seed, exclude, tiers=plan.tiers)
+        self._panel(result, prompt, seed, exclude, tiers=plan.tiers, local_seat=plan.local_seat)
         marks = [s.mark_bp for s in result.seats]
-        if result.status == STATUS_JUDGED and plan.size == panel.SIZE_ENTRANT and panel.needs_review_two(marks):  # type: ignore[arg-type]
-            # v13: two tier-A marks more than 25 points apart: held for review (never a lone mark)
-            return self._hold(result, "Entrant panel: the two tier-A marks are more than 25 points apart")
         if result.status == STATUS_JUDGED and panel.needs_repanel(marks):  # type: ignore[arg-type]
             self._add_two(result, prompt, seed, exclude, f"{result.item_id}/repanel")
             if result.status == STATUS_JUDGED:
@@ -966,6 +967,7 @@ class JudgeService:
         *,
         tiers: tuple[str, ...] | None = None,
         draw_id: str | None = None,
+        local_seat: bool = False,
     ) -> ItemResult:
         result.mode = MODE_PANEL
         pool = [f.family_id for f in self.schedule.draw_pool()]
@@ -987,18 +989,33 @@ class JudgeService:
             if mark is not None:
                 seat_result.mark_bp, seat_result.source = mark, "drawn"
             result.seats.append(seat_result)
+        if local_seat:
+            # v4 (spec 09 S4): "the cheapest panel (the local judge and two tier-A judges)".
+            # The local judge holds one seat beside the two drawn outside tier-A seats.
+            local = self.schedule.local()
+            if local is None:
+                result.why = "no-local-judge-in-schedule"
+                return result
+            # The local family's seat: its own tier (the schedule's local family is labelled S;
+            # spec 09 s7.1 calls the local model tier A - the seat uses the family's own tier).
+            seat_tier = "A" if "A" in local.tiers else sorted(local.tiers)[0]
+            seat_result = SeatResult(index=len(result.seats), family_id=local.family_id, tier=seat_tier)
+            mark = self._ask(result.item_id, prompt, local, seat_result.tier, seat_result.attempts, paid=False, lane=result.lane)
+            if mark is not None:
+                seat_result.mark_bp, seat_result.source = mark, "local"
+            result.seats.append(seat_result)
         vacant = [s for s in result.seats if s.mark_bp is None]
         answered = len(result.seats) - len(vacant)
         if vacant:
             if answered < max(1, self._min_remote):
                 result.why = "no-outside-judge-answered"
                 return result
-            # v10 (owner rule, H1 all seats): NO item, public or non-public, is judged with a
-            # local seat. Every vacancy (provider failure or our own budget guard) waits for a real
-            # outside judge; the local model is only an extra check and never sets the median.
+            # v10 (owner rule, H1 all seats): every vacant OUTSIDE seat waits for a real
+            # outside judge. (v4: the local judge holds the Entrant-panel seat only, never fills an
+            # outside vacancy.)
             kind = "public" if result.public else "non-public"
             result.why = (f"{kind}: {len(vacant)}-seats-vacant: waits for an outside judge "
-                          "(the local model never fills a seat)")
+                          "(a vacant seat is never filled by the local judge)")
             return result
         result.q_bp = panel.median_bp([s.mark_bp for s in result.seats])  # type: ignore[misc]
         result.status, result.why = STATUS_JUDGED, {2: "median-of-two", 3: "median-of-three"}.get(len(result.seats), "median-of-five")

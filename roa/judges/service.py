@@ -36,6 +36,19 @@ families; a 3-seat panel whose marks spread more than 25 points is re-panelled w
 At 100% of the cap (or past the general day share for a job that may not use the
 reserve) every job waits; none is decided by the local model alone. Items with no value
 (not jobs) keep the rules above.
+
+v4 READINGS (documented 2026-12-27 for the gate-2 audit F1/F2; no behaviour change):
+- F1 local seat tier: the local seat is recorded at its schedule family's own tier (the
+  fixture's local family is labelled S; spec 09 s7.1 calls the local model tier A). The
+  recorded tier is therefore the schedule's, not a forced A. Call is free (paid=False).
+- F2a local judge unavailable: the Entrant item WAITS (no-local-judge-in-schedule /
+  vacant seat) rather than judging without the local seat; spec 09 s7.1 says the router
+  must also work without the local model. The wait is the safe reading; it is recorded
+  here and in the audit VERDICT (gate 2).
+- F2b spread above 25 on an Entrant/3-seat panel: v4 dropped the two-mark hold; the item
+  is re-panelled with two added tier-S seats (median of five, one flag re-panels, two
+  flags hold). A USD<=5 item can therefore trigger two extra paid tier-S calls; this is
+  the v4 reading of the signed text ("the cheapest panel"), noted for the record.
 """
 
 from __future__ import annotations

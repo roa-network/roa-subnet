@@ -213,12 +213,10 @@ python -m roa.economy record-verify --bundle monthly-record-bundle.json --owner 
 - Testnet TAO has no value; claim test TAO for testnet 615 from the public faucet
   (`https://taoswap.org/testnet-faucet`). We do not send test TAO.
 - The testnet runs the same code and the same checks as mainnet.
-- **The Oath (v3 in the code today).** The code in `roa/registry/forms.py` still builds
-  the `v3` Oath text, while the Constitution bundled here is the signed v4 final, whose
-  Annex B line 3 reads "I will obey the Constitution in force, whose hash is shown on the
-  status page, and the laws made under it." A small code round to move the Oath to the
-  v4 text is pending. Swearing or retaking the Oath is **one `set_commitment`** from your
-  hotkey carrying the SHA-256 hash of the v3 Oath text. Older `v2` Oath commitments on
+- **The Oath (v4).** The code in `roa/registry/forms.py` builds the `v4` Oath text, the signed
+  Constitution v4 Annex B: line 4 reads "I will obey the Constitution in force, whose hash is shown on the
+  status page, and the laws made under it." Swearing or retaking the Oath is **one `set_commitment`** from your
+  hotkey carrying the SHA-256 hash of the v4 Oath text. Older `v2` and `v3` Oath commitments on
   testnet 615 are marked `"retake needed"` (not scored) and must be retaken with one
   `set_commitment` before scored work. On testnet 615 the Oath is optional for practice;
   `roa/economy` payout code does not read or enforce the Oath commitment yet.

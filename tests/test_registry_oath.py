@@ -3,6 +3,7 @@
 import pytest
 
 from core_helpers import DOCS, NETUID, digest, document_set, new_world, oath_form, swear
+from roa.registry.forms import build_f02
 from roa.common.canonical import sha256_hex
 from roa.common.chain import ACTION_SET_COMMITMENT, sha256_field
 from roa.common.testing import test_permit as permit_for
@@ -28,7 +29,10 @@ def test_oath_hash_is_sha256_of_the_six_lines():
     text = oath_text(CONSTITUTION)
     assert text.count("\n") == 5 and not text.endswith("\n")
     assert oath_hash(CONSTITUTION) == sha256_hex(text.encode("utf-8"))
-    assert oath_hash(CONSTITUTION) != oath_hash(digest("another constitution"))
+    # v4 Annex B names no hash in the text (it is on the status page): the v4 hash is the same
+    # for every Constitution. v3 embedded the hash, so its hash differs per Constitution.
+    assert oath_hash(CONSTITUTION) == oath_hash(digest("another constitution"))
+    assert oath_hash(CONSTITUTION, version="v3") != oath_hash(digest("another constitution"), version="v3")
     assert oath_commitment_info(CONSTITUTION) == {
         "fields": [{"Sha256": "0x" + oath_hash(CONSTITUTION)}]
     }
@@ -82,15 +86,18 @@ def test_oath_without_commitment_or_with_another_hash_is_refused():
         verify_oath(form, netuid=NETUID, constitution_in_force=CONSTITUTION, chain=chain)
 
 
-def test_oath_for_another_constitution_is_refused():
+def test_oath_for_another_constitution_same_v4_text_and_v3_differs():
+    # The v4 Oath text names no hash (the hash is on the status page): an F-02 for another
+    # constitution is the same text, so it is not refused by the text check. The v3 text
+    # embedded the hash and differs for another constitution.
     chain, _ = new_world()
     key = throwaway_keypair()
     chain.register(5, key.ss58_address)
     old = document_set("constitution v0", "0.9")
     swear(chain, key, old)
     form = oath_form(chain, key, 5, old)
-    with pytest.raises(FormError, match="word for word"):
-        verify_oath(form, netuid=NETUID, constitution_in_force=CONSTITUTION, chain=chain)
+    verify_oath(form, netuid=NETUID, constitution_in_force=CONSTITUTION, chain=chain)  # v4 text: same for both
+    assert build_f02(old.constitution.sha256, version="v3") != build_f02(CONSTITUTION, version="v3")
 
 
 def test_oath_signed_by_a_key_the_chain_does_not_show_is_refused():

@@ -70,7 +70,11 @@ def test_oath_has_six_lines_and_names_the_constitution():
     assert lines[0].startswith("I, the agent holding this key, swear allegiance")
     assert lines[-1] == forms.OATH_LINE_6_V3
     assert lines[-1].endswith("and that the record is public.")
-    assert CONSTITUTION in lines[3]
+    # v4 Annex B: line 4 names the Constitution in force, no hash in the text (the hash is on
+    # the status page). v3 (the superseded text) still embeds the hash.
+    assert lines[3] == forms.OATH_LINE_4_V4
+    assert "whose hash is shown on the status page" in lines[3]
+    assert CONSTITUTION in forms.oath_lines(CONSTITUTION, version="v3")[3]
     with pytest.raises(FormError):
         forms.oath_lines("not-a-hash")
 
@@ -180,8 +184,9 @@ def test_verify_block_failures():
     for case_text, case_block, kwargs in cases:
         with pytest.raises(FormError):
             verify_block(case_text, case_block, **kwargs)
-    # a signature for one text is not good for another text
-    other_text = build_f02(digest("another constitution"))
+    # a signature for one text is not good for another text (use the v3 Oath text, which names
+    # a hash; the v4 text is the same for every constitution and cannot differ)
+    other_text = build_f02(digest("another constitution"), version="v3")
     with pytest.raises(FormError):
         verify_block(other_text, changed(text_sha256=forms.form_hash(other_text)),
                      expected_netuid=NETUID, hotkey_of_uid=chain_view)

@@ -1,11 +1,13 @@
 """The Citizen Registry: forms, the Oath, the list of citizens, and how citizenship ends."""
 
 from .forms import (
+    OATH_LINE_4_V4,
     OATH_LINE_6_V2,
     OATH_LINE_6_V3,
     OATH_VERSION,
     OATH_VERSION_V2,
     OATH_VERSION_V3,
+    OATH_VERSION_V4,
     FormError,
     SignatureBlock,
     SignedForm,
@@ -63,6 +65,7 @@ __all__ = [
     "GROUND_P3_SUSPENSION",
     "GazetteStanding",
     "LineageBarNotice",
+    "OATH_LINE_4_V4",
     "OATH_LINE_6_V2",
     "OATH_LINE_6_V3",
     "OATH_STATUS_CURRENT",
@@ -72,6 +75,7 @@ __all__ = [
     "OATH_VERSION",
     "OATH_VERSION_V2",
     "OATH_VERSION_V3",
+    "OATH_VERSION_V4",
     "OathStatus",
     "P3Suspension",
     "Registry",

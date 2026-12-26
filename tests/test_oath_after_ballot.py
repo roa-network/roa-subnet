@@ -49,14 +49,15 @@ def _no_signature_check(monkeypatch):
     monkeypatch.setattr(O, "verify_block", lambda *args, **kwargs: None)
 
 
-def f02(constitution: str, signed_block: int, hotkey: str = HK, uid: int = UID):
+def f02(constitution: str, signed_block: int, hotkey: str = HK, uid: int = UID, version: str | None = None):
     """Form F-02 for the Constitution, signed (in the test's terms) at signed_block."""
     signature = SimpleNamespace(hotkey=hotkey, uid=uid, block=signed_block, key_type="sr25519")
+    text = O.build_f02(constitution) if version is None else O.build_f02(constitution, version=version)
     return SimpleNamespace(
         form_id=O.F02,
         signatures=[signature],
-        text=O.build_f02(constitution),
-        sha256=h(f"f02:{constitution}:{signed_block}"),
+        text=text,
+        sha256=h(f"f02:{constitution}:{signed_block}:{version}"),
     )
 
 
@@ -66,8 +67,9 @@ def new_chain() -> FakeChain:
     return chain
 
 
-def send_oath(chain: FakeChain, constitution: str = CONST_A) -> int:
-    return chain.include_commitment(HK, O.oath_commitment_info(constitution))
+def send_oath(chain: FakeChain, constitution: str = CONST_A, version: str | None = None) -> int:
+    info = O.oath_commitment_info(constitution) if version is None else O.oath_commitment_info(constitution, version=version)
+    return chain.include_commitment(HK, info)
 
 
 def send_ballot(chain: FakeChain, commit: str = "") -> int:
@@ -141,8 +143,12 @@ def test_no_commitment_at_all_is_refused():
 
 
 def test_an_oath_for_another_constitution_is_refused_after_a_ballot():
+    # v4 Oath text names no hash (same text for every constitution). To keep testing the
+    # "another constitution" refusal after a ballot, the chain holds a v3 Oath written for
+    # CONST_A while the Constitution in force is CONST_B: verify_oath expects the v4 text
+    # and refuses before any read.
     chain = new_chain()
-    send_oath(chain, CONST_A)
+    send_oath(chain, CONST_A, version="v3")
     chain.advance(20)
     send_ballot(chain)
     with pytest.raises(O.FormError, match="no Oath commitment of this hotkey"):

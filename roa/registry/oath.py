@@ -84,6 +84,7 @@ from .forms import (
     OATH_VERSION,
     OATH_VERSION_V2,
     OATH_VERSION_V3,
+    OATH_VERSION_V4,
     FormError,
     SignedForm,
     build_f02,
@@ -118,17 +119,21 @@ OATH_WINDOW_AFTER = 7200
 
 
 def oath_text(constitution_sha256: str, *, version: str = OATH_VERSION) -> str:
-    """The exact Oath text: six lines, single line feeds, no final line feed (defaults to v3)."""
+    """The exact Oath text: six lines, single line feeds, no final line feed (defaults to v4)."""
     return "\n".join(oath_lines(constitution_sha256, version=version))
 
 
 def oath_hash(constitution_sha256: str, *, version: str = OATH_VERSION) -> str:
-    """The hash a hotkey records on-chain when it swears the Oath (defaults to v3)."""
+    """The hash a hotkey records on-chain when it swears the Oath (defaults to v4).
+
+    v4 Annex B names no hash in the text (the hash of the Constitution in force is shown on the
+    status page), so the v4 Oath hash is the same for every Constitution; v2 and v3 embed the hash.
+    """
     return sha256_hex(oath_text(constitution_sha256, version=version).encode("utf-8"))
 
 
 def oath_commitment_info(constitution_sha256: str, *, version: str = OATH_VERSION) -> dict:
-    """The 'info' argument of Commitments.set_commitment for the Oath (defaults to v3)."""
+    """The 'info' argument of Commitments.set_commitment for the Oath (defaults to v4)."""
     return {"fields": [sha256_field(oath_hash(constitution_sha256, version=version))]}
 
 
@@ -136,8 +141,9 @@ def oath_commitment_info(constitution_sha256: str, *, version: str = OATH_VERSIO
 class OathStatus:
     """On-chain Oath commitment status for a hotkey on a subnet.
 
-    v2 commitments on testnet 615 (or any subnet) are marked 'retake needed' and
-    are not scored; retaking requires one set_commitment carrying the v3 Oath hash.
+    The current Oath is v4 (signed Constitution v4 Annex B; line 4 names the Constitution in force,
+    no hash in the text). A v2 or v3 commitment is marked 'retake needed' and is not scored;
+    retaking requires one set_commitment carrying the v4 Oath hash.
 
     ``scored`` is an advisory label; ``roa/economy`` does not read it in this release.
     """
@@ -160,7 +166,7 @@ def classify_oath_commitment(
     netuid: int,
     hotkey: str = "",
 ) -> OathStatus:
-    """Classify one on-chain commitment view against the current v3 Oath and superseded v2 Oath."""
+    """Classify one on-chain commitment view against the current v4 Oath and the superseded v3/v2 Oaths."""
     if not is_sha256_hex(constitution_in_force):
         raise FormError("the hash of the Constitution in force is not a SHA-256 hash")
     if view is None:
@@ -172,17 +178,32 @@ def classify_oath_commitment(
             scored=False,
             note="no on-chain Oath commitment",
         )
+    v4_hash = oath_hash(constitution_in_force, version=OATH_VERSION_V4)
+    if holds_oath(view, v4_hash):
+        return OathStatus(
+            hotkey=hotkey,
+            netuid=netuid,
+            status=OATH_STATUS_CURRENT,
+            oath_version=OATH_VERSION_V4,
+            scored=True,
+            commitment_hash=v4_hash,
+            commitment_block=view.block,
+            note="current v4 Oath commitment",
+        )
     v3_hash = oath_hash(constitution_in_force, version=OATH_VERSION_V3)
     if holds_oath(view, v3_hash):
         return OathStatus(
             hotkey=hotkey,
             netuid=netuid,
-            status=OATH_STATUS_CURRENT,
+            status=OATH_STATUS_RETAKE_NEEDED,
             oath_version=OATH_VERSION_V3,
-            scored=True,
+            scored=False,
             commitment_hash=v3_hash,
             commitment_block=view.block,
-            note="current v3 Oath commitment",
+            note=(
+                f"superseded v3 Oath commitment on netuid {netuid}; retake needed "
+                "(one set_commitment with the v4 Oath hash); not scored"
+            ),
         )
     v2_hash = oath_hash(constitution_in_force, version=OATH_VERSION_V2)
     if holds_oath(view, v2_hash):
@@ -196,7 +217,7 @@ def classify_oath_commitment(
             commitment_block=view.block,
             note=(
                 f"superseded v2 Oath commitment on netuid {netuid}; retake needed "
-                "(one set_commitment with v3 Oath hash); not scored"
+                "(one set_commitment with the v4 Oath hash); not scored"
             ),
         )
     found_hash = view.sha256[0] if view.sha256 else None
@@ -208,7 +229,7 @@ def classify_oath_commitment(
         scored=False,
         commitment_hash=found_hash,
         commitment_block=view.block,
-        note="commitment is not a valid current v3 Oath",
+        note="commitment is not a valid current v4 Oath",
     )
 
 
@@ -451,10 +472,15 @@ def verify_oath(
     if not is_sha256_hex(constitution_in_force):
         raise FormError("the hash of the Constitution in force is not a SHA-256 hash")
     if form.text != build_f02(constitution_in_force):
+        if form.text == build_f02(constitution_in_force, version=OATH_VERSION_V3):
+            raise FormError(
+                "the Oath text is the superseded v3 Oath (retake needed: submit one set_commitment "
+                "and Form F-02 with the current v4 Oath text)"
+            )
         if form.text == build_f02(constitution_in_force, version=OATH_VERSION_V2):
             raise FormError(
                 "the Oath text is the superseded v2 Oath (retake needed: submit one set_commitment "
-                "and Form F-02 with the current v3 Oath text)"
+                "and Form F-02 with the current v4 Oath text)"
             )
         raise FormError(
             "the Oath text is not the Oath of the Constitution in force, word for word"
@@ -557,13 +583,19 @@ def verify_oath(
     if proven_by is None:
         # The reason the slot gave, kept as the start of the refusal (the messages as before).
         v2_expected = oath_hash(constitution_in_force, version=OATH_VERSION_V2)
+        v3_expected = oath_hash(constitution_in_force, version=OATH_VERSION_V3)
         if reason is None:
             if slot is None:
                 reason = "the chain shows no commitment from this hotkey: the Oath is not on-chain"
             elif holds_oath(slot, v2_expected):
                 reason = (
                     "the hash on the chain is the superseded v2 Oath (retake needed: not scored; "
-                    "submit one set_commitment with the current v3 Oath hash)"
+                    "submit one set_commitment with the current v4 Oath hash)"
+                )
+            elif holds_oath(slot, v3_expected):
+                reason = (
+                    "the hash on the chain is the superseded v3 Oath (retake needed: not scored; "
+                    "submit one set_commitment with the current v4 Oath hash)"
                 )
             elif links:
                 reason = "the links given do not lead from the Oath to the head on the chain"

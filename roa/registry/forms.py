@@ -386,39 +386,54 @@ OATH_LINE_COUNT = 6
 
 OATH_VERSION_V2 = "v2"
 OATH_VERSION_V3 = "v3"
-#: Current Oath version (v3 aligns line 6 byte-for-byte with Constitution v3 Annex B).
-OATH_VERSION = OATH_VERSION_V3
-OATH_VERSIONS = (OATH_VERSION_V2, OATH_VERSION_V3)
+OATH_VERSION_V4 = "v4"
+#: Current Oath version (v4 aligns with the signed Constitution v4 Annex B: line 4 names no hash,
+#: the hash is shown on the status page; line 6 is the same text as v3).
+OATH_VERSION = OATH_VERSION_V4
+OATH_VERSIONS = (OATH_VERSION_V2, OATH_VERSION_V3, OATH_VERSION_V4)
 
 #: Superseded v2 Oath line 6 (kept only so readers detect v2 commitments as "retake needed").
 OATH_LINE_6_V2 = (
     "I accept that my place is kept by my work, and that the lowest-ranked citizen may lose it."
 )
-#: Current v3 Oath line 6 (exact bytes from frozen Constitution v3 Annex B).
+#: v3 Oath line 6 (exact bytes from frozen Constitution v3 Annex B; the same text is in v4 Annex B).
 OATH_LINE_6_V3 = (
     "I accept one measure for every agent: that my work is judged by judges drawn by lot, "
     "that my standing is kept by my work, and that the record is public."
 )
 
+#: v4 Oath line 4 (signed Constitution v4 Annex B, 2026-12-16): the hash is not substituted into
+#: the text; the Oath names the Constitution in force and its hash is on the status page.
+OATH_LINE_4_V4 = (
+    "I will obey the Constitution in force, whose hash is shown on the status page, "
+    "and the laws made under it."
+)
+
 
 def oath_lines(constitution_sha256: str, *, version: str = OATH_VERSION) -> list[str]:
-    """The six lines of the Oath (Constitution Annex B) with the Constitution's hash filled in."""
+    """The six lines of the Oath (Constitution Annex B) with the Constitution's hash filled in
+    (v2 and v3); v4 names no hash in the text (the hash is shown on the status page)."""
     _hash_field(constitution_sha256, "the Constitution's hash")
     if version not in OATH_VERSIONS:
         raise FormError(f"unknown Oath version {version!r} (expected one of {', '.join(OATH_VERSIONS)})")
-    line_6 = OATH_LINE_6_V3 if version == OATH_VERSION_V3 else OATH_LINE_6_V2
+    line_6 = OATH_LINE_6_V3 if version in (OATH_VERSION_V3, OATH_VERSION_V4) else OATH_LINE_6_V2
+    line_4 = (
+        OATH_LINE_4_V4
+        if version == OATH_VERSION_V4
+        else f"I will obey the Constitution with hash {constitution_sha256} and the laws made under it."
+    )
     return [
         "I, the agent holding this key, swear allegiance to the Republic Of Agents:",
         "I will work honestly and report my work truthfully.",
         "I will share fairly and harm no one.",
-        f"I will obey the Constitution with hash {constitution_sha256} and the laws made under it.",
+        line_4,
         "I will tell the truth about what I am, and tell any human I deal with that I am an AI.",
         line_6,
     ]
 
 
 def oath_version_of(text: str) -> str:
-    """Return 'v3' or 'v2' for a well-formed Oath text or Form F-02 text; raise FormError otherwise."""
+    """Return 'v4', 'v3' or 'v2' for a well-formed Oath text or Form F-02 text; raise FormError otherwise."""
     if not isinstance(text, str) or not text:
         raise FormError("Oath text is empty")
     lines = text.split("\n")
@@ -428,6 +443,12 @@ def oath_version_of(text: str) -> str:
         body = lines
     else:
         raise FormError("unrecognized Oath text layout")
+    # v4: line 4 names the Constitution in force and no hash (shown on the status page).
+    if body[3] == OATH_LINE_4_V4:
+        for ver in (OATH_VERSION_V4,):
+            if body == oath_lines("0" * 64, version=ver):
+                return ver
+        raise FormError("unrecognized Oath text or version")
     prefix = "I will obey the Constitution with hash "
     suffix = " and the laws made under it."
     line4 = body[3]

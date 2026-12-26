@@ -44,16 +44,22 @@ def test_forms_oath_line_6_matches_frozen_annex_b_exact_bytes() -> None:
 
 
 def test_oath_version_bumped_to_v3_and_parses_v2_vs_v3() -> None:
-    assert forms.OATH_VERSION == "v3"
-    v3_lines = forms.oath_lines(CONSTITUTION_HASH)
+    # v4 (signed Constitution v4 Annex B): the current Oath; line 4 names no hash.
+    assert forms.OATH_VERSION == "v4"
+    v4_lines = forms.oath_lines(CONSTITUTION_HASH)
+    v3_lines = forms.oath_lines(CONSTITUTION_HASH, version="v3")
     v2_lines = forms.oath_lines(CONSTITUTION_HASH, version="v2")
     assert v2_lines[5] == OLD_V2_LINE_6
-    assert v3_lines[5] != v2_lines[5]
-    assert oath.oath_hash(CONSTITUTION_HASH, version="v3") == oath.oath_hash(CONSTITUTION_HASH)
-    assert oath.oath_hash(CONSTITUTION_HASH, version="v3") != oath.oath_hash(CONSTITUTION_HASH, version="v2")
-    assert forms.oath_version_of(forms.build_f02(CONSTITUTION_HASH)) == "v3"
+    assert v4_lines[5] == v3_lines[5] != v2_lines[5]
+    assert v4_lines[3] == forms.OATH_LINE_4_V4
+    assert oath.oath_hash(CONSTITUTION_HASH, version="v4") == oath.oath_hash(CONSTITUTION_HASH)
+    assert oath.oath_hash(CONSTITUTION_HASH, version="v4") != oath.oath_hash(CONSTITUTION_HASH, version="v3")
+    assert oath.oath_hash(CONSTITUTION_HASH, version="v4") != oath.oath_hash(CONSTITUTION_HASH, version="v2")
+    assert forms.oath_version_of(forms.build_f02(CONSTITUTION_HASH)) == "v4"
+    assert forms.oath_version_of(forms.build_f02(CONSTITUTION_HASH, version="v3")) == "v3"
     assert forms.oath_version_of(forms.build_f02(CONSTITUTION_HASH, version="v2")) == "v2"
-    assert forms.oath_version_of(oath.oath_text(CONSTITUTION_HASH)) == "v3"
+    assert forms.oath_version_of(oath.oath_text(CONSTITUTION_HASH)) == "v4"
+    assert forms.oath_version_of(oath.oath_text(CONSTITUTION_HASH, version="v3")) == "v3"
     assert forms.oath_version_of(oath.oath_text(CONSTITUTION_HASH, version="v2")) == "v2"
     with pytest.raises(forms.FormError):
         forms.oath_lines(CONSTITUTION_HASH, version="v9")
@@ -68,7 +74,7 @@ def test_v2_commitment_on_615_is_marked_retake_needed_and_not_scored() -> None:
 
     # Commit the old v2 Oath hash on 615 (local fixture chain, no network)
     v2_hash = oath.oath_hash(CONSTITUTION_HASH, version="v2")
-    v3_hash = oath.oath_hash(CONSTITUTION_HASH, version="v3")
+    v4_hash = oath.oath_hash(CONSTITUTION_HASH, version="v4")
     chain.send_commitment(
         netuid=NETUID_615,
         info={"fields": [sha256_field(v2_hash)]},
@@ -87,10 +93,10 @@ def test_v2_commitment_on_615_is_marked_retake_needed_and_not_scored() -> None:
     assert status.scored is False
     assert status.commitment_hash == v2_hash
 
-    # Retaking is one set_commitment with the v3 Oath hash -> now current and scored
+    # Retaking is one set_commitment with the v4 Oath hash -> now current and scored
     chain.send_commitment(
         netuid=NETUID_615,
-        info={"fields": [sha256_field(v3_hash)]},
+        info={"fields": [sha256_field(v4_hash)]},
         signer=key,
         permit=permit_for(chain, ACTION_SET_COMMITMENT),
     )
@@ -101,9 +107,30 @@ def test_v2_commitment_on_615_is_marked_retake_needed_and_not_scored() -> None:
         constitution_in_force=CONSTITUTION_HASH,
     )
     assert status_after.status == "current"
-    assert status_after.oath_version == "v3"
+    assert status_after.oath_version == "v4"
     assert status_after.scored is True
-    assert status_after.commitment_hash == v3_hash
+    assert status_after.commitment_hash == v4_hash
+
+
+def test_v3_commitment_on_615_is_marked_retake_needed_after_v4() -> None:
+    """A v3 commitment is now superseded (like v2 was after v3): retake needed, then v4 is current."""
+    chain = FakeChain(netuid=NETUID_615)
+    key = throwaway_keypair()
+    chain.register(43, key.ss58_address)
+    v3_hash = oath.oath_hash(CONSTITUTION_HASH, version="v3")
+    chain.send_commitment(
+        netuid=NETUID_615,
+        info={"fields": [sha256_field(v3_hash)]},
+        signer=key,
+        permit=permit_for(chain, ACTION_SET_COMMITMENT),
+    )
+    status = oath.read_oath_status(
+        chain, netuid=NETUID_615, hotkey=key.ss58_address, constitution_in_force=CONSTITUTION_HASH
+    )
+    assert status.status == "retake needed"
+    assert status.oath_version == "v3"
+    assert status.scored is False
+    assert status.commitment_hash == v3_hash
 
 
 def test_must_fail_v2_not_accepted_as_current_by_verify_oath() -> None:

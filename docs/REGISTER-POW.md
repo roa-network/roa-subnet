@@ -1,6 +1,11 @@
 # Register a miner by proof of work (no TAO needed)
 
-Status: v3.1 build. [A] = to be confirmed on the chain on the day.
+Status: v3.1 code with the signed v4 rules (see the rule source below). [A] = to be confirmed on the chain on the day.
+
+> **Rule source.** The rules in force are the signed v4 finals published on roa.network
+> (document set v4 final, approved by the Owner, 2026-12-16). Where this page and the
+> signed v4 text differ, the signed text governs: document 00 CN-MI15 gives the role
+> bonds (Demand Creator USD 50, Supplier USD 100).
 
 On this subnet you can register a miner hotkey **without TAO**: your computer does a
 proof of work instead of burning TAO. Both routes - proof of work and burned TAO - lead
@@ -85,9 +90,10 @@ Registration alone earns nothing. These rules apply to every UID, however regist
    days.
 4. **Newcomers start small.** Until you have 3 accepted jobs and 14 days of membership,
    you hold at most 1 award at a time and no job above USD 25.
-5. **No TAO? Earn your bond.** Without a full bond you take seeded tasks only (paid by
-   the subnet's seed budget, never by a buyer). Half of each seeded payout is kept
-   toward your bond until it is full (USD 100); then you can bid on paid jobs.
+5. **No TAO? Earn your bond.** Without a full Supplier bond you take seeded tasks only
+   (paid by the subnet's seed budget, never by a buyer). Half of each seeded payout is
+   kept toward your bond until it is full - USD 100 for a Supplier bond and USD 50 for
+   a Demand Creator bond (CN-MI15); then you can bid on paid jobs.
 6. **Limits:** 20 bids and 10 job postings a day per member.
 7. **Seeded draws:** one place per coldkey cluster among a task's drawn suppliers, and
    you need a passed known-answer qualification task from the last 30 days.

@@ -20,7 +20,7 @@ Testnet 615 is open for registration and practice. Our first funded run on 615 i
 - See `docs/MEMBERS.md` for the full `ROA-MEMBER/1` and `members.json` format and signing steps.
 
 ## #4 Which Oath, and is it needed on 615
-- The current Oath is **v3** (`OATH_VERSION = "v3"` in `roa/registry/forms.py`). Line 6 now matches Annex B of Constitution v3 (`docs/05-CONSTITUTION-V3.md`) byte-for-byte. Annex B marks line 6 as a proposal; for testnet 615 it is adopted as the current Oath (v3) from this release.
+- The current Oath is **v3** (`OATH_VERSION = "v3"` in `roa/registry/forms.py`). Line 6 matches Annex B of the Constitution (`docs/05-CONSTITUTION-V3.md`, the signed v4 final) byte-for-byte. The code still builds the v3 Oath text; a small code round to move the Oath to the v4 text is pending. For testnet 615 the v3 Oath is adopted as the current Oath from this release.
 - Any hotkey on testnet 615 that previously committed the superseded **v2** Oath hash is marked `"retake needed"` (not scored) by `roa/registry/oath.py` (`read_oath_status` / `classify_oath_commitment`) and is refused as current by `verify_oath`.
 - **Retake = one `set_commitment`** from your hotkey carrying the SHA-256 hash of the v3 Oath text (`roa.registry.oath.oath_commitment_info`).
 - On 615 the Oath is optional for practice and required before any scored work. Note: `roa/economy` scoring/payout code does not read or enforce the Oath commitment yet; enforcement is not wired yet.

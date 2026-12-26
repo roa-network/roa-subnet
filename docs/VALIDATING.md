@@ -1,7 +1,13 @@
-# Validating guide (ROA v3)
+# Validating guide (ROA v4 final)
 
-This guide is for the person who operates the ROA validator, and for the owner who
-oversees that person. It describes what the code does today.
+> **Rule source.** The rules in force are the signed v4 finals published on roa.network
+> (document set v4 final, approved by the Owner, 2026-12-16): document 20 (Validating
+> Guide) and document 00 (Index and Canonical Numbers, CN-VA21). Where this page and the
+> signed v4 text differ, the signed text governs. This page describes the code and the
+> roles as they stand after v4.
+
+This guide is for the Republic's validator team and for the owner who oversees the
+validator seat. It describes what the code does today.
 
 ## 1. One validator sets the weights (Null consensus)
 
@@ -23,29 +29,35 @@ do one thing only.
 
 - The validator **hotkey** belongs to the owner. It is the hotkey the owner's stake
   sits on, so that it holds the permit.
-- The **operator** is an independent, trusted third party: a different person from the
-  owner. The operator runs the server and the software.
-- The operator signs weights through a **Weights proxy** on the validator hotkey. A
-  Weights proxy can set weights and nothing else: it cannot move funds, change stake,
-  or change the subnet.
-- The operator repays the owner's infrastructure costs each month, by day 10 of the
-  following month.
-- The owner oversees the operator (section 7) and can end the arrangement with one
-  transaction: removing the proxy.
+- **The seat belongs to the Republic and is run by the Republic.** The Republic's own
+  servers send the rows for the owner hotkey. There is no outside validator operator
+  (CN-VA21): no third party signs ROA's weights.
+- Each server has its own **weights-only key**, holding a Weights-only proxy on the
+  validator hotkey. A weights-only key can set weights and nothing else: it cannot move
+  funds, change stake, or change the subnet. The Owner can remove a server's key in one
+  transaction.
+- The **18% seat take** on the dividends of the stake behind the seat is moved every
+  week, by a published rule, into a separate ROA **Validator wallet**, used for one
+  purpose only: ROA's infrastructure (the validator and standby servers, the chain node,
+  the public API and the other items on the published list). Every amount received,
+  every sale and every bill paid is in the monthly Validator Statement (CN-VA21).
+- A **standby server** at a second provider re-sends the last good row if no row has
+  been sent for 3 tempos, or if a mismatch is open and the validator server has not
+  answered within one hour.
 
 A warning for the owner. Never lock or stake the owner's alpha toward a hotkey that the
 owner's coldkey does not own. Stake decides who holds the permit, and it can decide
-more than that. The delegation here is a proxy on the owner's own hotkey, not stake on
-somebody else's.
+more than that. The delegation here is a weights-only proxy on the owner's own hotkey,
+not stake on somebody else's.
 
 ## 3. Keys: what is on the server and what never is
 
 | Key | Where | Can do |
 |---|---|---|
-| Operator's proxy key | A file on the validator server, readable by its user only, named with `--key-path` for one run | Set weights for the validator hotkey |
+| Server weights-only key | A file on the validator server, readable by its user only, named with `--key-path` for one run | Set weights for the validator hotkey, and nothing else |
 | Validator's record key ("desk") | The validator server | Sign verdicts, settlements and penalty decisions (records, not transactions) |
 | Validator hotkey | **Not** on the validator server | Holds the permit |
-| Owner's coldkey | **Never** on any server | Owns the subnet; sets the split; removes the proxy |
+| Owner's coldkey | **Never** on any server | Owns the subnet; sets the split; removes a server's key |
 | Owner's oversight key | With the owner | Decides appeals; signs the monthly record |
 | Treasury and escrow keys | With their signers | Move funds, by unsigned instructions this code prints |
 
@@ -72,7 +84,7 @@ file, and says what it would send. To really send:
 
 ```
 scripts/start.sh validator --network test --inputs ./data/test/inputs --day 2026-11-20 \
-    --live --key-path /path/to/operator-proxy-key
+    --live --key-path /path/to/weights-only-key
 ```
 
 On mainnet (`--network finney`) a live write also needs `--i-understand-mainnet`, and
@@ -133,10 +145,10 @@ ledger, and leave a member at zero, which makes the chain prune the seat.
   window has closed without an appeal, or after an appeal was refused.
 - **The validator does not decide appeals.** The owner's oversight key does.
 
-## 7. How the operator itself is checked
+## 7. How the validator seat is checked
 
 The owner's watcher recomputes every epoch from the published evidence and compares
-three things: what the operator published, what the evidence gives when recomputed,
+three things: what the validator published, what the evidence gives when recomputed,
 and what is really on chain.
 
 | Finding | Severity |
@@ -144,14 +156,14 @@ and what is really on chain.
 | The published row cannot be recomputed from the published evidence | major |
 | The weights on chain are not the published row | major |
 | 6 or more epochs without weights | major |
-| The operator holds a proxy wider than Weights | major |
-| The infrastructure repayment is more than 30 days late | major |
+| A server key holds a proxy wider than Weights | major |
+| A Validator wallet payment is more than 30 days late | major |
 | 2 to 5 epochs without weights | notice |
 | The evidence was published after the weights were set | notice |
-| The infrastructure repayment is late | notice |
+| A Validator wallet payment is late | notice |
 
-Any major finding produces an **unsigned** instruction for the owner to remove the
-operator's proxy. This program never signs it.
+Any major finding produces an **unsigned** instruction for the owner to remove that
+server's weights-only key. This program never signs it.
 
 ## 8. The split vector and the root baseline gate
 
@@ -162,20 +174,20 @@ The owner's target for the emission split is burn 0, recycle 0, owner 15%, valid
 python -m roa.economy split --root-term <ROOT TERM> --alpha-issued <ALPHA ISSUED>
 ```
 
-Two things the operator and the owner must both understand:
+Two things the validator team and the owner must both understand:
 
 1. **The gate.** The validator part must stay strictly above the root baseline. On a
    new subnet the baseline is near 41%, so 35% is refused. The command prints the
    closest vector that can be set today and how much alpha must be issued before the
    target clears the gate.
 2. **Root is paid off the top of the validator part.** The subnet's own validator
-   side - the operator's side - receives only the validator part minus the baseline.
-   Just after the target clears the gate, that is close to nothing. "Validator 35%"
-   does not mean the operator's side receives 35%.
+   side receives only the validator part minus the baseline. Just after the target
+   clears the gate, that is close to nothing. "Validator 35%" does not mean the
+   validator side receives 35%.
 
 3. **The validator part is dividends by stake.** It is shared by every UID that has
-   stake, in proportion to stake. The operator's side is paid for the stake on the
-   validator hotkey, not for running the server.
+   stake, in proportion to stake. The seat is paid for the stake on the validator
+   hotkey, not for running the server.
 
 The vector can be changed once per 50,400 blocks (about 7 days); a subnet's first
 change is never rate-limited. Setting it is the owner's call, signed by the owner's
@@ -189,14 +201,15 @@ goes to validator dividends and half to miners. Whether a 35% / 50% vector reall
 ## 9. The monthly signed record
 
 One document per month pins everything by hash (see `docs/INCENTIVE-V3.md`, section
-10). The owner signs it with the record key. The operator co-signs the same text: the
-owner's signature says "this is the record"; the operator's says "this is what I ran".
+10). The owner signs it with the record key. The validator team co-signs the same text:
+the owner's signature says "this is the record"; the validator team's says "this is
+what we ran".
 
 Anyone checks it offline:
 
 ```
 python -m roa.economy record-verify --bundle monthly-record-bundle.json \
-    --owner <OWNER RECORD ADDRESS> --operator <OPERATOR ADDRESS>
+    --owner <OWNER RECORD ADDRESS> --operator <VALIDATOR RECORD ADDRESS>
 ```
 
 ## 10. Stop procedures
@@ -204,8 +217,8 @@ python -m roa.economy record-verify --bundle monthly-record-bundle.json \
 | Situation | What to do |
 |---|---|
 | The permit is held by another hotkey | Stop sending. Tell the owner. Do not retry |
-| A wrong row was sent | Publish the finding. Send the corrected row in the next epoch. The owner decides about the proxy |
-| The operator's key may be exposed | The owner removes the proxy (one transaction), then issues a new one to a new key |
+| A wrong row was sent | Publish the finding. Send the corrected row in the next epoch. The owner decides about the server key |
+| A server key may be exposed | The owner removes that key (one transaction), then issues a new one to a new key |
 | A price source fails | Settlements and bond forfeitures in that asset wait. Holdings are untouched |
 | The judges' caps are reached | Items wait in the queue. No mark is invented |
-| The operator leaves | The owner removes the proxy. The evidence files and the ledger stay public |
+| The validator team changes | The owner removes the server keys. The evidence files and the ledger stay public |

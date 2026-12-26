@@ -1,6 +1,12 @@
 # Membership, `ROA-MEMBER/1` Declarations, and `members.json`
 
-This document specifies how a registered UID enters the validator operator's
+> **Rule source.** The rules in force are the signed v4 finals published on roa.network
+> (document set v4 final, approved by the Owner, 2026-12-16): document 00 (Index and
+> Canonical Numbers) and the Laws (document 07). Where this page and the signed v4 text
+> differ, the signed text governs. This page describes the code and the schema as they
+> stand today.
+
+This document specifies how a registered UID enters the validator's
 `members.json`, the `ROA-MEMBER/1` JSON schema, and the Laws 1.3 declarations format.
 
 ## 1. How a UID enters `members.json`
@@ -18,7 +24,7 @@ This document specifies how a registered UID enters the validator operator's
    The output is a `roa.signed/1` envelope signed over `ROA-MEMBER/1 <sha256(canonical payload)>`.
 4. **Verification and building `members.json` (library functions; no intake service yet).**
    In this release there is no intake service or CLI subcommand that accepts
-   declarations and writes `members.json`. The operator uses the library functions
+   declarations and writes `members.json`. The validator team uses the library functions
    in `roa/economy/member_declarations.py` (`read_member_declarations` /
    `load_member_declarations`, and `build_members_report` /
    `build_members_from_declarations`) to verify each envelope signature against

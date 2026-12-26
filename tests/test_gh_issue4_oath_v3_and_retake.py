@@ -172,8 +172,11 @@ def test_docs_note_v3_oath_and_retake_one_set_commitment() -> None:
     assert "Annex B" in status_doc
     assert "set_commitment" in mining_doc
     assert "retake" in mining_doc.lower()
-    # Reconcile Annex B's "proposal" note with testnet 615 adoption without editing frozen Constitution
-    assert "proposal" in status_doc.lower()
+    # v4 signed Constitution dropped the "[proposed]" marking on Annex B (so the status page no longer
+    # calls line 6 a proposal). The code still builds the v3 Oath text; the page says so and names the
+    # pending round to the v4 text.
+    assert "pending" in status_doc.lower()
+    assert "still builds the v3 oath text" in status_doc.lower()
     assert "adopted as the current oath" in status_doc.lower()
     # No forward-looking "planned" claim on Oath enforcement
     assert "enforcement is planned" not in status_doc.lower()

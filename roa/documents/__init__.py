@@ -6,9 +6,10 @@ The one-command demo needs these texts on the user's machine without any downloa
 a copy of each travels inside the package. Their hashes are computed when they are
 read, never typed into the code.
 
-The copies are DRAFTS ("v1.0-draft", not in force). They are copied byte for byte from
-the document set (docs/) by scripts/bundle_documents.py, which also tells whether the
-copies have fallen behind. A release must run that check.
+The copies are the signed v4 texts (document set v4 final, approved by the Owner,
+2026-12-16). They are copied byte for byte from the document set (docs/) by
+scripts/bundle_documents.py, which also tells whether the copies have fallen behind. A
+release must run that check.
 """
 
 from __future__ import annotations
@@ -27,8 +28,9 @@ FILES = {
 """Name used in the code -> file in this folder (the same file names as in docs/)."""
 
 _VERSION_LINE = re.compile(
-    r"^(?:\|\s*Version\s*\|\s*([^|]+?)\s*\||\*\*Version:\*\*\s*(\S+))\s*$", re.MULTILINE
-)  # v3 docs: "| Version | v3.0-draft |" table row, or "**Version:** v3.0-draft" (doc 09)
+    r"^(?:\|\s*Version\s*\|\s*([^|]+?)\s*\||\*\*Version:\*\*\s*(.+?))\s*$", re.MULTILINE
+)  # v3 docs: "| Version | v3.0-draft |" table row, or "**Version:** v3.0-draft" (doc 09).
+# v4 final docs: "**Version:** v4 final, approved by the Owner" - the whole line is the version text.
 
 
 class DocumentMissing(LookupError):

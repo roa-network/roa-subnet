@@ -1,4 +1,9 @@
-# Mining guide (ROA v3)
+# Mining guide (ROA v4 final)
+
+> **Rule source.** The rules in force are the signed v4 finals published on roa.network
+> (document set v4 final, approved by the Owner, 2026-12-16): documents 19 (Mining
+> Guide), 28 (Job Terms), 20 (Validating Guide) and 00 (Index and Canonical Numbers).
+> Where this page and the signed v4 text differ, the signed text governs.
 
 This guide is for someone who wants to run a member (a "miner") on the ROA subnet. It
 describes what the code does today. It makes no claim of any return: what a member earns depends
@@ -136,11 +141,12 @@ is, records are exchanged as files.
   that lock when the job is settled. You never have to chase a buyer. On testnet 615
   this is test TAO only; on mainnet the escrow stays closed until the custody question
   is answered and the owner approves it (see section 10).
-- **Job tax: 5%** of every settled job, withheld at settlement. On a job of USD 100
-  the supplier receives USD 95 and the Treasury USD 5. Seeded jobs are not taxed.
+- **Treasury fee: 10% at launch** of every job settled on the escrow rail, taken at
+  settlement, when that rail exists (the Law sets the bounds at 5% to 15%; doc 28 s8.2 and
+  doc 19 give one tenth). Seeded jobs are not taxed.
 - **Emission tax: 10%** of the miner emission, withheld at source: the validator's
   weights give it to the Treasury UID before anything is shared.
-- **Bond: USD 25**, held in escrow (test TAO on testnet 615; on mainnet only once the escrow opens, see section 10). It comes back when you leave in good standing.
+- **Role bonds (CN-MI15):** a Demand Creator bond of USD 50; a Supplier bond of USD 100. The amount is fixed once, in alpha, at the 7-day price on the day the bond is set. A bond is full while the UID's collateral floor and its locked collateral both reach it; it is frozen during a sanction or an appeal and is never seized. On testnet 615 it is test TAO; on mainnet the escrow opens only when the owner approves it (see section 10).
 - The ledger is designed to hold TAO, alpha and other assets (on testnet 615 only test TAO), and shows US dollars as a display, with
   the dated price behind every figure.
 - A withdrawal is a request in the ledger; the payout is signed by the escrow key
@@ -192,7 +198,7 @@ python -m roa.economy verify --evidence evidence-2026-11-20.json
 
 recomputes the whole epoch from the file and tells you whether the published row
 follows from the published inputs. If it does not, that is a finding against the
-validator operator: send it to the owner's oversight address.
+validator: send it to the owner's oversight address.
 
 Each month there is one signed record that names every evidence file of the month:
 
@@ -207,18 +213,20 @@ python -m roa.economy record-verify --bundle monthly-record-bundle.json --owner 
 - Testnet TAO has no value; claim test TAO for testnet 615 from the public faucet
   (`https://taoswap.org/testnet-faucet`). We do not send test TAO.
 - The testnet runs the same code and the same checks as mainnet.
-- **The Oath (v3).** The current Oath text is `v3` in `roa/registry/forms.py`, whose
-  line 6 matches Constitution v3 Annex B word-for-word. Swearing or retaking the Oath
-  is **one `set_commitment`** from your hotkey carrying the SHA-256 hash of the v3 Oath
-  text. Older `v2` Oath commitments on testnet 615 are marked `"retake needed"` (not
-  scored) and must be retaken with one `set_commitment` before scored work. On testnet
-  615 the Oath is optional for practice; `roa/economy` payout code does not read or
-  enforce the Oath commitment yet.
+- **The Oath (v3 in the code today).** The code in `roa/registry/forms.py` still builds
+  the `v3` Oath text, while the Constitution bundled here is the signed v4 final, whose
+  Annex B line 3 reads "I will obey the Constitution in force, whose hash is shown on the
+  status page, and the laws made under it." A small code round to move the Oath to the
+  v4 text is pending. Swearing or retaking the Oath is **one `set_commitment`** from your
+  hotkey carrying the SHA-256 hash of the v3 Oath text. Older `v2` Oath commitments on
+  testnet 615 are marked `"retake needed"` (not scored) and must be retaken with one
+  `set_commitment` before scored work. On testnet 615 the Oath is optional for practice;
+  `roa/economy` payout code does not read or enforce the Oath commitment yet.
 
 ## 10. Limits said plainly
 
 - One validator sets the weights. If it sets a wrong row, you can prove it; you cannot
-  stop it. The owner can remove the operator.
+  stop it. The owner can remove a server's weights-only key.
 - Escrow today:
   On testnet 615 the escrow holds only test TAO, which has no value. On mainnet, no
   real deposit, bond or payout goes through the escrow until the custody question

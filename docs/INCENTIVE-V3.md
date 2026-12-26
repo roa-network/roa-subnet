@@ -1,5 +1,11 @@
 # ROA v3 incentive mechanism, as built
 
+> **Rule source.** The rules in force are the signed v4 finals published on roa.network
+> (document set v4 final, approved by the Owner, 2026-12-16): document 09 (Incentive
+> Mechanism Specification) and document 00 (Index and Canonical Numbers). Where this
+> page and the signed v4 text differ, the signed text governs. This page describes what
+> the code in this repository does; the signed text is the rule.
+
 > **v3.1 alignment (2026-11-13, seat "v3.1 code align to docs").** The code now follows document 09
 > (v3.1) and document 00. Where this page still describes the v3 pool model (floor/supply/demand
 > pools 10/55/35, a member cap of 5% or 5 equal shares, a 30-day fade, the emission tax withheld

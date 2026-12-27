@@ -777,20 +777,46 @@ def oaths_document(records: Sequence[dict], *, netuid: int, day: str) -> dict:
 
     Written beside ``members.json`` (``docs/MEMBERS.md``: "The Oath record"). Each entry is the
     ``oath_signature`` object of ``published_oath_record`` (or of ``Registry.public_list``); a
-    member that has not sworn the v4 Oath has no entry. ``members.json`` keeps its six fields.
+    member that has not sworn the v4 Oath has no entry (an empty ``oath_signature`` must be
+    filtered out by the caller, not passed in). Records are copied as given - the caller
+    re-checks them with ``verify_published_oath`` before publishing. ``members.json`` keeps its
+    six fields.
     """
     if not isinstance(netuid, int) or isinstance(netuid, bool):
         raise FormError("the netuid of the Oath record file is not a whole number")
-    if not isinstance(day, str) or not day:
+    if not isinstance(day, str) or not _is_iso_day(day):
         raise FormError("the day of the Oath record file is not a date")
     rows = []
+    seen = set()
     for record in records:
         if not isinstance(record, dict):
             raise FormError("an Oath record must be an object")
         if record.get("format") != "ROA-FORM/1" or record.get("form") != "F-02":
             raise FormError("an Oath record must be a Form F-02 record")
-        if record.get("netuid") != netuid:
+        if not isinstance(record.get("netuid"), int) or isinstance(record.get("netuid"), bool) \
+                or record["netuid"] != netuid:
             raise FormError("an Oath record is for another subnet")
+        uid = record.get("uid")
+        if not isinstance(uid, int) or isinstance(uid, bool):
+            raise FormError("an Oath record's uid is not a whole number")
+        hotkey = record.get("hotkey")
+        if not isinstance(hotkey, str) or not hotkey:
+            raise FormError("an Oath record's hotkey is not text")
+        if (uid, hotkey) in seen:
+            raise FormError("an Oath record is listed twice")
+        seen.add((uid, hotkey))
         rows.append(dict(record))
-    rows.sort(key=lambda row: (row.get("uid", 0), row.get("hotkey", "")))
+    rows.sort(key=lambda row: (row["uid"], row["hotkey"]))
     return {"schema": OATHS_SCHEMA, "netuid": netuid, "day": day, "oaths": rows}
+
+
+def _is_iso_day(text: str) -> bool:
+    """True when text is a canonical YYYY-MM-DD date (a real calendar day)."""
+    from datetime import date
+
+    if len(text) != 10:
+        return False
+    try:
+        return date.fromisoformat(text).isoformat() == text
+    except ValueError:
+        return False

@@ -246,3 +246,42 @@ def test_oaths_document_carries_the_published_records_sorted_by_uid():
         oaths_document([dict(record, netuid=NETUID + 1)], netuid=NETUID, day="2026-12-27")
     with pytest.raises(FormError):
         oaths_document([dict(record, form="F-01-A")], netuid=NETUID, day="2026-12-27")
+
+
+def test_oaths_document_refuses_bad_inputs():
+    from roa.registry.oath import oaths_document, published_oath_record
+
+    chain, _ = new_world()
+    key = throwaway_keypair()
+    chain.register(5, key.ss58_address)
+    swear(chain, key)
+    form = oath_form(chain, key, 5)
+    check = verify_oath(form, netuid=NETUID, constitution_in_force=CONSTITUTION, chain=chain)
+    record = published_oath_record(form, check, netuid=NETUID)
+    day = "2026-12-27"
+    # day must be a real YYYY-MM-DD calendar day
+    for bad_day in ("not-a-date", "  ", "2026-13-01", "2026-02-30", "20261227"):
+        with pytest.raises(FormError):
+            oaths_document([record], netuid=NETUID, day=bad_day)
+    # netuid must be a whole number, not a bool
+    with pytest.raises(FormError):
+        oaths_document([record], netuid=True, day=day)
+    # the record must be an object, and carry the F-02 fields
+    with pytest.raises(FormError):
+        oaths_document(["not a record"], netuid=NETUID, day=day)
+    with pytest.raises(FormError):
+        oaths_document([dict(record, format="ROA-SIGNED/1")], netuid=NETUID, day=day)
+    with pytest.raises(FormError):
+        oaths_document([dict(record, netuid=float(NETUID))], netuid=NETUID, day=day)
+    with pytest.raises(FormError):
+        oaths_document([dict(record, uid=None)], netuid=NETUID, day=day)
+    with pytest.raises(FormError):
+        oaths_document([dict(record, hotkey="")], netuid=NETUID, day=day)
+    # the same record twice is refused (not silently listed twice)
+    with pytest.raises(FormError):
+        oaths_document([record, record], netuid=NETUID, day=day)
+    # equal uids sort by hotkey
+    a = dict(record, uid=5, hotkey="5" + "A" * 47)
+    b = dict(record, uid=5, hotkey="5" + "B" * 47)
+    document = oaths_document([b, a], netuid=NETUID, day=day)
+    assert [row["hotkey"] for row in document["oaths"]] == [a["hotkey"], b["hotkey"]]

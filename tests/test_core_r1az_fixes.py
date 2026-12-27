@@ -6,7 +6,7 @@ pre-registration cleanup, M2 fail-closed policy authority invalidation on interr
 reloads, and M3/Fix 3 / r1bc Fix (d) true post-commit real-write-path matrix distinguishing disk
 commit from in-memory installation including the private `_durability_uncertain` flag transition).
 
-Dedicated must-fail tests (PASS on core-r1bc, FAIL on core-r1bb / core-r1ba / core-r1ay) proving that:
+Dedicated must-fail tests (PASS on core-r1bc/r1bd/restart-R1, FAIL on core-r1bb / core-r1ba / core-r1ay) proving that:
 1. (M1) A `finally: os.close` / handle-close / unlink failure NEVER replaces a propagating
    ordinary Exception, frozen Exception, frozen KeyboardInterrupt, or frozen SystemExit across:
    - `FenceStore.append_stop_journal` (append `fd`, parent `dir_fd`, torn-tail `tfd` — after
@@ -2171,9 +2171,14 @@ def test_mustfail_r1bd_m1_m2_m3_fork_mutex_transient_pub_owner_acq_and_fixture(t
                     G.FenceStore(fp)
                 assert exc_m1.value is ki_m1, site_tag
 
-            # Assert BEFORE any fixture cleanup that `_FORK_LOCK` is NOT stranded!
+            # Assert BEFORE any fixture cleanup that `_FORK_LOCK` is NOT stranded AND (for
+            # `store_release`) that `rel_fd` was actually disposed at the OS level!
             assert m1_st["holds"] == 0, site_tag
             assert _other_thread_can_acquire(real_rlock) is True, site_tag
+            if site_tag == "store_release":
+                assert rel_fd not in G._LIVE_TRANSIENT_LOCK_FDS, site_tag
+                assert rel_fd not in G._DEFERRED_TRANSIENT_LOCK_FDS, site_tag
+                _assert_fd_closed(rel_fd)
         finally:
             sys.settrace(prev_trace)
             while m1_st["holds"] > 0:
@@ -2189,28 +2194,59 @@ def test_mustfail_r1bd_m1_m2_m3_fork_mutex_transient_pub_owner_acq_and_fixture(t
                 else:
                     real_close(rel_fd)
 
-    # M1-b: fallback close error in `_StoreFileLock.__enter__` still releases `_FORK_LOCK`:
+    # M1-b (fixed in restart-R1 for R2 Low + R2 M3): reach the REAL `finally: if not open_completed`
+    # fallback in `_StoreFileLock.__enter__` by interrupting inside `except Exception:` BEFORE
+    # `os.close(fd)` is attempted (on untouched r1bd, `fd = None` ran prematurely before `_OneShotCloser`
+    # so the real fallback was skipped and `fd` leaked open; on candidate, persistent `closer` + `fd`
+    # reaches the real fallback, closes `fd` once even if fallback close raises `ki_fb_close`, and
+    # still releases `_FORK_LOCK`).
     real_rlock_fb = threading.RLock()
+    ki_fb_pre = _FrozenKeyboardInterrupt("m1-except-pre-close-ki")
     ki_fb_close = _FrozenKeyboardInterrupt("m1-fallback-close-ki")
-    fb_st = {"fd": None, "armed": False, "closed": False}
+    fb_st = {"fd": None, "armed_getpid": False, "armed_pre_close": False, "closed": False, "close_calls": 0}
     p_fb = w / "m1_fallback.json"
     lock_fb_str = os.fspath(w / ".m1_fallback.json.lock")
+    prev_trace_fb = sys.gettrace()
 
     def spy_open_fb(p, flags, *a, **kw):
         fd = real_open(p, flags, *a, **kw)
         if os.fspath(p) == lock_fb_str and fb_st["fd"] is None:
             fb_st["fd"] = fd
-            fb_st["armed"] = True
+            fb_st["armed_getpid"] = True
         return fd
 
     def spy_getpid_fb():
-        if fb_st["armed"]:
-            fb_st["armed"] = False
+        if fb_st["armed_getpid"]:
+            fb_st["armed_getpid"] = False
             raise RuntimeError("m1-getpid-boom")
         return real_getpid()
 
+    real_fmt_fb = G._format_safe_io_error
+
+    def spy_fmt_fb(exc, name, *a, **kw):
+        res = real_fmt_fb(exc, name, *a, **kw)
+        if name == ".m1_fallback.json.lock":
+            fb_st["armed_pre_close"] = True
+        return res
+
+    def trace_fb(frame, event, arg):
+        if fb_st["armed_pre_close"] and event == "line" and frame.f_code.co_name == "__enter__":
+            # Fire inside `except Exception:` right after `fd = None` on r1bd / before inner
+            # `_LIVE_TRANSIENT_LOCK_FDS.discard` on candidate, forcing unwind into the REAL
+            # `finally: if not open_completed ...` fallback!
+            if "err" in frame.f_locals and frame.f_locals.get("fd") is None:
+                fb_st["armed_pre_close"] = False
+                sys.settrace(prev_trace_fb)
+                raise ki_fb_pre
+            if "err" in frame.f_locals and "eff_closer" in frame.f_locals:
+                fb_st["armed_pre_close"] = False
+                sys.settrace(prev_trace_fb)
+                raise ki_fb_pre
+        return trace_fb
+
     def spy_close_fb(f):
         if f == fb_st["fd"]:
+            fb_st["close_calls"] += 1
             fb_st["closed"] = True
             real_close(f)
             raise ki_fb_close
@@ -2219,17 +2255,23 @@ def test_mustfail_r1bd_m1_m2_m3_fork_mutex_transient_pub_owner_acq_and_fixture(t
     monkeypatch.setattr(G, "_FORK_LOCK", real_rlock_fb)
     monkeypatch.setattr(os, "open", spy_open_fb)
     monkeypatch.setattr(os, "getpid", spy_getpid_fb)
+    monkeypatch.setattr(G, "_format_safe_io_error", spy_fmt_fb)
     monkeypatch.setattr(os, "close", spy_close_fb)
+    sys.settrace(trace_fb)
     try:
         with pytest.raises(_FrozenKeyboardInterrupt) as exc_fb:
             with G._store_file_lock(p_fb):
                 pass
         assert exc_fb.value is ki_fb_close
+        assert fb_st["close_calls"] == 1
         assert _other_thread_can_acquire(real_rlock_fb) is True
+        assert fb_st["fd"] not in G._LIVE_TRANSIENT_LOCK_FDS
         _assert_fd_closed(fb_st["fd"])
     finally:
+        sys.settrace(prev_trace_fb)
         monkeypatch.setattr(os, "open", real_open)
         monkeypatch.setattr(os, "getpid", real_getpid)
+        monkeypatch.setattr(G, "_format_safe_io_error", real_fmt_fb)
         monkeypatch.setattr(os, "close", real_close)
         if isinstance(fb_st["fd"], int) and not fb_st["closed"]:
             real_close(fb_st["fd"])

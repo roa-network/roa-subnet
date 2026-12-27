@@ -1089,54 +1089,60 @@ _DEFERRED_TRANSIENT_LOCK_FDS: set[int] = set()
 
 
 def _drain_deferred_transient_fds_locked() -> None:
-    """C4 / r1bc / r1bd (M4): close any transient store-lock fds whose release timed out or was
-    interrupted waiting on `_FORK_LOCK`. Caller MUST hold `_FORK_LOCK`. Removes each fd from both
-    tracking sets BEFORE invoking one-shot close, while guaranteeing pre-attempt unwind still
-    closes once if interrupted before `os.close(dfd)` is actually attempted."""
+    """C4 / r1bc / r1bd / restart-R1 (M2): close any transient store-lock fds whose release timed
+    out or was interrupted waiting on `_FORK_LOCK`. Caller MUST hold `_FORK_LOCK`. Keeps `dfd` in
+    `_DEFERRED_TRANSIENT_LOCK_FDS` until its `_OneShotCloser` is constructed and its protected
+    `try/finally` is active, so an interrupt before entering the guard leaves `dfd` queued for
+    the next drain; once inside the guard, removes `dfd` from both tracking sets BEFORE invoking
+    one-shot close while guaranteeing pre-attempt unwind still closes once."""
     if not _DEFERRED_TRANSIENT_LOCK_FDS:
         return
     for dfd in list(_DEFERRED_TRANSIENT_LOCK_FDS):
-        _DEFERRED_TRANSIENT_LOCK_FDS.discard(dfd)
-        if dfd in _LIVE_TRANSIENT_LOCK_FDS:
-            closer = _OneShotCloser(dfd)
-            pre_exc: Optional[BaseException] = None
-            try:
-                _LIVE_TRANSIENT_LOCK_FDS.discard(dfd)
-                _close_fd_once_closer(
+        if dfd not in _LIVE_TRANSIENT_LOCK_FDS:
+            _DEFERRED_TRANSIENT_LOCK_FDS.discard(dfd)
+            continue
+        closer = _OneShotCloser(dfd)
+        pre_exc: Optional[BaseException] = None
+        try:
+            _DEFERRED_TRANSIENT_LOCK_FDS.discard(dfd)
+            _LIVE_TRANSIENT_LOCK_FDS.discard(dfd)
+            _close_fd_once_closer(
+                closer,
+                primary=None,
+                label="deferred transient lock fd close",
+                ignore_oserror_without_primary=True,
+            )
+        except BaseException as exc:
+            pre_exc = exc
+            raise
+        finally:
+            if not closer.attempted:
+                try:
+                    set.discard(_DEFERRED_TRANSIENT_LOCK_FDS, dfd)
+                    set.discard(_LIVE_TRANSIENT_LOCK_FDS, dfd)
+                except BaseException:
+                    pass
+                _dispose_unattempted_closer(
                     closer,
-                    primary=None,
+                    primary=pre_exc,
                     label="deferred transient lock fd close",
                     ignore_oserror_without_primary=True,
                 )
-            except BaseException as exc:
-                pre_exc = exc
-                raise
-            finally:
-                if not closer.attempted:
-                    try:
-                        set.discard(_LIVE_TRANSIENT_LOCK_FDS, dfd)
-                    except BaseException:
-                        pass
-                    _dispose_unattempted_closer(
-                        closer,
-                        primary=pre_exc,
-                        label="deferred transient lock fd close",
-                        ignore_oserror_without_primary=True,
-                    )
 
 
 class _StoreFileLock:
-    """T-M3 / M2 / r1x / r1y / r1al (C4) / r1ay / r1bb: class-based exclusive non-blocking flock
-    (`LOCK_EX | LOCK_NB`) on a sidecar lock in `path.parent` (never `/tmp`) with a bounded retry
-    (~2 s), raising `GateRefused("store lock busy")` on timeout so offline stops never stall
-    indefinitely. Runs `mkdir` outside `_FORK_LOCK`, acquires `_FORK_LOCK` with bounded timeouts
-    on BOTH acquire and release (deferring `os.close(fd)` after `LOCK_UN` into
-    `_DEFERRED_TRANSIENT_LOCK_FDS` if release times out, drained on the next `_FORK_LOCK` entry or
-    closed without `LOCK_UN` in a forked child), preserves `errno` + basename on lock-open/flock
-    failures via `_format_safe_io_error`, and tracks live transient lock fds under `_FORK_LOCK`.
-    Class-based (not `@contextmanager`) so `__exit__` never assigns `exc.__traceback__` or wraps
-    body exceptions, preserving frozen `Exception`/`KeyboardInterrupt`/`SystemExit` intact and
-    attaching any non-interrupt cleanup error best-effort."""
+    """T-M3 / M2 / r1x / r1y / r1al (C4) / r1ay / r1bb / restart-R1: class-based exclusive
+    non-blocking flock (`LOCK_EX | LOCK_NB`) on a sidecar lock in `path.parent` (never `/tmp`)
+    with a bounded retry (~2 s), raising `GateRefused("store lock busy")` on timeout so offline
+    stops never stall indefinitely. Runs `mkdir` outside `_FORK_LOCK`, acquires `_FORK_LOCK` with
+    bounded timeouts on BOTH acquire and release (deferring `os.close(fd)` after `LOCK_UN` into
+    `_DEFERRED_TRANSIENT_LOCK_FDS` if release times out or is interrupted without holding
+    `_FORK_LOCK`, drained on the next `_FORK_LOCK` entry or closed without `LOCK_UN` in a forked
+    child), preserves `errno` + basename on lock-open/flock failures via `_format_safe_io_error`,
+    and tracks live transient lock fds under `_FORK_LOCK`. Class-based (not `@contextmanager`) so
+    `__exit__` never assigns `exc.__traceback__` or wraps body exceptions, preserving frozen
+    `Exception`/`KeyboardInterrupt`/`SystemExit` intact and attaching any non-interrupt cleanup
+    error best-effort."""
 
     def __init__(self, path: Optional[Path], *, timeout: Optional[float] = None) -> None:
         self._path = path
@@ -1144,6 +1150,7 @@ class _StoreFileLock:
         self._lock_path: Optional[Path] = None
         self._effective_timeout: float = 0.0
         self._fd: Optional[int] = None
+        self._closer: Optional[_OneShotCloser] = None
         self._lock_pid: Optional[int] = None
         self._locked: bool = False
 
@@ -1156,64 +1163,146 @@ class _StoreFileLock:
         primary: Optional[BaseException] = None,
         closer: Optional[_OneShotCloser] = None,
     ) -> None:
-        eff_closer = closer if closer is not None else _OneShotCloser(fd)
-        fork_lock = globals().get("_FORK_LOCK")
-        if fork_lock is not None:
-            acquired = False
-            try:
+        try:
+            eff_closer = closer if closer is not None else _OneShotCloser(fd)
+            fork_lock = globals().get("_FORK_LOCK")
+            if fork_lock is not None:
+                fork_acquired: Any = False
+                deferred = False
+                rel_exc: Optional[BaseException] = None
                 try:
-                    acquired = fork_lock.acquire(timeout=max(0.0, effective_timeout))
-                except BaseException as acq_exc:
-                    _DEFERRED_TRANSIENT_LOCK_FDS.add(fd)
-                    if primary is None:
-                        raise
-                    if isinstance(acq_exc, (KeyboardInterrupt, SystemExit)) and isinstance(primary, Exception):
-                        raise
-                    _attach_cleanup_exit_error(primary, acq_exc, label="store file lock _FORK_LOCK acquire")
-                    return
-                if acquired:
-                    drain_exc: Optional[BaseException] = None
                     try:
-                        _drain_deferred_transient_fds_locked()
-                    except BaseException as exc:
-                        drain_exc = exc
-                        raise
-                    finally:
-                        if fd in _LIVE_TRANSIENT_LOCK_FDS:
-                            rel_close_primary = drain_exc if drain_exc is not None else primary
-                            pre_close_exc: Optional[BaseException] = None
+                        try:
                             try:
-                                _LIVE_TRANSIENT_LOCK_FDS.discard(fd)
-                                _close_fd_once_closer(
-                                    eff_closer,
-                                    primary=rel_close_primary,
-                                    label="store file lock fd close",
-                                    ignore_oserror_without_primary=True,
-                                )
-                            except BaseException as exc:
-                                if rel_close_primary is not None and not isinstance(rel_close_primary, Exception):
-                                    _attach_cleanup_exit_error(
-                                        rel_close_primary, exc, label="store file lock fd close"
-                                    )
-                                else:
-                                    pre_close_exc = exc
+                                fork_acquired = fork_lock.acquire(timeout=max(0.0, effective_timeout))
+                            except BaseException as acq_exc:
+                                _DEFERRED_TRANSIENT_LOCK_FDS.add(fd)
+                                deferred = True
+                                if primary is None:
                                     raise
+                                if isinstance(acq_exc, (KeyboardInterrupt, SystemExit)) and isinstance(primary, Exception):
+                                    raise
+                                _attach_cleanup_exit_error(primary, acq_exc, label="store file lock _FORK_LOCK acquire")
+                                return
+                            if fork_acquired:
+                                drain_exc: Optional[BaseException] = None
+                                try:
+                                    _drain_deferred_transient_fds_locked()
+                                except BaseException as exc:
+                                    drain_exc = exc
+                                    raise
+                                finally:
+                                    if fd in _LIVE_TRANSIENT_LOCK_FDS and not eff_closer.attempted:
+                                        rel_close_primary = drain_exc if drain_exc is not None else primary
+                                        pre_close_exc: Optional[BaseException] = None
+                                        try:
+                                            _LIVE_TRANSIENT_LOCK_FDS.discard(fd)
+                                            _DEFERRED_TRANSIENT_LOCK_FDS.discard(fd)
+                                            _close_fd_once_closer(
+                                                eff_closer,
+                                                primary=rel_close_primary,
+                                                label="store file lock fd close",
+                                                ignore_oserror_without_primary=True,
+                                            )
+                                        except BaseException as exc:
+                                            if rel_close_primary is not None and not isinstance(rel_close_primary, Exception):
+                                                _attach_cleanup_exit_error(
+                                                    rel_close_primary, exc, label="store file lock fd close"
+                                                )
+                                            else:
+                                                pre_close_exc = exc
+                                                raise
+                                        finally:
+                                            if not eff_closer.attempted:
+                                                try:
+                                                    set.discard(_LIVE_TRANSIENT_LOCK_FDS, fd)
+                                                    set.discard(_DEFERRED_TRANSIENT_LOCK_FDS, fd)
+                                                except BaseException:
+                                                    pass
+                                                eff_primary = (
+                                                    pre_close_exc
+                                                    if (
+                                                        pre_close_exc is not None
+                                                        and (
+                                                            rel_close_primary is None
+                                                            or isinstance(rel_close_primary, Exception)
+                                                        )
+                                                    )
+                                                    else rel_close_primary
+                                                )
+                                                _dispose_unattempted_closer(
+                                                    eff_closer,
+                                                    primary=eff_primary,
+                                                    label="store file lock fd close",
+                                                    ignore_oserror_without_primary=True,
+                                                )
+                            else:
+                                # C4 / r1bc: defer os.close(fd) rather than hanging unboundedly on _FORK_LOCK
+                                # (LOCK_UN already ran unless interrupted; if interrupted, closing on the next
+                                # _FORK_LOCK entry self-heals the flock). Kept in _LIVE_TRANSIENT_LOCK_FDS so a
+                                # forked child still closes it without LOCK_UN, and drained on next _FORK_LOCK entry.
+                                _DEFERRED_TRANSIENT_LOCK_FDS.add(fd)
+                                deferred = True
+                                _LOG.warning(
+                                    "gate_rv deferred transient store lock fd close (lock=%s): _FORK_LOCK busy",
+                                    lock_path.name,
+                                )
+                        except BaseException as exc:
+                            rel_exc = exc
+                            raise
+                        finally:
+                            # restart-R1 (M2 + R1-M1): preserve explicit immediate-or-deferred
+                            # fd ownership BEFORE releasing `_FORK_LOCK`.
+                            try:
+                                if not eff_closer.attempted and fd in _LIVE_TRANSIENT_LOCK_FDS:
+                                    if fork_acquired:
+                                        try:
+                                            set.discard(_LIVE_TRANSIENT_LOCK_FDS, fd)
+                                            set.discard(_DEFERRED_TRANSIENT_LOCK_FDS, fd)
+                                        except BaseException:
+                                            pass
+                                        eff_primary = (
+                                            rel_exc
+                                            if (
+                                                rel_exc is not None
+                                                and (primary is None or isinstance(primary, Exception))
+                                            )
+                                            else (primary if primary is not None else rel_exc)
+                                        )
+                                        _dispose_unattempted_closer(
+                                            eff_closer,
+                                            primary=eff_primary,
+                                            label="store file lock fd close",
+                                            ignore_oserror_without_primary=True,
+                                        )
+                                    elif not deferred:
+                                        if isinstance(_DEFERRED_TRANSIENT_LOCK_FDS, set):
+                                            set.add(_DEFERRED_TRANSIENT_LOCK_FDS, fd)
+                                        else:
+                                            _DEFERRED_TRANSIENT_LOCK_FDS.add(fd)
+                                        deferred = True
                             finally:
-                                if not eff_closer.attempted:
+                                # restart-R1 (M1): non-premature release; `fork_acquired` stays
+                                # True until C `release()` returns `None`.
+                                if fork_acquired:
+                                    fork_acquired = fork_lock.release()
+                    finally:
+                        # Outer backstop for both unattempted fd ownership and `_FORK_LOCK` release.
+                        try:
+                            if not eff_closer.attempted and fd in _LIVE_TRANSIENT_LOCK_FDS:
+                                if fork_acquired:
                                     try:
                                         set.discard(_LIVE_TRANSIENT_LOCK_FDS, fd)
+                                        set.discard(_DEFERRED_TRANSIENT_LOCK_FDS, fd)
                                     except BaseException:
                                         pass
                                     eff_primary = (
-                                        pre_close_exc
+                                        rel_exc
                                         if (
-                                            pre_close_exc is not None
-                                            and (
-                                                rel_close_primary is None
-                                                or isinstance(rel_close_primary, Exception)
-                                            )
+                                            rel_exc is not None
+                                            and (primary is None or isinstance(primary, Exception))
                                         )
-                                        else rel_close_primary
+                                        else (primary if primary is not None else rel_exc)
                                     )
                                     _dispose_unattempted_closer(
                                         eff_closer,
@@ -1221,57 +1310,70 @@ class _StoreFileLock:
                                         label="store file lock fd close",
                                         ignore_oserror_without_primary=True,
                                     )
-                else:
-                    # C4 / r1bc: defer os.close(fd) rather than hanging unboundedly on _FORK_LOCK
-                    # (LOCK_UN already ran unless interrupted; if interrupted, closing on the next
-                    # _FORK_LOCK entry self-heals the flock). Kept in _LIVE_TRANSIENT_LOCK_FDS so a
-                    # forked child still closes it without LOCK_UN, and drained on next _FORK_LOCK entry.
-                    _DEFERRED_TRANSIENT_LOCK_FDS.add(fd)
-                    _LOG.warning(
-                        "gate_rv deferred transient store lock fd close (lock=%s): _FORK_LOCK busy",
-                        lock_path.name,
-                    )
-            finally:
-                if acquired:
-                    acquired = False
-                    fork_lock.release()
-        else:
-            if fd in _LIVE_TRANSIENT_LOCK_FDS:
-                pre_close_exc = None
-                try:
-                    _LIVE_TRANSIENT_LOCK_FDS.discard(fd)
-                    _close_fd_once_closer(
-                        eff_closer,
-                        primary=primary,
-                        label="store file lock fd close",
-                        ignore_oserror_without_primary=True,
-                    )
-                except BaseException as exc:
-                    if primary is not None and not isinstance(primary, Exception):
-                        _attach_cleanup_exit_error(primary, exc, label="store file lock fd close")
-                    else:
-                        pre_close_exc = exc
-                        raise
+                                elif not deferred:
+                                    if isinstance(_DEFERRED_TRANSIENT_LOCK_FDS, set):
+                                        set.add(_DEFERRED_TRANSIENT_LOCK_FDS, fd)
+                                    else:
+                                        _DEFERRED_TRANSIENT_LOCK_FDS.add(fd)
+                                    deferred = True
+                        finally:
+                            if fork_acquired:
+                                fork_acquired = fork_lock.release()
                 finally:
-                    if not eff_closer.attempted:
-                        try:
-                            set.discard(_LIVE_TRANSIENT_LOCK_FDS, fd)
-                        except BaseException:
-                            pass
-                        eff_primary = (
-                            pre_close_exc
-                            if (
-                                pre_close_exc is not None
-                                and (primary is None or isinstance(primary, Exception))
-                            )
-                            else primary
-                        )
-                        _dispose_unattempted_closer(
+                    if fork_acquired:
+                        fork_acquired = fork_lock.release()
+            else:
+                if fd in _LIVE_TRANSIENT_LOCK_FDS and not eff_closer.attempted:
+                    pre_close_exc = None
+                    try:
+                        _LIVE_TRANSIENT_LOCK_FDS.discard(fd)
+                        _DEFERRED_TRANSIENT_LOCK_FDS.discard(fd)
+                        _close_fd_once_closer(
                             eff_closer,
-                            primary=eff_primary,
+                            primary=primary,
                             label="store file lock fd close",
                             ignore_oserror_without_primary=True,
                         )
+                    except BaseException as exc:
+                        if primary is not None and not isinstance(primary, Exception):
+                            _attach_cleanup_exit_error(primary, exc, label="store file lock fd close")
+                        else:
+                            pre_close_exc = exc
+                            raise
+                    finally:
+                        if not eff_closer.attempted:
+                            try:
+                                set.discard(_LIVE_TRANSIENT_LOCK_FDS, fd)
+                                set.discard(_DEFERRED_TRANSIENT_LOCK_FDS, fd)
+                            except BaseException:
+                                pass
+                            eff_primary = (
+                                pre_close_exc
+                                if (
+                                    pre_close_exc is not None
+                                    and (primary is None or isinstance(primary, Exception))
+                                )
+                                else primary
+                            )
+                            _dispose_unattempted_closer(
+                                eff_closer,
+                                primary=eff_primary,
+                                label="store file lock fd close",
+                                ignore_oserror_without_primary=True,
+                            )
+        finally:
+            # Head-interrupt backstop (if interrupted before entering the `_FORK_LOCK` guard):
+            # if `fd` is still live and unattempted, defer it so the next `_FORK_LOCK` entry
+            # (or forked child) closes it cleanly without violating fork synchronization.
+            loc = locals()
+            c = loc.get("eff_closer")
+            if c is None:
+                c = closer
+            if (c is None or not c.attempted) and fd in _LIVE_TRANSIENT_LOCK_FDS:
+                if isinstance(_DEFERRED_TRANSIENT_LOCK_FDS, set):
+                    set.add(_DEFERRED_TRANSIENT_LOCK_FDS, fd)
+                else:
+                    _DEFERRED_TRANSIENT_LOCK_FDS.add(fd)
 
     def __enter__(self) -> None:
         if self._path is None:
@@ -1289,114 +1391,121 @@ class _StoreFileLock:
             ) from None
         remaining_fork = max(0.0, deadline - time.monotonic())
         fd: Optional[int] = None
+        closer: Optional[_OneShotCloser] = None
         lock_pid: Optional[int] = None
         open_completed = False
         flocked = False
-        fork_acquired = False
+        fork_acquired: Any = False
         try:
             try:
-                fork_acquired = _FORK_LOCK.acquire(timeout=remaining_fork)
-                if not fork_acquired:
-                    raise GateRefused("store lock busy") from None
                 try:
-                    _drain_deferred_transient_fds_locked()
+                    fork_acquired = _FORK_LOCK.acquire(timeout=remaining_fork)
+                    if not fork_acquired:
+                        raise GateRefused("store lock busy") from None
                     try:
-                        fd = os.open(str(lock_path), os.O_CREAT | os.O_RDWR, 0o600)
-                        _LIVE_TRANSIENT_LOCK_FDS.add(fd)
-                        lock_pid = os.getpid()
-                        open_completed = True
-                    except Exception as exc:  # noqa: BLE001 - fail closed on any lock error
-                        err = GateRefused(
-                            f"durable gate store lock failed ({_format_safe_io_error(exc, lock_path.name)})"
-                        )
-                        if fd is not None:
-                            close_fd = fd
-                            fd = None
-                            closer = _OneShotCloser(close_fd)
-                            pre_exc: Optional[BaseException] = None
+                        _drain_deferred_transient_fds_locked()
+                        try:
+                            fd = os.open(str(lock_path), os.O_CREAT | os.O_RDWR, 0o600)
+                            closer = _OneShotCloser(fd)
+                            _LIVE_TRANSIENT_LOCK_FDS.add(fd)
+                            lock_pid = os.getpid()
+                            open_completed = True
+                        except Exception as exc:  # noqa: BLE001 - fail closed on any lock error
+                            err = GateRefused(
+                                f"durable gate store lock failed ({_format_safe_io_error(exc, lock_path.name)})"
+                            )
+                            if fd is not None:
+                                # restart-R1 (M3): keep persistent `closer` and `fd` authority
+                                # across inner cleanup, fallback `finally`, and outer rollback;
+                                # never clear `fd` before a close backstop exists and never retry
+                                # once `closer.attempted` is True.
+                                eff_closer = closer if closer is not None else _OneShotCloser(fd)
+                                closer = eff_closer
+                                pre_exc: Optional[BaseException] = None
+                                try:
+                                    _LIVE_TRANSIENT_LOCK_FDS.discard(fd)
+                                    _close_fd_once_closer(
+                                        eff_closer, primary=err, label="store file lock open cleanup"
+                                    )
+                                except BaseException as cexc:
+                                    pre_exc = cexc
+                                    raise
+                                finally:
+                                    if not eff_closer.attempted:
+                                        try:
+                                            set.discard(_LIVE_TRANSIENT_LOCK_FDS, fd)
+                                        except BaseException:
+                                            pass
+                                        _dispose_unattempted_closer(
+                                            eff_closer,
+                                            primary=pre_exc if pre_exc is not None else err,
+                                            label="store file lock open cleanup",
+                                            ignore_oserror_without_primary=False,
+                                        )
+                                err.__suppress_context__ = True
+                                raise err
+                            raise err from None
+                        except BaseException as exc:
+                            if fd is not None:
+                                eff_closer = closer if closer is not None else _OneShotCloser(fd)
+                                closer = eff_closer
+                                try:
+                                    _LIVE_TRANSIENT_LOCK_FDS.discard(fd)
+                                    _close_fd_once_closer(
+                                        eff_closer, primary=exc, label="store file lock open cleanup"
+                                    )
+                                except BaseException as cexc:
+                                    _attach_cleanup_exit_error(
+                                        exc, cexc, label="store file lock open cleanup"
+                                    )
+                                finally:
+                                    if not eff_closer.attempted:
+                                        try:
+                                            set.discard(_LIVE_TRANSIENT_LOCK_FDS, fd)
+                                        except BaseException:
+                                            pass
+                                        _dispose_unattempted_closer(
+                                            eff_closer,
+                                            primary=exc,
+                                            label="store file lock open cleanup",
+                                            ignore_oserror_without_primary=True,
+                                        )
+                            raise
+                    finally:
+                        if not open_completed and fd is not None and (closer is None or not closer.attempted):
+                            eff_closer = closer if closer is not None else _OneShotCloser(fd)
+                            closer = eff_closer
+                            pre_exc = None
                             try:
-                                _LIVE_TRANSIENT_LOCK_FDS.discard(close_fd)
+                                _LIVE_TRANSIENT_LOCK_FDS.discard(fd)
                                 _close_fd_once_closer(
-                                    closer, primary=err, label="store file lock open cleanup"
+                                    eff_closer,
+                                    primary=None,
+                                    label="store file lock open cleanup",
+                                    ignore_oserror_without_primary=True,
                                 )
                             except BaseException as cexc:
                                 pre_exc = cexc
                                 raise
                             finally:
-                                if not closer.attempted:
+                                if not eff_closer.attempted:
                                     try:
-                                        set.discard(_LIVE_TRANSIENT_LOCK_FDS, close_fd)
+                                        set.discard(_LIVE_TRANSIENT_LOCK_FDS, fd)
                                     except BaseException:
                                         pass
                                     _dispose_unattempted_closer(
-                                        closer,
-                                        primary=pre_exc if pre_exc is not None else err,
-                                        label="store file lock open cleanup",
-                                        ignore_oserror_without_primary=False,
-                                    )
-                            err.__suppress_context__ = True
-                            raise err
-                        raise err from None
-                    except BaseException as exc:
-                        if fd is not None:
-                            close_fd = fd
-                            fd = None
-                            closer = _OneShotCloser(close_fd)
-                            try:
-                                _LIVE_TRANSIENT_LOCK_FDS.discard(close_fd)
-                                _close_fd_once_closer(
-                                    closer, primary=exc, label="store file lock open cleanup"
-                                )
-                            except BaseException as cexc:
-                                _attach_cleanup_exit_error(
-                                    exc, cexc, label="store file lock open cleanup"
-                                )
-                            finally:
-                                if not closer.attempted:
-                                    try:
-                                        set.discard(_LIVE_TRANSIENT_LOCK_FDS, close_fd)
-                                    except BaseException:
-                                        pass
-                                    _dispose_unattempted_closer(
-                                        closer,
-                                        primary=exc,
+                                        eff_closer,
+                                        primary=pre_exc,
                                         label="store file lock open cleanup",
                                         ignore_oserror_without_primary=True,
                                     )
-                        raise
                 finally:
-                    if not open_completed and fd is not None:
-                        close_fd = fd
-                        fd = None
-                        closer = _OneShotCloser(close_fd)
-                        pre_exc = None
-                        try:
-                            _LIVE_TRANSIENT_LOCK_FDS.discard(close_fd)
-                            _close_fd_once_closer(
-                                closer,
-                                primary=None,
-                                label="store file lock open cleanup",
-                                ignore_oserror_without_primary=True,
-                            )
-                        except BaseException as cexc:
-                            pre_exc = cexc
-                            raise
-                        finally:
-                            if not closer.attempted:
-                                try:
-                                    set.discard(_LIVE_TRANSIENT_LOCK_FDS, close_fd)
-                                except BaseException:
-                                    pass
-                                _dispose_unattempted_closer(
-                                    closer,
-                                    primary=pre_exc,
-                                    label="store file lock open cleanup",
-                                    ignore_oserror_without_primary=True,
-                                )
+                    # restart-R1 (M1): non-premature `_FORK_LOCK` release.
+                    if fork_acquired:
+                        fork_acquired = _FORK_LOCK.release()
             finally:
                 if fork_acquired:
-                    fork_acquired = False
-                    _FORK_LOCK.release()
+                    fork_acquired = _FORK_LOCK.release()
 
             assert fd is not None
             try:
@@ -1430,23 +1539,35 @@ class _StoreFileLock:
             self._lock_path = lock_path
             self._effective_timeout = effective_timeout
             self._lock_pid = lock_pid
+            self._closer = closer
             self._locked = True
             self._fd = fd
         except BaseException as exc:
             try:
                 self._fd = None
+                self._closer = None
                 self._lock_path = None
                 self._lock_pid = None
                 self._locked = False
             finally:
-                if fd is not None:
-                    close_fd = fd
-                    fd = None
+                if self._fd is not None:
+                    try:
+                        object.__setattr__(self, "_fd", None)
+                    except BaseException:
+                        pass
+                if self._closer is not None and self._fd is None:
+                    try:
+                        object.__setattr__(self, "_closer", None)
+                    except BaseException:
+                        pass
+                if fd is not None and (closer is None or not closer.attempted):
+                    eff_closer = closer if closer is not None else _OneShotCloser(fd)
+                    closer = eff_closer
                     unlock_interrupt: Optional[BaseException] = None
                     try:
                         if flocked and os is not None and lock_pid is not None and os.getpid() == lock_pid:
                             try:
-                                fcntl.flock(close_fd, fcntl.LOCK_UN)
+                                fcntl.flock(fd, fcntl.LOCK_UN)
                             except OSError:
                                 pass
                             except (KeyboardInterrupt, SystemExit) as ki_exc:
@@ -1462,101 +1583,248 @@ class _StoreFileLock:
                                     exc, unlock_err, label="store file lock rollback unlock"
                                 )
                     finally:
-                        rel_primary = (
-                            unlock_interrupt
-                            if (unlock_interrupt is not None and isinstance(exc, Exception))
-                            else exc
-                        )
                         try:
-                            self._release_fd(close_fd, lock_path, effective_timeout, primary=rel_primary)
-                        except (KeyboardInterrupt, SystemExit) as rel_ki:
-                            if not isinstance(rel_primary, Exception):
-                                _attach_cleanup_exit_error(
-                                    rel_primary, rel_ki, label="store file lock cleanup"
-                                )
-                            else:
-                                raise
-                        except BaseException as rel_exc:
-                            _attach_cleanup_exit_error(
-                                rel_primary, rel_exc, label="store file lock cleanup"
+                            rel_primary = (
+                                unlock_interrupt
+                                if (unlock_interrupt is not None and isinstance(exc, Exception))
+                                else exc
                             )
+                            if open_completed or fd in _LIVE_TRANSIENT_LOCK_FDS:
+                                try:
+                                    self._release_fd(
+                                        fd,
+                                        lock_path,
+                                        effective_timeout,
+                                        primary=rel_primary,
+                                        closer=eff_closer,
+                                    )
+                                except (KeyboardInterrupt, SystemExit) as rel_ki:
+                                    if not isinstance(rel_primary, Exception):
+                                        _attach_cleanup_exit_error(
+                                            rel_primary, rel_ki, label="store file lock cleanup"
+                                        )
+                                    else:
+                                        raise
+                                except BaseException as rel_exc:
+                                    _attach_cleanup_exit_error(
+                                        rel_primary, rel_exc, label="store file lock cleanup"
+                                    )
+                            elif not eff_closer.attempted:
+                                _dispose_unattempted_closer(
+                                    eff_closer,
+                                    primary=rel_primary,
+                                    label="store file lock open cleanup",
+                                    ignore_oserror_without_primary=True,
+                                )
+                        finally:
+                            # restart-R2 (M-1): caller-side defer backstop if `_release_fd` is
+                            # interrupted at entry (RESUME) before its own head `try:`.
+                            if (
+                                not eff_closer.attempted
+                                and fd in _LIVE_TRANSIENT_LOCK_FDS
+                                and fd not in _DEFERRED_TRANSIENT_LOCK_FDS
+                            ):
+                                if isinstance(_DEFERRED_TRANSIENT_LOCK_FDS, set):
+                                    set.add(_DEFERRED_TRANSIENT_LOCK_FDS, fd)
+                                else:
+                                    _DEFERRED_TRANSIENT_LOCK_FDS.add(fd)
             raise
 
-    def __exit__(self, exc_type: Any, exc: Any, _tb: Any) -> bool:
+    def _exit_backstop(
+        self,
+        exc_type: Any,
+        exc: Any,
+        *,
+        primary: Optional[BaseException] = None,
+    ) -> None:
+        """restart-R1 (R1-M2) / restart-R2 (M-1, Low 2): unwind backstop for
+        `_StoreFileLock.__exit__` if interrupted after offset-0 RESUME (e.g. on line 1 or on
+        entry to `_exit_guarded`) before `_exit_guarded` disarms `self._fd`."""
+        fd = self._fd
+        lock_path = self._lock_path
+        effective_timeout = self._effective_timeout
+        closer = self._closer
+        try:
+            if self._fd is not None:
+                self._fd = None
+            if self._closer is not None:
+                self._closer = None
+            if self._lock_path is not None:
+                self._lock_path = None
+            if self._lock_pid is not None:
+                self._lock_pid = None
+            if self._locked:
+                self._locked = False
+        finally:
+            if self._fd is not None:
+                try:
+                    object.__setattr__(self, "_fd", None)
+                except BaseException:
+                    pass
+            if self._closer is not None and self._fd is None:
+                try:
+                    object.__setattr__(self, "_closer", None)
+                except BaseException:
+                    pass
+            if fd is not None:
+                try:
+                    if closer is None or closer._fd != fd:
+                        closer = _OneShotCloser(fd)
+                    eff_lock_path = (
+                        lock_path
+                        if lock_path is not None
+                        else (
+                            self._path.parent / f".{self._path.name}.lock"
+                            if self._path is not None
+                            else Path(".store.lock")
+                        )
+                    )
+                    rel_primary = primary if primary is not None else (
+                        exc if (exc_type is not None or exc is not None) else None
+                    )
+                    try:
+                        self._release_fd(
+                            fd,
+                            eff_lock_path,
+                            effective_timeout,
+                            primary=rel_primary,
+                            closer=closer,
+                        )
+                    except (KeyboardInterrupt, SystemExit) as rel_ki:
+                        if rel_primary is not None and not isinstance(rel_primary, Exception):
+                            _attach_cleanup_exit_error(
+                                rel_primary, rel_ki, label="store file lock __exit__ release"
+                            )
+                        else:
+                            raise
+                    except BaseException as rel_err:
+                        if rel_primary is not None:
+                            _attach_cleanup_exit_error(
+                                rel_primary, rel_err, label="store file lock __exit__ release"
+                            )
+                        else:
+                            raise
+                finally:
+                    # restart-R2 (M-1): caller-side defer backstop if `_release_fd` is
+                    # interrupted at entry (RESUME) before its own head `try:`.
+                    if (
+                        (closer is None or not closer.attempted)
+                        and fd in _LIVE_TRANSIENT_LOCK_FDS
+                        and fd not in _DEFERRED_TRANSIENT_LOCK_FDS
+                    ):
+                        if isinstance(_DEFERRED_TRANSIENT_LOCK_FDS, set):
+                            set.add(_DEFERRED_TRANSIENT_LOCK_FDS, fd)
+                        else:
+                            _DEFERRED_TRANSIENT_LOCK_FDS.add(fd)
+
+    def _exit_guarded(self, exc_type: Any, exc: Any, _tb: Any) -> bool:
         fd = self._fd
         lock_path = self._lock_path
         lock_pid = self._lock_pid
         locked = self._locked
         effective_timeout = self._effective_timeout
+        closer = self._closer
         if fd is None or lock_path is None:
             self._fd = None
+            self._closer = None
             self._lock_path = None
             self._lock_pid = None
             self._locked = False
             return False
-        closer = _OneShotCloser(fd)
+        if closer is None or closer._fd != fd:
+            closer = _OneShotCloser(fd)
+            self._closer = closer
         cleanup_exc: Optional[BaseException] = None
         unlock_interrupt: Optional[BaseException] = None
         try:
             try:
-                self._fd = None
-                self._lock_path = None
-                self._lock_pid = None
-                self._locked = False
-                if locked and os is not None and os.getpid() == lock_pid:
-                    try:
-                        fcntl.flock(fd, fcntl.LOCK_UN)
-                    except OSError:
-                        pass
-            except (KeyboardInterrupt, SystemExit) as ki_exc:
-                unlock_interrupt = ki_exc
-                raise
-            except BaseException as err:
-                cleanup_exc = err
-        finally:
-            try:
-                if self._fd is not None:
-                    self._fd = None
-                if self._lock_path is not None:
-                    self._lock_path = None
-                if self._lock_pid is not None:
-                    self._lock_pid = None
-                if self._locked:
-                    self._locked = False
-            finally:
-                rel_primary = (
-                    unlock_interrupt
-                    if unlock_interrupt is not None
-                    else (exc if (exc_type is not None or exc is not None) else cleanup_exc)
-                )
                 try:
-                    self._release_fd(
-                        fd,
-                        lock_path,
-                        effective_timeout,
-                        primary=rel_primary,
-                        closer=closer,
+                    self._fd = None
+                    self._closer = None
+                    self._lock_path = None
+                    self._lock_pid = None
+                    self._locked = False
+                    if locked and os is not None and os.getpid() == lock_pid:
+                        try:
+                            fcntl.flock(fd, fcntl.LOCK_UN)
+                        except OSError:
+                            pass
+                except (KeyboardInterrupt, SystemExit) as ki_exc:
+                    unlock_interrupt = ki_exc
+                    raise
+                except BaseException as err:
+                    cleanup_exc = err
+            finally:
+                try:
+                    if self._fd is not None:
+                        self._fd = None
+                    if self._closer is not None:
+                        self._closer = None
+                    if self._lock_path is not None:
+                        self._lock_path = None
+                    if self._lock_pid is not None:
+                        self._lock_pid = None
+                    if self._locked:
+                        self._locked = False
+                finally:
+                    if self._fd is not None:
+                        try:
+                            object.__setattr__(self, "_fd", None)
+                        except BaseException:
+                            pass
+                    if self._closer is not None and self._fd is None:
+                        try:
+                            object.__setattr__(self, "_closer", None)
+                        except BaseException:
+                            pass
+                    rel_primary = (
+                        unlock_interrupt
+                        if unlock_interrupt is not None
+                        else (exc if (exc_type is not None or exc is not None) else cleanup_exc)
                     )
-                except (KeyboardInterrupt, SystemExit) as rel_ki:
-                    if unlock_interrupt is not None:
-                        _attach_cleanup_exit_error(
-                            unlock_interrupt, rel_ki, label="store file lock __exit__ release"
+                    try:
+                        self._release_fd(
+                            fd,
+                            lock_path,
+                            effective_timeout,
+                            primary=rel_primary,
+                            closer=closer,
                         )
-                    else:
-                        raise
-                except BaseException as rel_err:
-                    if unlock_interrupt is not None:
-                        _attach_cleanup_exit_error(
-                            unlock_interrupt, rel_err, label="store file lock __exit__ release"
-                        )
-                    elif cleanup_exc is None:
-                        cleanup_exc = rel_err
-                    elif exc is not None:
-                        _attach_cleanup_exit_error(exc, rel_err, label="store file lock __exit__ release")
-                    else:
-                        _attach_cleanup_exit_error(
-                            cleanup_exc, rel_err, label="store file lock __exit__ release"
-                        )
+                    except (KeyboardInterrupt, SystemExit) as rel_ki:
+                        if unlock_interrupt is not None:
+                            _attach_cleanup_exit_error(
+                                unlock_interrupt, rel_ki, label="store file lock __exit__ release"
+                            )
+                        else:
+                            raise
+                    except BaseException as rel_err:
+                        if unlock_interrupt is not None:
+                            _attach_cleanup_exit_error(
+                                unlock_interrupt, rel_err, label="store file lock __exit__ release"
+                            )
+                        elif cleanup_exc is None:
+                            cleanup_exc = rel_err
+                        elif exc is not None:
+                            _attach_cleanup_exit_error(exc, rel_err, label="store file lock __exit__ release")
+                        else:
+                            _attach_cleanup_exit_error(
+                                cleanup_exc, rel_err, label="store file lock __exit__ release"
+                            )
+        finally:
+            # restart-R2 (M-1 + Low 4): caller-side defer backstop enclosing both disarm and
+            # `_release_fd(...)`. Only defers once `self._fd` has been disarmed (`None`) so
+            # pre-disarm interrupts still delegate directly to `__exit__` -> `_exit_backstop`
+            # without racing a deferred drain against `closer`.
+            if (
+                self._fd is None
+                and not closer.attempted
+                and fd in _LIVE_TRANSIENT_LOCK_FDS
+                and fd not in _DEFERRED_TRANSIENT_LOCK_FDS
+            ):
+                if isinstance(_DEFERRED_TRANSIENT_LOCK_FDS, set):
+                    set.add(_DEFERRED_TRANSIENT_LOCK_FDS, fd)
+                else:
+                    _DEFERRED_TRANSIENT_LOCK_FDS.add(fd)
         if cleanup_exc is not None:
             if exc_type is not None or exc is not None:
                 if exc is not None:
@@ -1564,6 +1832,21 @@ class _StoreFileLock:
                 return False
             raise cleanup_exc
         return False
+
+    def __exit__(self, exc_type: Any, exc: Any, _tb: Any) -> bool:
+        # restart-R1 (R1-M2) / restart-R2 (Low 2): single-line `try: return ...` places bytecode
+        # offset 2 (first instruction after RESUME, with zero leading NOP) inside the exception
+        # table so a line-1 / post-RESUME interrupt triggers `_exit_backstop` reading live
+        # `self._fd`. A real CPython 3.11 signal at offset-0 `RESUME` itself precedes the
+        # exception table and is an irreducible pure-Python boundary (documented in DESIGN).
+        try: return self._exit_guarded(exc_type, exc, _tb)
+        except BaseException as head_exc:
+            if self._fd is not None:
+                self._exit_backstop(exc_type, exc, primary=head_exc)
+            raise
+        finally:
+            if self._fd is not None:
+                self._exit_backstop(exc_type, exc, primary=exc)
 
 
 def _store_file_lock(path: Optional[Path], *, timeout: Optional[float] = None) -> _StoreFileLock:
@@ -1662,12 +1945,15 @@ def _format_safe_io_error(exc: BaseException, path_name: str, *, allow_pathless_
 
 
 def _acquire_owner_lock(path: Path, label: str) -> int:
-    """r1w-P4 / r1bd (M3): acquire a non-blocking exclusive flock on `.<name>.owner` held for the
-    handle's lifetime (matching clerk.py / runguard.py). Fails closed with GateRefused if another
-    handle or process already owns the store. Keeps `os.open` through `fcntl.flock` under one
-    rollback scope so no opened descriptor can leak on an intermediate interrupt."""
+    """r1w-P4 / r1bd (M3) / restart-R1 (M3): acquire a non-blocking exclusive flock on
+    `.<name>.owner` held for the handle's lifetime (matching clerk.py / runguard.py). Fails closed
+    with GateRefused if another handle or process already owns the store. Keeps `os.open` through
+    `fcntl.flock` under one persistent `_OneShotCloser` ownership authority across inner and outer
+    cleanup scopes (never clearing `fd` before a close backstop exists and never retrying once
+    `closer.attempted` is True)."""
     lock_path = _owner_lock_path(path)
     fd: Optional[int] = None
+    closer: Optional[_OneShotCloser] = None
     try:
         try:
             fd = os.open(str(lock_path), os.O_CREAT | os.O_RDWR, 0o600)
@@ -1676,15 +1962,14 @@ def _acquire_owner_lock(path: Path, label: str) -> int:
             raise _OwnerLockIOError(
                 f"{label} single-owner lock failed ({type(exc).__name__}, errno={err_name}, path={lock_path.name})"
             ) from None
+        closer = _OneShotCloser(fd)
         try:
             fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except BlockingIOError:
             err = GateRefused(
                 f"{label} is already owned by another handle or process (single-owner lock held)"
             )
-            close_fd = fd
-            fd = None
-            _close_fd_best_effort(close_fd, primary=err, label="owner lock acquire close")
+            _close_fd_best_effort_closer(closer, primary=err, label="owner lock acquire close")
             err.__suppress_context__ = True
             raise err
         except OSError as exc:
@@ -1697,17 +1982,21 @@ def _acquire_owner_lock(path: Path, label: str) -> int:
                 err = _OwnerLockIOError(
                     f"{label} single-owner lock failed ({type(exc).__name__}, errno={err_name}, path={lock_path.name})"
                 )
-            close_fd = fd
-            fd = None
-            _close_fd_best_effort(close_fd, primary=err, label="owner lock acquire close")
+            _close_fd_best_effort_closer(closer, primary=err, label="owner lock acquire close")
             err.__suppress_context__ = True
             raise err
         return fd
     except BaseException as exc:
-        if fd is not None:
-            close_fd = fd
-            fd = None
-            _close_fd_best_effort(close_fd, primary=exc, label="owner lock acquire close")
+        if closer is not None:
+            if not closer.attempted:
+                _dispose_unattempted_closer(
+                    closer,
+                    primary=exc,
+                    label="owner lock acquire close",
+                    ignore_oserror_without_primary=True,
+                )
+        elif fd is not None:
+            _close_fd_best_effort(fd, primary=exc, label="owner lock acquire close")
         raise
 
 
@@ -1764,7 +2053,16 @@ def _close_inherited_owner_fds_in_child() -> None:
             store._owner_releasing = False
             fd = getattr(store, "_owner_fd", None)
             if fd is not None:
-                closer = _OneShotCloser(fd)
+                closer = getattr(store, "_owner_closer", None)
+                if closer is None or closer._fd != fd:
+                    closer = _OneShotCloser(fd)
+                    try:
+                        object.__setattr__(store, "_owner_closer", closer)
+                    except BaseException:
+                        try:
+                            store._owner_closer = closer
+                        except BaseException:
+                            pass
                 pre_exc = None
                 try:
                     store._owner_fd = None
@@ -1778,6 +2076,21 @@ def _close_inherited_owner_fds_in_child() -> None:
                     pre_exc = exc
                     raise
                 finally:
+                    # restart-R1 (M4): retire authoritative `_owner_fd` slot BEFORE fallback
+                    # disposal; and because `store._owner_closer` holds this exact `_OneShotCloser`
+                    # (cleared only after both slot retirement and attempt), no later child
+                    # `close()`/`__del__()` can construct a fresh closer targeting a retired fd.
+                    slot_cleared = getattr(store, "_owner_fd", None) != fd
+                    if not slot_cleared:
+                        try:
+                            object.__setattr__(store, "_owner_fd", None)
+                            slot_cleared = getattr(store, "_owner_fd", None) != fd
+                        except BaseException:
+                            try:
+                                store._owner_fd = None
+                                slot_cleared = getattr(store, "_owner_fd", None) != fd
+                            except BaseException:
+                                pass
                     if not closer.attempted:
                         _dispose_unattempted_closer(
                             closer,
@@ -1785,6 +2098,12 @@ def _close_inherited_owner_fds_in_child() -> None:
                             label="child inherited owner lock fd close",
                             ignore_oserror_without_primary=True,
                         )
+                    if slot_cleared and closer.attempted:
+                        try:
+                            if getattr(store, "_owner_closer", None) is closer:
+                                object.__setattr__(store, "_owner_closer", None)
+                        except BaseException:
+                            pass
     finally:
         _FORK_LOCK.release()
 
@@ -1797,14 +2116,10 @@ if hasattr(os, "register_at_fork"):
     )
 
 
-def _release_owner_lock_closer(
+def _release_owner_lock_closer_guarded(
     closer: _OneShotCloser,
     owner_pid: Optional[int] = None,
 ) -> None:
-    """r1bd (M4): release an acquired single-owner flock tracked by `_OneShotCloser`. Requires a
-    confirmed matching `owner_pid` before calling LOCK_UN; always attempts one-shot close inside
-    nested try/finally even if unlock is interrupted or a second interrupt arrives before
-    `os.close(fd)` is entered (`closer.attempted is False`), and never retries once attempted."""
     if closer.attempted:
         return
     unlock_exc: Optional[BaseException] = None
@@ -1853,14 +2168,64 @@ def _release_owner_lock_closer(
                 )
 
 
+def _release_owner_lock_closer(
+    closer: _OneShotCloser,
+    owner_pid: Optional[int] = None,
+) -> None:
+    """r1bd (M4) / restart-R1 / restart-R2 (Low 2): release an acquired single-owner flock tracked
+    by `_OneShotCloser`. Requires a confirmed matching `owner_pid` before calling LOCK_UN;
+    single-line `try: return ...` places bytecode offset 2 (after `RESUME`, zero leading `NOP`)
+    inside the exception table so a line-1 / post-`RESUME` interrupt closes an unattempted closer
+    once and never retries once attempted (offset-0 `RESUME` remains an irreducible pure-Python
+    signal boundary when called without an enclosing caller backstop)."""
+    try: return _release_owner_lock_closer_guarded(closer, owner_pid)
+    except BaseException as exc:
+        if not closer.attempted:
+            _dispose_unattempted_closer(
+                closer,
+                primary=exc,
+                label="owner lock release close",
+                ignore_oserror_without_primary=True,
+            )
+        raise
+
+
 def _release_store_owner_slot(store: Any, *, clear_pid_when_none: bool = True) -> None:
-    """r1bd (M4): release a store handle's `_owner_fd` under `_OneShotCloser` so an interrupt
-    after `store._owner_fd = None` and before `os.close(fd)` is attempted still closes `fd` once
-    (releasing both the fd and exclusive `.owner` flock) and always clears `_owner_releasing`."""
+    """r1bd (M4) / restart-R1 (M4): release a store handle's `_owner_fd` under its persistent
+    `_owner_closer` (`_OneShotCloser`) so an interrupt before or after `store._owner_fd = None`
+    retires the authoritative slot BEFORE disposal, closes an unattempted fd once, never retries
+    an already-attempted closer even if a stale `_owner_fd` survived, and always clears
+    `_owner_releasing`."""
     fd = getattr(store, "_owner_fd", None)
     owner_pid = getattr(store, "_owner_pid", None)
     if fd is not None:
-        closer = _OneShotCloser(fd)
+        closer = getattr(store, "_owner_closer", None)
+        if closer is None or closer._fd != fd:
+            closer = _OneShotCloser(fd)
+            try:
+                object.__setattr__(store, "_owner_closer", closer)
+            except BaseException:
+                try:
+                    store._owner_closer = closer
+                except BaseException:
+                    pass
+        if closer.attempted:
+            try:
+                if getattr(store, "_owner_fd", None) == fd:
+                    try:
+                        object.__setattr__(store, "_owner_fd", None)
+                    except BaseException:
+                        store._owner_fd = None
+                if getattr(store, "_owner_fd", None) != fd and getattr(store, "_owner_closer", None) is closer:
+                    try:
+                        object.__setattr__(store, "_owner_closer", None)
+                    except BaseException:
+                        store._owner_closer = None
+                if getattr(store, "_owner_pid", None) is not None:
+                    store._owner_pid = None
+            finally:
+                store._owner_releasing = False
+            return
         rel_exc: Optional[BaseException] = None
         try:
             store._owner_releasing = True
@@ -1872,6 +2237,14 @@ def _release_store_owner_slot(store: Any, *, clear_pid_when_none: bool = True) -
             raise
         finally:
             try:
+                if getattr(store, "_owner_fd", None) == fd:
+                    try:
+                        object.__setattr__(store, "_owner_fd", None)
+                    except BaseException:
+                        try:
+                            store._owner_fd = None
+                        except BaseException:
+                            pass
                 if not closer.attempted:
                     _dispose_unattempted_closer(
                         closer,
@@ -1882,13 +2255,26 @@ def _release_store_owner_slot(store: Any, *, clear_pid_when_none: bool = True) -
             finally:
                 try:
                     if getattr(store, "_owner_fd", None) == fd:
-                        store._owner_fd = None
+                        try:
+                            object.__setattr__(store, "_owner_fd", None)
+                        except BaseException:
+                            store._owner_fd = None
+                    if getattr(store, "_owner_fd", None) != fd and getattr(store, "_owner_closer", None) is closer:
+                        try:
+                            object.__setattr__(store, "_owner_closer", None)
+                        except BaseException:
+                            store._owner_closer = None
                     if getattr(store, "_owner_pid", None) is not None:
                         store._owner_pid = None
                 finally:
                     store._owner_releasing = False
     elif clear_pid_when_none:
         store._owner_pid = None
+        if getattr(store, "_owner_closer", None) is not None:
+            try:
+                object.__setattr__(store, "_owner_closer", None)
+            except BaseException:
+                store._owner_closer = None
 
 
 def _release_owner_lock(fd: Optional[int], owner_pid: Optional[int] = None) -> None:
@@ -2156,6 +2542,7 @@ class VersionStore:
         self._created_pid: int = os.getpid()
         self._owner_pid: Optional[int] = None
         self._owner_fd: Optional[int] = None
+        self._owner_closer: Optional[_OneShotCloser] = None
         self._owner_acquiring: bool = False
         self._owner_releasing: bool = False
         self._closed: bool = False
@@ -2220,63 +2607,134 @@ class VersionStore:
     def _ensure_owner_lock(self) -> None:
         self._check_owner_process()
         if self._path is not None and self._exclusive_owner and self._owner_fd is None:
-            fork_acquired = False
+            fork_acquired: Any = False
             fd: Optional[int] = None
+            owner_closer: Optional[_OneShotCloser] = None
             owner_pid: Optional[int] = None
             acq_exc: Optional[BaseException] = None
             try:
-                fork_acquired = _FORK_LOCK.acquire(timeout=max(0.0, float(STORE_LOCK_TIMEOUT_SECONDS)))
-                if not fork_acquired:
-                    raise _OwnerLockIOError("store lock busy") from None
                 try:
-                    self._owner_acquiring = True
-                    self._check_owner_process()
-                    if self._owner_fd is None:
-                        try:
-                            fd = _acquire_owner_lock(self._path, "version store")
-                            owner_pid = os.getpid()
-                            if self._closed:
-                                raise GateRefused("the version store handle is closed")
-                            self._owner_pid = owner_pid
-                            self._owner_fd = fd
-                        except BaseException as exc:
-                            acq_exc = exc
-                            raise
-                        finally:
-                            if fd is not None and (acq_exc is not None or self._owner_fd != fd):
-                                # r1bc / r1bd (M3): single ownership authority — clear the handle's
-                                # owner slots BEFORE releasing `fd` once so no rollback path
-                                # (including an interrupt right after `_acquire_owner_lock` returns)
-                                # can leak `fd` or leave a stale fd on `self`.
-                                close_fd = fd
-                                fd = None
-                                try:
-                                    if self._owner_fd == close_fd:
-                                        self._owner_fd = None
-                                    self._owner_pid = None
-                                finally:
+                    fork_acquired = _FORK_LOCK.acquire(timeout=max(0.0, float(STORE_LOCK_TIMEOUT_SECONDS)))
+                    if not fork_acquired:
+                        raise _OwnerLockIOError("store lock busy") from None
+                    try:
+                        self._owner_acquiring = True
+                        self._check_owner_process()
+                        if self._owner_fd is None:
+                            try:
+                                fd = _acquire_owner_lock(self._path, "version store")
+                                owner_closer = _OneShotCloser(fd)
+                                owner_pid = os.getpid()
+                                if self._closed:
+                                    raise GateRefused("the version store handle is closed")
+                                self._owner_pid = owner_pid
+                                self._owner_closer = owner_closer
+                                self._owner_fd = fd
+                            except BaseException as exc:
+                                acq_exc = exc
+                                raise
+                            finally:
+                                if fd is not None and (acq_exc is not None or self._owner_fd != fd):
+                                    # r1bc / r1bd (M3) / restart-R1 (M4): retire authoritative slot
+                                    # BEFORE disposal under persistent `eff_closer` so no disarm
+                                    # fault can leave a stale `_owner_fd` targeting a closed fd.
+                                    eff_closer = owner_closer if owner_closer is not None else _OneShotCloser(fd)
+                                    owner_closer = eff_closer
+                                    if self._owner_fd == fd and self._owner_closer is not eff_closer:
+                                        try:
+                                            object.__setattr__(self, "_owner_closer", eff_closer)
+                                        except BaseException:
+                                            pass
+                                    disarm_exc: Optional[BaseException] = None
                                     try:
-                                        _release_owner_lock(close_fd, owner_pid)
-                                    except (KeyboardInterrupt, SystemExit) as rel_ki:
-                                        if acq_exc is not None and not isinstance(acq_exc, Exception):
-                                            _attach_cleanup_exit_error(
-                                                acq_exc, rel_ki, label="owner lock acquire rollback"
-                                            )
-                                        else:
-                                            raise
-                                    except BaseException as rel_exc:
-                                        if acq_exc is not None:
-                                            _attach_cleanup_exit_error(
-                                                acq_exc, rel_exc, label="owner lock acquire rollback"
-                                            )
-                                        else:
-                                            raise
+                                        if self._owner_fd == fd:
+                                            try:
+                                                self._owner_fd = None
+                                            except BaseException as derr:
+                                                try:
+                                                    object.__setattr__(self, "_owner_fd", None)
+                                                except BaseException:
+                                                    pass
+                                                if acq_exc is not None:
+                                                    if isinstance(derr, (KeyboardInterrupt, SystemExit)) and isinstance(acq_exc, Exception):
+                                                        disarm_exc = derr
+                                                        raise
+                                                    _attach_cleanup_exit_error(
+                                                        acq_exc, derr, label="owner lock acquire rollback disarm"
+                                                    )
+                                                else:
+                                                    disarm_exc = derr
+                                                    raise
+                                        if self._owner_fd != fd and self._owner_closer is eff_closer:
+                                            try:
+                                                self._owner_closer = None
+                                            except BaseException:
+                                                try:
+                                                    object.__setattr__(self, "_owner_closer", None)
+                                                except BaseException:
+                                                    pass
+                                        try:
+                                            self._owner_pid = None
+                                        except BaseException as perr:
+                                            try:
+                                                object.__setattr__(self, "_owner_pid", None)
+                                            except BaseException:
+                                                pass
+                                            if acq_exc is not None:
+                                                if isinstance(perr, (KeyboardInterrupt, SystemExit)) and isinstance(acq_exc, Exception):
+                                                    disarm_exc = perr
+                                                    raise
+                                                _attach_cleanup_exit_error(
+                                                    acq_exc, perr, label="owner lock acquire rollback disarm"
+                                                )
+                                            else:
+                                                disarm_exc = perr
+                                                raise
+                                    finally:
+                                        if self._owner_fd == fd:
+                                            try:
+                                                object.__setattr__(self, "_owner_fd", None)
+                                            except BaseException:
+                                                pass
+                                        if self._owner_fd != fd and self._owner_closer is eff_closer:
+                                            try:
+                                                object.__setattr__(self, "_owner_closer", None)
+                                            except BaseException:
+                                                pass
+                                        eff_primary = disarm_exc if disarm_exc is not None else acq_exc
+                                        try:
+                                            _release_owner_lock_closer(eff_closer, owner_pid)
+                                        except (KeyboardInterrupt, SystemExit) as rel_ki:
+                                            if eff_primary is not None and not isinstance(eff_primary, Exception):
+                                                _attach_cleanup_exit_error(
+                                                    eff_primary, rel_ki, label="owner lock acquire rollback"
+                                                )
+                                            else:
+                                                raise
+                                        except BaseException as rel_exc:
+                                            if eff_primary is not None:
+                                                _attach_cleanup_exit_error(
+                                                    eff_primary, rel_exc, label="owner lock acquire rollback"
+                                                )
+                                            else:
+                                                raise
+                                        finally:
+                                            if not eff_closer.attempted:
+                                                _dispose_unattempted_closer(
+                                                    eff_closer,
+                                                    primary=eff_primary,
+                                                    label="owner lock acquire rollback",
+                                                    ignore_oserror_without_primary=True,
+                                                )
+                    finally:
+                        self._owner_acquiring = False
                 finally:
-                    self._owner_acquiring = False
+                    # restart-R1 (M1): non-premature `_FORK_LOCK` release.
+                    if fork_acquired:
+                        fork_acquired = _FORK_LOCK.release()
             finally:
                 if fork_acquired:
-                    fork_acquired = False
-                    _FORK_LOCK.release()
+                    fork_acquired = _FORK_LOCK.release()
 
     def close(self) -> None:
         """Release the single-owner flock synchronized with fork (only in the confirmed owning PID;
@@ -2919,6 +3377,7 @@ class FenceStore:
         self._created_pid: int = os.getpid()
         self._owner_pid: Optional[int] = None
         self._owner_fd: Optional[int] = None
+        self._owner_closer: Optional[_OneShotCloser] = None
         self._owner_acquiring: bool = False
         self._owner_releasing: bool = False
         self._closed: bool = False
@@ -2988,63 +3447,134 @@ class FenceStore:
     def _ensure_owner_lock(self) -> None:
         self._check_owner_process()
         if self._path is not None and self._exclusive_owner and self._owner_fd is None:
-            fork_acquired = False
+            fork_acquired: Any = False
             fd: Optional[int] = None
+            owner_closer: Optional[_OneShotCloser] = None
             owner_pid: Optional[int] = None
             acq_exc: Optional[BaseException] = None
             try:
-                fork_acquired = _FORK_LOCK.acquire(timeout=max(0.0, float(STORE_LOCK_TIMEOUT_SECONDS)))
-                if not fork_acquired:
-                    raise _OwnerLockIOError("store lock busy") from None
                 try:
-                    self._owner_acquiring = True
-                    self._check_owner_process()
-                    if self._owner_fd is None:
-                        try:
-                            fd = _acquire_owner_lock(self._path, "local fence store")
-                            owner_pid = os.getpid()
-                            if self._closed:
-                                raise GateRefused("the local fence store handle is closed")
-                            self._owner_pid = owner_pid
-                            self._owner_fd = fd
-                        except BaseException as exc:
-                            acq_exc = exc
-                            raise
-                        finally:
-                            if fd is not None and (acq_exc is not None or self._owner_fd != fd):
-                                # r1bc / r1bd (M3): single ownership authority — clear the handle's
-                                # owner slots BEFORE releasing `fd` once so no rollback path
-                                # (including an interrupt right after `_acquire_owner_lock` returns)
-                                # can leak `fd` or leave a stale fd on `self`.
-                                close_fd = fd
-                                fd = None
-                                try:
-                                    if self._owner_fd == close_fd:
-                                        self._owner_fd = None
-                                    self._owner_pid = None
-                                finally:
+                    fork_acquired = _FORK_LOCK.acquire(timeout=max(0.0, float(STORE_LOCK_TIMEOUT_SECONDS)))
+                    if not fork_acquired:
+                        raise _OwnerLockIOError("store lock busy") from None
+                    try:
+                        self._owner_acquiring = True
+                        self._check_owner_process()
+                        if self._owner_fd is None:
+                            try:
+                                fd = _acquire_owner_lock(self._path, "local fence store")
+                                owner_closer = _OneShotCloser(fd)
+                                owner_pid = os.getpid()
+                                if self._closed:
+                                    raise GateRefused("the local fence store handle is closed")
+                                self._owner_pid = owner_pid
+                                self._owner_closer = owner_closer
+                                self._owner_fd = fd
+                            except BaseException as exc:
+                                acq_exc = exc
+                                raise
+                            finally:
+                                if fd is not None and (acq_exc is not None or self._owner_fd != fd):
+                                    # r1bc / r1bd (M3) / restart-R1 (M4): retire authoritative slot
+                                    # BEFORE disposal under persistent `eff_closer` so no disarm
+                                    # fault can leave a stale `_owner_fd` targeting a closed fd.
+                                    eff_closer = owner_closer if owner_closer is not None else _OneShotCloser(fd)
+                                    owner_closer = eff_closer
+                                    if self._owner_fd == fd and self._owner_closer is not eff_closer:
+                                        try:
+                                            object.__setattr__(self, "_owner_closer", eff_closer)
+                                        except BaseException:
+                                            pass
+                                    disarm_exc: Optional[BaseException] = None
                                     try:
-                                        _release_owner_lock(close_fd, owner_pid)
-                                    except (KeyboardInterrupt, SystemExit) as rel_ki:
-                                        if acq_exc is not None and not isinstance(acq_exc, Exception):
-                                            _attach_cleanup_exit_error(
-                                                acq_exc, rel_ki, label="owner lock acquire rollback"
-                                            )
-                                        else:
-                                            raise
-                                    except BaseException as rel_exc:
-                                        if acq_exc is not None:
-                                            _attach_cleanup_exit_error(
-                                                acq_exc, rel_exc, label="owner lock acquire rollback"
-                                            )
-                                        else:
-                                            raise
+                                        if self._owner_fd == fd:
+                                            try:
+                                                self._owner_fd = None
+                                            except BaseException as derr:
+                                                try:
+                                                    object.__setattr__(self, "_owner_fd", None)
+                                                except BaseException:
+                                                    pass
+                                                if acq_exc is not None:
+                                                    if isinstance(derr, (KeyboardInterrupt, SystemExit)) and isinstance(acq_exc, Exception):
+                                                        disarm_exc = derr
+                                                        raise
+                                                    _attach_cleanup_exit_error(
+                                                        acq_exc, derr, label="owner lock acquire rollback disarm"
+                                                    )
+                                                else:
+                                                    disarm_exc = derr
+                                                    raise
+                                        if self._owner_fd != fd and self._owner_closer is eff_closer:
+                                            try:
+                                                self._owner_closer = None
+                                            except BaseException:
+                                                try:
+                                                    object.__setattr__(self, "_owner_closer", None)
+                                                except BaseException:
+                                                    pass
+                                        try:
+                                            self._owner_pid = None
+                                        except BaseException as perr:
+                                            try:
+                                                object.__setattr__(self, "_owner_pid", None)
+                                            except BaseException:
+                                                pass
+                                            if acq_exc is not None:
+                                                if isinstance(perr, (KeyboardInterrupt, SystemExit)) and isinstance(acq_exc, Exception):
+                                                    disarm_exc = perr
+                                                    raise
+                                                _attach_cleanup_exit_error(
+                                                    acq_exc, perr, label="owner lock acquire rollback disarm"
+                                                )
+                                            else:
+                                                disarm_exc = perr
+                                                raise
+                                    finally:
+                                        if self._owner_fd == fd:
+                                            try:
+                                                object.__setattr__(self, "_owner_fd", None)
+                                            except BaseException:
+                                                pass
+                                        if self._owner_fd != fd and self._owner_closer is eff_closer:
+                                            try:
+                                                object.__setattr__(self, "_owner_closer", None)
+                                            except BaseException:
+                                                pass
+                                        eff_primary = disarm_exc if disarm_exc is not None else acq_exc
+                                        try:
+                                            _release_owner_lock_closer(eff_closer, owner_pid)
+                                        except (KeyboardInterrupt, SystemExit) as rel_ki:
+                                            if eff_primary is not None and not isinstance(eff_primary, Exception):
+                                                _attach_cleanup_exit_error(
+                                                    eff_primary, rel_ki, label="owner lock acquire rollback"
+                                                )
+                                            else:
+                                                raise
+                                        except BaseException as rel_exc:
+                                            if eff_primary is not None:
+                                                _attach_cleanup_exit_error(
+                                                    eff_primary, rel_exc, label="owner lock acquire rollback"
+                                                )
+                                            else:
+                                                raise
+                                        finally:
+                                            if not eff_closer.attempted:
+                                                _dispose_unattempted_closer(
+                                                    eff_closer,
+                                                    primary=eff_primary,
+                                                    label="owner lock acquire rollback",
+                                                    ignore_oserror_without_primary=True,
+                                                )
+                    finally:
+                        self._owner_acquiring = False
                 finally:
-                    self._owner_acquiring = False
+                    # restart-R1 (M1): non-premature `_FORK_LOCK` release.
+                    if fork_acquired:
+                        fork_acquired = _FORK_LOCK.release()
             finally:
                 if fork_acquired:
-                    fork_acquired = False
-                    _FORK_LOCK.release()
+                    fork_acquired = _FORK_LOCK.release()
 
     def close(self) -> None:
         """Release the single-owner flock synchronized with fork (only in the confirmed owning PID;
@@ -5164,48 +5694,110 @@ class GateVerifier:
             self._entered: bool = False
 
         def __enter__(self) -> None:
-            self._verifier._policy_commit_lock.acquire()
-            entered = False
+            commit_lock = self._verifier._policy_commit_lock
+            commit_acquired: Any = False
+            inflight_inc = False
+            published = False
             try:
-                with self._verifier._policy_lock:
-                    cur_pins, cur_epoch = self._verifier._pin_state
-                    if not (
-                        cur_epoch == self._snap_epoch
-                        and cur_pins == self._snap_pins
-                        and self._verifier._reload_inflight == 0
-                        and self._verifier._fence_error is None
-                    ):
-                        raise _PolicyAuthorityRevoked("policy authority invalidated before commit")
-                    self._verifier._policy_inflight += 1
-                    entered = True
+                try:
+                    commit_acquired = commit_lock.acquire()
+                    with self._verifier._policy_lock:
+                        cur_pins, cur_epoch = self._verifier._pin_state
+                        if not (
+                            cur_epoch == self._snap_epoch
+                            and cur_pins == self._snap_pins
+                            and self._verifier._reload_inflight == 0
+                            and self._verifier._fence_error is None
+                        ):
+                            raise _PolicyAuthorityRevoked("policy authority invalidated before commit")
+                        self._verifier._policy_inflight += 1
+                        inflight_inc = True
+                    self._entered = True
+                    published = True
+                finally:
+                    if not published:
+                        try:
+                            if self._entered:
+                                try:
+                                    self._entered = False
+                                except BaseException:
+                                    try:
+                                        object.__setattr__(self, "_entered", False)
+                                    except BaseException:
+                                        pass
+                        finally:
+                            try:
+                                if inflight_inc:
+                                    with self._verifier._policy_lock:
+                                        self._verifier._policy_inflight -= 1
+                                        inflight_inc = False
+                            finally:
+                                if commit_acquired:
+                                    commit_acquired = commit_lock.release()
             finally:
-                if not entered:
-                    self._verifier._policy_commit_lock.release()
-            self._entered = True
+                if not published:
+                    try:
+                        if self._entered:
+                            try:
+                                object.__setattr__(self, "_entered", False)
+                            except BaseException:
+                                pass
+                    finally:
+                        try:
+                            if inflight_inc:
+                                with self._verifier._policy_lock:
+                                    self._verifier._policy_inflight -= 1
+                                    inflight_inc = False
+                        finally:
+                            if commit_acquired:
+                                commit_acquired = commit_lock.release()
 
-        def __exit__(self, exc_type: Any, exc: Any, _tb: Any) -> bool:
+        def _exit_guarded(self, exc_type: Any, exc: Any, _tb: Any) -> bool:
             if not self._entered:
                 return False
-            self._entered = False
+            commit_lock = self._verifier._policy_commit_lock
+            need_release: Any = True
+            inflight_pending = True
             cleanup_exc: Optional[BaseException] = None
             try:
-                with self._verifier._policy_lock:
-                    self._verifier._policy_inflight -= 1
-            except (KeyboardInterrupt, SystemExit):
                 try:
-                    self._verifier._policy_commit_lock.release()
-                except BaseException:
-                    pass
-                raise
-            except BaseException as err:
-                cleanup_exc = err
-            try:
-                self._verifier._policy_commit_lock.release()
-            except (KeyboardInterrupt, SystemExit):
-                raise
-            except BaseException as err:
-                if cleanup_exc is None:
+                    self._entered = False
+                except BaseException as err:
+                    try:
+                        object.__setattr__(self, "_entered", False)
+                    except BaseException:
+                        pass
+                    if isinstance(err, (KeyboardInterrupt, SystemExit)):
+                        raise
                     cleanup_exc = err
+                try:
+                    with self._verifier._policy_lock:
+                        self._verifier._policy_inflight -= 1
+                        inflight_pending = False
+                except (KeyboardInterrupt, SystemExit):
+                    raise
+                except BaseException as err:
+                    if cleanup_exc is None:
+                        cleanup_exc = err
+                try:
+                    need_release = commit_lock.release()
+                except (KeyboardInterrupt, SystemExit):
+                    raise
+                except BaseException as err:
+                    if cleanup_exc is None:
+                        cleanup_exc = err
+            finally:
+                try:
+                    if inflight_pending:
+                        try:
+                            with self._verifier._policy_lock:
+                                self._verifier._policy_inflight -= 1
+                                inflight_pending = False
+                        except BaseException:
+                            pass
+                finally:
+                    if need_release:
+                        need_release = commit_lock.release()
             if cleanup_exc is not None:
                 if exc_type is not None or exc is not None:
                     if exc is not None:
@@ -5215,6 +5807,20 @@ class GateVerifier:
                     return False
                 raise cleanup_exc
             return False
+
+        def __exit__(self, exc_type: Any, exc: Any, _tb: Any) -> bool:
+            try: return self._exit_guarded(exc_type, exc, _tb)
+            finally:
+                if self._entered:
+                    try:
+                        object.__setattr__(self, "_entered", False)
+                    except BaseException:
+                        pass
+                    try:
+                        with self._verifier._policy_lock:
+                            self._verifier._policy_inflight -= 1
+                    finally:
+                        self._verifier._policy_commit_lock.release()
 
     def _policy_commit_guard(
         self, snap_pins: Pins, snap_epoch: int

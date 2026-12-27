@@ -101,17 +101,54 @@ offline one-key stop never stalls indefinitely behind lock contention:
    or an interrupted `LOCK_UN`) and *before* `os.close(fd)` is attempted (`attempted is False`),
    the integer cannot yet have been reused, so unwind `finally` backstops still perform the
    single `os.close(fd)` call (releasing both fd and flock at the OS level). Bounded `_FORK_LOCK`
-   acquisitions initialize locals before acquiring and release in an outer `try/finally`
-   independent of fd cleanup; `_StoreFileLock.__enter__` guards open-through-publication under
-   one rollback scope (disarming fields, unlocking if flocked, unregistering, and closing once on
-   failure); and owner-lock acquisition initializes rollback state before acquiring under one
-   acquisition-to-publication scope. **Residual async-signal window:** without C-level signal
-   masking, pure Python retains irreducible single-bytecode async-signal boundaries (between a C
-   `RLock.acquire()` or `os.open()`/`_acquire_owner_lock()` return and its immediate `STORE_FAST`,
-   between `self._attempted = True` and entering C `posix.close(fd)`, and between final attribute
-   publication in `__enter__` and Python entering the `with` body); these windows are minimized
-   to local/slot operations with no intervening calls and cannot be closed further in pure
-   Python. Within a single process, each `GateVerifier` serializes its mutating non-stop
+   acquisitions (`_StoreFileLock.__enter__`, `_StoreFileLock._release_fd`,
+   `VersionStore._ensure_owner_lock`, `FenceStore._ensure_owner_lock`) initialize locals before
+   acquiring and use a double-guarded non-premature release (`if fork_acquired: fork_acquired =
+   _FORK_LOCK.release()`) independent of fd cleanup so real post-acquire and pre-release
+   eval-breaker interrupts (after `acquire()` stores `fork_acquired`, and across release
+   backstops) do not strand `_FORK_LOCK`. `_PolicyCommitGuard.__enter__` guards
+   acquire-through-publication (mutex acquisition, `_policy_inflight` increment, and
+   `self._entered = True`) as one unwindable transaction, and `_PolicyCommitGuard.__exit__`
+   guards teardown from bytecode offset 2 (first instruction after `RESUME`).
+   `_StoreFileLock._release_fd` preserves explicit immediate-or-deferred fd ownership across
+   every branch (closing under `_FORK_LOCK` when held or adding `fd` to
+   `_DEFERRED_TRANSIENT_LOCK_FDS` when not held), all three `_release_fd` callers
+   (`_StoreFileLock.__enter__` rollback, `_StoreFileLock._exit_backstop`, and
+   `_StoreFileLock._exit_guarded` — with `_exit_guarded`'s backstop enclosing its disarm region)
+   wrap the call in a caller-side `try/finally` defer backstop (adding `fd` via unbound
+   `set.add(_DEFERRED_TRANSIENT_LOCK_FDS, fd)` if the closer is unattempted and `fd` is still
+   live and not yet deferred, so even a CPython 3.11 signal at `_release_fd`'s function-entry
+   `RESUME` eval-breaker defers the fd for drain on the next `_FORK_LOCK` entry), and
+   `_drain_deferred_transient_fds_locked` keeps each queued `dfd` in
+   `_DEFERRED_TRANSIENT_LOCK_FDS` until its `_OneShotCloser` is constructed and its protected
+   `try/finally` is active. `_acquire_owner_lock` and `_StoreFileLock.__enter__` retain one
+   persistent `_OneShotCloser` owner across inner and outer cleanup scopes without clearing `fd`
+   before a close backstop exists. `VersionStore` and `FenceStore` retain their handle-owned
+   `_owner_closer` (`_OneShotCloser`) across acquisition rollback, `close()`/`__del__()`, and
+   fork-child cleanup, retiring `_owner_fd = None` before fallback disposal so a stale handle slot
+   can never construct a fresh closer targeting a reused fd number. `_StoreFileLock.__exit__`,
+   `_PolicyCommitGuard.__exit__`, and `_release_owner_lock_closer` use single-line
+   `try: return ...` to place bytecode offset 2 (first body instruction after `RESUME`, with
+   zero leading `NOP`) inside the exception table — covering line-1 / post-`RESUME` interrupts
+   (with `_StoreFileLock.__exit__` reading live `self._*` fields in `_exit_backstop`), but
+   **not** CPython 3.11's offset-0 `RESUME` eval-breaker before the `try:` table begins.
+   **Residual async-signal window & trace-model distinction:** without C-level signal masking,
+   pure Python retains irreducible async-signal boundaries — specifically: (1) CPython 3.11's
+   offset-0 function-entry `RESUME` eval-breaker on top-level exit/release entrypoints
+   (`_StoreFileLock.__exit__`, `_PolicyCommitGuard.__exit__`, and `_release_owner_lock_closer`
+   when called without an enclosing caller backstop; because Python's `with` statement never
+   retries `__exit__`, a signal at `__exit__` `RESUME` escapes before offset 2 and can leave the
+   fd/flock or commit lock held); (2) single-bytecode windows between a C
+   `acquire()`/`release()`/`os.open()`/`_acquire_owner_lock()` return and its immediate
+   `STORE_FAST`/`STORE_ATTR`; (3) between `self._attempted = True` and entering C
+   `posix.close(fd)`; (4) between final attribute publication in `__enter__` and Python entering
+   the `with` body; and (5) multiple nested async interrupts arriving inside successive `finally`
+   backstops themselves. These boundaries cannot be closed further in pure Python. Separately,
+   under synthetic `sys.settrace` `"line"` injection, CPython 3.11 emits standalone `NOP`
+   instructions for `try:` header lines that have no exception-table entry and no eval-breaker
+   check; real asynchronous signals cannot land on those `NOP` positions, so synthetic
+   line-trace-only faults on `try:` headers do not represent real signal windows (and not every
+   line-level trace position is claimed protected). Within a single process, each `GateVerifier` serializes its mutating non-stop
    operations (`retire_route()`, `submit()` for `open`/`widen`/`renew`/`retire` and uncontended
    two-key revokes, `reconcile()`, `recover_version_store()`, `complete_clear()`, and
    `observe_route()`) under a per-verifier `threading.Lock` (`_op_lock`)

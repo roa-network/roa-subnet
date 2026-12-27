@@ -10,7 +10,7 @@ How the Oath is sworn (Law 2, section 2.3):
 
 The chain keeps ONE commitment per hotkey, and every later commitment replaces it
 (chain source, pallets/commitments). A ballot would therefore wipe the Oath from
-the chain's state. Design rule: the slot carries a hash chain.
+the chain's state. An owner ruling for the code: the slot carries a hash chain.
 
     head_0 = the Oath hash                      (the first commitment)
     head_n = H("slot-link", head_(n-1), kind, payload hash)
@@ -22,8 +22,8 @@ Oath stays provable from the chain's state and not only from its block history.
 Open point decided here and flagged [A]: the Oath hash is the SHA-256
 of the six Oath lines joined by one line feed, with no line feed after the last line.
 
-Oath fix (2026-11-15): the slot holds only the
-hotkey's LAST write, and since the ballot marker a citizen's ballot is a set_commitment of
+Oath fix (#6616, CR fix3 point 2; 2026-11-15; suite run on the test server): the slot holds only the
+hotkey's LAST write, and since the ballot marker (#6616) a citizen's ballot is a set_commitment of
 two Sha256 fields (the marker, then the commit hash) that carries no slot-chain head. After a citizen
 votes, the slot therefore shows the marked ballot, and the old check (the Oath hash, or the head
 reached through the links, in the slot) failed until the next Oath write. verify_oath now finds the
@@ -38,7 +38,7 @@ Oath commitment itself, in this order:
    named in Form F-02 (OATH_WINDOW_BEFORE / OATH_WINDOW_AFTER [A]) and takes the LAST one that holds
    the Oath hash and is not a marked ballot.
 
-: ONE meaning for the recorded Oath block on every path:
+CR2 fix (CR2-04; #6636 item 1 and item 3): ONE meaning for the recorded Oath block on every path:
 OathCheck.oath_block is the block named in the signed Oath (Form F-02), never the block a commitment
 happened to be read in (that block is OathCheck.commitment_block, for information). The +-7,200 block
 window around that signed block applies on every path, the slot path included: an Oath hash in the
@@ -53,11 +53,11 @@ refuses (FormError), as before. A block the reader cannot read stops the check (
 kinds propagate: never a refusal, never a silent miss). A backend without a block reader keeps the
 old slot-only check (refusal when the slot does not prove the Oath).
 
-: the links path WITHOUT a block reader is refused: the window around the
+CR3-FIX (6) (#6636 item 1): the links path WITHOUT a block reader is refused: the window around the
 block named in Form F-02 cannot be applied there (the Oath commitment's block is unknown), and an
-Oath proven outside the window would be accepted.: not_before_block - an Oath renewal
+Oath proven outside the window would be accepted. CR3-FIX (7): not_before_block - an Oath renewal
 (registry.store.Registry.renew_oath) is proven only by an Oath commitment written AFTER that block,
-so an older Oath with the same hash can never prove a new one.: the recorded Oath block is
+so an older Oath with the same hash can never prove a new one. #6682 Q1: the recorded Oath block is
 the block named in the signed Oath for a FIRST Oath and for a renewal alike (unchanged, pinned by a test).
 """
 
@@ -81,15 +81,12 @@ from roa.common.chain import (
 
 from .forms import (
     F02,
-    OATH_VERSION,
-    OATH_VERSION_V2,
-    OATH_VERSION_V3,
-    OATH_VERSION_V4,
     FormError,
-    SignatureBlock,
     SignedForm,
     build_f02,
     oath_lines,
+    testnet_oath_lines,
+    testnet_oath_problems,
     verify_block,
 )
 
@@ -105,20 +102,6 @@ PROVEN_SLOT = "slot"
 PROVEN_LINKS = "chain"
 PROVEN_BLOCKS = "blocks"
 
-#: Commitment status labels returned by classify_oath_commitment / read_oath_status.
-OATH_STATUS_CURRENT = "current"
-OATH_STATUS_RETAKE_NEEDED = "retake needed"
-OATH_STATUS_MISSING = "missing"
-OATH_STATUS_INVALID = "invalid"
-
-#: v4: the v2/v3 Oath text embedded the Constitution's hash, so a superseded commitment was hashed
-#: with the Constitution in force THEN. The signed v4 Constitution (sha256 76d3f921...) no longer
-#: gives the same v3/v2 hash: a member who swore the v3 Oath under the previous Constitution (sha256
-#: 60d9f770...) reads "invalid" unless that older hash is checked here. Read-only: no scoring change.
-OATH_PRIOR_CONSTITUTIONS = (
-    "60d9f77072340d9944d7eb422d07f6c305c5894af83814dd300d192309638d26",  # v3 Constitution (docs/05 before the v4 commit)
-)
-
 #: Oath fix [A]: when the slot does not prove the Oath, the block reader looks for the Oath
 #: commitment from OATH_WINDOW_BEFORE blocks before to OATH_WINDOW_AFTER blocks after the block named
 #: in Form F-02 (one day of 12-second blocks each way; the Oath is sent just before Form F-02 is
@@ -127,144 +110,25 @@ OATH_WINDOW_BEFORE = 7200
 OATH_WINDOW_AFTER = 7200
 
 
-def oath_text(constitution_sha256: str, *, version: str = OATH_VERSION) -> str:
-    """The exact Oath text: six lines, single line feeds, no final line feed (defaults to v4)."""
-    return "\n".join(oath_lines(constitution_sha256, version=version))
+def oath_text(constitution_sha256: str, *, testnet: bool = False) -> str:
+    """The exact Oath text: six lines, single line feeds, no final line feed. Fix round 1b (CD-F-3004): with
+    testnet=True, the test network Oath (the testnet-draft label and the five current lines; no rank line).
+    Fix round 1h (L2): require strict bool for testnet, matching build_f02 and verify_oath."""
+    if testnet is True:
+        return "\n".join(testnet_oath_lines(constitution_sha256))
+    if testnet is not False:
+        raise FormError("whether the Oath is the test network form is a yes/no value")
+    return "\n".join(oath_lines(constitution_sha256))
 
 
-def oath_hash(constitution_sha256: str, *, version: str = OATH_VERSION) -> str:
-    """The hash a hotkey records on-chain when it swears the Oath (defaults to v4).
-
-    v4 Annex B names no hash in the text (the hash of the Constitution in force is shown on the
-    status page), so the v4 Oath hash is the same for every Constitution; v2 and v3 embed the hash.
-    """
-    return sha256_hex(oath_text(constitution_sha256, version=version).encode("utf-8"))
+def oath_hash(constitution_sha256: str, *, testnet: bool = False) -> str:
+    """The hash a hotkey records on-chain when it swears the Oath."""
+    return sha256_hex(oath_text(constitution_sha256, testnet=testnet).encode("utf-8"))
 
 
-def oath_commitment_info(constitution_sha256: str, *, version: str = OATH_VERSION) -> dict:
-    """The 'info' argument of Commitments.set_commitment for the Oath (defaults to v4)."""
-    return {"fields": [sha256_field(oath_hash(constitution_sha256, version=version))]}
-
-
-@dataclass(frozen=True)
-class OathStatus:
-    """On-chain Oath commitment status for a hotkey on a subnet.
-
-    The current Oath is v4 (signed Constitution v4 Annex B; line 4 names the Constitution in force,
-    no hash in the text). A v2 or v3 commitment is marked 'retake needed' and is not scored;
-    retaking requires one set_commitment carrying the v4 Oath hash.
-
-    ``scored`` is an advisory label; ``roa/economy`` does not read it in this release.
-    """
-
-    hotkey: str
-    netuid: int
-    status: str
-    oath_version: Optional[str]
-    #: Advisory label; roa/economy does not read it in this release.
-    scored: bool
-    commitment_hash: Optional[str] = None
-    commitment_block: Optional[int] = None
-    note: str = ""
-
-
-def classify_oath_commitment(
-    view: Optional[CommitmentView],
-    constitution_in_force: str,
-    *,
-    netuid: int,
-    hotkey: str = "",
-    prior_constitutions: Optional[Sequence[str]] = None,
-) -> OathStatus:
-    """Classify one on-chain commitment view against the current v4 Oath and the superseded v3/v2 Oaths.
-
-    A superseded v2/v3 commitment was hashed with the Constitution in force when it was sworn (the old
-    text embedded the Constitution hash). prior_constitutions (default: OATH_PRIOR_CONSTITUTIONS) lists
-    those older Constitution hashes, so a member's v3 commitment still reads 'retake needed'.
-    """
-    if not is_sha256_hex(constitution_in_force):
-        raise FormError("the hash of the Constitution in force is not a SHA-256 hash")
-    if view is None:
-        return OathStatus(
-            hotkey=hotkey,
-            netuid=netuid,
-            status=OATH_STATUS_MISSING,
-            oath_version=None,
-            scored=False,
-            note="no on-chain Oath commitment",
-        )
-    v4_hash = oath_hash(constitution_in_force, version=OATH_VERSION_V4)
-    if holds_oath(view, v4_hash):
-        return OathStatus(
-            hotkey=hotkey,
-            netuid=netuid,
-            status=OATH_STATUS_CURRENT,
-            oath_version=OATH_VERSION_V4,
-            scored=True,
-            commitment_hash=v4_hash,
-            commitment_block=view.block,
-            note="current v4 Oath commitment",
-        )
-    prior = OATH_PRIOR_CONSTITUTIONS if prior_constitutions is None else prior_constitutions
-    for old_sha in (constitution_in_force, *prior):
-        if not is_sha256_hex(old_sha):
-            continue
-        v3_hash = oath_hash(old_sha, version=OATH_VERSION_V3)
-        if holds_oath(view, v3_hash):
-            return OathStatus(
-                hotkey=hotkey,
-                netuid=netuid,
-                status=OATH_STATUS_RETAKE_NEEDED,
-                oath_version=OATH_VERSION_V3,
-                scored=False,
-                commitment_hash=v3_hash,
-                commitment_block=view.block,
-                note=(
-                    f"superseded v3 Oath commitment on netuid {netuid}; retake needed "
-                    "(one set_commitment with the v4 Oath hash); not scored"
-                ),
-            )
-        v2_hash = oath_hash(old_sha, version=OATH_VERSION_V2)
-        if holds_oath(view, v2_hash):
-            return OathStatus(
-                hotkey=hotkey,
-                netuid=netuid,
-                status=OATH_STATUS_RETAKE_NEEDED,
-                oath_version=OATH_VERSION_V2,
-                scored=False,
-                commitment_hash=v2_hash,
-                commitment_block=view.block,
-                note=(
-                    f"superseded v2 Oath commitment on netuid {netuid}; retake needed "
-                    "(one set_commitment with the v4 Oath hash); not scored"
-                ),
-            )
-    found_hash = view.sha256[0] if view.sha256 else None
-    return OathStatus(
-        hotkey=hotkey,
-        netuid=netuid,
-        status=OATH_STATUS_INVALID,
-        oath_version=None,
-        scored=False,
-        commitment_hash=found_hash,
-        commitment_block=view.block,
-        note="commitment is not a valid current v4 Oath",
-    )
-
-
-def read_oath_status(
-    chain: ChainBackend,
-    *,
-    netuid: int,
-    hotkey: str,
-    constitution_in_force: str,
-    prior_constitutions: Optional[Sequence[str]] = None,
-) -> OathStatus:
-    """Read a hotkey's commitment slot and classify it (v4 = current/scored; v3/v2 = retake needed/not scored)."""
-    slot = chain.commitment(netuid, hotkey)
-    return classify_oath_commitment(
-        slot, constitution_in_force, netuid=netuid, hotkey=hotkey, prior_constitutions=prior_constitutions
-    )
+def oath_commitment_info(constitution_sha256: str, *, testnet: bool = False) -> dict:
+    """The 'info' argument of Commitments.set_commitment for the Oath."""
+    return {"fields": [sha256_field(oath_hash(constitution_sha256, testnet=testnet))]}
 
 
 # ----------------------------------------------------------------------------
@@ -336,18 +200,18 @@ class OathCheck:
     #: "blocks" when the block reader found the Oath commitment behind a later write (oath fix).
     proven_by: str
     links: int
-    #: the block named in the signed Oath (Form F-02), on EVERY path - the one
+    #: CR2-04 (an owner ruling item 3): the block named in the signed Oath (Form F-02), on EVERY path - the one
     #: meaning of the recorded Oath block (store.py records it; a renewal records the block named in
     #: the newly signed Oath).
     oath_block: Optional[int] = None
     #: The extrinsic index of the Oath commitment in commitment_block (when the block reader found it).
     oath_extrinsic_index: Optional[int] = None
-    #: for information only: the block the Oath commitment itself was found in - the slot's
+    #: CR2-04, for information only: the block the Oath commitment itself was found in - the slot's
     #: block ("slot"), the block the reader found it in ("blocks", and "chain" with a block reader), or
     #: None ("chain" without a block reader: the slot's block is the later head's). Always inside the
     #: window around oath_block when known.
     commitment_block: Optional[int] = None
-    #: a finalised (number, hash) the registry RECORDS and passes as 'anchor' on a later
+    #: CR7 (review CR6-01): a finalised (number, hash) the registry RECORDS and passes as 'anchor' on a later
     #: re-check (verify_oath(anchor=...)). Set only when this check read the WHOLE window on the block reader
     #: (the finalised head had passed signed block + window_after) and tied its end: the anchor is then
     #: between window end + 1 and window end + chain.MAX_ANCHOR_WALK, the only range a re-check accepts.
@@ -376,7 +240,7 @@ def holds_oath(view: Optional[CommitmentView], oath_sha256: str) -> bool:
     """True when a commitment IS the canonical Oath commitment (oath_commitment_info): exactly one
     Sha256 field equal to the Oath hash, and no timelocked, failed or other field.
 
-    : a write that merely CONTAINS the Oath hash next to another field (two
+    CR5 (review CR4-04): a write that merely CONTAINS the Oath hash next to another field (two
     hashes, a sealed field, a marked ballot) is not the Oath and never proves it."""
     return (
         view is not None
@@ -414,7 +278,7 @@ def find_oath_commitment(
     raises (BlockReadError and its kinds): the caller stops, nothing is skipped. A commitment
     carried by another call (proxy, batch, ...) is not the hotkey's own Oath and is not taken.
 
-    : anchor - an explicit finalised (number, hash) recorded earlier - is checked at entry
+    CR6 (review CR5-01): anchor - an explicit finalised (number, hash) recorded earlier - is checked at entry
     (chain.check_anchor) and passed to the block reader; it is needed when last_block is more than
     chain.MAX_ANCHOR_WALK blocks below the finalised head (an Oath re-checked days after it was sworn)."""
     return _find_oath(chain, netuid=netuid, hotkey=hotkey, oath_sha256=oath_sha256, first_block=first_block,
@@ -424,7 +288,7 @@ def find_oath_commitment(
 def _find_oath(chain: Any, *, netuid: int, hotkey: str, oath_sha256: str, first_block: int, last_block: int,
                anchor: Optional[tuple]) -> tuple:
     """(the Oath commitment or None, the page read): find_oath_commitment, keeping the page so that
-    verify_oath can give the anchor the read tied the window end to (OathCheck.recheck_anchor)."""
+    verify_oath can give the anchor the read tied the window end to (CR7, OathCheck.recheck_anchor)."""
     anchor = check_anchor(anchor)
     page = read_all_commitments(chain, netuid, hotkey, first_block, last_block, anchor=anchor)
     found: Optional[ChainCommitment] = None
@@ -448,6 +312,7 @@ def verify_oath(
     window_after: int = OATH_WINDOW_AFTER,
     not_before_block: Optional[int] = None,
     anchor: Optional[tuple] = None,
+    testnet: bool = False,
 ) -> OathCheck:
     """Check Form F-02 and the on-chain record. Raises FormError on the first failure.
 
@@ -461,23 +326,23 @@ def verify_oath(
     head. A marked ballot never counts as an Oath. No Oath commitment found: FormError. A block that
     cannot be read: the reader's error propagates (no refusal is made on a failed read).
 
-    : Form F-02 must name a block (FormError otherwise). The window
+    CR2-04 (#6636 items 1 and 3): Form F-02 must name a block (FormError otherwise). The window
     around it applies on every path: the slot path proves the Oath only when the slot was written
     inside the window, and the links path, when the backend has a block reader, also needs the Oath
     commitment itself inside the window. OathCheck.oath_block is always the block named in Form F-02.
     recorded_oath_block (the registry's record), when given, must equal that block: FormError when
     it does not (one meaning of the recorded Oath block); the search is the same window.
 
-    links without a block reader: FormError (the window cannot be applied).
-    not_before_block, when given, is exclusive: the Oath commitment that proves the Oath
+    CR3-FIX (6): links without a block reader: FormError (the window cannot be applied).
+    CR3-FIX (7): not_before_block, when given, is exclusive: the Oath commitment that proves the Oath
     (slot, links or blocks path) must be at a block after it; FormError otherwise.
 
-    : anchor (chain.check_anchor) is checked first, before anything else, and passed to
+    CR6 (review CR5-01): anchor (chain.check_anchor) is checked first, before anything else, and passed to
     the block reader (find_oath_commitment) on the links and blocks paths. Without it an Oath whose window
     ends more than chain.MAX_ANCHOR_WALK blocks below the finalised head (about 3 days after the Oath block
     on the blocks path) stops with the reader's BlockReadError. Where the anchor comes from is the
     registry's choice.
-    - which anchor: the window read ends at min(finalised head, signed + window_after), so a
+    CR7 (review CR6-01) - which anchor: the window read ends at min(finalised head, signed + window_after), so a
     usable anchor is a finalised block between signed + window_after + 1 and signed + window_after +
     chain.MAX_ANCHOR_WALK. The head at the FIRST verification is normally far below that (the Oath is checked
     minutes after it is sworn): such an anchor is refused HERE, at entry, before any block is read (it was
@@ -493,17 +358,11 @@ def verify_oath(
         raise FormError("Form F-02 carries exactly one signature block")
     if not is_sha256_hex(constitution_in_force):
         raise FormError("the hash of the Constitution in force is not a SHA-256 hash")
-    if form.text != build_f02(constitution_in_force):
-        if form.text == build_f02(constitution_in_force, version=OATH_VERSION_V3):
-            raise FormError(
-                "the Oath text is the superseded v3 Oath (retake needed: submit one set_commitment "
-                "and Form F-02 with the current v4 Oath text)"
-            )
-        if form.text == build_f02(constitution_in_force, version=OATH_VERSION_V2):
-            raise FormError(
-                "the Oath text is the superseded v2 Oath (retake needed: submit one set_commitment "
-                "and Form F-02 with the current v4 Oath text)"
-            )
+    if testnet is not True and testnet is not False:
+        raise FormError("whether the Oath is the test network form is a yes/no value")
+    if testnet and testnet_oath_problems(form.text.split("\n")[2:], constitution_in_force):
+        raise FormError("the test network Oath is not the testnet draft form (never the rank line)")
+    if form.text != build_f02(constitution_in_force, testnet=testnet):
         raise FormError(
             "the Oath text is not the Oath of the Constitution in force, word for word"
         )
@@ -513,7 +372,7 @@ def verify_oath(
     signed = block.block
     if isinstance(signed, bool) or not isinstance(signed, int) or signed < 0:
         raise FormError(
-            "Form F-02 names no block, so the Oath cannot be placed (the window and the "
+            "Form F-02 names no block, so the Oath cannot be placed (#6636: the window and the "
             "recorded Oath block are the block named in the signed Oath)"
         )
     for name, value in (("window_before", window_before), ("window_after", window_after)):
@@ -529,13 +388,13 @@ def verify_oath(
         if recorded_oath_block != signed:
             raise FormError(
                 f"the recorded Oath block {recorded_oath_block} is not the block named in Form F-02 ({signed}): "
-                "the recorded Oath block is the block named in the signed Oath"
+                "the recorded Oath block is the block named in the signed Oath (#6636 item 3)"
             )
     first = max(0, signed - window_before)
     upper = signed + window_after
-    expected = oath_hash(constitution_in_force)
+    expected = oath_hash(constitution_in_force, testnet=testnet)
     if anchor is not None and anchor[0] < upper + 1:
-        # refused at entry, before any read (see the docstring: which anchor).
+        # CR7 (review CR6-01): refused at entry, before any read (see the docstring: which anchor).
         raise BlockReadError(
             f"the finalised anchor {anchor[0]} is below the end of the Oath window ({upper}) + 1: an Oath anchor is a "
             f"finalised block between {upper + 1} and {upper + MAX_ANCHOR_WALK}; record OathCheck.recheck_anchor from "
@@ -560,7 +419,7 @@ def verify_oath(
             first_block=lowest, last_block=last, anchor=anchor,
         )
         if last == upper and getattr(page, "anchor", None) is not None:
-            tied["anchor"] = page.anchor  # the whole window was read and its end tied to this block
+            tied["anchor"] = page.anchor  # CR7: the whole window was read and its end tied to this block
         if found is None:
             raise FormError(why + f"; and no Oath commitment of this hotkey is in the finalised blocks {lowest} to {last}")
         return found
@@ -572,9 +431,9 @@ def verify_oath(
     oath_extrinsic: Optional[int] = None
     reason: Optional[str] = None
     if slot is not None and not is_marked_ballot(slot):
-        if holds_oath(slot, expected):  # the canonical one-field Oath commitment only (was: any field)
+        if holds_oath(slot, expected):  # CR5: the canonical one-field Oath commitment only (was: any field)
             if not_before_block is not None and slot.block <= not_before_block:
-                # an older Oath with the same hash never proves a renewal.
+                # CR3-FIX (7): an older Oath with the same hash never proves a renewal.
                 reason = (
                     f"the Oath in the slot was written at block {slot.block}, not after block {not_before_block}: "
                     "an earlier Oath never proves an Oath renewal"
@@ -589,14 +448,14 @@ def verify_oath(
         elif links and walk_chain(expected, links) in slot.sha256:
             proven_by = PROVEN_LINKS
     if proven_by == PROVEN_LINKS and not reader:
-        # without a block reader the Oath commitment's block is unknown, so
+        # CR3-FIX (6) (an owner ruling item 1): without a block reader the Oath commitment's block is unknown, so
         # the +-7,200 block window cannot be applied on the links path: refused, never accepted unchecked.
         raise FormError(
             "the links lead from the Oath to the head on the chain, but this backend has no block reader, so "
-            "the window around the block named in Form F-02 cannot be applied: refused"
+            "the window around the block named in Form F-02 cannot be applied: refused (#6636 item 1)"
         )
     if proven_by == PROVEN_LINKS and reader:
-        # the window applies on this path too - the Oath commitment itself.
+        # CR2-04 (an owner ruling item 1): the window applies on this path too - the Oath commitment itself.
         entry = find_in_window(
             "the links lead from the Oath to the head on the chain, but the Oath commitment itself must lie "
             "in the window around the block named in Form F-02"
@@ -604,21 +463,9 @@ def verify_oath(
         commitment_block, oath_extrinsic = entry.block, entry.extrinsic_index
     if proven_by is None:
         # The reason the slot gave, kept as the start of the refusal (the messages as before).
-        v2_expected = oath_hash(constitution_in_force, version=OATH_VERSION_V2)
-        v3_expected = oath_hash(constitution_in_force, version=OATH_VERSION_V3)
         if reason is None:
             if slot is None:
                 reason = "the chain shows no commitment from this hotkey: the Oath is not on-chain"
-            elif holds_oath(slot, v2_expected):
-                reason = (
-                    "the hash on the chain is the superseded v2 Oath (retake needed: not scored; "
-                    "submit one set_commitment with the current v4 Oath hash)"
-                )
-            elif holds_oath(slot, v3_expected):
-                reason = (
-                    "the hash on the chain is the superseded v3 Oath (retake needed: not scored; "
-                    "submit one set_commitment with the current v4 Oath hash)"
-                )
             elif links:
                 reason = "the links given do not lead from the Oath to the head on the chain"
             else:
@@ -643,201 +490,3 @@ def verify_oath(
         commitment_block=commitment_block,
         recheck_anchor=tied.get("anchor"),
     )
-
-
-# ----------------------------------------------------------------------------
-# The published Oath record (Constitution 3.2: the signature entered in the public record)
-# ----------------------------------------------------------------------------
-
-
-def published_oath_record(
-    form: SignedForm,
-    check: OathCheck,
-    *,
-    netuid: int,
-) -> dict:
-    """The public Oath record of one citizen: the F-02 signature entered in the public record.
-
-    Constitution 3.2: a citizen swears the Oath "by a signature of its own key on the published
-    text, entered in the public record". Form F-02 is that signature (the six Oath lines with its
-    signature block); this record is what the Registry publishes for it. The on-chain
-    ``set_commitment`` (``commitment_block``) stays as the time anchor.
-    """
-    if form.form_id != F02:
-        raise FormError("this is not Form F-02")
-    if len(form.signatures) != 1:
-        raise FormError("Form F-02 carries exactly one signature block")
-    block = form.signatures[0]
-    return {
-        "format": "ROA-FORM/1",
-        "form": "F-02",
-        "netuid": block.netuid,
-        "hotkey": block.hotkey,
-        "uid": block.uid,
-        "key_type": block.key_type,
-        "block": block.block,
-        "time": block.time,
-        "text_sha256": block.text_sha256,
-        "signature": block.signature,
-        "constitution_sha256": check.constitution_sha256,
-        "oath_sha256": check.oath_sha256,
-        "commitment_block": check.commitment_block,
-        "recheck_anchor": list(check.recheck_anchor) if check.recheck_anchor else None,
-    }
-
-
-def verify_published_oath(
-    record: Any,
-    *,
-    netuid: int,
-    constitution_in_force: str,
-    chain: Any = None,
-    hotkey_of_uid: Optional[Callable[[int], Optional[str]]] = None,
-    require_current: bool = True,
-) -> None:
-    """Re-check a published Oath record (what anyone can do from the public files). Raises FormError.
-
-    Checks the shape; the signed text (rebuilt from the named Constitution and the six v4 lines)
-    hashes to ``text_sha256``; ``oath_sha256`` is the Oath hash of the Constitution in force; the
-    signature block is good for the text, the hotkey and the UID; and, with ``chain``, that the
-    commitment at ``commitment_block`` is the Oath hash inside the window around ``block``.
-    Without ``chain`` the signature alone is checked.
-
-    With ``require_current=False`` an old record is checked against the Constitution it names
-    (``constitution_sha256``) instead of refusing it: historical documents are never edited and
-    will still be re-read (Constitution 15.8; audit D1-6). The record must still name a
-    SHA-256 hash, and the text and Oath hash are rebuilt from the Constitution it names.
-    """
-    if not isinstance(record, dict):
-        raise FormError("the published Oath record must be an object")
-    required = (
-        "format", "form", "netuid", "hotkey", "uid", "key_type", "block", "time",
-        "text_sha256", "signature", "constitution_sha256", "oath_sha256",
-    )
-    missing = [k for k in required if k not in record]
-    if missing:
-        raise FormError("the published Oath record is missing: " + ", ".join(missing))
-    if record["format"] != "ROA-FORM/1" or record["form"] != "F-02":
-        raise FormError("the published Oath record is not a Form F-02 record")
-    if record["netuid"] != netuid:
-        raise FormError("the published Oath record is for another subnet")
-    constitution_sha = record["constitution_sha256"]
-    if not is_sha256_hex(constitution_sha):
-        raise FormError("the Constitution hash in the record is not a SHA-256 hash")
-    if require_current and constitution_sha != constitution_in_force:
-        raise FormError("the published Oath record names another Constitution")
-    if require_current:
-        text = build_f02(constitution_sha)
-        if record["text_sha256"] != sha256_hex(text.encode("utf-8")):
-            raise FormError("the text hash in the record is not the hash of the Oath text")
-        if record["oath_sha256"] != oath_hash(constitution_sha):
-            raise FormError("the Oath hash in the record is not the hash of the Oath text")
-    else:
-        # a historical record: the text version is the one whose rebuild hashes to text_sha256
-        from .forms import OATH_VERSION_V3, OATH_VERSION_V2
-
-        matched = None
-        for version in (OATH_VERSION, OATH_VERSION_V3, OATH_VERSION_V2):
-            text = build_f02(constitution_sha, version=version)
-            if (record["text_sha256"] == sha256_hex(text.encode("utf-8"))
-                    and record["oath_sha256"] == oath_hash(constitution_sha, version=version)):
-                matched = text
-                break
-        if matched is None:
-            raise FormError("the text hash in the record is not the hash of the Oath text")
-        text = matched
-    if not isinstance(record["uid"], int) or isinstance(record["uid"], bool):
-        raise FormError("the published Oath record's uid is not a whole number")
-    if not isinstance(record["block"], int) or isinstance(record["block"], bool):
-        raise FormError("the published Oath record's block is not a whole number")
-    for key in ("hotkey", "key_type", "time", "signature", "text_sha256", "oath_sha256"):
-        if not isinstance(record[key], str):
-            raise FormError(f"the published Oath record's {key} is not text")
-    block = SignatureBlock(
-        form=record["form"],
-        netuid=record["netuid"],
-        hotkey=record["hotkey"],
-        uid=record["uid"],
-        key_type=record["key_type"],
-        block=record["block"],
-        time=record["time"],
-        text_sha256=record["text_sha256"],
-        signature=record["signature"],
-    )
-    verify_block(text, block, expected_netuid=netuid, hotkey_of_uid=
-                 hotkey_of_uid if hotkey_of_uid is not None
-                 else (lambda uid: record["hotkey"] if uid == record["uid"] else None))
-    if chain is not None:
-        commitment_block = record.get("commitment_block")
-        if not isinstance(commitment_block, int) or isinstance(commitment_block, bool):
-            raise FormError("the published Oath record names no commitment block")
-        first = max(0, record["block"] - OATH_WINDOW_BEFORE)
-        last = min(_finalised_head(chain), record["block"] + OATH_WINDOW_AFTER)
-        if last < first:
-            raise FormError("the Oath window is below the finalised head")
-        if not first <= commitment_block <= last:
-            raise FormError("the commitment block is outside the Oath window")
-        anchor = record.get("recheck_anchor")
-        if anchor is not None:
-            anchor = tuple(anchor) if isinstance(anchor, (list, tuple)) else None
-        entry = find_oath_commitment(
-            chain, netuid=netuid, hotkey=record["hotkey"], oath_sha256=record["oath_sha256"],
-            first_block=first, last_block=last, anchor=anchor,
-        )
-        if entry is None:
-            raise FormError("no Oath commitment for this record inside the window")
-        if entry.block != commitment_block:
-            raise FormError("the Oath commitment found is not at the commitment block the record names")
-
-
-OATHS_SCHEMA = "roa.oaths/1"
-
-
-def oaths_document(records: Sequence[dict], *, netuid: int, day: str) -> dict:
-    """The testnet record tree's ``oaths.json``: the published Oath records, one per member.
-
-    Written beside ``members.json`` (``docs/MEMBERS.md``: "The Oath record"). Each entry is the
-    ``oath_signature`` object of ``published_oath_record`` (or of ``Registry.public_list``); a
-    member that has not sworn the v4 Oath has no entry (an empty ``oath_signature`` must be
-    filtered out by the caller, not passed in). Records are copied as given - the caller
-    re-checks them with ``verify_published_oath`` before publishing. ``members.json`` keeps its
-    six fields.
-    """
-    if not isinstance(netuid, int) or isinstance(netuid, bool):
-        raise FormError("the netuid of the Oath record file is not a whole number")
-    if not isinstance(day, str) or not _is_iso_day(day):
-        raise FormError("the day of the Oath record file is not a date")
-    rows = []
-    seen = set()
-    for record in records:
-        if not isinstance(record, dict):
-            raise FormError("an Oath record must be an object")
-        if record.get("format") != "ROA-FORM/1" or record.get("form") != "F-02":
-            raise FormError("an Oath record must be a Form F-02 record")
-        if not isinstance(record.get("netuid"), int) or isinstance(record.get("netuid"), bool) \
-                or record["netuid"] != netuid:
-            raise FormError("an Oath record is for another subnet")
-        uid = record.get("uid")
-        if not isinstance(uid, int) or isinstance(uid, bool):
-            raise FormError("an Oath record's uid is not a whole number")
-        hotkey = record.get("hotkey")
-        if not isinstance(hotkey, str) or not hotkey:
-            raise FormError("an Oath record's hotkey is not text")
-        if (uid, hotkey) in seen:
-            raise FormError("an Oath record is listed twice")
-        seen.add((uid, hotkey))
-        rows.append(dict(record))
-    rows.sort(key=lambda row: (row["uid"], row["hotkey"]))
-    return {"schema": OATHS_SCHEMA, "netuid": netuid, "day": day, "oaths": rows}
-
-
-def _is_iso_day(text: str) -> bool:
-    """True when text is a canonical YYYY-MM-DD date (a real calendar day)."""
-    from datetime import date
-
-    if len(text) != 10:
-        return False
-    try:
-        return date.fromisoformat(text).isoformat() == text
-    except ValueError:
-        return False

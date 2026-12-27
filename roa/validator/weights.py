@@ -47,6 +47,7 @@ Readings flagged [A]:
 
 from __future__ import annotations
 
+import copy
 import json
 import os
 from dataclasses import dataclass, field
@@ -60,6 +61,7 @@ from roa.common.config import Settings
 from roa.common.errors import ConfigError, RoaError
 from roa.common.guard import WriteGuard, load_operator_key
 from roa.common.keys import PublicSigner, is_valid_ss58
+from roa.common.plancall import PlanChangedAtSend, weights_call_problems
 
 from .ranking import (
     SEATS,
@@ -484,12 +486,8 @@ def send_timing(
 # ----------------------------------------------------------------------------
 
 
-def _planned_function(plan: Mapping[str, Any]) -> Optional[str]:
-    call = plan.get("call")
-    if isinstance(call, Mapping):
-        function = call.get("function") or call.get("call_function")
-        return str(function) if function else None
-    return None
+# Code round 2026-11-30, fix pass 1: _planned_function (the old check, which skipped a plan without a call) is
+# removed; the check is roa.common.plancall.weights_call_problems (see _plan_failures).
 
 
 @dataclass(frozen=True)
@@ -620,9 +618,19 @@ class WeightSender:
                 proxy_for=self.validator_hotkey,
             )
             report["chain_plan"] = plan
-            failures += self._plan_failures(plan, chain_settings)
+            failures += self._plan_failures(plan, chain_settings, proxy_for=self.validator_hotkey,
+                                            expected_args=self._expected_args(chain_settings, prepared.sent))
         report["ok"] = not failures
         return report
+
+    def _expected_args(self, chain_settings: WeightsSettings, vector: WeightVector) -> dict:
+        """Fix pass 2 (review N1): the arguments the planned call must carry: this subnet, mechanism 0 (the intent
+        names no other) and, on the plain path, the vector's version key (a commit carries it inside its
+        ciphertext, which is not read)."""
+        expected: dict = {"netuid": int(self.netuid), "mecid": 0}
+        if not chain_settings.commit_reveal:
+            expected["version_key"] = int(vector.version_key)
+        return expected
 
     def _genesis_or_none(self) -> Optional[str]:
         try:
@@ -631,14 +639,20 @@ class WeightSender:
             return None
 
     @staticmethod
-    def _plan_failures(plan: Mapping[str, Any], chain_settings: WeightsSettings) -> list[str]:
+    def _plan_failures(
+        plan: Mapping[str, Any], chain_settings: WeightsSettings, proxy_for: Optional[str] = None,
+        expected_args: Optional[Mapping[str, Any]] = None,
+    ) -> list[str]:
         failures = [f"chain plan: {text}" for text in plan.get("violations", [])]
         if plan.get("ok") is False and not failures:
             failures.append("chain plan: the chain refused the plan")
-        function = _planned_function(plan)
         expected = COMMIT_FUNCTION if chain_settings.commit_reveal else PLAIN_FUNCTION
-        if function is not None and function != expected:
-            failures.append(f"chain plan: the planned call is {function}, expected {expected}")
+        # Code round 2026-11-30 (the plan-check fix): the planned call must be readable and must be the
+        # expected weights call, through the Weights proxy for proxy_for (and through no proxy without it).
+        # Before, a plan without a readable call passed this check without being checked.
+        # Fix pass 2 (review N1): with expected_args, the call's subnet, mechanism (and plain version key) too.
+        failures += weights_call_problems(plan.get("call"), expected_function=expected, proxy_for=proxy_for,
+                                          expected_args=expected_args)
         return failures
 
     def send(
@@ -761,13 +775,30 @@ class WeightSender:
             proxy_for=self.validator_hotkey,
         )
         plan = self.chain.plan_weights(**call)
-        failures = self._plan_failures(plan, chain_settings)
+        failures = self._plan_failures(plan, chain_settings, proxy_for=self.validator_hotkey,
+                                       expected_args=self._expected_args(chain_settings, vector))
         if failures:
             raise VectorRefused(failures)
+        restore: Optional[tuple] = None
         if accept is not None:
             published, hotkeys = accept
+            # fix pass 2 (review N2): what accept() may change, kept so that a refusal at the send boundary
+            # (PlanChangedAtSend: nothing was signed) leaves the state as it was
+            restore = (published.day, published.day in self.state.days, copy.deepcopy(self.state.last_valid))
             self.state.accept(published, now, hotkeys)
-        outcome = self.chain.send_weights(**call, permit=permit)
+        try:
+            # fix pass 1 (review H2): the backend refuses when the call it plans at send time is not the checked one
+            outcome = self.chain.send_weights(**call, permit=permit, checked_call=plan.get("call"))
+        except PlanChangedAtSend as exc:
+            # Fix pass 2 (review N2): nothing was signed, so the vector is not the day's accepted vector and does not
+            # become the last valid one (outage rule). Any other send error keeps the existing policy: the vector
+            # stays accepted, as before this round.
+            if restore is not None:
+                day, had_day, last_valid = restore
+                if not had_day:
+                    self.state.days.pop(day, None)
+                    self.state.last_valid = last_valid
+            raise VectorRefused(exc.failures) from None
         if outcome.get("success"):
             if vector.day in self.state.days:
                 self.state.record_send(vector, self.chain.current_block())

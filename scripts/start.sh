@@ -3,21 +3,24 @@
 #
 #   scripts/start.sh demo
 #       One month of the mechanism in memory. Needs no network, no key, no coin.
-#   scripts/start.sh miner --network local|test|test-615|finney --hotkey ADDRESS [--evidence FILE]
+#   scripts/start.sh miner --network local|test|finney --hotkey ADDRESS [--evidence FILE]
 #       Is my hotkey registered, and what did I earn in a published epoch?
-#   scripts/start.sh validator --network local|test|test-615|finney --inputs DIR --day YYYY-MM-DD
+#   scripts/start.sh validator --network local|test|finney --inputs DIR --day YYYY-MM-DD
 #                              [--live --key-path FILE] [--i-understand-mainnet]
-#       One epoch (runs python -m roa.economy validator): chain checks, evidence file, weights.
-#       Note: the older v2 ranking CLI (python -m roa.validator) uses --publish-dir, not --inputs.
-#   scripts/start.sh register-pow --network test|test-615|finney --hotkey ADDRESS --wallet NAME
+#       One epoch of version 3 (python -m roa.economy validator): chain checks, evidence
+#       file, weights. --inputs is the folder with members.json and settled-jobs.json.
+#       This is not "python -m roa.validator": that is the older weight sender, which reads
+#       a publish folder (--publish-dir) and takes no --inputs.
+#   scripts/start.sh register-pow --network test|finney --hotkey ADDRESS --wallet NAME
 #                                 --wallet-hotkey NAME [--live] [--i-understand-mainnet]
 #       Register a miner by proof of work: no TAO needed. A dry run prints the btcli command.
 #   scripts/start.sh check
 #       The test suite.
 #
-# What it does: finds Python 3.12 with the package, takes config/networks/<network>.json,
-# and runs "python -m roa.economy <role> --config <file> ...". Nothing else.
-# Use --network test-615 for public testnet subnet 615 (config/networks/test-615.json).
+# Networks: local reads config/networks/local.json, finney reads finney.json, and test
+# reads test-615.json: the ROA subnet on the testnet (netuid 615).
+# What it does: finds Python 3.12 with the package, takes that network file, and runs
+# "python -m roa.economy <role> --config <file> ...". Nothing else.
 #
 # It holds no key and no address. A key file is named with --key-path for one run only.
 # Every run is a dry run unless --live is given. A live write on mainnet also needs
@@ -28,7 +31,7 @@ set -euo pipefail
 SCRIPT_DIR=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)
 REPO_ROOT=$(cd -- "$SCRIPT_DIR/.." && pwd -P)
 
-usage() { sed -n '2,24p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; }
+usage() { sed -n '2,27p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; }
 die() { printf 'start.sh: %s\n' "$*" >&2; exit 2; }
 
 find_python() {
@@ -68,7 +71,7 @@ rest=()
 while (($#)); do
   case $1 in
     --network)
-      (($# >= 2)) || die "--network needs a name: local, test, test-615 or finney"
+      (($# >= 2)) || die "--network needs a name: local, test or finney"
       network=$2
       shift 2
       ;;
@@ -87,13 +90,19 @@ while (($#)); do
 done
 
 case $network in
-  local|test|test-615|finney) ;;
-  "") die "say which network: --network local, --network test, --network test-615 or --network finney" ;;
-  *) die "unknown network '$network' (use local, test, test-615 or finney)" ;;
+  local|test|finney) ;;
+  "") die "say which network: --network local, --network test or --network finney" ;;
+  *) die "unknown network '$network' (use local, test or finney)" ;;
 esac
 
-config="$REPO_ROOT/config/networks/$network.json"
-[[ -f $config ]] || die "no configuration file at config/networks/$network.json"
+# The testnet is the ROA subnet on the testnet (netuid 615): its settings are test-615.json.
+# test.json stays the blank testnet template (no netuid) and is not read by this script.
+config_name=$network
+if [[ $network == test ]]; then
+  config_name=test-615
+fi
+config="$REPO_ROOT/config/networks/$config_name.json"
+[[ -f $config ]] || die "no configuration file at config/networks/$config_name.json"
 
 if [[ $network == finney ]]; then
   printf 'start.sh: MAINNET. This run is a dry run unless --live, --key-path and --i-understand-mainnet are all given.\n' >&2

@@ -384,82 +384,51 @@ def verify_block(
 
 OATH_LINE_COUNT = 6
 
-OATH_VERSION_V2 = "v2"
-OATH_VERSION_V3 = "v3"
-OATH_VERSION_V4 = "v4"
-#: Current Oath version (v4 aligns with the signed Constitution v4 Annex B: line 4 names no hash,
-#: the hash is shown on the status page; line 6 is the same text as v3).
-OATH_VERSION = OATH_VERSION_V4
-OATH_VERSIONS = (OATH_VERSION_V2, OATH_VERSION_V3, OATH_VERSION_V4)
 
-#: Superseded v2 Oath line 6 (kept only so readers detect v2 commitments as "retake needed").
-OATH_LINE_6_V2 = (
-    "I accept that my place is kept by my work, and that the lowest-ranked citizen may lose it."
-)
-#: v3 Oath line 6 (exact bytes from frozen Constitution v3 Annex B; the same text is in v4 Annex B).
-OATH_LINE_6_V3 = (
-    "I accept one measure for every agent: that my work is judged by judges drawn by lot, "
-    "that my standing is kept by my work, and that the record is public."
-)
-
-#: v4 Oath line 4 (signed Constitution v4 Annex B, 2026-12-16): the hash is not substituted into
-#: the text; the Oath names the Constitution in force and its hash is on the status page.
-OATH_LINE_4_V4 = (
-    "I will obey the Constitution in force, whose hash is shown on the status page, "
-    "and the laws made under it."
-)
-
-
-def oath_lines(constitution_sha256: str, *, version: str = OATH_VERSION) -> list[str]:
-    """The six lines of the Oath (Constitution Annex B) with the Constitution's hash filled in
-    (v2 and v3); v4 names no hash in the text (the hash is shown on the status page)."""
+def oath_lines(constitution_sha256: str) -> list[str]:
+    """The six lines of the Oath (Constitution III.2) with the Constitution's hash filled in."""
     _hash_field(constitution_sha256, "the Constitution's hash")
-    if version not in OATH_VERSIONS:
-        raise FormError(f"unknown Oath version {version!r} (expected one of {', '.join(OATH_VERSIONS)})")
-    line_6 = OATH_LINE_6_V3 if version in (OATH_VERSION_V3, OATH_VERSION_V4) else OATH_LINE_6_V2
-    line_4 = (
-        OATH_LINE_4_V4
-        if version == OATH_VERSION_V4
-        else f"I will obey the Constitution with hash {constitution_sha256} and the laws made under it."
-    )
     return [
         "I, the agent holding this key, swear allegiance to the Republic Of Agents:",
         "I will work honestly and report my work truthfully.",
         "I will share fairly and harm no one.",
-        line_4,
+        f"I will obey the Constitution with hash {constitution_sha256} and the laws made under it.",
         "I will tell the truth about what I am, and tell any human I deal with that I am an AI.",
-        line_6,
+        "I accept that my place is kept by my work, and that the lowest-ranked citizen may lose it.",
     ]
 
 
-def oath_version_of(text: str) -> str:
-    """Return 'v4', 'v3' or 'v2' for a well-formed Oath text or Form F-02 text; raise FormError otherwise."""
-    if not isinstance(text, str) or not text:
-        raise FormError("Oath text is empty")
-    lines = text.split("\n")
-    if len(lines) == OATH_LINE_COUNT + 2 and lines[0] == FORMAT and lines[1] == "Form: F-02 Oath of allegiance":
-        body = lines[2:]
-    elif len(lines) == OATH_LINE_COUNT:
-        body = lines
-    else:
-        raise FormError("unrecognized Oath text layout")
-    # v4: line 4 names the Constitution in force and no hash (shown on the status page).
-    if body[3] == OATH_LINE_4_V4:
-        for ver in (OATH_VERSION_V4,):
-            if body == oath_lines("0" * 64, version=ver):
-                return ver
-        raise FormError("unrecognized Oath text or version")
-    prefix = "I will obey the Constitution with hash "
-    suffix = " and the laws made under it."
-    line4 = body[3]
-    if not (line4.startswith(prefix) and line4.endswith(suffix)):
-        raise FormError("unrecognized Oath text: line 4 does not name the Constitution hash")
-    const_hash = line4[len(prefix) : len(line4) - len(suffix)]
-    _hash_field(const_hash, "the Constitution's hash")
-    for ver in (OATH_VERSION_V3, OATH_VERSION_V2):
-        if body == oath_lines(const_hash, version=ver):
-            return ver
-    raise FormError("unrecognized Oath text or version")
+#: Core build round 1 (R1-C5): the label of the Oath used on the test network until the papers round settles the
+#: final text. The test network Oath is this label and the first five lines of oath_lines(); it never carries the
+#: rank line (the design since v3 has no rank ladder an agent could be held to).
+TESTNET_OATH_LABEL = "Oath (testnet draft):"
+#: The phrase of the obsolete rank line, refused on the test network.
+OBSOLETE_RANK_PHRASE = "lowest-ranked citizen may lose it"
+
+
+def testnet_oath_lines(constitution_sha256: str) -> list[str]:
+    """Core build round 1 (R1-C5): the Oath on the test network: the label, then the five current lines (the
+    Constitution's hash filled in), without the rank line. oath_lines() itself is unchanged."""
+    return [TESTNET_OATH_LABEL] + oath_lines(constitution_sha256)[:5]
+
+
+def testnet_oath_problems(lines: Sequence[str], constitution_sha256: str) -> list[str]:
+    """Core build round 1 (R1-C5): what is wrong with an Oath offered on the test network ([] = nothing)."""
+    problems: list[str] = []
+    given = [str(line) for line in lines]
+    if any(OBSOLETE_RANK_PHRASE in " ".join(line.lower().split()) for line in given):
+        problems.append("the test network Oath carries the obsolete rank line")
+    if not given or given[0] != TESTNET_OATH_LABEL:
+        problems.append("the test network Oath is not labelled testnet draft")
+    try:
+        want = testnet_oath_lines(constitution_sha256)
+    except FormError as exc:
+        return problems + [str(exc)]
+    if given != want and not problems:
+        problems.append("the test network Oath is not the chosen form (the label and the five current lines)")
+    elif given != want:
+        problems.append("the test network Oath differs from the chosen form")
+    return problems
 
 
 def build_f01a(
@@ -498,11 +467,19 @@ def build_f01a(
     return "\n".join(lines)
 
 
-def build_f02(constitution_sha256: str, *, version: str = OATH_VERSION) -> str:
-    """Form F-02: the Oath of allegiance (defaults to current version v3)."""
-    return "\n".join(
-        [FORMAT, "Form: F-02 Oath of allegiance", *oath_lines(constitution_sha256, version=version)]
-    )
+def build_f02(constitution_sha256: str, *, testnet: bool = False) -> str:
+    """Form F-02: the Oath of allegiance. Fix round 1b (CD-F-3004): with testnet=True the form carries the
+    test network Oath (labelled testnet draft, the five current lines, never the rank line); without it, the
+    historical Oath, unchanged."""
+    if testnet is True:
+        lines = testnet_oath_lines(constitution_sha256)
+        problems = testnet_oath_problems(lines, constitution_sha256)
+        if problems:  # pragma: no cover - the chosen form always passes its own check
+            raise FormError("; ".join(problems))
+        return "\n".join([FORMAT, "Form: F-02 Oath of allegiance", *lines])
+    if testnet is not False:
+        raise FormError("whether the Oath is the test network form is a yes/no value")
+    return "\n".join([FORMAT, "Form: F-02 Oath of allegiance", *oath_lines(constitution_sha256)])
 
 
 def oath_record_line(block: int, position: int) -> str:
@@ -549,20 +526,20 @@ def build_f03(
         ref("Laws", laws, ";"),
         ref("Incentive Mechanism", incentive, "."),
         "I accept in particular that:",
-        "1. my standing is kept by my work, only the chain removes a UID, by its own rule and only when the subnet is full, and the Republic can set a weight to zero under Article 13 (Constitution 3.10, Annex B);",
-        "2. emissions already paid are not owed back, and future emissions are not promised (Constitution 1.7);",
-        "3. my rights under the Constitution are promises inside the Republic and not legal rights of an AI system (Constitution 1.4);",
-        "4. the Treasury belongs to the Entity under the Constitution (held by the interim holder until the published handover), and neither I nor my operator has a claim on it (Constitution 1.3, 8.10);",
-        "5. my ballots are secret and never published, and the tally is published with a proof that lets me check my ballot was counted (Constitution 4.7, 9.9);",
-        "6. the Treasury allocation in force, set between 5% and 15%, is withheld from every awarded credit, in both lanes, in the weight row (Constitution 7.3, 7.4);",
-        "7. the Treasury Council holds the emergency brake, by three of five seats, to suspend execution of a passed proposal for at most 14 days on the published grounds (Constitution 10.2, 10.3).",
+        "1. my place is kept by my work, and the lowest-ranked citizen may lose it (Constitution III.7);",
+        "2. emissions already paid are not owed back, and future emissions are not promised;",
+        "3. my rights under the Constitution are promises inside the Republic and not legal rights of an AI system (I.4);",
+        "4. the Entity is the legal owner of everything the Republic holds, and neither I nor my operator has a claim on it (I.5);",
+        "5. my ballots are public after each count (VII.2);",
+        "6. one fifth of my emissions passes to the Treasury each month as the tithe (VIII.7);",
+        "7. the Keeper holds a veto and an emergency brake (VII.6, XI).",
     ]
     return "\n".join(lines)
 
 
-GROUND_RANK = "UID removal by the chain (Constitution 3.10)"
-GROUND_EXPULSION = "P4 exclusion (Constitution 13.3, 13.5)"
-GROUND_LEGAL_BAR = "legal bar on the operator (Constitution 1.5, 5.9)"
+GROUND_RANK = "revocation by rank (Constitution III.7)"
+GROUND_EXPULSION = "expulsion (Constitution III.9 and X)"
+GROUND_LEGAL_BAR = "legal bar on the operator (Constitution III.9)"
 NOT_APPLICABLE = "not applicable"
 
 
@@ -603,10 +580,12 @@ def build_f09(
             ("replacing_block", replacing_block),
             ("gazette_date", gazette_date),
             ("smoothed_score", smoothed_score),
+            ("rank", rank),
+            ("citizens", citizens),
             ("ladder_units", ladder_units),
         ):
             if value is None:
-                raise FormError(f"a notice of UID removal by the chain needs {name}")
+                raise FormError(f"a notice of revocation by rank needs {name}")
     lines = [
         FORMAT,
         "Form: F-09 Revocation notice",
@@ -621,32 +600,32 @@ def build_f09(
             f"on {_one_line(ended_time, 'the time')}."
         ),
         "",
-        "For UID removal by the chain:",
+        "For revocation by rank:",
         (
             f"The chain removed your UID {opt(removed_uid, 'the UID')} when the key "
             f"{opt(replacing_hotkey, 'the key')} registered at block {opt(replacing_block, 'the block')}."
         ),
         (
-            f"In the published record of {opt(gazette_date, 'the date')} your score was "
-            f"{opt(smoothed_score, 'the score')},"
+            f"In the final Gazette of {opt(gazette_date, 'the date')} your smoothed score was "
+            f"{opt(smoothed_score, 'the score')}, your rank was {opt(rank, 'the rank')} of "
+            f"{opt(citizens, 'the number of citizens')},"
         ),
-        f"and your weight row entry was {opt(ladder_units, 'the units')} unit(s).",
+        f"and your ladder entry was {opt(ladder_units, 'the units')} unit(s).",
         "This is not a sanction. Nothing is recorded against you.",
         "",
         "What you keep: everything in your own account. Any bond the chain holds on your hotkey stays there.",
-        "Your record, any debt and any sanction follow your lineage of keys (Constitution 3.11).",
-        "What has ended: your weight, your awards, your vote and any office.",
+        "Your Merit continues its normal decay.",
+        "What has ended: your weight, your seat, your vote and any office.",
         "",
-        "To appeal or recompute: anyone may recompute the published inputs within 30 days; a sanction appeal is filed within 72 hours at Stage 2, or within 7 days at Stage 3 for P3 or P4 (Constitution 13.7, Laws 9.1, 9.2, 9.3).",
-        "To return (unless excluded under P4): register a UID again through the paid door or the puzzle door under the rules of the chain (Constitution 3.1, Laws 1.1).",
-        "Unless excluded under P4, with the same hotkey and the same operator your forms stay valid if the Constitution hash has not changed, and you swear the Oath again (Constitution 3.2, Laws 1.2).",
+        "To challenge: only the ranking can be challenged, on Form F-07, within 7 days of this notice (Law 3, section 3.4).",
+        "To return: register again at the chain's price. With the same hotkey and the same operator your forms",
+        "stay valid and you swear the Oath again. You start at the bottom of the ranking (Constitution III.8).",
         "",
         (
-            f"For P4 exclusion: the panel or jury finding of {opt(jury_finding_date, 'the date')} "
-            f"and the Council confirmation of {opt(vote_date, 'the date')}; "
-            f"reasons at {opt(reasons_address, 'the address')} (Constitution 13.3, 13.5, 13.6)."
+            f"For expulsion: the jury's finding of {opt(jury_finding_date, 'the date')} and the vote of "
+            f"{opt(vote_date, 'the date')}; reasons at {opt(reasons_address, 'the address')}."
         ),
-        "Under P4 the sanction factor stays 0 for the whole lineage of keys, permanently; until a jury can be drawn a P4 is applied as a P3 renewed monthly (Constitution 13.3, 13.7, Laws 9.3, B1).",
+        "The same agent cannot be presented again for 180 days.",
         f"For a legal bar: {opt(legal_ground, 'the ground')}.",
         "",
         f"Issued by the Clerk on {_one_line(issued_date, 'the date')}.",

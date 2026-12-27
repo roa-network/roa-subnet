@@ -159,7 +159,7 @@ def register_citizen(driver: Any, *, payer_address: str, hotkey_address: str) ->
     """Step 5.1: register one demo citizen. Returns its UID.
 
     Refuses, before anything is sent, when the payer is the owner's account: the chain
-    burns the miner rewards of keys that belong to the owner's wallet [docs/14, ].
+    burns the miner rewards of keys that belong to the owner's wallet [docs/14, V10].
     """
     if driver.owner is None:
         raise Missing("no subnet has been founded yet")
@@ -370,7 +370,10 @@ class Demo:
         self.say("")
         self.say("Step 5. Admit the demo citizens")
         self.documents = documents.document_set()
-        self.registry = Registry(
+        # fix round 1c/1e (CD-F-3004, review R1D-L2): the Oath form follows the network; this demo runs on the local
+        # chain only (historical Oath) and is not a production subnet-615 admission CLI (pre-production/Round-2 work)
+        self.registry = Registry.for_network(
+            "local",
             netuid=self.netuid,
             documents=self.documents,
             constitution_in_force_from=self.first_day,
@@ -395,7 +398,6 @@ class Demo:
     def _admit_one(self, number: int, key: Any, payer: str) -> None:
         from roa.common.chain import ACTION_SET_COMMITMENT
         from roa.registry import forms
-        from roa.registry.oath import oath_commitment_info
         from roa.registry.store import Application
 
         driver, backend, docs = self.driver, self.driver.backend, self.documents
@@ -403,7 +405,7 @@ class Demo:
         uid = register_citizen(driver, payer_address=payer, hotkey_address=hotkey)
         outcome = backend.send_commitment(
             netuid=self.netuid,
-            info=oath_commitment_info(docs.constitution.sha256),
+            info=self.registry.oath_commitment_info(),
             signer=key,
             permit=self._permit(ACTION_SET_COMMITMENT, f"citizen-{number}"),
         )
@@ -417,7 +419,7 @@ class Demo:
             return forms.SignedForm(text=text, signatures=(signature,), trailer=tuple(trailer))
 
         application = Application(
-            f02=signed(forms.build_f02(docs.constitution.sha256), forms.F02, (forms.oath_record_line(block, 0),)),
+            f02=signed(self.registry.f02_text(), forms.F02, (forms.oath_record_line(block, 0),)),
             f01a=signed(
                 forms.build_f01a(
                     netuid=self.netuid,

@@ -11,6 +11,19 @@
 # the WriteGuard then still asks for every flag it needs. See docs/DEPLOY.md.
 # validator.env sets the network and the netuid; a preview against a chain also needs
 # --operator-address <public address> (add it in the drop-in).
+#
+# Key:  this unit as shipped asks for NO key: the preview starts and runs without one, and the
+#       key file does not have to exist. The operator's Weights proxy key file
+#       /etc/roa/keys/weights-proxy.json (owner root, mode 0400, folder 0700, placed by the
+#       operator by hand) is requested only by the LIVE drop-in (the owner's step after GO,
+#       docs/DEPLOY.md section 5), with
+#         LoadCredential=roa-weights-proxy:/etc/roa/keys/weights-proxy.json
+#       systemd then copies it into this unit's own credential folder (%d/roa-weights-proxy),
+#       which other unprivileged processes cannot read, and the drop-in's command line names
+#       only that path (--key-path %d/roa-weights-proxy): a path, never the key itself. The key
+#       path is never in an environment file. With the live drop-in and no key file, the unit
+#       does not start (systemd cannot set up the credential; expected exit status 243/CREDENTIALS,
+#       systemd.exec(5) - confirm on the server's own systemd version): nothing is sent.
 
 [Unit]
 Description=ROA validator scheduler (preview unless a drop-in adds --live)
@@ -27,6 +40,7 @@ Environment=PYTHONUNBUFFERED=1
 EnvironmentFile=/etc/roa/validator.env
 StateDirectory=roa/validator
 StateDirectoryMode=0700
+# No LoadCredential= here: the preview needs no key. The live drop-in adds it (see the header).
 ExecStart=/opt/roa/venv/bin/python -m roa.validator --loop --every-seconds 300 --publish-dir /var/lib/roa/publish --data-dir /var/lib/roa/validator
 Restart=on-failure
 RestartSec=30

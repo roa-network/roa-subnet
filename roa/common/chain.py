@@ -23,8 +23,13 @@ SDK calls used here, each read in the installed package source on 2026-11-12:
   client.plan(...) / client.execute(..., proxy_for=, proxy_type="Weights", policy=)
 - bt.calls.Commitments.set_commitment(netuid=, info=) with client.compose(call)
   and client.submit_call(call, signer, signer="hotkey", policy=Policy(allow_raw_calls=True))
+- fix pass 5 (offline-signing route; read in the chair's copy of SDK 11.3.2 executor.py and the codec, 30 Nov,
+  NOT run on a chain): client.prepare_call(call, address=, crypto_type=, tip=0) -> UnsignedExtrinsic,
+  codec.signature_payload_parts(call, era=, nonce=, tip=, tip_asset_id=, genesis_hash=, era_block_hash=,
+  metadata_hash=) -> (call_data, extra, additional), client.submit_signature(unsigned, signature, policy=,
+  wait_for_inclusion=, wait_for_finalization=)
 
-Block reader (added 2026-11-15):
+Block reader (R5-05/R7-04; added 2026-11-15):
 BittensorBackend.commitments_in_range() returns EVERY successful commitment call of a
 hotkey on one subnet in a block range, read from the extrinsics of FINALISED blocks, each
 with its block number and extrinsic index. bittensor 11.3.2's Subtensor exposes NO substrate
@@ -32,16 +37,16 @@ interface (proven 2026-11-15), so the backend opens its own SubstrateInterface
 (async_substrate_interface) on the same explicit endpoint (block_source()), and sends
 chain_getFinalizedHead, chain_getHeader, chain_getBlockHash and state_getRuntimeVersion with
 substrate.rpc_request, get_block once per block and get_events for a block that holds a target
-call. PROVEN for direct set_commitment calls: the marked-ballot proof on the
+call. PROVEN for direct set_commitment calls (CR3-FIX (13)): the marked-ballot proof on the
 private ARCHIVE chain (127.0.0.1:19945, 2026-11-15) passed 54/54 through this normal repo path.
-NOT proven: wrapped/carried calls and their event names at spec 490 (OPEN: the operator
+NOT proven: wrapped/carried calls and their event names at spec 490 (CR2-03, OPEN: the operator
 proves it on chain). The first private-chain proof's slot reader commitment() returned 1 of 6
 commitments, because the slot holds only the LAST write.
 So commitment() is kept for "latest" displays and head/oath lookups only, and nothing that
 counts or audits a count reads it.
 
-of the block reader (2026-11-15,;..CR-10,..CR-12;
-the carried-call part is NOT proven on a chain - OPEN): a target call carried by any other call (proxy, batch, multisig,
+Fix pass 2 of the block reader (2026-11-15, #6604/#6616; review CR-02..CR-10, review CR-03..CR-12;
+the carried-call part is NOT proven on a chain - CR2-03 OPEN): a target call carried by any other call (proxy, batch, multisig,
 derived account, sudo, scheduler - any pallet) is listed for every signer and matched by
 block, with the carried call's own outcome read from the block's events (the Commitments
 pallet's write events name the slot written); a missing or unreadable netuid, an unknown
@@ -62,15 +67,25 @@ the dry-run scripts on the local chain (Ring 1) are its test.
 
 from __future__ import annotations
 
+import asyncio
 import hashlib
+import inspect
+import re
+from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Any, Optional, Protocol, Sequence, runtime_checkable
 
-from .config import WEIGHTS_PROXY_TYPE, Settings
+from .config import FINNEY_GENESIS_PINNED, MAINNET_GENESIS_HASH, NETWORK_FINNEY, WEIGHTS_PROXY_TYPE, Settings
 from .errors import ChainUnavailable, RoaError
-from .guard import WritePermit, require_permit
+from .guard import WritePermit, is_mainnet_genesis, require_permit
 
 ACTION_SET_WEIGHTS = "set_weights"
+
+
+async def _await_one(awaitable: Any) -> Any:
+    """Fix pass 6: await one awaitable (an async client's prepare_call result) under asyncio.run."""
+    return await awaitable
+
 ACTION_SET_COMMITMENT = "set_commitment"
 
 #: The calls the block reader returns: our name -> (pallet, call) as the chain metadata names them.
@@ -80,13 +95,13 @@ READER_CALLS = {
     CALL_SET_COMMITMENT: ("Commitments", "set_commitment"),
     CALL_COMMIT_WEIGHTS: ("SubtensorModule", "commit_weights"),
 }
-#: Pallets the first reader searched for carried calls.: the
+#: Pallets the first reader searched for carried calls. Fix pass 2 (review CR-03, review CR-06): the
 #: reader now searches EVERY extrinsic that is not a target call, whatever its pallet, so this
 #: set is informational only (the usual carriers). A carried target call is listed in
 #: CommitmentPage.wrapped, never returned as a commitment.
 WRAPPER_PALLETS = frozenset({"Proxy", "Utility", "Multisig", "Sudo"})
 #: Calls of the Commitments pallet the reader knows [confirm against the metadata of every proven
-#: spec version]. Any other Commitments call, direct or carried, stops the read.
+#: spec version]. Any other Commitments call, direct or carried, stops the read (fix pass 2).
 KNOWN_COMMITMENTS_CALLS = frozenset({"set_commitment", "set_rate_limit", "set_max_space"})
 #: The Commitments pallet's own events for a slot write, as (pallet, event); their 'who' names the
 #: account whose slot was written [confirm the names and fields on the proven spec].
@@ -98,7 +113,7 @@ CARRIED_RESULT_EVENTS = frozenset(
     {("Proxy", "ProxyExecuted"), ("Multisig", "MultisigExecuted"), ("Sudo", "Sudid"), ("Sudo", "SudoAsDone"),
      ("Utility", "DispatchedAs")}
 )
-#: Runtime spec versions the reader is proven on. 490: the private-chain
+#: Runtime spec versions the reader is proven on (fix pass 2, review CR-04). 490: the private-chain
 #: ballot proof ran at mainnet spec 490 (exact mode, kept as the historical record). 497: the full
 #: 54-check marked proof ran on a private archive-mode chain on the official v497 runtime (same code
 #: hash as mainnet), and a range read across that chain's 490 -> 497 upgrade read both versions,
@@ -108,6 +123,39 @@ PROVEN_SPEC_VERSIONS = frozenset({490, 497})
 #: Blocks one reader call reads when the caller gives no number, and the most it may read.
 DEFAULT_BLOCKS_PER_CALL = 500
 MAX_BLOCKS_PER_CALL = 2000
+
+#: Fix pass 5: the SDK client's offline-signing route (SDK 11.3.2 executor.prepare_call / submit_signature, chair's
+#: excerpt). The backend uses it when the client's CLASS defines both (a stand-in or mock that does not is sent through
+#: execute() as before, where a hashed payload is refused).
+OFFLINE_ROUTE = ("prepare_call", "submit_signature")
+#: Fix pass 5: the fields of the prepared (unsigned) extrinsic that codec.signature_payload_parts takes, by the keyword
+#: names of that method (SDK 11.3.2 excerpt). [A] that UnsignedExtrinsic carries them under these names is OWED.
+UNSIGNED_PAYLOAD_FIELDS = ("era", "nonce", "tip", "tip_asset_id", "genesis_hash", "era_block_hash", "metadata_hash")
+#: Fix pass 5: fields of those that must hold a value (tip_asset_id and metadata_hash may be None).
+UNSIGNED_REQUIRED_VALUES = ("era", "nonce", "tip", "genesis_hash", "era_block_hash")
+#: Fix pass 6 (T5b run 2 on SDK 11.3.2, contract.py UnsignedExtrinsic): the fields the real prepared extrinsic carries.
+#: Every one must be present; the route reads the call from call_data (there is NO .call) and checks the SDK's own
+#: payload pieces (payload = call_data ++ included_in_extrinsic ++ included_in_signed_data, blake2b-256 when longer
+#: than 256 bytes) instead of re-encoding them with a codec (the SDK keeps it behind an async RuntimeManager).
+UNSIGNED_EXTRINSIC_FIELDS = (
+    "call_data", "address", "public_key", "crypto_type", "era", "nonce", "tip", "tip_asset_id", "genesis_hash",
+    "era_block_hash", "spec_version", "transaction_version", "metadata_hash", "payload", "payload_json",
+    "included_in_extrinsic", "included_in_signed_data",
+)
+#: Fix pass 6: of those, the ones that must hold a value (tip_asset_id and metadata_hash may be None).
+UNSIGNED_EXTRINSIC_REQUIRED = (
+    "call_data", "address", "public_key", "era", "nonce", "tip", "genesis_hash", "era_block_hash", "spec_version",
+    "transaction_version", "payload", "included_in_extrinsic", "included_in_signed_data",
+)
+#: Fix pass 6: the mortal era period a weights send is prepared with and must carry (owner run sheet T5b: era 64).
+SEND_ERA_PERIOD = 64
+#: Core build round 1 (R1-A5): marks "no runtime pin handed in" for an internal caller of _unsigned_payload; the send
+#: path (_execute_checked) always hands the checked call's spec version, and None there is refused.
+_NO_SPEC_PIN = object()
+#: Fix pass 5 (fp6: no longer read by the route; kept for reference): names under which the prepared extrinsic may also carry the SDK's OWN signing payload (hashed when longer
+#: than 256 bytes, as codec.signature_payload does). When one is present it must match the rebuilt payload (or its
+#: hash): a consistency check of the rebuild only; the key never signs it (it signs only through sign_unhashed).
+SDK_PAYLOAD_FIELDS = ("signature_payload", "signing_payload", "payload")
 
 #: Limits of the Commitments pallet, from the chain source (pallets/commitments).
 COMMITMENT_MIN_SPACE = 100
@@ -185,7 +233,7 @@ class ChainBackend(Protocol):
     ) -> "CommitmentPage":
         """Every successful commitment in finalised blocks (scan_commitments). after_hash: the
         hash of block first_block - 1 as read by the page before (parent-hash continuity).
-        : anchor, an explicit finalised (number, hash) (check_anchor), is part of the
+        CR7 (review CR6-09): anchor, an explicit finalised (number, hash) (check_anchor), is part of the
         contract, so every backend takes it (read_all_commitments passes it when given).
         The backends also give finalised_head() (not part of this protocol, so that other
         implementations keep passing isinstance)."""
@@ -214,7 +262,11 @@ class ChainBackend(Protocol):
         signer: Any,
         proxy_for: Optional[str],
         permit: WritePermit,
-    ) -> dict: ...
+        checked_call: Optional[dict] = None,
+    ) -> dict:
+        """Fix pass 1 (review H2): checked_call is the planned call the sender checked (plan_weights()["call"]).
+        A backend refuses (plancall.PlanChangedAtSend) when the call it plans at send time is another one."""
+        ...
 
     def plan_commitment(self, *, netuid: int, info: dict, signer_address: str) -> dict: ...
 
@@ -338,7 +390,7 @@ def timelocked_field(encrypted: bytes, reveal_round: int) -> dict:
 
 
 # ----------------------------------------------------------------------------
-# The block reader: every commitment, from finalised blocks
+# The block reader (R5-05/R7-04): every commitment, from finalised blocks
 # ----------------------------------------------------------------------------
 
 
@@ -361,17 +413,17 @@ class BlockNotFinalisedError(BlockReadError):
 
 
 class PruningNodeError(MissingBlockError):
-    """the node is not an archive node (it cannot give the state of an old block).
+    """CR3-FIX (3): the node is not an archive node (it cannot give the state of an old block).
     Every count and every audit of a count refuses such a node before it reads a ballot."""
 
 
-# the block whose state an archive node must still give. A pruning node keeps only
+# CR3-FIX (3): the block whose state an archive node must still give. A pruning node keeps only
 # the state of recent blocks (about 256 by default), so the runtime version of block 1 - read
 # from that block's state - is the probe. [to be proven on chain: one archive node answers it,
 # one pruning node refuses it.]
 ARCHIVE_PROBE_BLOCK = 1
 
-# a range that ends below the finalised head is tied
+# CR5 (review CR4-03, review CR4-02, review CR4-02): a range that ends below the finalised head is tied
 # to the finalised chain BY HASH: the reader walks parent hashes from the finalised head (re-read after
 # the range) down to the block after the range end. The walk is bounded: a range that ends more than
 # MAX_ANCHOR_WALK blocks below the finalised head is refused unless the caller gives an explicit
@@ -382,7 +434,7 @@ MAX_ANCHOR_WALK = 14_400
 
 
 def check_anchor(anchor: Any) -> Optional[tuple]:
-    """: the shape of an explicit finalised anchor,
+    """CR6 (review CR5-02/CR5-06, review CR5-01/CR5-04): the shape of an explicit finalised anchor,
     checked AT ENTRY of every public read, count, audit and Oath check, before anything is read.
 
     None (no anchor), or (block number, block hash): a whole number zero or more and a 32-byte hash in
@@ -395,7 +447,7 @@ def check_anchor(anchor: Any) -> Optional[tuple]:
     (the node's hash at that number must be the anchor's hash), so a mistyped or forked anchor stops
     the read with a clear refusal.
 
-    : the RANGE of a usable anchor is fixed by the range it
+    CR7 (review CR6-03, review CR6-04, review CR6-01): the RANGE of a usable anchor is fixed by the range it
     ties: when the range ends below the finalised head, the anchor's number must be at least end + 1 and at
     most end + MAX_ANCHOR_WALK. Both bounds are checked by scan_commitments at entry, before any block is
     read. So record the anchor once the head has PASSED the end of the range it will tie (for an Oath:
@@ -430,7 +482,7 @@ def _hash_equal(left: Any, right: Any) -> bool:
 
 
 def read_finalised_head(source: Any) -> tuple:
-    """: the finalised head as ONE reading, (number, hash or None).
+    """CR6 (review CR5-05, review CR5-05): the finalised head as ONE reading, (number, hash or None).
 
     A source with finalised_head_pair() gives both from one header: the hash first, then the number
     from THAT hash's header (SubstrateBlockSource), so finality moving on between two calls can never
@@ -457,7 +509,7 @@ def read_finalised_head(source: Any) -> tuple:
         raise BlockReadError("the finalised head gives no readable block number")
     if head_hash is None or (isinstance(head_hash, (str, bytes, bytearray)) and not head_hash):
         return value, None
-    # one shape for the head hash - "0x" + lower-case hex - whatever the
+    # CR7 (review CR6-04, review CR6-09): one shape for the head hash - "0x" + lower-case hex - whatever the
     # source gives (hex text, bare hex, bytes, a scale object); a value that is not a 32-byte hash is refused
     # here, never turned into text such as "b'...'" and refused later as a false mismatch.
     try:
@@ -467,7 +519,7 @@ def read_finalised_head(source: Any) -> tuple:
 
 
 def _verify_anchor(source: Any, anchor: tuple, head: int, end: int) -> None:
-    """: an explicit anchor must be at or below the finalised head, and
+    """CR6 (review CR5-06, review CR5-04): an explicit anchor must be at or below the finalised head, and
     the node's hash at the anchor's number must be the anchor's hash (one cheap read). Fails closed."""
     top, top_hash = anchor
     if top > head:
@@ -488,7 +540,7 @@ def _verify_anchor(source: Any, anchor: tuple, head: int, end: int) -> None:
 
 
 def require_archive_node(source: BlockSource) -> None:
-    """refuse a pruning node, clearly, before any count: the block hash and the
+    """CR3-FIX (3): refuse a pruning node, clearly, before any count: the block hash and the
     runtime version (state) of ARCHIVE_PROBE_BLOCK must both be readable. Fails closed: any error,
     or no answer, is a PruningNodeError."""
     number = ARCHIVE_PROBE_BLOCK
@@ -543,7 +595,7 @@ class WrappedCommitment:
     without a trace; never returned as a commitment (a ballot is a direct call signed by the
     hotkey, and that rule is published with the audit procedure).
 
-    (CR-03/CR-04, /CR-07): every carried target call for the
+    Fix pass 2 (review CR-02/CR-03/CR-04, review CR-06/CR-07): every carried target call for the
     subnet is listed, whoever signed it (no key filter: a multisig, derived or sudo-as account
     matches neither the signer nor 'real'). Its outcome comes from the block's events:
     outer_success is the carrier's System event; inner_success is True when the Commitments
@@ -589,12 +641,12 @@ class CommitmentPage:
     #: Where to resume (the first block not read yet); None when the range is complete.
     next_block: Optional[int]
     finalised_head: int
-    #: the hash of block last_scanned. The next page is asked with it as
+    #: Fix pass 2 (review CR-09): the hash of block last_scanned. The next page is asked with it as
     #: after_hash, so the parent-hash continuity check runs across pages too.
     last_hash: Optional[str] = None
-    #: the runtime spec versions of the blocks read (each one proven).
+    #: Fix pass 2 (review CR-04): the runtime spec versions of the blocks read (each one proven).
     spec_versions: tuple = ()
-    #: the finalised (number, hash) the range end was tied to (_anchor_end: the anchor
+    #: CR7 (review CR6-08): the finalised (number, hash) the range end was tied to (_anchor_end: the anchor
     #: given, else the re-read finalised head), in check_anchor's shape; None when the range ends at the
     #: finalised head (nothing to tie). A count keeps it with its record, so a later audit can pass it as
     #: 'anchor' (it is then checked against the auditor's own node).
@@ -607,7 +659,7 @@ class CommitmentPage:
 
 @dataclass(frozen=True)
 class BlockBody:
-    """One block as the node gave it, fetched ONCE: the number and parent
+    """One block as the node gave it, fetched ONCE (fix pass 2, review CR-10): the number and parent
     hash from its header, the decoded extrinsics, and their hashes when the decoder gives them
     (informational; None when it does not)."""
 
@@ -619,7 +671,7 @@ class BlockBody:
 
 @runtime_checkable
 class BlockSource(Protocol):
-    """Raw access to blocks: decoded extrinsics and events as plain dicts.: each block
+    """Raw access to blocks: decoded extrinsics and events as plain dicts. Fix pass 2: each block
     body is fetched once, with its header (read_block)."""
 
     def finalised_head(self) -> int: ...
@@ -627,7 +679,7 @@ class BlockSource(Protocol):
     def finalised_head_hash(self) -> Optional[str]:
         """The hash of the head that the last finalised_head() call returned.
 
-        - the CONTRACT: this is the hash OF THE HEAD THAT THIS SOURCE'S LAST
+        CR6 (review CR5-05) - the CONTRACT: this is the hash OF THE HEAD THAT THIS SOURCE'S LAST
         finalised_head() CALL RETURNED, kept from that call; never a fresh read of the node's
         finalised head (a fresh read could name a newer head and pair a number with another block's
         hash). A source that cannot keep it gives finalised_head_pair() instead (see
@@ -692,7 +744,7 @@ def normalise_address(address: Any) -> Optional[str]:
         if len(address) != 1:
             raise BlockReadError(f"cannot read a signer from a dict with keys {sorted(map(str, address))}")
         return normalise_address(next(iter(address.values())))
-    # a malformed key (non-hex '0x' text, a byte value above 255, a non-number item)
+    # CR3-FIX (10): a malformed key (non-hex '0x' text, a byte value above 255, a non-number item)
     # is a BlockReadError like every other unreadable signer, never a raw ValueError or TypeError.
     try:
         if isinstance(address, (bytes, bytearray)) and len(address) == 32:
@@ -770,7 +822,7 @@ def extrinsic_outcomes(events: Any, block: int) -> dict:
 
 def _hash_hex(value: Any) -> str:
     """A 32-byte hash as decoders give it ('0x' hex, bare hex, bytes, ints) -> lower-case hex.
-    : a value that is not exactly 32 bytes is a ValueError."""
+    Fix pass 2 (review CR-12): a value that is not exactly 32 bytes is a ValueError."""
     value = _plain(value)
     if isinstance(value, (list, tuple)) and len(value) == 1 and isinstance(value[0], (list, tuple, bytes, bytearray, str)):
         return _hash_hex(value[0])
@@ -804,7 +856,7 @@ def flatten_fields(fields: Any) -> list:
 def view_from_call_info(block: int, info: Any) -> CommitmentView:
     """The fields of one decoded set_commitment call, as a CommitmentView at that block.
 
-    : every field must be a variant name or a one-key variant
+    Fix pass 2 (review CR-03, review CR-05): every field must be a variant name or a one-key variant
     dict; any other shape is an error, never a field that silently disappears (a ballot is exactly
     the marker and one hash, so a lost field could make another write look like a ballot)."""
     info = _plain(info)
@@ -856,13 +908,13 @@ def _hotkey_filter(hotkeys: Any) -> Optional[frozenset]:
         return frozenset({hotkeys})
     keys = frozenset(hotkeys)
     if not keys:
-        # an empty collection would silently read nothing
+        # fix pass 2 (review CR-11): an empty collection would silently read nothing
         raise ValueError("hotkeys is None (every signer), one address, or at least one address")
     return keys
 
 
 def _check_known_call(module: Any, function: Any, number: int, index: int) -> None:
-    """: a Commitments call the reader does not know stops the read, so a
+    """Fix pass 2 (review CR-04): a Commitments call the reader does not know stops the read, so a
     renamed call never makes the reader silently see nothing."""
     if module == "Commitments" and function not in KNOWN_COMMITMENTS_CALLS:
         raise BlockReadError(
@@ -873,7 +925,7 @@ def _check_known_call(module: Any, function: Any, number: int, index: int) -> No
 
 
 def _target_netuid(args: dict, number: int, index: int, name: str) -> int:
-    """The netuid of a target call.: a missing or unreadable
+    """The netuid of a target call. Fix pass 2 (review CR-07, review CR-03): a missing or unreadable
     netuid stops the read; it is never skipped as 'another subnet'."""
     if "netuid" not in args:
         raise BlockReadError(
@@ -910,7 +962,7 @@ def events_by_extrinsic(events: Any, block: int) -> dict:
 
 
 def _event_index(value: Any, block: int) -> int:
-    """the extrinsic index an event names, as a whole number zero or more; anything
+    """CR3-FIX (10): the extrinsic index an event names, as a whole number zero or more; anything
     else is a BlockReadError that names the block (never a raw ValueError or TypeError)."""
     index = _as_int(value)
     if index is None or index < 0:
@@ -962,9 +1014,9 @@ def _is_err(value: Any) -> bool:
 
 
 def _carried_outcome(events: list, outer_success: bool, netuid: int, number: int, carried: int = 1) -> tuple:
-    """(inner_success, written) of a carrier extrinsic, from the events it applied.
+    """(inner_success, written) of a carrier extrinsic, from the events it applied (fix pass 2).
 
-    'carried' is how many target calls for this subnet the extrinsic carries. With one,
+    CR3-FIX (9): 'carried' is how many target calls for this subnet the extrinsic carries. With one,
     a Commitments write event for the subnet means it wrote (True), a failure event with no write
     means it failed (False), and silence is unknown (None). With several, one outcome holds for all
     of them only when it is the same for each: a write event for every one and no failure (True), or
@@ -1001,7 +1053,7 @@ def _carried_outcome(events: list, outer_success: bool, netuid: int, number: int
 
 
 def _same_hash(left: Any, right: Any) -> bool:
-    """: ONE hash comparison for the whole reader (parent hashes, the head
+    """CR7 (review CR6-04, review CR6-09): ONE hash comparison for the whole reader (parent hashes, the head
     hash, the anchor walk). Two 32-byte hashes compare by value whatever the shape a decoder gives ('0x' or
     bare hex, any case, bytes): the same rule as _hash_equal. Only a value that is not a 32-byte hash (a
     hand-made test source) falls back to the plain text compare, case-insensitive."""
@@ -1031,7 +1083,7 @@ def _read_block(
     source: BlockSource, number: int, netuid: int, keys: Optional[frozenset], wanted: dict
 ) -> tuple:
     """(entries, wrapped, block hash, parent hash) of one block. The body is fetched once
-    (read_block); the events only when the block holds a target call."""
+    (read_block, fix pass 2); the events only when the block holds a target call."""
     block_hash = _source_call(number, "the block hash", source.block_hash, number, missing=True)
     if not block_hash:
         raise MissingBlockError(
@@ -1041,10 +1093,10 @@ def _read_block(
     body = _source_call(number, "the block", source.read_block, block_hash, missing=True)
     if body is None or body.extrinsics is None:
         raise MissingBlockError(f"block {number}: the node returned no block body", number)
-    # a block number that is not a whole number is a BlockReadError, never a raw error.
+    # CR3-FIX (10): a block number that is not a whole number is a BlockReadError, never a raw error.
     body_number = _as_int(body.number)
     if body_number is None:
-        # the hash-to-block check needs the number; a body without one is refused.
+        # CR2-05: the hash-to-block check needs the number; a body without one is refused.
         raise BlockReadError(f"block {number}: the node gave no block number (the hash-to-block check needs it)", number)
     if body_number != number:
         raise BlockReadError(f"block {number}: the node returned block {body.number} for its hash", number)
@@ -1062,7 +1114,7 @@ def _read_block(
     def load_events() -> None:
         nonlocal outcomes, applied
         if outcomes is None:
-            # missing=True: events lost to state pruning are a missing block
+            # missing=True (fix pass 2, review CR-06): events lost to state pruning are a missing block
             events = _source_call(number, "the events", source.events, block_hash, missing=True)
             if events is None:
                 raise MissingBlockError(f"block {number}: the node returned no events", number)
@@ -1085,7 +1137,7 @@ def _read_block(
             if _target_netuid(args, number, index, f"{module}.{function}") != netuid:
                 continue
             if signer is None:
-                # checked before the key filter, never a silent drop
+                # fix pass 2 (review CR-05, review CR-04): checked before the key filter, never a silent drop
                 raise BlockReadError(f"block {number}: extrinsic {index} is an unsigned {module}.{function}", number)
             if keys is not None and signer not in keys:
                 continue
@@ -1113,7 +1165,7 @@ def _read_block(
                 )
             )
             continue
-        # (CR-03): every other extrinsic is searched for carried
+        # Fix pass 2 (review CR-02/CR-03, review CR-06): every other extrinsic is searched for carried
         # target calls, whatever its pallet, and none is filtered by key (a multisig or derived
         # account matches neither the signer nor 'real').
         carried = []
@@ -1144,7 +1196,7 @@ def _read_block(
 
 
 def _page_specs(source: BlockSource, first: int, stop: int, proven: frozenset) -> tuple:
-    """: the runtime spec versions of one page, each in the proven set, so
+    """Fix pass 2 (review CR-04): the runtime spec versions of one page, each in the proven set, so
     a runtime whose call metadata may differ (a renamed pallet, call or argument) stops the read
     instead of giving zero entries. Read at the first and the last block: spec versions only
     grow, so when the two are equal every block between has that version; when they differ,
@@ -1205,13 +1257,13 @@ def scan_commitments(
     - a target call carried by any other call is listed in page.wrapped (for every signer,
       with its inner outcome), never returned as a commitment.
 
-    an unsigned target call, a target call with a missing or unreadable netuid,
+    Fix pass 2: an unsigned target call, a target call with a missing or unreadable netuid,
     an unknown Commitments call and a block whose runtime spec version is not in proven_specs
     stop the read; each block's parent hash must be the hash of the block read before it
     (after_hash: the hash of block first_block - 1 as the page before read it), and a page that
     ends at the finalised head must end on that head's hash.
 
-    a page that ends the range below the finalised head is tied to the finalised chain by hash
+    CR5: a page that ends the range below the finalised head is tied to the finalised chain by hash
     (_anchor_end: a bounded parent-hash walk from the re-read finalised head, or from 'anchor', an
     explicit finalised (number, hash) the caller holds, when the range ends more than MAX_ANCHOR_WALK
     blocks below the head).
@@ -1230,13 +1282,13 @@ def scan_commitments(
     proven = frozenset(int(value) for value in (proven_specs or ()))
     if not proven:
         raise ValueError("proven_specs names at least one runtime spec version")
-    anchor = check_anchor(anchor)  # a malformed anchor is refused here, before any read
+    anchor = check_anchor(anchor)  # CR6: a malformed anchor is refused here, before any read
     wanted = {READER_CALLS[name]: name for name in calls}
     keys = _hotkey_filter(hotkeys)
     netuid = int(netuid)
-    head, head_hash = read_finalised_head(source)  # one reading (number and hash of one block)
+    head, head_hash = read_finalised_head(source)  # CR6: one reading (number and hash of one block)
     if not head_hash:
-        # the end anchor is never skipped because a source gives no head hash.
+        # CR3-FIX (4): the end anchor is never skipped because a source gives no head hash.
         raise BlockReadError(
             f"the node gave no hash for the finalised head (block {head}): the range cannot be tied to the "
             "finalised chain, so the reader stops"
@@ -1249,7 +1301,7 @@ def scan_commitments(
             raise BlockNotFinalisedError(f"block {first_block} is not finalised yet (finalised head {head})", first_block)
         raise ValueError("first_block is after last_block")
     if end < head:
-        # the anchor's range is known here, so it is checked here, before
+        # CR7 (review CR6-03, review CR6-04): the anchor's range is known here, so it is checked here, before
         # any block is read (it was found only after the last page): at least end + 1, at most
         # MAX_ANCHOR_WALK above the end. Without an anchor, a range that ends too far below the head is
         # refused here too (the head can only move up, so the walk at the end would refuse it anyway).
@@ -1282,9 +1334,9 @@ def scan_commitments(
                 end,
             )
     if anchor is not None:
-        # an explicit anchor is checked against the node EARLY (before
+        # CR6 (review CR5-06, review CR5-04): an explicit anchor is checked against the node EARLY (before
         # the range is read): at or below the finalised head, and the node's hash at its number. When the
-        # range ends AT the head (test 11) the anchor is checked the same way, then unused.
+        # range ends AT the head (CR7, review CR6-09 test 11) the anchor is checked the same way, then unused.
         _verify_anchor(source, anchor, head, end)
     stop = min(end, first_block + max_blocks - 1)
     specs = _page_specs(source, first_block, stop, proven)
@@ -1328,11 +1380,11 @@ def scan_commitments(
 
 
 def _anchor_end(source: BlockSource, end: int, end_hash: Optional[str], *, anchor: Optional[tuple] = None) -> tuple:
-    """+: tie a range that ends BELOW the finalised head to the finalised chain BY HASH.
+    """CR3-FIX (4) + CR5: tie a range that ends BELOW the finalised head to the finalised chain BY HASH.
 
     1. The block after the end (end + 1) must name the end's hash as its parent.
     2. The node's finalised head is read again (number AND hash) and must be at or past end + 1.
-    3.: the parent hashes are walked from that
+    3. CR5 (review CR4-03, review CR4-02, review CR4-02): the parent hashes are walked from that
        finalised head's hash (or from 'anchor', see below) down to height end + 1, and the hash
        reached there must be the hash of end + 1 that step 1 read. So a coherent fork served for the
        range AND its successor, with a finalised head answered from the canonical chain, is refused.
@@ -1342,14 +1394,14 @@ def _anchor_end(source: BlockSource, end: int, end_hash: Optional[str], *, ancho
     anchor: an explicit (number, hash) of a finalised block that the caller holds (for example the
     finalised head recorded when the window closed). It must be at or past end + 1, at or below the
     finalised head, and at most MAX_ANCHOR_WALK blocks above the end; the walk then starts from it.
-    : the anchor is no longer trusted as given - the node's hash at the
+    CR6 (review CR5-06, review CR5-04): the anchor is no longer trusted as given - the node's hash at the
     anchor's number must be the anchor's hash (_verify_anchor), else the read stops with that reason.
-    : the finalised head is re-read as one reading (read_finalised_head).
+    CR6 (review CR5-05): the finalised head is re-read as one reading (read_finalised_head).
 
     Every check fails closed (BlockReadError or MissingBlockError): parent-hash continuity inside the
     range then makes every block of the range an ancestor of a finalised block.
 
-    : returns the finalised (number, hash) the end was tied to (CommitmentPage.anchor)."""
+    CR7 (review CR6-08): returns the finalised (number, hash) the end was tied to (CommitmentPage.anchor)."""
     after = end + 1
     next_hash = _source_call(after, "the block hash", source.block_hash, after, missing=True)
     if not next_hash:
@@ -1367,7 +1419,7 @@ def _anchor_end(source: BlockSource, end: int, end_hash: Optional[str], *, ancho
             "finalised chain (a fork, or a node behind a load balancer); read the whole range again from one archive node",
             end,
         )
-    # the head is read again as ONE reading (number and hash of the same block).
+    # CR6 (review CR5-05): the head is read again as ONE reading (number and hash of the same block).
     again, again_hash = read_finalised_head(source)
     if again < after:
         raise BlockReadError(
@@ -1381,7 +1433,7 @@ def _anchor_end(source: BlockSource, end: int, end_hash: Optional[str], *, ancho
             raise BlockReadError(
                 f"the finalised anchor {top} is not between block {after} and the finalised head {again}", end
             )
-        _verify_anchor(source, (top, top_hash), again, end)  # the node's hash at the anchor's number
+        _verify_anchor(source, (top, top_hash), again, end)  # CR6: the node's hash at the anchor's number
     else:
         top, top_hash = again, again_hash
         if not top_hash:
@@ -1401,7 +1453,7 @@ def _anchor_end(source: BlockSource, end: int, end_hash: Optional[str], *, ancho
 
 
 def _parent_of(source: Any, number: int, block_hash: str) -> tuple:
-    """(number, parent hash) of the block with this hash - a header read when the source gives
+    """CR5: (number, parent hash) of the block with this hash - a header read when the source gives
     one (parent_of), else the block itself (read_block). Fails closed."""
     reader = getattr(source, "parent_of", None)
     if callable(reader):
@@ -1419,7 +1471,7 @@ def _parent_of(source: Any, number: int, block_hash: str) -> tuple:
 
 
 def _walk_to(source: Any, top: int, top_hash: str, target: int, target_hash: Any, end: int) -> None:
-    """walk parent hashes from (top, top_hash) down to height 'target'; the hash reached must be
+    """CR5: walk parent hashes from (top, top_hash) down to height 'target'; the hash reached must be
     target_hash (the hash of the block after the range end, as the range read gave it)."""
     number, current = top, top_hash
     while number > target:
@@ -1446,21 +1498,21 @@ def read_all_commitments(
     anchor: Optional[tuple] = None,
 ) -> CommitmentPage:
     """Every page of reader.commitments_in_range() for one range, joined into one complete
-    page.: anchor (an explicit finalised (number, hash), see _anchor_end) is passed to the
+    page. CR5: anchor (an explicit finalised (number, hash), see _anchor_end) is passed to the
     reader only when given, so readers without it keep working for ranges near the head.
     The end is fixed by the first page, so a finalised head that moves on while the
     pages are read does not change the range.
 
-    : every page must start where it was asked to, the
+    Fix pass 2 (review CR-09, review CR-09): every page must start where it was asked to, the
     pages must follow each other without a gap, and each page after the first is asked with the
     hash of the last block before it (after_hash), so the joined page is one chain.
-    : with last_block None the anchor goes to the first page only.
-    : a later page of a read to the head is asked with the fixed end and no anchor
+    CR8 (review CR7-06): with last_block None the anchor goes to the first page only.
+    CR9 (review CR8-02, review CR8-03): a later page of a read to the head is asked with the fixed end and no anchor
     (an anchor at or below the first page's head cannot tie a later end). When the finalised head has moved more
     than MAX_ANCHOR_WALK blocks past that end while the pages were read, the reader refuses (fail closed) and this
     function re-raises the refusal with an achievable step: run the read again with last_block set to the fixed
     end and a finalised anchor recorded at most MAX_ANCHOR_WALK blocks after it."""
-    anchor = check_anchor(anchor)  # refused at entry, before the first page is read
+    anchor = check_anchor(anchor)  # CR6: refused at entry, before the first page is read
     if hotkeys is not None and not isinstance(hotkeys, str):
         hotkeys = tuple(hotkeys)
     extra = {} if anchor is None else {"anchor": anchor}
@@ -1483,13 +1535,13 @@ def read_all_commitments(
         if page.range_last != end or page.next_block != page.last_scanned + 1 or page.next_block <= page.first_block:
             raise BlockReadError("the block reader did not move on through the range without a gap")
         if not page.last_hash or str(page.last_hash) == "None":
-            # the next page's parent-hash check is never skipped for want of a hash.
+            # CR3-FIX (4): the next page's parent-hash check is never skipped for want of a hash.
             raise BlockReadError(
                 f"the block reader gave no hash for block {page.last_scanned}: the next page cannot be tied to it"
             )
         expected = page.next_block
         if last_block is None:
-            # the end was fixed by the first page (the head then), and the anchor was checked
+            # CR8 (review CR7-06): the end was fixed by the first page (the head then), and the anchor was checked
             # there; a later page is asked with that fixed end, which a head that moved on leaves below the
             # anchor's range, so the anchor is not passed again (the end is within reach of the head just read).
             extra = {}
@@ -1499,7 +1551,7 @@ def read_all_commitments(
                 **extra
             )
         except BlockReadError as exc:
-            # the reader's "give an explicit finalised anchor" cannot be done
+            # CR9 (review CR8-02, review CR8-03): the reader's "give an explicit finalised anchor" cannot be done
             # through a read to the head; name the step that can.
             if last_block is not None or "explicit finalised anchor" not in str(exc):
                 raise
@@ -1521,7 +1573,7 @@ def read_all_commitments(
         finalised_head=page.finalised_head,
         last_hash=page.last_hash,
         spec_versions=tuple(sorted(specs)),
-        anchor=getattr(page, "anchor", None),  # the last page ties the end
+        anchor=getattr(page, "anchor", None),  # CR7: the last page ties the end
     )
 
 
@@ -1530,10 +1582,10 @@ class SubstrateBlockSource:
     endpoint: bittensor 11.3.2's client holds none).
 
     Proven for direct calls by the 54/54 marked-ballot proof on the archive chain (2026-11-15;
-    ): get_block's 'header' keys parentHash and number, and rpc_request returning
+    CR3-FIX (13)): get_block's 'header' keys parentHash and number, and rpc_request returning
     {"result": ...}, are what that run read. Calls: rpc_request for chain_getFinalizedHead,
     chain_getHeader, chain_getBlockHash and state_getRuntimeVersion; get_block(block_hash=)
-    ONCE per block, which gives the header and the decoded extrinsics (
+    ONCE per block, which gives the header and the decoded extrinsics (fix pass 2, review CR-10:
     the raw chain_getBlock is no longer fetched a second time); get_events(block_hash=) only
     for a block that holds a target call. Still open: each decoded extrinsic's extrinsic_hash
     (informational only; never used to count)."""
@@ -1551,7 +1603,7 @@ class SubstrateBlockSource:
         return reply
 
     def finalised_head_pair(self) -> tuple:
-        """: (number, hash) of the finalised head as ONE reading: the hash first
+        """CR6 (review CR5-05): (number, hash) of the finalised head as ONE reading: the hash first
         (chain_getFinalizedHead), the number from THAT hash's header (chain_getHeader)."""
         head_hash = self._rpc("chain_getFinalizedHead", [])
         header = self._rpc("chain_getHeader", [head_hash]) if head_hash else None
@@ -1572,7 +1624,7 @@ class SubstrateBlockSource:
         return str(result) if result else None
 
     def parent_of(self, block_hash: str) -> tuple:
-        """(number, parent hash) from the header only (chain_getHeader): one light read per step
+        """CR5: (number, parent hash) from the header only (chain_getHeader): one light read per step
         of the end-anchor walk (chain._anchor_end)."""
         header = self._rpc("chain_getHeader", [block_hash])
         if not isinstance(header, dict):
@@ -1600,7 +1652,7 @@ class SubstrateBlockSource:
         parent = header.get("parentHash")
         number = _as_int(header.get("number"))
         if number is None or not parent:
-            # a header without a readable number or parent hash is refused, never passed on
+            # CR2-05: a header without a readable number or parent hash is refused, never passed on
             # (the hash-to-block check and the continuity check both need them).
             raise BlockReadError(f"block {block_hash}: the header gives no readable block number or parent hash")
         return BlockBody(
@@ -1639,29 +1691,72 @@ class BittensorBackend:
         self._settings = settings
         self._client = client
         self._block_source = block_source
-        #: a block source given by the caller is the caller's; close() keeps it.
+        #: CR2-07: a block source given by the caller is the caller's; close() keeps it.
         self._source_injected = block_source is not None
-        #: the substrate interface block_source() opened itself (bittensor 11.3.2 has none on
+        #: CR2-07: the substrate interface block_source() opened itself (bittensor 11.3.2 has none on
         #: the client); close() closes it.
         self._own_substrate: Any = None
-        #: the runtime spec versions the block reader accepts.
+        #: Fix pass 2 (review CR-04): the runtime spec versions the block reader accepts.
         self._proven_specs = frozenset(int(value) for value in proven_spec_versions)
 
     # -- connection -----------------------------------------------------------
+
+    def _own_finney_node(self) -> Optional[str]:
+        """Fix pass 4: our own allow-listed finney node (Settings.runtime_read_endpoint) when the network is finney and
+        one is named; else None. Read with getattr so that a plain settings object works too."""
+        if getattr(self._settings, "network", None) != NETWORK_FINNEY:
+            return None
+        return getattr(self._settings, "runtime_read_endpoint", None) or None
+
+    def _node_endpoint(self) -> Optional[str]:
+        """Fix pass 4: the node the SDK client and the block reader connect to (Settings.chain_endpoint): on finney our
+        own allow-listed node or None (the SDK's own endpoint); elsewhere the settings' endpoint, as before."""
+        if getattr(self._settings, "network", None) == NETWORK_FINNEY:
+            return self._own_finney_node()
+        return getattr(self._settings, "endpoint", None)
 
     def client(self) -> Any:
         if self._client is None:
             import bittensor as bt
 
+            own = self._own_finney_node()
+            if own:
+                # fix pass 4: the gate runs BEFORE the SDK client connects to our own finney node
+                self.own_node_gate()
             # An explicit target every time: the SDK's own default is mainnet.
-            target = self._settings.endpoint or self._settings.network
-            self._client = bt.Subtensor(target)
+            target = self._node_endpoint() or self._settings.network
+            client = bt.Subtensor(target)
+            if own:
+                # fix pass 4: the SDK client's own connection must show mainnet's pinned genesis as well
+                try:
+                    genesis = getattr(client.block_info(0), "hash", None)
+                except Exception:  # noqa: BLE001 - no genesis read = refused (fail closed)
+                    genesis = None
+                if not _hash_equal(genesis, FINNEY_GENESIS_PINNED):
+                    try:
+                        client.close()
+                    except Exception:  # noqa: BLE001 - a close error must not hide the refusal
+                        pass
+                    raise ChainUnavailable(
+                        "the SDK client's connection to our own finney node does not show mainnet's genesis hash: "
+                        "nothing is planned or sent through it"
+                    )
+            self._client = client
         return self._client
 
     def close(self) -> None:
-        """Close the client and the substrate interface block_source() opened itself. A block
+        """Close the client and (CR2-07) the substrate interface block_source() opened itself. A block
         source the caller gave is kept (it is the caller's to close)."""
         own, self._own_substrate = self._own_substrate, None
+        # fix pass 3: the runtime read node's interfaces (runtime_source()) are closed too; a close error is not raised
+        for substrate in self.__dict__.pop("_runtime_substrates", []):
+            runtime_closer = getattr(substrate, "close", None)
+            if callable(runtime_closer):
+                try:
+                    runtime_closer()
+                except Exception:  # noqa: BLE001 - a close error must not hide the rest
+                    pass
+        self.__dict__.pop("_runtime_source", None)
         try:
             closer = getattr(own, "close", None) if own is not None else None
             if callable(closer):
@@ -1725,11 +1820,16 @@ class BittensorBackend:
     def block_source(self) -> BlockSource:
         """The finalised-block access of the block reader (the client's substrate interface)."""
         if self._block_source is None:
+            if self._own_finney_node():
+                # fix pass 4: on finney with our own node the block reader reads that node, through the same gated
+                # connection as the runtime read (runtime_source: allow-list + mainnet's pinned genesis)
+                self._block_source = self.runtime_source()
+                return self._block_source
             substrate = getattr(self.client(), "substrate", None)
             if substrate is None:
                 # bittensor 11.3.2: Subtensor exposes no substrate interface (proven 2026-11-15).
                 # Open one on the same explicit endpoint; never a default network.
-                endpoint = self._settings.endpoint
+                endpoint = self._node_endpoint()
                 if not endpoint:
                     raise ChainUnavailable("the block reader needs an explicit endpoint (no substrate interface on the SDK client)")
                 try:
@@ -1739,21 +1839,21 @@ class BittensorBackend:
                 try:
                     substrate = SubstrateInterface(url=endpoint)
                 except Exception as exc:
-                    # a node that cannot be reached is ChainUnavailable, never a raw error.
+                    # CR3-FIX (11): a node that cannot be reached is ChainUnavailable, never a raw error.
                     raise ChainUnavailable(
                         f"the block reader could not connect to its endpoint: {type(exc).__name__}: {exc}"
                     ) from exc
-                self._own_substrate = substrate  # ours to close (close())
+                self._own_substrate = substrate  # CR2-07: ours to close (close())
             self._block_source = SubstrateBlockSource(substrate)
         return self._block_source
 
     def finalised_head(self) -> int:
-        """The finalised head as the block reader's node gives it (the fixed end of
+        """The finalised head as the block reader's node gives it (fix pass 2: the fixed end of
         the timelock path's rewritten check is read from here)."""
         return int(self.block_source().finalised_head())
 
     def finalised_anchor(self) -> tuple:
-        """the finalised head as (number, hash), one reading - what the Clerk records when a window
+        """CR6: the finalised head as (number, hash), one reading - what the Clerk records when a window
         closes, so that a later count or audit can pass it as 'anchor' (check_anchor)."""
         number, head_hash = read_finalised_head(self.block_source())
         if not head_hash:
@@ -1761,7 +1861,7 @@ class BittensorBackend:
         return check_anchor((number, head_hash))
 
     def require_archive_node(self) -> None:
-        """refuse a pruning node before any count (PruningNodeError)."""
+        """CR3-FIX (3): refuse a pruning node before any count (PruningNodeError)."""
         require_archive_node(self.block_source())
 
     def commitments_in_range(
@@ -1777,8 +1877,8 @@ class BittensorBackend:
         anchor: Optional[tuple] = None,
     ) -> CommitmentPage:
         """Every successful commitment in finalised blocks (scan_commitments): the reader
-        for every count and every audit of a count. Proven for direct calls on the
-        archive chain (54/54, 2026-11-15); carried calls: OPEN."""
+        for every count and every audit of a count (R5-05/R7-04). Proven for direct calls on the
+        archive chain (54/54, 2026-11-15); carried calls: CR2-03 OPEN."""
         return scan_commitments(
             self.block_source(),
             netuid,
@@ -1827,6 +1927,7 @@ class BittensorBackend:
         proxy_for: Optional[str],
     ) -> dict:
         intent = self._weights_intent(netuid, uids, units, version_key)
+        identity = self._read_identity()  # fix pass 2 (review H1): the runtime BEFORE the plan
         plan = self.client().plan(
             intent,
             signer,
@@ -1836,7 +1937,585 @@ class BittensorBackend:
         )
         report = dict(plan.to_dict())
         report["ok"] = bool(plan.ok)
-        return report
+        # Code round 2026-11-30 (the plan-check fix): Plan.to_dict() names no call. The call the chain
+        # would receive is read from Plan.call itself (roa.common.plancall); unreadable = None, refused later.
+        # Fix pass 1 (review H1): read with the numbers of the chain's own metadata (_call_table), never a
+        # table written into the code. Fix pass 2: that table is bound to the plan's runtime (_bound_table).
+        return self._describe_plan(report, plan, netuid, proxy_for or getattr(signer, "ss58_address", None), identity)
+
+    # -- fix pass 1: the planned call, read with the chain's own metadata --------
+
+    def _reference_calls(self, netuid: int, real_ss58: str) -> tuple:
+        """Fix pass 1 (review H1): three calls encoded by the SAME client that made the plan, against the chain's
+        metadata (client.compose: encodes, signs nothing, sends nothing): the two weights calls with
+        plancall.reference_args(netuid), and Proxy.proxy(real_ss58, Weights, that commit call).
+        [A] not run on a chain in this round: proven on the test host before T5 (OWED)."""
+        import bittensor as bt
+
+        from .plancall import COMMIT_FUNCTION, PLAIN_FUNCTION, reference_args
+
+        args = reference_args(netuid)
+        client = self.client()
+        commit = client.compose(bt.calls.SubtensorModule.commit_timelocked_mechanism_weights(**args[COMMIT_FUNCTION]))
+        plain = client.compose(bt.calls.SubtensorModule.set_mechanism_weights(**args[PLAIN_FUNCTION]))
+        proxy = client.compose(bt.calls.Proxy.proxy(real=real_ss58, force_proxy_type=WEIGHTS_PROXY_TYPE, call=commit))
+        return commit, plain, proxy
+
+    def _call_table(self, netuid: int, real_ss58: Optional[str], spec_version: Optional[int] = None) -> tuple:
+        """Fix pass 1 (review H1): (CallTable, None), or (None, the reason) when the chain's metadata could not
+        give one. Without a table no encoded call is read, so every send is refused (fail closed).
+        Fix pass 2: spec_version is the runtime the table is bound to (see _bound_table)."""
+        from .keys import public_key_of
+        from .plancall import CallTable, PlannedCallUnreadable
+
+        try:
+            commit, plain, proxy = self._reference_calls(int(netuid), str(real_ss58))
+            table = CallTable.from_references(
+                commit=commit, plain=plain, proxy=proxy, real_public_key=public_key_of(str(real_ss58)), netuid=int(netuid),
+                spec_version=spec_version,
+            )
+        except PlannedCallUnreadable as exc:
+            return None, str(exc)
+        except Exception as exc:  # noqa: BLE001 - no table: nothing encoded is read (fail closed)
+            return None, f"no call table could be read from the chain's metadata ({type(exc).__name__})"
+        return table, None
+
+    # -- fix pass 2 (review H1/N1): one runtime for the plan and its call table --------
+
+    #: Fix pass 3: tests put a stand-in here (url -> substrate interface); None = the installed
+    #: async_substrate_interface, opened as block_source() opens it.
+    _runtime_substrate_factory: Any = None
+
+    def runtime_source(self) -> BlockSource:
+        """Fix pass 3: where the runtime spec version is read (_runtime_identity).
+
+        Settings.runtime_read_endpoint (a node of our own, named in the network file and listed in its
+        runtime_read_allowlist) when it is set, on any network, finney included; read only. Else the block reader's
+        source (block_source(), as in fix pass 2: on finney it has no endpoint, so it raises ChainUnavailable, the
+        call is not read and nothing is sent). The listed node must be on this network's chain: its block-0 hash
+        must be mainnet's on finney, else the genesis hash this backend reads. Every failure (not listed, cannot be
+        reached, another chain) is ChainUnavailable. Opened once; close() closes it.
+        Fix pass 4: on finney the genesis compared is FINNEY_GENESIS_PINNED (and the SDK's own value must equal it), and
+        the same node is then also the block reader's and the SDK client's node (block_source(), client()); the plan and
+        the send through it are gated by own_node_gate."""
+        endpoint = getattr(self._settings, "runtime_read_endpoint", None)
+        if not endpoint:
+            return self.block_source()
+        cached = self.__dict__.get("_runtime_source")
+        if cached is not None:
+            return cached
+        if endpoint not in tuple(getattr(self._settings, "runtime_read_allowlist", ()) or ()):
+            raise ChainUnavailable("the runtime read node is not in the settings' allow-list: the runtime is not read")
+        factory = self._runtime_substrate_factory
+        if factory is None:
+            try:
+                from async_substrate_interface.sync_substrate import SubstrateInterface
+            except Exception as exc:  # pragma: no cover - depends on the installed SDK
+                raise ChainUnavailable(f"async_substrate_interface is not installed: {exc}") from exc
+
+            def factory(target: str) -> Any:
+                return SubstrateInterface(url=target)
+
+        try:
+            substrate = factory(str(endpoint))
+        except Exception as exc:  # noqa: BLE001 - a node that cannot be reached gives no runtime (fail closed)
+            raise ChainUnavailable(f"the runtime read node could not be reached ({type(exc).__name__})") from exc
+        self.__dict__.setdefault("_runtime_substrates", []).append(substrate)
+        source = SubstrateBlockSource(substrate)
+        try:
+            genesis = source.block_hash(0)
+        except Exception as exc:  # noqa: BLE001
+            raise ChainUnavailable(f"the runtime read node gave no genesis hash ({type(exc).__name__})") from exc
+        if self._settings.network == NETWORK_FINNEY:
+            # fix pass 4: mainnet's genesis as pinned in the code, and the SDK's own value must be the same
+            if not _hash_equal(MAINNET_GENESIS_HASH, FINNEY_GENESIS_PINNED):
+                raise ChainUnavailable("the installed SDK's mainnet genesis hash is not the pinned one: our own finney "
+                                       "node is not used")
+            want = FINNEY_GENESIS_PINNED
+        else:
+            want = self.genesis_hash()
+        if not _hash_equal(genesis, want):
+            raise ChainUnavailable("the runtime read node is not on this network's chain (another genesis hash): "
+                                   "the runtime is not read")
+        self.__dict__["_runtime_source"] = source
+        return source
+
+    def own_node_gate(self, expected_spec: Optional[int] = None) -> int:
+        """Fix pass 4: the gate of our own finney node. Returns the runtime spec version the node runs now.
+
+        Refused (ChainUnavailable) unless: the network is finney and our own node is named (runtime_read_endpoint) AND
+        listed (runtime_read_allowlist, re-checked here); the installed SDK's mainnet genesis is the pinned one
+        (FINNEY_GENESIS_PINNED); the node can be reached; its block-0 hash, read AGAIN now (not only when the
+        connection was opened), is the pinned genesis; its runtime spec version is readable and a whole number above
+        zero; and, when expected_spec is given (the send), it is exactly that runtime: the one the checked plan's call
+        table was bound to. Reads chain_getBlockHash(0) and state_getRuntimeVersion only; signs and sends nothing."""
+        endpoint = self._own_finney_node()
+        if not endpoint:
+            raise ChainUnavailable("no own finney node is named in the settings: nothing goes through one")
+        if endpoint not in tuple(getattr(self._settings, "runtime_read_allowlist", ()) or ()):
+            raise ChainUnavailable("our own finney node is not in the settings' allow-list: it is not used")
+        if not _hash_equal(MAINNET_GENESIS_HASH, FINNEY_GENESIS_PINNED):
+            raise ChainUnavailable("the installed SDK's mainnet genesis hash is not the pinned one: our own finney node "
+                                   "is not used")
+        source = self.runtime_source()  # opens once: allow-list, reachable, pinned genesis (ChainUnavailable)
+        try:
+            genesis = source.block_hash(0)
+            spec = _as_int(source.spec_version(None))
+        except Exception as exc:  # noqa: BLE001 - a node that stops answering is refused (fail closed)
+            raise ChainUnavailable(f"our own finney node stopped answering ({type(exc).__name__})") from exc
+        if not _hash_equal(genesis, FINNEY_GENESIS_PINNED):
+            raise ChainUnavailable("our own finney node does not show mainnet's genesis hash now: it is not used")
+        if spec is None or spec <= 0:
+            raise ChainUnavailable("our own finney node gives no readable runtime version: it is not used")
+        if expected_spec is not None and spec != expected_spec:
+            raise ChainUnavailable(f"our own finney node runs runtime spec {spec}, not spec {expected_spec} that the "
+                                   "planned call was checked at")
+        return spec
+
+    def _finney_send_gate(self, checked_call: Any) -> Optional[int]:
+        """Fix pass 4: on finney, before any plan at send time and again right before execute(): our own node must pass
+        own_node_gate with the runtime the checked call was read at (its spec_version). Refused = PlanChangedAtSend,
+        nothing signed. Not finney: None (no change). No checked call: None here; the preflight refuses it."""
+        from .plancall import PlanChangedAtSend
+
+        if getattr(self._settings, "network", None) != NETWORK_FINNEY or not isinstance(checked_call, dict):
+            return None
+        want = checked_call.get("spec_version")
+        if isinstance(want, bool) or not isinstance(want, int):
+            raise PlanChangedAtSend(["send: finney: the checked call names no runtime spec version (it was not read "
+                                     "with our own node's runtime); nothing is signed"])
+        try:
+            return self.own_node_gate(expected_spec=want)
+        except ChainUnavailable as exc:
+            raise PlanChangedAtSend([f"send: finney own-node gate: {exc}; nothing is signed"]) from None
+
+    def _runtime_identity(self) -> int:
+        """Fix pass 2 (review H1): the runtime spec version the node runs at its best block
+        (state_getRuntimeVersion with no block hash). Fix pass 3: read through runtime_source(): our own listed
+        node when the settings name one (finney included), else the block reader's connection (block_source()).
+        [A] not run on a chain in this round; without a listed node on finney, and on a client without an explicit
+        endpoint, it cannot be read, so nothing encoded is read there (fail closed; OWED)."""
+        return int(self.runtime_source().spec_version(None))
+
+    def _read_identity(self) -> tuple:
+        """(spec version, None), or (None, the reason) when it cannot be read."""
+        try:
+            value = self._runtime_identity()
+            if isinstance(value, bool) or not isinstance(value, int):
+                raise TypeError("not a number")
+            return int(value), None
+        except Exception as exc:  # noqa: BLE001 - no runtime known: nothing encoded is read (fail closed)
+            return None, (f"the chain's runtime version could not be read ({type(exc).__name__}): "
+                          "the planned call is not read")
+
+    def _bound_table(self, netuid: int, real_ss58: Optional[str], identity: Any) -> tuple:
+        """Fix pass 2 (review H1): (CallTable, None) only when the runtime read BEFORE the plan (identity), the
+        table made after it and the runtime read again after the table are one runtime; else (None, reason)
+        and no encoded call is read. Residual (OWED): the runtime is read on the block reader's connection,
+        not from the SDK client's own metadata cache."""
+        before, reason = identity if isinstance(identity, tuple) and len(identity) == 2 else (
+            None, "no runtime version was read before the plan: the planned call is not read")
+        if before is None:
+            return None, reason
+        table, reason = self._call_table(netuid, real_ss58, before)
+        if table is None:
+            return None, reason
+        after, after_reason = self._read_identity()
+        if after is None:
+            return None, after_reason
+        if after != before:
+            return None, (f"the chain's runtime changed while the plan was read (spec {before}, then {after}): "
+                          "the planned call is not read")
+        return table, None
+
+    def _describe_plan(self, report: dict, plan: Any, netuid: int, real_ss58: Optional[str], identity: Any = None) -> dict:
+        from .plancall import describe_into
+
+        table, reason = self._bound_table(netuid, real_ss58, identity)
+        return describe_into(report, plan, table, reason)
+
+    def _check_call_at_send(
+        self, intent: Any, *, netuid: int, signer: Any, proxy_for: Optional[str], checked_call: Any,
+        with_plan: bool = False,
+    ) -> Any:
+        """Fix pass 1 (review H2): just before execute(), plan the same intent with the send's own signer and
+        refuse (PlanChangedAtSend, nothing signed) unless that plan is ok and its call is the call the sender
+        checked. Fix pass 2: 'is the call' = the whole call (plancall.sent_call_problems), read with a table
+        bound to the plan's runtime; returns that table, which the signing check (_execute_checked) reads
+        the signed call with. This step alone is a preflight: SDK 11.3.2's execute() plans once more and
+        submits that plan's call (executor.execute: plan, then substrate.submit(plan.call, ...)).
+        Fix pass 5: with_plan=True returns (table, the send-time plan): the offline-signing route prepares THAT plan's
+        call (the one just checked), so no further plan is made between the check and the signature."""
+        from .plancall import PlanChangedAtSend, describe_into, sent_call_problems
+
+        if not isinstance(checked_call, dict) or not checked_call:
+            raise PlanChangedAtSend(sent_call_problems(checked_call, None))
+        identity = self._read_identity()
+        plan = self.client().plan(
+            intent,
+            signer,
+            policy=self._weights_policy(netuid),
+            proxy_for=proxy_for,
+            proxy_type=WEIGHTS_PROXY_TYPE if proxy_for else None,
+        )
+        table, reason = self._bound_table(netuid, proxy_for or getattr(signer, "ss58_address", None), identity)
+        now = describe_into({}, plan, table, reason)
+        problems = sent_call_problems(checked_call, now.get("call"))
+        if not bool(getattr(plan, "ok", False)):
+            problems.append("send: the chain's plan at send time is not ok; nothing is signed")
+        if problems:
+            raise PlanChangedAtSend(problems)
+        return (table, plan) if with_plan else table
+
+    # -- fix pass 5 (owner #13064 decision 1): the offline-signing route ---------------------------
+
+    @staticmethod
+    def _weights_raw_policy(netuid: int) -> Any:
+        """Fix pass 5: the policy handed to submit_signature. The same limits as _weights_policy (this subnet only, nothing
+        that spends), with raw calls allowed: the SDK treats a prepared call as opaque bytes and refuses it under an
+        active policy that does not allow raw calls (SDK 11.3.2 submit_signature docstring). Those bytes are the call
+        this backend read and checked (preflight, then CheckedSigner.sign_unhashed). [A] that Policy takes the three
+        fields together is OWED (test host)."""
+        import bittensor as bt
+
+        return bt.Policy(allowed_netuids=[int(netuid)], max_spend_tao=0, allow_raw_calls=True)
+
+    def _offers_offline_route(self) -> bool:
+        """Fix pass 5: the SDK client's class defines prepare_call and submit_signature (OFFLINE_ROUTE)."""
+        kind = type(self.client())
+        return all(callable(getattr(kind, name, None)) for name in OFFLINE_ROUTE)
+
+    @staticmethod
+    def _mortal_era_bytes(period: int, current: int) -> bytes:
+        """Fix pass 6: the 2-byte SCALE encoding of a substrate mortal era (sp_runtime Era::mortal + encode): period
+        a power of two in [4, 65536], phase = current % period, quantize factor max(period >> 12, 1)."""
+        quantize = max(period >> 12, 1)
+        phase = (current % period) // quantize * quantize
+        zeros = (period & -period).bit_length() - 1
+        encoded = min(max(zeros - 1, 1), 15) | ((phase // quantize) << 4)
+        return encoded.to_bytes(2, "little")
+
+    @staticmethod
+    def _compact(value: int) -> bytes:
+        """Fix pass 6: SCALE compact encoding of a non-negative integer (single, two, four byte and big-integer modes)."""
+        if value < 1 << 6:
+            return bytes([value << 2])
+        if value < 1 << 14:
+            return ((value << 2) | 1).to_bytes(2, "little")
+        if value < 1 << 30:
+            return ((value << 2) | 2).to_bytes(4, "little")
+        raw = value.to_bytes((value.bit_length() + 7) // 8, "little")
+        return bytes([((len(raw) - 4) << 2) | 3]) + raw
+
+    @staticmethod
+    def _hex32(value: Any) -> Optional[bytes]:
+        """Fix pass 6: a 32-byte hash given as 0x-hex text (or bytes); None when it is not one."""
+        if isinstance(value, (bytes, bytearray)) and len(value) == 32:
+            return bytes(value)
+        if isinstance(value, str) and re.fullmatch(r"0x[0-9a-fA-F]{64}", value):
+            return bytes.fromhex(value[2:])
+        return None
+
+    def _unsigned_payload(self, unsigned: Any, planned_call: Any, signer: Any = None, *,
+                          expected_genesis: Optional[str] = None, expected_spec: Any = _NO_SPEC_PIN) -> tuple:
+        """Fix pass 6: (the WHOLE unhashed signing payload, []) of a prepared extrinsic, or (None, the reasons).
+
+        Fix pass 5 read unsigned.call and rebuilt the payload with a codec found as .codec; the real SDK 11.3.2
+        UnsignedExtrinsic has neither (T5b run 2: call_data, no .call; codec only behind an async RuntimeManager). Now:
+        the call is read from call_data and must be the checked send-time plan's call, byte for byte; every field of
+        the real UnsignedExtrinsic must be present and the required ones hold a value; tip 0 and no tip asset; era a
+        mortal era of period 64 (SEND_ERA_PERIOD) with a current block; address (and public key, when the key names
+        one) the send key's; the pieces bytes; the SDK's own payload exactly call_data ++ included_in_extrinsic ++
+        included_in_signed_data (or its blake2b-256 when longer than 256 bytes); included_in_extrinsic starts with
+        that era's encoding then the nonce; included_in_signed_data carries spec_version ++ transaction_version
+        (u32 LE each), the genesis hash and the era block hash. Any miss: refused, nothing signed. The key still
+        signs only through CheckedSigner.sign_unhashed, which reads the call at the start of the unhashed payload."""
+        from .plancall import PlannedCallUnreadable, call_bytes, signing_bytes
+
+        def refused(text: str) -> tuple:
+            return None, [f"send: offline route: {text}; nothing is signed"]
+
+        def is_int(value: Any) -> bool:
+            return isinstance(value, int) and not isinstance(value, bool)
+
+        try:
+            planned = call_bytes(planned_call)
+        except PlannedCallUnreadable as exc:
+            return refused(f"the checked send-time plan's call could not be read ({exc})")
+        missing = [name for name in UNSIGNED_EXTRINSIC_FIELDS if not hasattr(unsigned, name)]
+        if missing:
+            return refused(f"the prepared extrinsic carries no {', '.join(missing)}")
+        fields = {name: getattr(unsigned, name) for name in UNSIGNED_EXTRINSIC_FIELDS}
+        empty = [name for name in UNSIGNED_EXTRINSIC_REQUIRED if fields[name] is None]
+        if empty:
+            return refused(f"the prepared extrinsic gives no value for {', '.join(empty)}")
+        try:
+            prepared = call_bytes(fields["call_data"])
+        except PlannedCallUnreadable as exc:
+            return refused(f"the prepared extrinsic's call_data could not be read ({exc})")
+        if prepared != planned:
+            return refused("the SDK prepared another call than the checked send-time plan's call")
+        tip = fields["tip"]
+        if not is_int(tip) or tip != 0:
+            return refused("the prepared extrinsic carries a tip (a weights send pays none)")
+        if fields["tip_asset_id"] is not None:
+            return refused("the prepared extrinsic names a tip asset (a weights send pays none)")
+        nonce = fields["nonce"]
+        if not is_int(nonce) or nonce < 0:
+            return refused("the prepared extrinsic's nonce is not a whole number")
+        era = fields["era"]
+        if not isinstance(era, Mapping):
+            return refused(f"the prepared extrinsic's era is not mortal (period {SEND_ERA_PERIOD} required)")
+        period, current = era.get("period"), era.get("current")
+        if not is_int(period) or period != SEND_ERA_PERIOD:
+            return refused(f"the prepared extrinsic's era period is {period!r}, not {SEND_ERA_PERIOD}")
+        if not is_int(current) or current < 0:
+            return refused("the prepared extrinsic's era names no current block")
+        key_address = getattr(signer, "ss58_address", None) if signer is not None else None
+        if signer is not None and fields["address"] != key_address:
+            return refused("the prepared extrinsic's address is not the send key's address")
+        key_public = getattr(signer, "public_key", None) if signer is not None else None
+        if isinstance(key_public, (bytes, bytearray)) and fields["public_key"] != bytes(key_public):
+            return refused("the prepared extrinsic's public key is not the send key's public key")
+        pieces = {name: fields[name] for name in ("included_in_extrinsic", "included_in_signed_data", "payload")}
+        if not all(isinstance(value, (bytes, bytearray)) for value in pieces.values()):
+            return refused("the prepared extrinsic's payload pieces are not bytes")
+        extra = bytes(pieces["included_in_extrinsic"])
+        additional = bytes(pieces["included_in_signed_data"])
+        whole = prepared + extra + additional
+        if bytes(pieces["payload"]) != signing_bytes(whole):
+            return refused("the SDK's own payload is not call_data ++ included_in_extrinsic ++ included_in_signed_data")
+        if not extra.startswith(self._mortal_era_bytes(period, current) + self._compact(nonce)):
+            return refused(f"the signed extensions do not start with the era of period {SEND_ERA_PERIOD} and the nonce")
+        spec, version = fields["spec_version"], fields["transaction_version"]
+        if not is_int(spec) or not is_int(version) or not (0 <= spec < 1 << 32 and 0 <= version < 1 << 32):
+            return refused("the prepared extrinsic's runtime versions are not u32 numbers")
+        genesis, era_hash = self._hex32(fields["genesis_hash"]), self._hex32(fields["era_block_hash"])
+        if genesis is None or era_hash is None:
+            return refused("the prepared extrinsic's genesis or era block hash is not a 32-byte hash")
+        if spec.to_bytes(4, "little") + version.to_bytes(4, "little") not in additional:
+            return refused("the signed data does not carry the prepared runtime versions")
+        if genesis not in additional or era_hash not in additional:
+            return refused("the signed data does not carry the prepared genesis and era block hash")
+        # Core build round 1 (R1-A5, review M1): the prepared extrinsic must be for the pinned network and the runtime
+        # the checked call was read at, compared BEFORE any signature is asked for.
+        if expected_spec is not _NO_SPEC_PIN:
+            if isinstance(expected_spec, bool) or not isinstance(expected_spec, int):
+                return refused("the checked call names no runtime spec version to compare the prepared extrinsic with")
+            if spec != expected_spec:
+                return refused(f"the prepared extrinsic is for runtime spec {spec}, not spec {expected_spec} that the call "
+                               "was checked at")
+        # fix round 1b (reviews M4): a prepared extrinsic for mainnet is never signed off finney, whatever the
+        # caller named (or did not name) as the genesis
+        if (_hash_equal(genesis, FINNEY_GENESIS_PINNED) or is_mainnet_genesis("0x" + genesis.hex())) and not (
+                getattr(self._settings, "network", None) == NETWORK_FINNEY
+                and _hash_equal(expected_genesis, FINNEY_GENESIS_PINNED)):
+            return refused("the prepared extrinsic is for mainnet and this send is not a pinned finney send")
+        if expected_genesis is not None:
+            want = self._hex32(str(expected_genesis).lower())
+            if want is None:
+                return refused("the pinned genesis hash is not a 32-byte hash")
+            if genesis != want:
+                return refused("the prepared extrinsic's genesis hash is not the pinned network's genesis hash")
+        return whole, []
+
+    def _send_offline(self, plan: Any, *, netuid: int, signer: Any, guarded: Any,
+                      expected_genesis: Optional[str] = None, expected_spec: Any = _NO_SPEC_PIN) -> Any:
+        """Fix pass 5 (owner #13064 decision 1): the send through the SDK's offline-signing route.
+
+        1. client.prepare_call(plan.call, address=<the send key's address>, crypto_type=<its type, when it names
+           one>, tip=0): the unsigned extrinsic of the checked send-time plan's OWN call (no key material passed).
+        2. _unsigned_payload: the WHOLE unhashed signing payload, call ++ extra ++ additional, from the SDK's codec.
+        3. guarded.sign_unhashed(payload): CheckedSigner reads the CALL part at the start and compares it with the
+           checked call (weights_call_problems + sent_call_problems) BEFORE the payload is hashed; only then does the
+           key sign the payload, or its blake2b-256 hash when the payload is longer than 256 bytes. A refusal there is
+           PlanChangedAtSend and the key signs nothing.
+        4. client.submit_signature(unsigned, signature, policy=_weights_raw_policy, waits): the SDK attaches the
+           signature to the SAME prepared extrinsic. The chain checks the signature against the payload of the
+           extrinsic it receives, so it is valid only for an extrinsic that carries the checked call.
+        An asynchronous route on the client (a coroutine back) is refused before anything is signed. No hash is
+        accepted in place of a payload anywhere (CheckedSigner.sign keeps refusing bare hashes).
+        [A] Not run on the real SDK: OWED (test host, read-only for steps 1-2; a send only in a proof step)."""
+        from .plancall import PlanChangedAtSend
+
+        client = self.client()
+        address = getattr(signer, "ss58_address", None)
+        if not isinstance(address, str) or not address:
+            raise PlanChangedAtSend(["send: offline route: the send's key names no address; nothing is signed"])
+        options: dict = {"address": address, "tip": 0}
+        crypto = getattr(signer, "crypto_type", None)
+        if isinstance(crypto, int) and not isinstance(crypto, bool):
+            options["crypto_type"] = crypto
+        planned_call = getattr(plan, "call", None)
+        options["period"] = SEND_ERA_PERIOD  # fix pass 6: era 64 asked for explicitly, and checked on what comes back
+        unsigned = client.prepare_call(planned_call, **options)
+        if inspect.isawaitable(unsigned):
+            # fix pass 6: the async client's coroutine is run to its result here when no event loop is running in
+            # this thread; inside a running loop it cannot be, so it is refused (nothing signed).
+            try:
+                asyncio.get_running_loop()
+            except RuntimeError:
+                unsigned = asyncio.run(_await_one(unsigned))
+            else:
+                closer = getattr(unsigned, "close", None)
+                if callable(closer):
+                    closer()
+                raise PlanChangedAtSend(["send: offline route: prepare_call gave a coroutine inside a running event "
+                                         "loop; nothing is signed"])
+        payload, problems = self._unsigned_payload(unsigned, planned_call, signer, expected_genesis=expected_genesis,
+                                                   expected_spec=expected_spec)
+        if problems:
+            raise PlanChangedAtSend(problems)
+        signature = guarded.sign_unhashed(payload)  # PlanChangedAtSend when the call is not the checked one
+        result = client.submit_signature(
+            unsigned,
+            signature,
+            policy=self._weights_raw_policy(netuid),
+            wait_for_inclusion=True,
+            wait_for_finalization=True,
+        )
+        if inspect.isawaitable(result):
+            closer = getattr(result, "close", None)
+            if callable(closer):
+                closer()
+            raise ChainUnavailable("the client's submit_signature is asynchronous here: the signed extrinsic was NOT "
+                                   "submitted")
+        return result
+
+    def _expected_genesis(self, given: Optional[str]) -> Optional[str]:
+        """Core build round 1 (R1-A5): the genesis hash a prepared extrinsic must carry. On finney: mainnet's pinned genesis
+        (a different given value is refused). Elsewhere: the value the send was permitted for (the write permit's genesis,
+        which require_permit compared with the connected chain); None only for an internal caller that names none."""
+        from .plancall import PlanChangedAtSend
+
+        if getattr(self._settings, "network", None) == NETWORK_FINNEY:
+            if given is not None and not _hash_equal(given, FINNEY_GENESIS_PINNED):
+                raise PlanChangedAtSend(["send: the permitted genesis hash is not mainnet's pinned genesis; nothing is "
+                                         "signed"])
+            return FINNEY_GENESIS_PINNED
+        # Fix round 1b (reviews M4): no sign path runs without a genesis to compare. An internal caller that
+        # names none gets the genesis this backend reads from the connected chain now; a chain that cannot be read
+        # signs nothing. A mainnet genesis under any other network name is still held to the pinned value.
+        if given is None:
+            try:
+                given = self.genesis_hash()
+            except Exception:  # noqa: BLE001 - not readable here: the never-mainnet check below still holds
+                return None
+        try:
+            given = "0x" + _hash_hex(given)
+        except (ValueError, TypeError):
+            raise PlanChangedAtSend(["send: the genesis hash to compare is not a 32-byte hash; nothing is signed"]) from None
+        if is_mainnet_genesis(given) and not _hash_equal(given, FINNEY_GENESIS_PINNED):
+            raise PlanChangedAtSend(["send: a mainnet genesis that is not the pinned one; nothing is signed"])
+        if _hash_equal(given, FINNEY_GENESIS_PINNED) or _hash_equal(given, MAINNET_GENESIS_HASH):
+            return FINNEY_GENESIS_PINNED
+        return given
+
+    def _legacy_route_pins_hold(self, genesis_pin: Optional[str], spec_pin: Any, own_spec: Optional[int]) -> None:
+        """Fix round 1b (reviews M4): the execute() route does not hand back the prepared extrinsic, so right
+        before execute() the connected chain itself is compared with the pins: on finney the own-node gate has just
+        done so (pinned genesis, the checked spec: own_spec); elsewhere the chain's genesis is read and must be the
+        permitted one, and its runtime spec must be the checked call's. A value that cannot be read, or differs,
+        signs nothing. (The signer also refuses any payload carrying mainnet's genesis off finney.)"""
+        from .plancall import PlanChangedAtSend
+
+        if getattr(self._settings, "network", None) == NETWORK_FINNEY:
+            if own_spec is None or not _hash_equal(genesis_pin, FINNEY_GENESIS_PINNED):
+                raise PlanChangedAtSend(["send: finney: the own-node gate did not compare genesis and spec; nothing is "
+                                         "signed"])
+            return
+        if genesis_pin is None:
+            # RESIDUAL (recorded in CHANGES-r1b.md): an internal direct call that names no genesis, on a chain whose
+            # genesis cannot be read, has nothing to compare; it is held to the signer's never-mainnet check only.
+            # Every public send (send_weights, send_raw_weights) names the permit's genesis and never lands here.
+            return
+        try:
+            live = self.genesis_hash()
+        except Exception as exc:  # noqa: BLE001
+            raise PlanChangedAtSend([f"send: the chain's genesis hash could not be read ({type(exc).__name__}); "
+                                     "nothing is signed"]) from None
+        if not _hash_equal(live, genesis_pin):
+            raise PlanChangedAtSend(["send: the connected chain's genesis is not the permitted one; nothing is signed"])
+        if isinstance(spec_pin, bool) or not isinstance(spec_pin, int):
+            raise PlanChangedAtSend(["send: the checked call names no runtime spec version; nothing is signed"])
+        spec, why = self._read_identity()
+        if spec is None:
+            raise PlanChangedAtSend([f"send: {why}; nothing is signed"])
+        if spec != spec_pin:
+            raise PlanChangedAtSend([f"send: the chain runs spec {spec}, not spec {spec_pin} the call was checked at; "
+                                     "nothing is signed"])
+
+    def _mainnet_signing_allowed(self, genesis_pin: Optional[str]) -> bool:
+        """Fix round 1b: a payload that carries mainnet's genesis is signed only on finney, under the pinned genesis."""
+        return (getattr(self._settings, "network", None) == NETWORK_FINNEY
+                and _hash_equal(genesis_pin, FINNEY_GENESIS_PINNED))
+
+    def _execute_checked(
+        self, intent: Any, *, netuid: int, signer: Any, proxy_for: Optional[str], checked_call: Any,
+        expected_genesis: Optional[str] = None,
+    ) -> dict:
+        """Fix pass 2 (review H2/N2): the send itself. The preflight (_check_call_at_send), then execute() with the
+        key wrapped in plancall.CheckedSigner: the SDK's signing step reads the call it is about to sign and the key
+        signs only when that call is the checked one. A refusal there is PlanChangedAtSend (nothing signed), also
+        when the SDK wraps the error in one of its own. Permit, policy, era and waits are unchanged.
+        [A] Whether SDK 11.3.2 takes the wrapper as its signer and hands it the unhashed payload is OWED (test host);
+        a payload longer than 256 bytes (likely for a timelocked commit) is refused.
+        Fix pass 3 (design only, OWED Q1): a large payload is to go through the SDK's offline-signing route instead
+        of execute(): the SDK builds the unsigned extrinsic and gives the WHOLE signing payload; the key signs through
+        CheckedSigner.sign_unhashed (the call is read before the payload is hashed); the SDK then submits that
+        extrinsic with the signature. Not built here: the SDK's names for those two steps are read on the test host
+        first (executor.py prepare_call and its signature-payload code). No hash check is used in its place.
+        Fix pass 5 (owner #13064 decision 1): BUILT. When the SDK client offers the offline-signing route
+        (_offers_offline_route), the send goes through _send_offline with the send-time plan that was just checked:
+        prepare_call on that plan's call, the unhashed payload rebuilt from the SDK codec's parts, the call part
+        checked before any hash, then submit_signature. Without the route: execute() as before (a hashed payload is
+        refused there)."""
+        from .plancall import CheckedSigner, PlanChangedAtSend
+
+        genesis_pin = self._expected_genesis(expected_genesis)  # core build round 1 (R1-A5)
+        # fix pass 4: on finney our own node is gated (pinned genesis, the checked runtime) before the send-time plan
+        self._finney_send_gate(checked_call)
+        table, plan = self._check_call_at_send(
+            intent, netuid=netuid, signer=signer, proxy_for=proxy_for, checked_call=checked_call, with_plan=True
+        )
+        spec_pin = checked_call.get("spec_version") if isinstance(checked_call, dict) else None
+        # fix round 1b (reviews M4): the signer itself reads the extensions of every payload it is handed, on
+        # both routes: never mainnet's genesis off finney; the pinned genesis (when known) and the checked runtime spec
+        # must be in the signed data
+        guarded = CheckedSigner(signer, table=table, checked=checked_call, proxy_for=proxy_for,
+                                genesis_pin=genesis_pin, spec_pin=spec_pin,
+                                mainnet_allowed=self._mainnet_signing_allowed(genesis_pin),
+                                mainnet_genesis=FINNEY_GENESIS_PINNED,
+                                compare_tail=self._offers_offline_route())
+        own_spec = self._finney_send_gate(checked_call)  # fix pass 4: and again right before execute() / prepare_call
+        if self._offers_offline_route():
+            # core build round 1 (R1-A5): the prepared extrinsic's genesis and spec are compared before signing
+            result = self._send_offline(plan, netuid=netuid, signer=signer, guarded=guarded,
+                                        expected_genesis=genesis_pin, expected_spec=spec_pin)
+        else:
+            self._legacy_route_pins_hold(genesis_pin, spec_pin, own_spec)  # fix round 1b: before execute()
+            try:
+                result = self.client().execute(
+                    intent,
+                    guarded,
+                    policy=self._weights_policy(netuid),
+                    proxy_for=proxy_for,
+                    proxy_type=WEIGHTS_PROXY_TYPE if proxy_for else None,
+                    wait_for_inclusion=True,
+                    wait_for_finalization=True,
+                )
+            except Exception:
+                if guarded.refused:
+                    raise PlanChangedAtSend(guarded.refused) from None
+                raise
+        if guarded.refused:  # the SDK caught the refusal and went on: nothing was signed by this key
+            raise PlanChangedAtSend(guarded.refused)
+        outcome = _result_dict(result)
+        outcome["signed_calls_checked"] = guarded.signed
+        if own_spec is not None:
+            # fix pass 4: what the gate saw (never the node's address)
+            outcome["own_node"] = {"genesis": FINNEY_GENESIS_PINNED, "spec_version": own_spec}
+        return outcome
 
     def send_weights(
         self,
@@ -1848,20 +2527,16 @@ class BittensorBackend:
         signer: Any,
         proxy_for: Optional[str],
         permit: WritePermit,
+        checked_call: Optional[dict] = None,
     ) -> dict:
         require_permit(permit, ACTION_SET_WEIGHTS)  # no chain read without a permit
         require_permit(permit, ACTION_SET_WEIGHTS, chain_genesis_hash=self.genesis_hash())
         intent = self._weights_intent(netuid, uids, units, version_key)
-        result = self.client().execute(
-            intent,
-            signer,
-            policy=self._weights_policy(netuid),
-            proxy_for=proxy_for,
-            proxy_type=WEIGHTS_PROXY_TYPE if proxy_for else None,
-            wait_for_inclusion=True,
-            wait_for_finalization=True,
-        )
-        return _result_dict(result)
+        # Fix pass 1 (review H2): no checked call, or another call planned now = nothing signed.
+        # Fix pass 2: and the call the SDK asks the key to sign must be the checked call (_execute_checked).
+        # Core build round 1 (R1-A5): and the prepared extrinsic must carry the permitted genesis.
+        return self._execute_checked(intent, netuid=netuid, signer=signer, proxy_for=proxy_for, checked_call=checked_call,
+                                     expected_genesis=permit.genesis_hash)
 
     # -- commitments ----------------------------------------------------------
 
@@ -1869,11 +2544,21 @@ class BittensorBackend:
     def _commitment_call(netuid: int, info: dict) -> Any:
         import bittensor as bt
 
-        return bt.calls.Commitments.set_commitment(netuid=int(netuid), info=info)
+        # core build round 1 (R1-A6); fix round 1b (review H5): the arguments themselves are read (info included),
+        # and the call object the SDK builds is read again before it is returned
+        refuse_forbidden_owner_call("Commitments", "set_commitment", {"netuid": int(netuid), "info": info})
+        call = bt.calls.Commitments.set_commitment(netuid=int(netuid), info=info)
+        refuse_forbidden_call_object(call)
+        return call
+
+    def _compose_checked(self, call: Any) -> Any:
+        """Fix round 1b (review H5): every generic compose of this backend reads the call object first."""
+        refuse_forbidden_call_object(call)
+        return self.client().compose(call)
 
     def plan_commitment(self, *, netuid: int, info: dict, signer_address: str) -> dict:
         call = self._commitment_call(netuid, info)
-        composed = self.client().compose(call)  # encodes against the chain's metadata; signs nothing
+        composed = self._compose_checked(call)  # encodes against the chain's metadata; signs nothing
         return {
             "module": call.module,
             "function": call.function,
@@ -1891,6 +2576,7 @@ class BittensorBackend:
         import bittensor as bt
 
         call = self._commitment_call(netuid, info)
+        refuse_forbidden_call_object(call)  # fix round 1b (review H5): read again right before the submission
         result = self.client().submit_call(
             call,
             signer,
@@ -1900,6 +2586,26 @@ class BittensorBackend:
             wait_for_finalization=True,
         )
         return _result_dict(result)
+
+
+def refuse_forbidden_owner_call(module: Any, function: Any, params: Any = None) -> None:
+    """Core build round 1 (R1-A6): every call this backend composes passes here first; the commitment-burn switch
+    (any sudo_set_commit_burn_* call, any write of Commitments.CommitBurnConfig) raises plancall.ForbiddenOwnerCall,
+    unconditionally. Nothing is composed, planned or signed."""
+    from .plancall import refuse_forbidden_call
+
+    refuse_forbidden_call(module, function, params)
+
+
+def refuse_forbidden_call_object(call: Any) -> None:
+    """Fix round 1b (review H5): an SDK call object (module/function/params, call_module/call_function/call_args,
+    nested calls) is read by plancall.call_object_problems; the commitment-burn switch, or an object that cannot be
+    read, raises plancall.ForbiddenOwnerCall. Nothing is composed or signed."""
+    from .plancall import ForbiddenOwnerCall, call_object_problems
+
+    problems = call_object_problems(call)
+    if problems:
+        raise ForbiddenOwnerCall(problems)
 
 
 def _result_dict(result: Any) -> dict:

@@ -87,7 +87,7 @@ def test_bounds(field, value):
         P(**{field: value})
 
 
-# ---- the disclosure text (exact words confirmed by the Owner) ----------------------
+# ---- the disclosure text (exact words confirmed by the Owner, an owner ruling) ----------------------
 PINNED_DISCLOSURE = (
     "This Introduction card carries no payment of any kind, now or later, in TAO, alpha or anything else."
 )

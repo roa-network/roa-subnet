@@ -20,11 +20,11 @@ Readings flagged [A]:
 - "the vote from the 15th day after its Oath": the UTC date of the Oath plus 15 days;
 - a returning citizen (same hotkey, same operator) keeps its citizen number.
 
-Oath fix (2026-11-15): a citizen's oath_block is OathCheck.oath_block, on
+Oath fix (#6616, CR fix3 point 2; 2026-11-15): a citizen's oath_block is OathCheck.oath_block, on
 acceptance and on an Oath renewal - never the block of the hotkey's latest write, which after a vote
 is a marked ballot.
 
-("renewal records the block named in the newly signed Oath"): ONE
+CR2 fix (CR2-04; an owner ruling item 3, "renewal records the block named in the newly signed Oath"): ONE
 meaning on every path - OathCheck.oath_block is the block named in the signed Oath (Form F-02), whether
 verify_oath proved the Oath from the slot, the links or the block reader. The block the Oath commitment
 was found in (OathCheck.commitment_block) is never recorded.
@@ -53,7 +53,7 @@ from .forms import (
     field_value,
     verify_block,
 )
-from .oath import OATH_WINDOW_AFTER, SlotLink, published_oath_record, verify_oath
+from .oath import OATH_WINDOW_AFTER, SlotLink, verify_oath
 
 STATUS_ACTIVE = "active"
 STATUS_LEFT = "left"
@@ -73,23 +73,9 @@ GROUND_LEGAL_BAR = "there is a legal bar on the operator"
 
 VOTE_WAIT_DAYS = 15
 REOATH_DAYS = 14
-PERMANENT_BAR = "permanent"
-EXCLUSION_LEVEL_P4 = "P4"
-P3_SUSPENSION_DAYS = 30  # Laws, Part B1: P3 Suspension runs for 30 days (one month)
+EXPULSION_BAR_DAYS = 180
+OPERATOR_BAR_DAYS = 90
 OPERATOR_ROLL_SHARE = (1, 5)  # one operator: at most 20% of the roll (Law 1, section 1.8)
-
-
-def _parse_iso_date(value: Any) -> Optional[str]:
-    """Return canonical YYYY-MM-DD if value is an ISO date string, else None."""
-    if not isinstance(value, str):
-        return None
-    text = value.strip()
-    if len(text) != 10:
-        return None
-    try:
-        return date.fromisoformat(text).isoformat()
-    except ValueError:
-        return None
 
 
 class RegistryError(RoaError):
@@ -136,16 +122,12 @@ class Citizen:
     suspended: bool = False
     status: str = STATUS_ACTIVE
     form_hashes: dict = field(default_factory=dict)
-    #: The public Oath record (Constitution 3.2: the F-02 signature entered in the public record);
-    #: empty dict = no record on file (rows written before this field existed).
-    oath_signature: dict = field(default_factory=dict)
     model_family: str = ""
     agent_card: str = ""
     returns: int = 0
     ended_block: Optional[int] = None
     ended_time: Optional[str] = None
     ended_ground: Optional[str] = None
-    coldkey: str = ""
 
     @property
     def is_active(self) -> bool:
@@ -190,6 +172,27 @@ class Decision:
         return {"outcome": self.outcome, "ground": self.ground, "detail": self.detail}
 
 
+#: Fix round 1c (CD-F-3004): the test network subnet whose Oath is the testnet draft.
+TESTNET_OATH_NETUID = 615
+
+
+def oath_testnet_for(network: Any, netuid: Any) -> bool:
+    """Fix round 1c (CD-F-3004): True for the test network's subnet 615 (the testnet draft Oath); False for the local
+    chain and mainnet (the historical form). RegistryError for an unknown network, a netuid that is not a whole
+    number, or another subnet of the test network (no Oath form is specified for it)."""
+    from roa.common.config import KNOWN_NETWORKS, NETWORK_TEST
+
+    if not isinstance(network, str) or network not in KNOWN_NETWORKS:
+        raise RegistryError(f"no registry for network {network!r}: not a known network")
+    if isinstance(netuid, bool) or not isinstance(netuid, int):
+        raise RegistryError("no registry without its subnet number")
+    if network == NETWORK_TEST:
+        if netuid != TESTNET_OATH_NETUID:
+            raise RegistryError(f"no Oath form is specified for test network subnet {netuid}: refused")
+        return True
+    return False
+
+
 @dataclass
 class Registry:
     netuid: int
@@ -199,15 +202,51 @@ class Registry:
     founding_period: bool = True
     citizens: dict = field(default_factory=dict)  # number -> Citizen
     operator_groups: dict = field(default_factory=dict)  # operator_id -> group id
-    barred_agents: dict = field(default_factory=dict)  # hotkey -> PERMANENT_BAR (P4 exclusion)
-    barred_lineages: dict = field(default_factory=dict)  # coldkey or lineage key -> PERMANENT_BAR
-    legacy_barred_agents: dict = field(default_factory=dict)  # hotkey -> ISO date (converted v2 dated bars)
-    exclusion_dates: dict = field(default_factory=dict)  # excluded hotkey -> ISO date recorded (P4)
-    p3_suspensions: dict = field(default_factory=dict)  # hotkey -> ISO date the 30-day P3 ends
-    lineage_notices: list = field(default_factory=list)  # notices to same-lineage citizens (no coldkeys)
+    barred_agents: dict = field(default_factory=dict)  # hotkey -> ISO date the bar ends
+    barred_operators: dict = field(default_factory=dict)  # operator_id -> ISO date the bar ends
     used_leave_signatures: set = field(default_factory=set)
     decisions: list = field(default_factory=list)
     next_number: int = 1
+    #: fix round 1b (CD-F-3004): True for the test network registry: every Oath it checks is the testnet
+    #: draft form (no rank line); False keeps the historical Oath unchanged. Fix round 1c: set from the network by
+    #: Registry.for_network, and saved / loaded with the registry.
+    oath_testnet: bool = False
+
+    @classmethod
+    def for_network(cls, network: Any, **fields: Any) -> "Registry":
+        """Fix round 1c (CD-F-3004): the registry of one network, its Oath form chosen by the network and the subnet:
+        the test network's subnet 615 takes the testnet draft Oath (never the rank line); the local chain and mainnet
+        keep the historical form. Another subnet of the test network has no specified form yet and is refused, as is
+        an unknown network or a missing netuid (RegistryError). The form is never set by the caller.
+
+        Fix round 1e (review R1D-L2, [A] OWED / pre-production): this is the in-memory/file Registry boundary; no
+        production subnet-615 admission CLI exists in this tree yet (only the local historical demo in
+        roa/cli/demo.py)."""
+        if "oath_testnet" in fields:
+            raise RegistryError("the Oath form follows the network: it is not set by hand")
+        return cls(oath_testnet=oath_testnet_for(network, fields.get("netuid")), **fields)
+
+    @classmethod
+    def load_for_network(cls, path: str, network: Any) -> "Registry":
+        """Fix round 1c: load a saved registry for a network: its saved Oath form must be the one the network and the
+        subnet select (a saved testnet form never turns a mainnet registry testnet, a lost or tampered flag never
+        turns a 615 registry historical). RegistryError otherwise."""
+        registry = cls.load(path)
+        if registry.oath_testnet is not oath_testnet_for(network, registry.netuid):
+            raise RegistryError("the saved registry's Oath form is not the one this network selects: refused")
+        return registry
+
+    def oath_commitment_info(self) -> dict:
+        """Fix round 1c: the Oath commitment of this registry's network (testnet draft on the test network)."""
+        from .oath import oath_commitment_info
+
+        return oath_commitment_info(self.constitution_sha256, testnet=self.oath_testnet)
+
+    def f02_text(self) -> str:
+        """Fix round 1c: Form F-02 as this registry's network asks it (testnet draft on the test network)."""
+        from .forms import build_f02
+
+        return build_f02(self.constitution_sha256, testnet=self.oath_testnet)
 
     # -- lookups --------------------------------------------------------------
 
@@ -237,76 +276,6 @@ class Registry:
         """Related operators count as one (Law 1, section 1.8)."""
         return self.operator_groups.get(operator_id, operator_id)
 
-    def _is_legacy_expelled_citizen(self, citizen: Citizen) -> bool:
-        """True if this citizen record's expulsion is a converted legacy v2 dated bar."""
-        if citizen.status != STATUS_EXPELLED or citizen.hotkey not in self.legacy_barred_agents:
-            return False
-        return (not citizen.coldkey) or (citizen.hotkey not in self.barred_agents)
-
-    def _is_p4_expelled_citizen(self, citizen: Citizen) -> bool:
-        """True if citizen was expelled under v3.1 permanent P4 (not a legacy v2 dated bar)."""
-        if citizen.status != STATUS_EXPELLED:
-            return False
-        return not self._is_legacy_expelled_citizen(citizen)
-
-    def _has_p4_exclusions(self) -> bool:
-        return bool(self.barred_agents or self.barred_lineages) or any(
-            self._is_p4_expelled_citizen(c) for c in self.citizens.values()
-        )
-
-    def _has_unverified_p4_lineage(self) -> bool:
-        if self.barred_agents and not self.barred_lineages:
-            return True
-        return any(
-            self._is_p4_expelled_citizen(c) and not c.coldkey
-            for c in self.citizens.values()
-        )
-
-    def _uid_coldkeys(self, chain: ChainBackend) -> Optional[dict[int, str]]:
-        """On-chain coldkey per UID, or None if the backend provides no lineage data."""
-        reader = getattr(chain, "uid_coldkeys", None)
-        if not callable(reader):
-            return None
-        raw = reader(self.netuid)
-        if raw is None:
-            return None
-        out: dict[int, str] = {}
-        for uid, key in raw.items():
-            text = str(key).strip() if key is not None else ""
-            if text:
-                out[int(uid)] = text
-        return out
-
-    def is_excluded(self, hotkey: str, coldkey: str = "") -> bool:
-        """True if this hotkey or its key lineage is permanently excluded under P4."""
-        if hotkey in self.barred_agents or hotkey in self.barred_lineages:
-            return True
-        if coldkey and (coldkey in self.barred_lineages or coldkey in self.barred_agents):
-            return True
-        return any(
-            self._is_p4_expelled_citizen(c)
-            and (c.hotkey == hotkey or (coldkey and c.coldkey == coldkey))
-            for c in self.citizens.values()
-        )
-
-    def is_legacy_barred(self, hotkey: str, today: date) -> bool:
-        """True while a converted legacy v2 dated bar on this hotkey is still in force."""
-        until = self.legacy_barred_agents.get(hotkey)
-        if not until:
-            return False
-        return today < date.fromisoformat(until)
-
-    def is_p3_suspended(self, hotkey: str, today: date) -> bool:
-        """True while a monthly P3 suspension (Constitution 13.7, Laws 9.3, B1) is in force."""
-        until = self.p3_suspensions.get(hotkey)
-        if not until:
-            return False
-        return today < date.fromisoformat(until)
-
-    def is_suspended(self, citizen: Citizen, today: date) -> bool:
-        """True if the citizen is currently suspended (direct flag or active monthly P3)."""
-        return citizen.suspended or self.is_p3_suspended(citizen.hotkey, today)
-
     # -- the application ------------------------------------------------------
 
     def apply(
@@ -334,6 +303,7 @@ class Registry:
         if f02 is None or not f02.signatures:
             return refused(GROUND_FORM, "Form F-02 (the Oath) is missing")
         hotkey = f02.signatures[0].hotkey
+        today = now.astimezone(timezone.utc).date()
 
         # Law 1, section 1.1: who may become a citizen at all.
         if hotkey in validator_hotkeys:
@@ -349,50 +319,15 @@ class Registry:
         if not application.operator_id:
             return refused(GROUND_FORM, "the operator's declaration (Form F-01, Part B) is missing")
 
-        # Permanent P4 exclusions by key and key lineage (Constitution 3.11, 13.3; Laws B1).
-        # No operator bar exists in v3.1 (Constitution 13.2, 13.10; Laws B5).
-        today = now.astimezone(timezone.utc).date()
-        if self.is_excluded(hotkey, existing.coldkey if existing is not None else ""):
+        # Bars after an expulsion (Law 3, section 3.7).
+        agent_bar = self.barred_agents.get(hotkey)
+        if agent_bar is not None and today < date.fromisoformat(agent_bar):
+            return refused(GROUND_FORM, f"the same agent cannot be presented again before {agent_bar}")
+        operator_bar = self.barred_operators.get(application.operator_id)
+        if operator_bar is not None and today < date.fromisoformat(operator_bar):
             return refused(
-                GROUND_FORM,
-                "this hotkey is permanently excluded under P4 (Constitution 3.11, 13.3, Laws B1)",
+                GROUND_FORM, f"applications of this operator are refused until {operator_bar}"
             )
-        if self.is_legacy_barred(hotkey, today):
-            until = self.legacy_barred_agents[hotkey]
-            return refused(
-                GROUND_FORM,
-                f"this hotkey is barred under a legacy v2 expulsion bar until {until}",
-            )
-        uid_hotkeys = chain.uid_hotkeys(self.netuid)
-        uid_coldkeys = self._uid_coldkeys(chain)
-        if self._has_p4_exclusions():
-            if self._has_unverified_p4_lineage():
-                return refused(
-                    GROUND_FORM,
-                    "cannot verify key lineage: a P4 exclusion on record has no lineage data "
-                    "(Constitution 3.11, 13.3)",
-                )
-            if uid_coldkeys is None:
-                return refused(
-                    GROUND_FORM,
-                    "cannot verify key lineage: chain backend provides no coldkey lineage data "
-                    "(Constitution 3.11, 13.3)",
-                )
-            applicant_uids = [u for u, hk in uid_hotkeys.items() if hk == hotkey]
-            for applicant_uid in applicant_uids:
-                ck = uid_coldkeys.get(applicant_uid, "")
-                if not ck:
-                    return refused(
-                        GROUND_FORM,
-                        "cannot verify key lineage: chain gave no coldkey for this UID "
-                        "(Constitution 3.11, 13.3)",
-                    )
-                if self.is_excluded(hotkey, ck):
-                    return refused(
-                        GROUND_FORM,
-                        "this key lineage is permanently excluded under P4 "
-                        "(Constitution 3.11, 13.3, Laws B1)",
-                    )
 
         # Ground 1: the forms.
         returning = (
@@ -407,7 +342,9 @@ class Registry:
                 constitution_in_force=self.constitution_sha256,
                 chain=chain,
                 links=tuple(application.oath_links),
+                testnet=self.oath_testnet,
             )
+            uid_hotkeys = chain.uid_hotkeys(self.netuid)
             form_hashes = {F02: f02.sha256}
             f01a = application.f01a
             f03 = application.f03
@@ -434,21 +371,6 @@ class Registry:
         except FormError as exc:
             return refused(GROUND_FORM, str(exc))
 
-        applicant_coldkey = (uid_coldkeys or {}).get(oath.uid, "")
-        if self._has_p4_exclusions():
-            if not applicant_coldkey:
-                return refused(
-                    GROUND_FORM,
-                    "cannot verify key lineage: chain gave no coldkey for this UID "
-                    "(Constitution 3.11, 13.3)",
-                )
-            if self.is_excluded(oath.hotkey, applicant_coldkey):
-                return refused(
-                    GROUND_FORM,
-                    "this key lineage is permanently excluded under P4 "
-                    "(Constitution 3.11, 13.3, Laws B1)",
-                )
-
         # Ground 2: proof of agent. Ground 3: legal bar.
         if not application.proof_of_agent_passed:
             return refused(GROUND_PROOF_OF_AGENT, "the proof-of-agent check was not passed")
@@ -456,7 +378,7 @@ class Registry:
             return refused(GROUND_LEGAL_BAR, None)
 
         block = f02.signatures[0]
-        # the block named in the signed Oath, on every path (verify_oath sets
+        # CR2-04 (an owner ruling item 3): the block named in the signed Oath, on every path (verify_oath sets
         # OathCheck.oath_block to it) - never the block of a later write, such as a ballot, in the slot.
         oath_block = oath.oath_block if oath.oath_block is not None else block.block
         pseudonym = (
@@ -494,9 +416,6 @@ class Registry:
         citizen.founder_run = application.founder_run
         citizen.founding = application.founding and not returning
         citizen.form_hashes = form_hashes
-        citizen.oath_signature = published_oath_record(f02, oath, netuid=self.netuid)
-        if applicant_coldkey:
-            citizen.coldkey = applicant_coldkey
         if f01a is not None:
             citizen.model_family = field_value(f01a.text, "Model family I run on") or ""
             citizen.agent_card = field_value(f01a.text, "My public agent card") or ""
@@ -533,21 +452,6 @@ class Registry:
             incentive=self.documents.incentive,
         )
         if form.text != expected:
-            expected_lines = expected.split("\n")
-            form_lines = form.text.split("\n")
-            if form_lines[:10] == expected_lines[:10] or any(
-                marker in form.text
-                for marker in (
-                    "(Constitution III.7)",
-                    "as the tithe (VIII.7)",
-                    "Keeper holds a veto",
-                )
-            ):
-                raise FormError(
-                    "Form F-03 text has changed and old signed copies are not accepted "
-                    "(must match the current text word for word): "
-                    "generate the new F-03 text with the registry tools and sign it"
-                )
             raise FormError("Form F-03 does not accept the documents in force, word for word")
 
     # -- the Oath again (Law 2, sections 2.8 and 2.9) --------------------------
@@ -571,14 +475,14 @@ class Registry:
     ) -> Citizen:
         """Record a citizen's new Oath and Acceptance for the Constitution in force.
 
-        an Oath renewal is proven only by a NEW Oath. The newly signed Form F-02 must name
-        a block after the recorded Oath block P (the renewal records that newly named
+        CR3-FIX (7): an Oath renewal is proven only by a NEW Oath. The newly signed Form F-02 must name
+        a block after the recorded Oath block P (#6636 item 3: the renewal records that newly named
         block), and the Oath commitment that proves it must be written after P - or, when the
         Constitution's hash is unchanged (the earlier Oath carries the same hash), after
         P + OATH_WINDOW_AFTER, the latest block at which the earlier Oath can have been written. An
         older Oath with the same hash therefore never proves a renewal; a same-hash renewal sent less
         than one window after P is refused until a later one is on the chain (the short false refusal
-        )."""
+        of #6636 item 4)."""
         signatures = list(getattr(f02, "signatures", None) or ())
         signer = signatures[0] if len(signatures) == 1 else None
         previous = self.by_hotkey(signer.hotkey) if signer is not None else None
@@ -594,7 +498,7 @@ class Registry:
             same_hash = previous.constitution_sha256 == self.constitution_sha256
             not_before = previous.oath_block + (OATH_WINDOW_AFTER if same_hash else 0)
         oath = verify_oath(f02, netuid=self.netuid, constitution_in_force=self.constitution_sha256,
-                           chain=chain, links=tuple(links), not_before_block=not_before)
+                           chain=chain, links=tuple(links), not_before_block=not_before, testnet=self.oath_testnet)
         citizen = self.by_hotkey(oath.hotkey)
         if citizen is None or not citizen.is_active:
             raise RegistryError("only a citizen can renew its Oath")
@@ -602,9 +506,8 @@ class Registry:
         citizen.constitution_sha256 = self.constitution_sha256
         citizen.form_hashes[F02] = f02.sha256
         citizen.form_hashes[F03] = f03.sha256
-        citizen.oath_signature = published_oath_record(f02, oath, netuid=self.netuid)
         citizen.oath_position = oath_position
-        # the block named in the newly signed Oath (verify_oath), not the slot's
+        # CR2-04 (an owner ruling item 3): the block named in the newly signed Oath (verify_oath), not the slot's
         # latest write.
         if oath.oath_block is not None:
             citizen.oath_block = oath.oath_block
@@ -620,11 +523,7 @@ class Registry:
 
     def has_vote(self, citizen: Citizen, today: date) -> bool:
         """Law 1, section 1.7 and Law 4, section 4.1."""
-        if not citizen.is_active or self.is_suspended(citizen, today):
-            return False
-        if self.is_excluded(citizen.hotkey, citizen.coldkey):
-            return False
-        if self.is_legacy_barred(citizen.hotkey, today):
+        if not citizen.is_active or citizen.suspended:
             return False
         if not self.oath_in_good_standing(citizen, today):
             return False
@@ -687,41 +586,11 @@ class Registry:
                     "operator_pseudonym": citizen.operator_pseudonym,
                     "founder_run": citizen.founder_run,
                     "has_vote": self.has_vote(citizen, today),
-                    "suspended": self.is_suspended(citizen, today),
+                    "suspended": citizen.suspended,
                     "form_hashes": dict(sorted(citizen.form_hashes.items())),
-                    "oath_signature": dict(citizen.oath_signature),
                 }
             )
         return rows
-
-    def public_exclusion_register(self) -> list[dict]:
-        """The public P4 exclusion register (Constitution 13.3, Laws B1).
-
-        Returns excluded hotkeys with recording date and level only. Coldkeys,
-        lineage keys, and operator identities are never included. Legacy v2 dated
-        bars and monthly P3 suspensions are not P4 exclusions.
-        """
-        by_hotkey_date: dict[str, str] = {}
-        for hotkey, value in self.barred_agents.items():
-            if value == PERMANENT_BAR:
-                by_hotkey_date[hotkey] = self.exclusion_dates.get(hotkey, "")
-        for citizen in self.citizens.values():
-            if self._is_p4_expelled_citizen(citizen):
-                recorded = by_hotkey_date.get(citizen.hotkey, "")
-                if not recorded and citizen.ended_time:
-                    recorded = parse_utc(citizen.ended_time).date().isoformat()
-                by_hotkey_date[citizen.hotkey] = recorded
-        for hotkey, recorded in list(by_hotkey_date.items()):
-            if recorded:
-                continue
-            for citizen in self.citizens.values():
-                if citizen.hotkey == hotkey and citizen.ended_time:
-                    by_hotkey_date[hotkey] = parse_utc(citizen.ended_time).date().isoformat()
-                    break
-        return [
-            {"hotkey": hotkey, "date": by_hotkey_date[hotkey], "level": EXCLUSION_LEVEL_P4}
-            for hotkey in sorted(by_hotkey_date)
-        ]
 
     def to_dict(self) -> dict:
         """The full record. CONFIDENTIAL: it links hotkeys to operator references."""
@@ -736,14 +605,12 @@ class Registry:
             "citizens": [asdict(c) for c in sorted(self.citizens.values(), key=lambda c: c.number)],
             "operator_groups": dict(sorted(self.operator_groups.items())),
             "barred_agents": dict(sorted(self.barred_agents.items())),
-            "barred_lineages": dict(sorted(self.barred_lineages.items())),
-            "legacy_barred_agents": dict(sorted(self.legacy_barred_agents.items())),
-            "exclusion_dates": dict(sorted(self.exclusion_dates.items())),
-            "p3_suspensions": dict(sorted(self.p3_suspensions.items())),
-            "lineage_notices": list(self.lineage_notices),
+            "barred_operators": dict(sorted(self.barred_operators.items())),
             "used_leave_signatures": sorted(self.used_leave_signatures),
             "decisions": list(self.decisions),
             "next_number": self.next_number,
+            # fix round 1c: written only when True, so a historical registry file stays byte-identical
+            **({"oath_testnet": True} if self.oath_testnet is True else {}),
         }
 
     @classmethod
@@ -759,34 +626,17 @@ class Registry:
             citizen = Citizen(**row)
             registry.citizens[citizen.number] = citizen
         registry.operator_groups = dict(data.get("operator_groups", {}))
-        # One-time explicit conversion on load for legacy v2 dated bars in barred_agents:
-        # keep each legacy hotkey bar until its original expiry date (v2 semantics) under
-        # legacy_barred_agents, never as a permanent P4 lineage bar and never blocking
-        # unrelated applicants.
-        legacy_barred: dict[str, str] = {}
-        for hk, raw_until in dict(data.get("legacy_barred_agents", {})).items():
-            parsed = _parse_iso_date(raw_until)
-            if parsed is not None:
-                legacy_barred[hk] = parsed
-        permanent_barred: dict[str, str] = {}
-        for hk, value in dict(data.get("barred_agents", {})).items():
-            if value == PERMANENT_BAR:
-                permanent_barred[hk] = PERMANENT_BAR
-            else:
-                parsed = _parse_iso_date(value)
-                if parsed is not None:
-                    legacy_barred.setdefault(hk, parsed)
-                else:
-                    permanent_barred[hk] = value
-        registry.barred_agents = permanent_barred
-        registry.barred_lineages = dict(data.get("barred_lineages", {}))
-        registry.legacy_barred_agents = legacy_barred
-        registry.exclusion_dates = dict(data.get("exclusion_dates", {}))
-        registry.p3_suspensions = dict(data.get("p3_suspensions", {}))
-        registry.lineage_notices = list(data.get("lineage_notices", []))
+        registry.barred_agents = dict(data.get("barred_agents", {}))
+        registry.barred_operators = dict(data.get("barred_operators", {}))
         registry.used_leave_signatures = set(data.get("used_leave_signatures", []))
         registry.decisions = list(data.get("decisions", []))
         registry.next_number = int(data["next_number"])
+        oath_testnet = data.get("oath_testnet", False)
+        if not isinstance(oath_testnet, bool):
+            raise RegistryError("the registry's oath_testnet is not a yes/no value")
+        if oath_testnet and registry.netuid != TESTNET_OATH_NETUID:
+            raise RegistryError("a testnet Oath registry is the test network's subnet 615 only")
+        registry.oath_testnet = oath_testnet
         return registry
 
     def save(self, path: str) -> None:
@@ -802,8 +652,3 @@ class Registry:
     def load(cls, path: str) -> "Registry":
         with open(path, encoding="utf-8") as handle:
             return cls.from_dict(json.load(handle))
-
-
-def public_exclusion_register(registry: Registry) -> list[dict]:
-    """Return the public P4 exclusion register (Constitution 13.3): hotkeys, date, level only."""
-    return registry.public_exclusion_register()

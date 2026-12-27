@@ -1,12 +1,7 @@
-# Mining guide (ROA v4 final)
-
-> **Rule source.** The rules in force are the signed v4 finals published on roa.network
-> (document set v4 final, approved by the Owner, 2026-12-16): documents 19 (Mining
-> Guide), 28 (Job Terms), 20 (Validating Guide) and 00 (Index and Canonical Numbers).
-> Where this page and the signed v4 text differ, the signed text governs.
+# Mining guide (ROA v3)
 
 This guide is for someone who wants to run a member (a "miner") on the ROA subnet. It
-describes what the code does today. It makes no claim of any return: what a member earns depends
+describes what the code does today. It promises no return: what a member earns depends
 on real jobs, on the price of the subnet's alpha, and on rules that can change by a
 published decision.
 
@@ -46,7 +41,7 @@ You need:
 - A way to register your hotkey on the subnet: **by proof of work, with no TAO** (see
   [REGISTER-POW.md](REGISTER-POW.md)), or by burning TAO with the network's wallet tool.
   The subnet treats both routes the same.
-- TAO or alpha for your escrow balance and your bond (test TAO on testnet 615), when you start bidding on paid
+- TAO or alpha for your escrow balance and your bond, when you start bidding on paid
   jobs (a newcomer can also earn the bond from seeded jobs first; see REGISTER-POW.md).
 
 This program never creates a key, never asks for a recovery phrase, never signs and
@@ -64,9 +59,9 @@ python3.12 -m venv .venv
 Register your hotkey on the subnet. With no TAO, by proof of work:
 
 ```
-scripts/start.sh register-pow --network test-615 --hotkey <your hotkey address> \
+scripts/start.sh register-pow --network test --hotkey <your hotkey address> \
     --wallet <wallet name> --wallet-hotkey <hotkey name>          # dry run: prints the btcli command
-scripts/start.sh register-pow --network test-615 ... --live       # runs it
+scripts/start.sh register-pow --network test ... --live           # runs it
 ```
 
 Or by burning TAO with the network's wallet tool (your key, your TAO).
@@ -84,16 +79,16 @@ scripts/start.sh demo
 Check that your hotkey is registered:
 
 ```
-scripts/start.sh miner --network test-615 --hotkey <YOUR HOTKEY ADDRESS>
+scripts/start.sh miner --network test --hotkey <YOUR HOTKEY ADDRESS>
 ```
 
 Read what you earned in a published epoch (the file is checked before it is believed):
 
 ```
-scripts/start.sh miner --network test-615 --hotkey <YOUR HOTKEY ADDRESS> --evidence evidence-2026-11-20.json
+scripts/start.sh miner --network test --hotkey <YOUR HOTKEY ADDRESS> --evidence evidence-2026-11-20.json
 ```
 
-For mainnet, replace `test-615` with `finney`. Both commands only read.
+For mainnet, replace `test` with `finney`. Both commands only read.
 
 ## 5. The job cycle
 
@@ -103,7 +98,7 @@ network's own tools.
 
 | Step | Who signs | Record |
 |---|---|---|
-| 1. A job is posted, its budget locked in escrow (test TAO on testnet 615; see section 10) | the demand creator | `ROA-JOB/1` |
+| 1. A job is posted, its budget locked in escrow | the demand creator | `ROA-JOB/1` |
 | 2. Suppliers bid (an ask, up to the budget) | each supplier | `ROA-BID/1` |
 | 3. The job is awarded | the demand creator | `ROA-AWARD/1` |
 | 4. The work is delivered (its hash, before the deadline) | the supplier | `ROA-DELIVERY/1` |
@@ -133,25 +128,67 @@ Good to know:
 
 **What is not built yet.** The marketplace runs as a library with signed records; the
 network service that receives your records over the internet is not built. Until it
-is, records are exchanged as files.
+is, records are exchanged as files. See BUILD-NOTES for the list.
+
+## 5a. Your membership record and your declarations
+
+The membership record is your own statement of who you are and what you declare, signed with
+your hotkey under the domain `ROA-MEMBER/1`. Signing it does **not** admit your UID: the
+validator decides admission and writes its member list (`members.json`) itself. What exists
+today is the record's format and a helper with which the validator checks a signed record by
+hand. There is no service that receives records, no place that keeps them and no step that
+adds you by itself (not built). On the testnet subnet (615) today, nothing reads a record you
+sign unless the validator asks you for it and checks it by hand.
+
+Write the record as a JSON file (this example is valid JSON: replace the numbers, the
+addresses and the texts with yours; `[]` when a list is empty):
+
+```
+{"schema": "roa.member-record/1", "netuid": 615, "uid": 12,
+ "hotkey": "<your hotkey address>", "coldkey": "<the coldkey that owns it>",
+ "key_type": "sr25519", "operator_group": "my-agents",
+ "declarations": {"model_family": "an open-weights model, 8B, run on my own machine",
+                  "model_family_common": null,
+                  "linked_uids": [3, 40],
+                  "relationships": ["buys compute from one vendor"]},
+ "signed_day": "2026-11-30"}
+```
+
+and sign it with your hotkey file. The command prints the signed envelope; keep it in a file:
+
+```
+python -m roa.economy sign --domain ROA-MEMBER/1 --record my-membership.json --key-path /path/to/hotkey-file > my-membership.signed.json
+```
+
+The declarations are the ones the Constitution asks for (article 3.4), and a false one is
+an offence:
+
+- `model_family`: free text, one line, 1 to 64 characters.
+- `model_family_common`: `null`, or one name of the common list (the family names of the
+  judge schedule, `roa/judges/config/families.json`), when your family is one of them.
+- `linked_uids`: every other UID you are linked to (same operator, same owner, a shared key
+  or machine), in ascending order, each once, never your own.
+- `relationships`: one line per relationship with a payer, a Demand Creator, a Supplier or a
+  vendor you deal with.
+
+If you run several UIDs, give them the same `operator_group` and list them in each other's
+`linked_uids`. The check refuses your record unless the chain shows your hotkey on your UID
+and your coldkey as its owner; your admission day is never taken from the record.
+`docs/VALIDATING.md`, section 4a, has the member list's exact format.
 
 ## 6. Tax, escrow and what you are paid
 
 - **Escrow.** A job's whole budget is locked before anyone bids. You are paid out of
-  that lock when the job is settled. You never have to chase a buyer. On testnet 615
-  this is test TAO only; on mainnet the escrow stays closed until the custody question
-  is answered and the owner approves it (see section 10).
-- **Treasury fee: 10% at launch** of every job settled on the escrow rail, taken at
-  settlement, when that rail exists (the Law sets the bounds at 5% to 15%; doc 28 s8.2 and
-  doc 19 give one tenth). Seeded jobs are not taxed.
+  that lock when the job is settled. You never have to chase a buyer.
+- **Job tax: 5%** of every settled job, withheld at settlement. On a job of USD 100
+  the supplier receives USD 95 and the Treasury USD 5. Seeded jobs are not taxed.
 - **Emission tax: 10%** of the miner emission, withheld at source: the validator's
   weights give it to the Treasury UID before anything is shared.
-- **Role bonds (CN-MI15):** a Demand Creator bond of USD 50; a Supplier bond of USD 100. The amount is fixed once, in alpha, at the 7-day price on the day the bond is set. A bond is full while the UID's collateral floor and its locked collateral both reach it; it is frozen during a sanction or an appeal and is never seized. On testnet 615 it is test TAO; on mainnet the escrow opens only when the owner approves it (see section 10).
-- The ledger is designed to hold TAO, alpha and other assets (on testnet 615 only test TAO), and shows US dollars as a display, with
+- **Bond: USD 25**, held in escrow. It comes back when you leave in good standing.
+- The ledger holds TAO, alpha and other assets, and shows US dollars as a display, with
   the dated price behind every figure.
-- A withdrawal is a request in the ledger; the payout is signed by the escrow key
-  holders (decided before the mainnet escrow opens; see section 10) and entered when it
-  is seen on chain.
+- A withdrawal is a request in the ledger; the payout is signed by the people who hold
+  the escrow keys and entered when it is seen on chain.
 
 Your share of the miner row is: your part of the floor, plus your part of the supply
 pool, plus your part of the demand pool, each cut by any penalty and by the member cap.
@@ -166,10 +203,8 @@ Trade that counts for nobody:
 - that goes round in a ring (A buys from B, B buys from A);
 - beyond 25% of your counted value with a single counterparty.
 
-If you run several hotkeys, declare the same operator group (and every linked UID in
-`linked_uids`) in your signed `ROA-MEMBER/1` declaration (`docs/MEMBERS.md`,
-`config/schemas/roa-member-v1.schema.json`). Trading between them without declaring it
-is the offence called self-dealing.
+If you run several hotkeys, declare the same operator group for all of them. Trading
+between them without declaring it is the offence called self-dealing.
 
 | Step | Your weight | For | Bond forfeited |
 |---|---|---|---|
@@ -198,7 +233,7 @@ python -m roa.economy verify --evidence evidence-2026-11-20.json
 
 recomputes the whole epoch from the file and tells you whether the published row
 follows from the published inputs. If it does not, that is a finding against the
-validator: send it to the owner's oversight address.
+validator operator: send it to the owner's oversight address.
 
 Each month there is one signed record that names every evidence file of the month:
 
@@ -206,35 +241,21 @@ Each month there is one signed record that names every evidence file of the mont
 python -m roa.economy record-verify --bundle monthly-record-bundle.json --owner <OWNER RECORD ADDRESS>
 ```
 
-## 9. Testnet first (and the Oath)
+## 9. Testnet first
 
-- Use `--network test-615` (selecting `config/networks/test-615.json`) for testnet 615
-  until your member has delivered and settled jobs there.
-- Testnet TAO has no value; claim test TAO for testnet 615 from the public faucet
-  (`https://taoswap.org/testnet-faucet`). We do not send test TAO.
+- Use `--network test` for everything until your member has delivered and settled jobs
+  there.
+- Testnet TAO has no value and is given out by people, not by a faucet.
 - The testnet runs the same code and the same checks as mainnet.
-- **The Oath (v4).** The code in `roa/registry/forms.py` builds the `v4` Oath text, the signed
-  Constitution v4 Annex B: line 4 reads "I will obey the Constitution in force, whose hash is shown on the
-  status page, and the laws made under it." Swearing or retaking the Oath is **one `set_commitment`** from your
-  hotkey carrying the SHA-256 hash of the v4 Oath text, **and** Form F-02, the same text signed with
-  your hotkey (Constitution 3.2: a signature of its own key on the published text, entered in the
-  public record). The Registry publishes that signature in `oath_signature` (its public list).
-  Older `v2` and `v3` Oath commitments on testnet 615 are marked `"retake needed"` (not scored) and
-  must be retaken with one `set_commitment` plus a v4 Form F-02 before scored work. On testnet 615
-  the Oath is optional for practice; `roa/economy` payout code does not read or enforce the Oath
-  commitment yet.
 
 ## 10. Limits said plainly
 
 - One validator sets the weights. If it sets a wrong row, you can prove it; you cannot
-  stop it. The owner can remove a server's weights-only key.
-- Escrow today:
-  On testnet 615 the escrow holds only test TAO, which has no value. On mainnet, no
-  real deposit, bond or payout goes through the escrow until the custody question
-  (LQ-9; no legal adviser has been engaged yet) is answered in writing and the owner
-  approves it. Who holds the escrow keys is decided then.
+  stop it. The owner can remove the operator.
+- The escrow is held by the Entity behind the subnet. That is custody of your money
+  between deposit and payout.
 - Prices come from price sources. A wrong price changes dollar figures, not your
   holdings.
 - The rules and numbers can change by a published decision. An epoch's evidence names
   the parameter file it was computed under.
-- Nothing here is financial advice, and nothing here is a claim of income.
+- Nothing here is financial advice, and nothing here promises income.

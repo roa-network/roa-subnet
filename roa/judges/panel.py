@@ -27,11 +27,11 @@ follows its size, with each seat's tier fixed by the plan, not drawn:
     large    above USD 500, any dispute,  5 tier-S from 5 families
              any appeal
 
-v4 (doc 09 section 5.5 S4, signed v4 final): an ENTRANT-lane task (worth at most USD 5) is judged
-by the cheapest panel: the local judge and two outside tier-A judges (two families, TIERS_ENTRANT).
-The local judge holds one seat (PanelPlan.local_seat); the panel's mark is the median of the three
-marks. An Entrant dispute or appeal still takes the 5 tier-S panel. (The v4 text names no vacancy
-rule; the code still waits for a vacant outside seat.)
+v13 (an owner ruling, doc 09 section 5.5 S4): an ENTRANT-lane task (worth at most USD 5) is
+judged by EXACTLY two outside tier-A judges from two families (TIERS_ENTRANT); the local model is
+only an extra check and never holds a seat. Its mark is the median of the two marks (their mean,
+rounded down); two marks more than 25 points apart are held for review (needs_review_two). An
+Entrant dispute or appeal still takes the 5 tier-S panel.
 
 A 3-seat panel whose marks spread more than 25 points is re-panelled with 5 tier-S
 judges (needs_repanel). At 100% of the month's cap only large jobs, disputes and
@@ -58,7 +58,7 @@ MAX_ITEM_ID_BYTES = 200
 SIZE_MICRO = "micro"
 SIZE_STANDARD = "standard"
 SIZE_LARGE = "large"
-SIZE_ENTRANT = "entrant"  # v13
+SIZE_ENTRANT = "entrant"  # v13 (an owner ruling)
 LANE_ENTRANT = "entrant"
 ENTRANT_MAX_USD_MICRO = 5 * 1_000_000  # doc 09 S4: Entrant tasks are worth at most USD 5 [A]
 USD_MICRO = 1_000_000
@@ -71,7 +71,7 @@ TIERS_MICRO = ("S", "A", "A")
 TIERS_MICRO_CHEAP = ("A", "A", "A")
 TIERS_STANDARD = ("S", "S", "A")
 TIERS_LARGE = ("S", "S", "S", "S", "S")
-TIERS_ENTRANT = ("A", "A")  # v4: two drawn outside tier-A judges (two families) + the local judge seat
+TIERS_ENTRANT = ("A", "A")  # v13 (an owner ruling): exactly two outside tier-A judges
 
 
 class PanelError(ValueError):
@@ -133,15 +133,9 @@ class PanelPlan:
     tiers: tuple[str, ...]
     judged: bool
     why: str
-    #: v4 (signature spec 09 S4): the Entrant lane panel is "the local judge and two tier-A judges":
-    #: the local judge holds one seat beside the tiers drawn here (two outside tier-A, two families).
-    local_seat: bool = False
 
     def to_dict(self) -> dict[str, Any]:
-        out: dict[str, Any] = {"size": self.size, "tiers": list(self.tiers), "judged": self.judged, "why": self.why}
-        if self.local_seat:  # v4: only recorded when the panel carries the local judge's seat (Entrant)
-            out["local_seat"] = True
-        return out
+        return {"size": self.size, "tiers": list(self.tiers), "judged": self.judged, "why": self.why}
 
 
 def panel_plan(value_usd_micro: int, *, dispute: bool = False, appeal: bool = False, cap_used_bp: int = 0,
@@ -158,18 +152,17 @@ def panel_plan(value_usd_micro: int, *, dispute: bool = False, appeal: bool = Fa
     if lane not in (None, LANE_ENTRANT):
         raise PanelError("lane is None or 'entrant'")
     if lane == LANE_ENTRANT and value_usd_micro > ENTRANT_MAX_USD_MICRO:
-        # v14: the Entrant USD 5 limit is checked FIRST,
+        # v14 (audit V13 review M3 / review M3 / review L2 / review L4): the Entrant USD 5 limit is checked FIRST,
         # before dispute/appeal/above-USD-500: an oversized Entrant item is refused, never escalated to 5S
         raise PanelError("an Entrant-lane task is worth at most USD 5 (doc 09 S4): refused")
     if dispute or appeal or value_usd_micro > LARGE_ABOVE_USD_MICRO:
         why = "dispute" if dispute else "appeal" if appeal else "above-usd-500"
         return PanelPlan(SIZE_LARGE, TIERS_LARGE, True, why)
     if lane == LANE_ENTRANT:
-        # v4 (spec 09 S4): "the cheapest panel (the local judge and two tier-A judges)" - the local
-        # judge holds a seat beside two outside tier-A judges (two distinct families).
+        # v13 (an owner ruling): exactly two outside tier-A judges; the local model never holds a seat
         if cap_used_bp >= CAP_STOP_BP:
             return PanelPlan(SIZE_ENTRANT, (), False, "month-cap-reached: only large jobs, disputes and appeals are judged")
-        return PanelPlan(SIZE_ENTRANT, TIERS_ENTRANT, True, "entrant-lane: the local judge and two tier-A", local_seat=True)
+        return PanelPlan(SIZE_ENTRANT, TIERS_ENTRANT, True, "entrant-lane: two outside tier-A (#10119)")
     if cap_used_bp >= CAP_STOP_BP:
         size = SIZE_MICRO if value_usd_micro < MICRO_BELOW_USD_MICRO else SIZE_STANDARD
         return PanelPlan(size, (), False, "month-cap-reached: only large jobs, disputes and appeals are judged")
@@ -251,13 +244,13 @@ def sampled_half(item_id: str, seed: bytes) -> bool:
 
 
 def needs_review_two(marks: Sequence[int]) -> bool:
-    """v13: a two-seat Entrant panel whose marks are more than 25 points apart is held."""
+    """v13 (#10119): a two-seat Entrant panel whose marks are more than 25 points apart is held."""
     return len(marks) == 2 and max(marks) - min(marks) > SPREAD_REPANEL_BP
 
 
 def median_bp(marks: Sequence[int]) -> int:
     """The middle of three marks, or of five for a large job, dispute, appeal or re-panel (basis points).
-    v13: of TWO marks (an Entrant panel) the median is their mean, rounded down."""
+    v13 (#10119): of TWO marks (an Entrant panel) the median is their mean, rounded down."""
     if len(marks) not in (2, 3, 5):
         raise PanelError("the median is taken over exactly two (Entrant), three or (5 tier-S) five seat marks")
     for mark in marks:

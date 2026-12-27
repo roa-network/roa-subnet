@@ -124,17 +124,76 @@ Cloudflare, not from the origin.
 
 1. Users `roa-validator`, `roa-api`, `roa-judges`, `roa-miner` (system users, no shell).
 2. Code in `/opt/roa/roa-subnet`, environment in `/opt/roa/venv` with the pins of
-   `pyproject.toml`.
+   `pyproject.toml`. The judging host also needs the BLS library that checks drand rounds:
+   `py-ecc` 8.0.0 (PyPI, `roa/judges/drand.py` `BLS_LIBRARY`). `pyproject.toml` does NOT name
+   it (no optional group, no pin), so installing the pins does not install it: it is a
+   separate step on the judging host, with the owner's approval. Afterwards check, on that
+   host, that `roa.judges.drand.default_pulse_verifier()` returns a verifier (its self-test on
+   real rounds passed). Without the library it returns None and every typed drand pulse is
+   refused (fail closed).
 3. `/etc/roa/judges.env` (root, 0600) from `scripts/systemd/judges.env.example`;
    `/etc/roa/validator.env` (no secret); `/etc/roa/miner-<name>.env`; hotkey files in
    `/etc/roa/keys/` (root, 0400, folder 0700), placed by the owner. The miner units read
-   their own key through `LoadCredential=` only.
+   their own key through `LoadCredential=` only. The validator's key, the operator's
+   Weights proxy key, is `/etc/roa/keys/weights-proxy.json` (root, 0400), placed by the
+   operator by hand, and needed only for live sending. The shipped `roa-validator.service`
+   is a preview and asks for no key (it has no `LoadCredential=` line): it starts and runs
+   when the key file does not exist. Only the live drop-in (item 5) adds
+   `LoadCredential=roa-weights-proxy:/etc/roa/keys/weights-proxy.json`, so the key reaches
+   that unit only, in the unit's own credential folder (`%d`). Its file path is never written
+   into an environment file or onto a command line.
 4. Copy `deploy/systemd/*` to `/etc/systemd/system`, `systemctl daemon-reload`, start one
    unit at a time and read its journal before the next.
 5. The validator starts WITHOUT `--live`: it runs the minimal scheduler
    (`python -m roa.validator --loop`) as a preview and cannot sign or send. Turning sending on
    is the owner's step after the dry run, in a drop-in written by hand on the server. Check the
-   arguments with `python -m roa.validator --help` first.
+   arguments with `python -m roa.validator --help` first. The drop-in (written only after the
+   owner's GO) requests the key as the unit's credential and names it by that credential, never
+   by its file path:
+
+       # systemctl edit roa-validator.service
+       [Service]
+       LoadCredential=roa-weights-proxy:/etc/roa/keys/weights-proxy.json
+       ExecStart=
+       ExecStart=/opt/roa/venv/bin/python -m roa.validator --loop --every-seconds 300 --publish-dir /var/lib/roa/publish --data-dir /var/lib/roa/validator --live --key-path %d/roa-weights-proxy
+
+   `%d` is the unit's credential folder: the command line carries that path, never key bytes.
+   systemd makes the copy readable by the unit's own user and not by other unprivileged
+   processes (root can still read it). The program accepts a key file in the credential folder
+   (`$CREDENTIALS_DIRECTORY`) when other users have no access to it; it refuses a link or
+   anything but a plain file. On mainnet the drop-in also types
+   `--network finney --i-understand-mainnet`.
+
+   Without the key file: the preview (no drop-in) starts as usual, because it asks for no
+   credential. With the live drop-in and no key file the unit does not start: systemd cannot
+   set up the credential (expected exit status 243/CREDENTIALS in the journal,
+   `systemd.exec(5)`, `LoadCredential=`; confirm on the server's own systemd version), so
+   nothing is signed or sent. To go back to the preview, delete the drop-in file
+   (`/etc/systemd/system/roa-validator.service.d/override.conf`), run `systemctl daemon-reload`
+   and restart the unit.
+6. Mainnet through our own node (code round 2026-11-30, fix pass 4). On finney the validator
+   reads the runtime version, plans and sends through ONE node of our own, named in the
+   server's copy of `config/networks/finney.json`. The shipped file names no node and is not
+   changed by this round. Adding the line is a separate step that needs the owner's GO: it
+   changes the file's sha256, so the release pin and the live-start record must be checked
+   again. The line goes directly above the `"treasury_holder"` line, with the node's real
+   `wss://` (or `ws://`) address in both places:
+
+       "runtime_read_endpoint": "wss://OWN-FINNEY-NODE:PORT", "runtime_read_allowlist": ["wss://OWN-FINNEY-NODE:PORT"],
+
+   Leave `"endpoint"` as `null`: the loader still refuses any other node address for finney.
+   The node's address is never written into logs or reports (they say "own node").
+   Before the SDK client connects, and twice more for every send (before the send-time plan
+   and right before signing), the program checks the node again and refuses (nothing
+   planned through it, nothing signed or sent) unless all of this holds: the node is in the
+   allow-list; it can be reached; its block-0 hash is mainnet's genesis
+   `0x2f0555cc76fc2840a25a6ea3b9637146806f1f44b090c175ffde2a7e5ab36c03` (the value written into
+   the code, which must also equal the installed SDK's); its runtime version can be read; at a
+   send, it runs exactly the runtime the planned call was checked at (a runtime upgrade in
+   between = refused, plan again). The SDK client's own connection must show the same genesis.
+   Without the line, finney plans cannot be read and nothing is sent (fail closed). A pruned
+   (lite) node is enough for the runtime read and the send; counting and auditing still
+   refuse a node that is not an archive node.
 
 ## 6. The site (Cloudflare Pages)
 

@@ -1,4 +1,4 @@
-"""Copied deliveries across hotkeys are counted once (row B11)."""
+"""Copied deliveries across hotkeys are counted once (row B11, an owner ruling item 3)."""
 
 from __future__ import annotations
 

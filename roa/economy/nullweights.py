@@ -15,10 +15,20 @@ Under Null consensus [installed SDK 11.3.2 and chain docs, read 2026-11-13]:
 
 So this module does three things and refuses everything else:
 
-    1. turns the shares of the miner row into one row of raw u16 units, giving every
-       member in good standing at least one unit (never zero by rounding)
+    1. turns the shares of the miner row into one row of raw u16 units. A share is never
+       rounded UP to a whole unit: what rounding leaves unpaid on one row (or pays ahead) is
+       kept in the rounding carry ledger and paid on later rows, so a very small share may get
+       no unit on a given row and is paid through its carry; the alive floor of many tiny
+       shares therefore costs no more than its published cap on any row, and each member's
+       pay over time equals its shares (build_row; core build round 1, the head text
+       corrected to the row builder's behaviour: there is no minimum-unit rule). Before
+       validation day, or when no miner holds a share, the row is the burn row: exactly the
+       burn UID at 65,535 (build_burn_only_row), never an empty row and never a miner UID
     2. checks, before anything is signed, that the subnet really runs Null, that OUR
-       validator hotkey holds the sole permit, and that the row fits the chain's limits
+       validator hotkey holds the sole permit, that the row fits the chain's limits, that the
+       miner keys of the row pass the sanctions gate, and that the planned call carries
+       exactly the built row (plain call: decoded and compared; timelocked commit: the outer
+       call checked and the encrypted row marked unreadable)
     3. sends the row through the same write guard as every other write, signed by the
        operator's Weights proxy and never by a key that can move funds
 
@@ -34,12 +44,19 @@ from fractions import Fraction
 from typing import Any, Callable, Mapping, Optional, Protocol, Sequence
 
 from roa.common.chain import ACTION_SET_WEIGHTS, BittensorBackend, ChainBackend, WeightsSettings, _result_dict
-from roa.common.config import WEIGHTS_PROXY_TYPE, Mode, Settings
+from roa.common.config import NETWORK_LOCAL, WEIGHTS_PROXY_TYPE, Mode, Settings
 from roa.common.errors import GuardError, RoaError
-from roa.common.fakechain import FakeChain, FakeChainError
+from roa.common.fakechain import FakeChain, FakeChainError, fake_call_args
 from roa.common.guard import WriteGuard, WritePermit, is_mainnet_genesis, load_operator_key, require_permit
 from roa.economy.contribution import RowShares
 from roa.validator.ranking import WeightVector
+from roa.common.plancall import (
+    COMMIT_FUNCTION,
+    PLAIN_FUNCTION,
+    PlanChangedAtSend,
+    sent_call_problems,
+    weights_call_problems,
+)
 from roa.validator.weights import SendRules, Timing, send_timing
 
 U16_MAX = 65_535
@@ -100,7 +117,7 @@ class RowBuild:
     treasury_uid: int | None
     treasury_units: int
     max_rounding_error: Fraction  # the largest gap between what an entry was owed and what its units pay
-    # The rounding carry ledger of docs 09 s4.2. Key = member hotkey or
+    # v3.1 fix pass (EC-1): the rounding carry ledger of docs 09 s4.2. Key = member hotkey or
     # TREASURY_CARRY_KEY; value = the part of the miner row owed but not paid this time
     # (negative = paid ahead). Empty when nothing is carried.
     carry_out: Mapping[str, Fraction] = field(default_factory=dict)
@@ -159,6 +176,37 @@ def carry_from_dict(raw: Any) -> dict[str, Fraction]:
     return carry
 
 
+#: Core build round 1 (R1-A1): the largest carry a row's rounding can leave for one entry. Every entry is paid within
+#: one unit of what it is owed, and a row has at least 65,535 units in all, so a carry is below 2 / 65,535 of the row
+#: (one unit of rounding plus one unit of the total's own rounding). A carry larger than that is not rounding: it
+#: would inflate a payout (and the alive-floor cap) and is refused.
+CARRY_LIMIT = Fraction(2, U16_MAX)
+
+
+def _carry_value(key: Any, value: Any) -> Fraction:
+    """Fix round 1b (review M1): a carry is a real fraction; bool, NaN, infinity and text that is not a number are
+    NullRefused, never a raw ValueError/TypeError and never True == 1."""
+    if isinstance(value, bool) or not isinstance(value, (int, Fraction, float, str)):
+        raise NullRefused([f"the carry of {key} is not a fraction"])
+    try:
+        return Fraction(value) if not isinstance(value, str) else Fraction(value.strip())
+    except (ValueError, TypeError, ZeroDivisionError, OverflowError):
+        raise NullRefused([f"the carry of {key} is not a fraction"]) from None
+
+
+def _check_carry_in(carry: Mapping[str, Fraction]) -> None:
+    if not isinstance(carry, Mapping):
+        raise NullRefused(["the carry ledger must be an object of key: fraction"])
+    for key in carry:
+        if not isinstance(key, str) or not key:
+            raise NullRefused(["a carry ledger key must be a hotkey or 'treasury'"])
+    too_big = sorted(key for key, value in carry.items()
+                     if abs(_carry_value(key, value)) > CARRY_LIMIT + Fraction(1, CARRY_GRID))
+    if too_big:
+        raise NullRefused([f"the carry of {too_big[0]} is larger than a row's rounding can leave (at most 2 units of "
+                           f"65,535): it would inflate the row above its published shares and caps"])
+
+
 def _tie_key(day: str, key: str) -> str:
     """Equal remainders are ordered by a hash of the day and the key: the order rotates daily."""
     return hashlib.sha256(f"{day}|{key}".encode()).hexdigest()
@@ -174,10 +222,11 @@ def build_row(
     max_uids: int = NULL_UID_BUDGET,
     burn_uid: int | None = None,
     carry_in: Mapping[str, Fraction] | None = None,
+    forbid_empty: bool = False,
 ) -> RowBuild:
     """Turn shares of the miner row into raw u16 units, with the rounding carry ledger.
 
-    Rounding rule (docs 09 s4.2): a share is never rounded UP to a whole unit.
+    v3.1 fix pass (audit EC-1; docs 09 s4.2): a share is never rounded UP to a whole unit.
     Each entry is owed its share plus its carry from the last row; the owed amounts are
     scaled (the burn entry, when it is the largest, gets exactly 65,535 units and absorbs
     the rounding; otherwise the largest entry gets 65,535), floored to whole units, and the
@@ -190,16 +239,25 @@ def build_row(
     A member whose hotkey no longer sits at its UID is left out (its seat was taken), and
     the reason is recorded; its carry is forfeited. A carry of a hotkey with no share today
     is paid when its UID is still held; a negative carry with no share today is dropped.
+
+    Core build round 1: a carry larger than a row's rounding (CARRY_LIMIT) is refused, and
+    forbid_empty=True refuses a result that would be an empty row (the chain would then pay
+    every UID the same): the caller sends the burn row (build_burn_only_row) instead.
     """
-    carry = dict(carry_in or {})
+    if carry_in is not None and not isinstance(carry_in, Mapping):
+        raise NullRefused(["the carry ledger must be an object of key: fraction"])
+    _check_carry_in(dict(carry_in or {}))
+    carry = {key: _carry_value(key, value) for key, value in (carry_in or {}).items()}
     owed: dict[int, Fraction] = {}
     key_of: dict[int, str] = {}
+    dropped_share = Fraction(0)  # fix round 1b (review M1): the shares of members whose seat was taken
     dropped: list[dict[str, Any]] = []
     for hotkey, item in sorted(shares.members.items(), key=lambda pair: pair[1].uid):
         if item.share <= 0:
             continue
         if registered.get(item.uid) != hotkey:
             carry.pop(hotkey, None)
+            dropped_share += item.share
             dropped.append({"uid": item.uid, "hotkey": hotkey, "reason": "the hotkey no longer holds this UID"})
             continue
         owed[item.uid] = item.share + carry.pop(hotkey, Fraction(0))
@@ -241,6 +299,8 @@ def build_row(
             raise NullRefused([f"UID {burn_uid} is both the burn UID and a member or the Treasury"])
     top_owed = max((value for value in owed.values() if value > 0), default=Fraction(0))
     if top_owed <= 0 and burned_share <= 0:
+        if forbid_empty:
+            raise NullRefused(["the row would be empty, and an empty row pays every UID the same: send the burn row"])
         return RowBuild(None, tuple(dropped), treasury_uid, 0, Fraction(0))
     entries = len([value for value in owed.values() if value > 0]) + (1 if burned_share > 0 else 0)
     if entries > max_uids:
@@ -261,12 +321,22 @@ def build_row(
     total_units = sum(units.values())
     carry_out: dict[str, Fraction] = {}
     error = Fraction(0)
+    # Fix round 1b (review M1): the rounding gap is measured against the row's ACTIVE denominator: the whole row less
+    # the shares of members left out because their seat was taken. Those shares are not in the row and the chain
+    # normalises the units, so measuring against the whole row turned a dropped share into a carry far above a row's
+    # rounding, which the next row then refused as its own carry_in. With nothing dropped the active denominator is
+    # the whole row (1) and every carry is exactly as before.
+    active = Fraction(1) - dropped_share
+    if active <= 0:
+        active = Fraction(1)
     for uid, value in owed.items():
-        gap = value - Fraction(units.get(uid, 0), total_units)
+        gap = value - Fraction(units.get(uid, 0), total_units) * active
         error = max(error, abs(gap))
         kept = _grid(gap)
         if kept != 0:
             carry_out[key_of[uid]] = kept
+    # the bound build_row puts on its carry_in holds for its own carry_out (post-condition, never relaxed)
+    _check_carry_in(carry_out)
     ordered = sorted(units)
     vector = WeightVector(
         netuid=netuid,
@@ -283,6 +353,34 @@ def build_row(
         max_rounding_error=error,
         carry_out=carry_out,
     )
+
+
+def build_burn_only_row(
+    registered: Mapping[int, str],
+    netuid: int,
+    day: str,
+    version_key: int,
+    burn_uid: int | None,
+) -> RowBuild:
+    """Core build round 1 (R1-A2): the row before validation day, or when no miner holds a share: exactly one entry,
+    the burn UID at 65,535. Never an empty row (an empty row pays every registered UID the same) and never a miner UID."""
+    if burn_uid is None or isinstance(burn_uid, bool) or not isinstance(burn_uid, int):
+        raise NullRefused(["a burn-only row needs the burn UID, and none is configured"])
+    if burn_uid not in registered:
+        raise NullRefused([f"the burn UID {burn_uid} is not registered on the subnet"])
+    vector = WeightVector(netuid=netuid, day=day, version_key=version_key, uids=(burn_uid,), units=(U16_MAX,))
+    return RowBuild(vector=vector, dropped=(), treasury_uid=None, treasury_units=0, max_rounding_error=Fraction(0))
+
+
+def burn_only_problems(vector: WeightVector | None, burn_uid: int | None) -> list[str]:
+    """Core build round 1 (R1-A2): what is wrong with a row that must be the burn row ([] = nothing)."""
+    if burn_uid is None or isinstance(burn_uid, bool) or not isinstance(burn_uid, int):
+        return ["a burn-only row needs the burn UID, and none is configured"]
+    if vector is None:
+        return ["a burn-only row is exactly the burn UID at 65535; an empty row is refused"]
+    if tuple(vector.uids) != (burn_uid,) or tuple(vector.units) != (U16_MAX,):
+        return ["a burn-only row is exactly the burn UID at 65535; this row names other UIDs (a miner UID is refused)"]
+    return []
 
 
 # ---------------------------------------------------------------------------
@@ -368,12 +466,13 @@ class RawChain(Protocol):
         signer: Any,
         proxy_for: Optional[str],
         permit: WritePermit,
+        checked_call: Optional[dict] = None,
     ) -> dict: ...
 
 
 @dataclass(frozen=True)
 class ReadySend:
-    """: the outcome of NullWeightSender.prepare. ready True: every check a send makes
+    """FIX ROUND 6 (G1): the outcome of NullWeightSender.prepare. ready True: every check a send makes
     has passed and submit may send the row. ready False: nothing is sent (reason says why: the row is
     not due, or the mode is not live). The signer is the operator key object already loaded for this
     one send; it is held in memory only and is never written or printed."""
@@ -384,6 +483,12 @@ class ReadySend:
     signer: Any = field(default=None, repr=False, compare=False)
     proxy_for: Optional[str] = None
     permit: Any = field(default=None, repr=False, compare=False)
+    #: fix pass 1 (review H2): the planned call prepare checked; submit hands it to the backend, which refuses
+    #: when the call it plans at send time is another one
+    checked_call: Any = field(default=None, repr=False, compare=False)
+    #: core build round 1 (R1-A3): True for a timelocked commit: the row inside the ciphertext cannot be read before the
+    #: reveal, so only the outer call (function, subnet, mechanism 0, proxy) was checked
+    ciphertext_row_opaque: bool = False
 
 
 @dataclass
@@ -410,6 +515,36 @@ class NullSenderState:
         )
 
 
+def sanctions_gate_for(config: Any, chain: Any) -> Any:
+    """Fix round 1c (CD-SG-03): the sanctions gate the validator command hands its sender. The local chain: None
+    (the sender's own rule lets only the local chain send without one). Every other network: a gate bound to the
+    config's network, with the published rule from <data_dir>/sanctions-rule.json, its publication read back on
+    our own node, and our own node's list-data reader from chain.sanctions_reader(network). Anything missing or
+    wrong gives a gate that refuses (fail closed); nothing here raises.
+
+    Fix round 1e (review R1D-L2, [A] OWED / pre-production): no real chain backend (BittensorBackend) implements
+    sanctions_reader(network) yet, so non-local production sending continues to fail closed via RefusingGate until
+    the own-node list adapter and owner/legal-approved published rule exist."""
+    from pathlib import Path
+
+    from roa.common import sanctions as S
+
+    network = getattr(config, "network", None)
+    if network == NETWORK_LOCAL:
+        return None
+    make_reader = getattr(chain, "sanctions_reader", None)
+    reader = None
+    if callable(make_reader):
+        try:
+            reader = make_reader(network)
+        except Exception as exc:  # noqa: BLE001 - no reader = refused
+            return S.RefusingGate(f"our own node's list reader could not be opened ({type(exc).__name__}): refused")
+    data_dir = getattr(config, "data_dir", None)
+    if not isinstance(data_dir, str) or not data_dir:
+        return S.RefusingGate("the network file names no data folder for the sanctions rule: refused")
+    return S.gate_for_network(network, Path(data_dir) / S.RULE_FILE_NAME, reader)
+
+
 class NullWeightSender:
     """Plans and sends the one validator's row. A dry run reads and signs nothing."""
 
@@ -421,6 +556,10 @@ class NullWeightSender:
         rules: SendRules | None = None,
         key_loader: Callable[[str], Any] | None = None,
         allow_direct_hotkey: bool = False,
+        burn_only: bool = False,
+        burn_uid: int | None = None,
+        sanctions_gate: Any = None,
+        require_sanctions_gate: Optional[bool] = None,
     ) -> None:
         self._settings = settings
         self._chain = chain
@@ -428,6 +567,23 @@ class NullWeightSender:
         self._rules = rules or SendRules()
         self._key_loader = key_loader
         self._allow_direct_hotkey = allow_direct_hotkey
+        # core build round 1 (R1-A2): before validation day / no miner share, only the burn row is accepted
+        self._burn_only = bool(burn_only)
+        self._burn_uid = burn_uid
+        # core build round 1 (R1-A4): the sanctions gate checks the row's miner keys before signing.
+        # Fix round 1b (review M5, CD-SG-03 "the test network included"): required by default on every network that
+        # is not the local development chain (the test network and mainnet, and any other name: fail closed), on a
+        # mainnet genesis whatever the settings say, and whenever require_sanctions_gate is True. Only an explicit
+        # require_sanctions_gate=False on the local chain sends without one.
+        self._sanctions_gate = sanctions_gate
+        if require_sanctions_gate is None:
+            require_sanctions_gate = getattr(settings, "network", None) != NETWORK_LOCAL
+        elif not isinstance(require_sanctions_gate, bool):
+            raise NullRefused(["require_sanctions_gate is a yes/no value"])
+        if require_sanctions_gate is False and getattr(settings, "network", None) != NETWORK_LOCAL:
+            raise NullRefused(["the sanctions gate is required on every network but the local chain (the test network "
+                               "included): it cannot be switched off here"])
+        self._require_sanctions_gate = require_sanctions_gate
 
     # -- checks shared by plan and send ---------------------------------------
 
@@ -443,7 +599,9 @@ class NullWeightSender:
         chain_settings = self._chain.weights_settings(netuid)
         failures += check_null(view, validator or "", vector)
         failures += check_limits(chain_settings, vector, view.mechanism_count)
-        # the chain's commit-reveal must be what the rules (the network
+        if self._burn_only:  # core build round 1 (R1-A2)
+            failures += burn_only_problems(vector, self._burn_uid)
+        # Fix pass 4 (CG4-8): the chain's commit-reveal must be what the rules (the network
         # file: the law) expect. Before this, NullWeightSender never compared them, so a chain
         # with commit-reveal switched off would have been sent a plain row.
         if chain_settings.commit_reveal != self._rules.expect_commit_reveal:
@@ -483,7 +641,7 @@ class NullWeightSender:
         }
 
     def prepare(self, vector: WeightVector) -> "ReadySend":
-        """: every check a send makes, with nothing sent.
+        """FIX ROUND 6 (G1): every check a send makes, with nothing sent.
 
         The checks of send, in the order of send: the Null checks, the timing, the mode, the write
         guard, the operator key and its proxy rule, and the chain's own plan of the raw row. Raises
@@ -511,6 +669,7 @@ class NullWeightSender:
                     "with a Weights proxy; on mainnet nothing else is accepted"
                 )
             proxy_for = None
+        self._sanctions_check(vector, view, genesis)  # core build round 1 (R1-A4): before anything is planned or signed
         plan = self._chain.plan_raw_weights(
             netuid=vector.netuid,
             uids=vector.uids,
@@ -521,26 +680,76 @@ class NullWeightSender:
         )
         if not plan.get("ok"):
             raise NullRefused([str(item) for item in plan.get("violations", ["the chain plan was not ok"])])
-        if list(plan.get("chain_uids", vector.uids)) != list(vector.uids) or list(
-            plan.get("chain_values", vector.units)
-        ) != list(vector.units):
-            raise NullRefused(["the row that would reach the chain is not the row that was built"])
-        return ReadySend(vector=vector, ready=True, reason=timing.reason, signer=signer, proxy_for=proxy_for, permit=permit)
+        # Core build round 1 (R1-A3): no silent default. A backend that reports the row it plans (chain_uids /
+        # chain_values) must report exactly the built row; a backend that reports none is judged on the call itself
+        # (below). Before, a missing report was replaced by the built row, so the comparison checked nothing.
+        for name, want in (("chain_uids", vector.uids), ("chain_values", vector.units)):
+            if name in plan and (not _int_list(plan[name]) or list(plan[name]) != list(want)):
+                raise NullRefused(["the row that would reach the chain is not the row that was built"])
+        # Code round 2026-11-30 (the plan-check fix), after every earlier check: the planned call must be
+        # readable and be the expected weights call, through the Weights proxy for the validator hotkey
+        # (or through no proxy on a direct local send). This path had no planned-call check before.
+        expected = COMMIT_FUNCTION if chain_settings.commit_reveal else PLAIN_FUNCTION
+        # Fix pass 2 (review N1): and its arguments must name this row's subnet, mechanism 0 (the intent names no
+        # other) and, on the plain path, this row's version key (a commit carries it inside its ciphertext).
+        expected_args: dict[str, Any] = {"netuid": int(vector.netuid), "mecid": 0}
+        if not chain_settings.commit_reveal:
+            expected_args["version_key"] = int(vector.version_key)
+        call_problems = weights_call_problems(plan.get("call"), expected_function=expected, proxy_for=proxy_for,
+                                              expected_args=expected_args)
+        if call_problems:
+            raise NullRefused(call_problems)
+        # Core build round 1 (R1-A3, owner decision on the row check): a plain call is decoded and its row compared
+        # exactly with the built row (refused on any difference, or when the row cannot be read); a timelocked commit
+        # carries its row inside the ciphertext: its outer call was checked above and the row is marked unreadable.
+        opaque = bool(chain_settings.commit_reveal)
+        if not opaque:
+            row_problems = plain_row_problems(plan.get("call"), vector)
+            if row_problems:
+                raise NullRefused(row_problems)
+        return ReadySend(vector=vector, ready=True, reason=timing.reason, signer=signer, proxy_for=proxy_for, permit=permit,
+                         checked_call=plan.get("call"), ciphertext_row_opaque=opaque)
+
+    def _sanctions_check(self, vector: WeightVector, view: NullView, genesis: Optional[str]) -> None:
+        """Core build round 1 (R1-A4): every hotkey the row pays is checked by the sanctions gate before the row is
+        planned for signing. Refused: a gate that is required and missing, a gate that does not answer (an error or no
+        decision), a gate that refuses any key. The gate holds no key and only answers allow or refuse."""
+        gate = self._sanctions_gate
+        if gate is None:
+            if self._require_sanctions_gate or is_mainnet_genesis(genesis):
+                raise NullRefused(["sanctions gate: no gate is configured, and this send requires one; nothing is signed"])
+            return
+        hotkeys = [view.registered.get(uid) for uid in vector.uids]
+        if any(not isinstance(key, str) or not key for key in hotkeys):
+            raise NullRefused(["sanctions gate: a UID of the row has no readable hotkey; nothing is signed"])
+        try:
+            decision = gate.check_hotkeys(list(hotkeys))
+        except Exception as exc:  # noqa: BLE001 - a gate that cannot answer refuses (fail closed)
+            raise NullRefused([f"sanctions gate: no answer ({type(exc).__name__}); nothing is signed"]) from None
+        allow = getattr(decision, "allow", None)
+        if allow is not True:
+            reason = getattr(decision, "reason", None) if allow is False else "no decision"
+            raise NullRefused([f"sanctions gate: the row is refused ({reason}); nothing is signed"])
 
     def submit(self, ready: "ReadySend") -> dict[str, Any]:
-        """: the submission of a row that prepare found ready. Nothing else is accepted."""
-        if not isinstance(ready, ReadySend) or not ready.ready or ready.permit is None or ready.signer is None:
+        """FIX ROUND 6 (G1): the submission of a row that prepare found ready. Nothing else is accepted."""
+        if (not isinstance(ready, ReadySend) or not ready.ready or ready.permit is None or ready.signer is None
+                or not isinstance(ready.checked_call, Mapping)):
             raise NullRefused(["only a row that passed every check of the send is submitted"])
         vector = ready.vector
-        result = self._chain.send_raw_weights(
-            netuid=vector.netuid,
-            uids=vector.uids,
-            units=vector.units,
-            version_key=vector.version_key,
-            signer=ready.signer,
-            proxy_for=ready.proxy_for,
-            permit=ready.permit,
-        )
+        try:
+            result = self._chain.send_raw_weights(
+                netuid=vector.netuid,
+                uids=vector.uids,
+                units=vector.units,
+                version_key=vector.version_key,
+                signer=ready.signer,
+                proxy_for=ready.proxy_for,
+                permit=ready.permit,
+                checked_call=dict(ready.checked_call),
+            )
+        except PlanChangedAtSend as exc:  # fix pass 1 (review H2): nothing was signed
+            raise NullRefused(exc.failures) from None
         if result.get("success"):
             block = result.get("block", self._chain.current_block())
             self.state.last_vector_sha256 = vector.sha256
@@ -551,11 +760,31 @@ class NullWeightSender:
 
     def send(self, vector: WeightVector) -> dict[str, Any]:
         """Send the row. Raises NullRefused when a check fails; returns the chain's answer.
-        : the same checks, in the same order, as before: prepare, then submit."""
+        FIX ROUND 6 (G1): the same checks, in the same order, as before: prepare, then submit."""
         ready = self.prepare(vector)
         if not ready.ready:
             return {"sent": False, "reason": ready.reason, "vector_sha256": vector.sha256}
         return self.submit(ready)
+
+
+def plain_row_problems(call: Any, vector: WeightVector) -> list[str]:
+    """Core build round 1 (R1-A3): the row inside a decoded plain weights call (set_mechanism_weights: dests, weights)
+    compared exactly with the built row ([] = the same). Unreadable = refused."""
+    args = call.get("args") if isinstance(call, Mapping) else None
+    if not isinstance(args, Mapping):
+        return ["chain plan: the row inside the planned call could not be read; nothing is sent"]
+    dests, weights = args.get("dests"), args.get("weights")
+    # fix round 1b (review M5): every value must be a whole number (bool is not); else refused, never raised
+    if not _int_list(dests) or not _int_list(weights):
+        return ["chain plan: the row inside the planned call could not be read; nothing is sent"]
+    if list(dests) != [int(x) for x in vector.uids] or list(weights) != [int(x) for x in vector.units]:
+        return ["chain plan: the row inside the planned call is not the row that was built; nothing is sent"]
+    return []
+
+
+def _int_list(values: Any) -> bool:
+    """A list or tuple of whole numbers (bool is not a whole number here)."""
+    return isinstance(values, (list, tuple)) and all(isinstance(x, int) and not isinstance(x, bool) for x in values)
 
 
 # ---------------------------------------------------------------------------
@@ -588,7 +817,7 @@ class BittensorNullBackend(BittensorBackend):
         # client.query((pallet, item), params) on the sync client.
         return self.client().query(("SubtensorModule", name), params)
 
-    #: Rail F (RF2-01): the public entry endpoint of each SDK network name, as the vendor docs
+    #: Rail F FIX-3 (RF2-01): the public entry endpoint of each SDK network name, as the vendor docs
     #: list them (concepts/network). Used for fee reads only when the network file names no endpoint.
     FEE_PUBLIC_ENDPOINTS = {
         "finney": "wss://entrypoint-finney.opentensor.ai:443",
@@ -599,7 +828,7 @@ class BittensorNullBackend(BittensorBackend):
     _fee_substrate_factory: Any = None
 
     def _open_fee_substrate(self, url: str) -> Any:
-        """Rail F (RF2-01): our OWN SubstrateInterface on an explicit URL, the same pattern as
+        """Rail F FIX-3 (RF2-01): our OWN SubstrateInterface on an explicit URL, the same pattern as
         BittensorBackend.block_source(): the SDK client holds no substrate interface, so the fee
         reader never looks for one on it. Every interface opened here is closed by close()."""
         factory = self._fee_substrate_factory
@@ -622,7 +851,7 @@ class BittensorNullBackend(BittensorBackend):
     def fee_source(self) -> Any:
         """Rail F build: a reader of Rail F fee transfers (fee_reader.SubstrateFeeSource) on the
         network's own endpoint (the network file's endpoint, else the public entry endpoint of the
-        network name), over a substrate interface this backend opens itself (RF2-01: it
+        network name), over a substrate interface this backend opens itself (FIX-3, RF2-01: it
         never relies on the SDK client having one). None when no endpoint is known or it cannot be
         opened (then no Rail F fee is credited: fail closed). Opened once per backend.
         [A] Only the open (SubstrateInterface(url=...)) and get_block/get_events are shared with
@@ -649,7 +878,7 @@ class BittensorNullBackend(BittensorBackend):
         return source
 
     def fee_archive_source(self, endpoint: str) -> Any:
-        """Rail F / (RF2-01): a fee transfer reader over an ARCHIVE endpoint (for fee
+        """Rail F FIX-2/FIX-3 (RF-03, RF2-01): a fee transfer reader over an ARCHIVE endpoint (for fee
         blocks the weight endpoint has pruned), on a substrate interface this backend opens itself.
         The archive must be the SAME chain: its block-0 hash must equal the one the network's own
         endpoint gives, else None. None also when it cannot be opened (no fee is credited)."""
@@ -669,7 +898,7 @@ class BittensorNullBackend(BittensorBackend):
         return SubstrateFeeSource(substrate)
 
     def close(self) -> None:
-        """Rail F: also close the substrate interfaces the fee reader opened."""
+        """Rail F FIX-3: also close the substrate interfaces the fee reader opened."""
         opened = self.__dict__.pop("_fee_substrates", [])
         self.__dict__.pop("_fee_recent", None)
         self.__dict__.pop("_fee_recent_substrate", None)
@@ -702,6 +931,7 @@ class BittensorNullBackend(BittensorBackend):
     def plan_raw_weights(
         self, *, netuid: int, uids: Sequence[int], units: Sequence[int], version_key: int, signer: Any, proxy_for: Optional[str]
     ) -> dict:
+        identity = self._read_identity()  # fix pass 2 (review H1): the runtime BEFORE the plan
         plan = self.client().plan(
             self._raw_intent(netuid, uids, units, version_key),
             signer,
@@ -711,7 +941,10 @@ class BittensorNullBackend(BittensorBackend):
         )
         report = dict(plan.to_dict())
         report["ok"] = bool(plan.ok)
-        return report
+        # Code round 2026-11-30: the call is read from Plan.call itself (Plan.to_dict() names none);
+        # fix pass 1 (review H1): with the numbers of the chain's own metadata (BittensorBackend._call_table);
+        # fix pass 2: bound to the plan's runtime (BittensorBackend._bound_table)
+        return self._describe_plan(report, plan, netuid, proxy_for or getattr(signer, "ss58_address", None), identity)
 
     def send_raw_weights(
         self,
@@ -723,19 +956,16 @@ class BittensorNullBackend(BittensorBackend):
         signer: Any,
         proxy_for: Optional[str],
         permit: WritePermit,
+        checked_call: Optional[dict] = None,
     ) -> dict:
         require_permit(permit, ACTION_SET_WEIGHTS)  # no chain read without a permit
         require_permit(permit, ACTION_SET_WEIGHTS, chain_genesis_hash=self.genesis_hash())
-        result = self.client().execute(
-            self._raw_intent(netuid, uids, units, version_key),
-            signer,
-            policy=self._weights_policy(netuid),
-            proxy_for=proxy_for,
-            proxy_type=WEIGHTS_PROXY_TYPE if proxy_for else None,
-            wait_for_inclusion=True,
-            wait_for_finalization=True,
-        )
-        return _result_dict(result)
+        intent = self._raw_intent(netuid, uids, units, version_key)
+        # Fix pass 1 (review H2): no checked call, or another call planned now = nothing signed. Fix pass 2: and the
+        # call the SDK asks the key to sign must be the checked call (BittensorBackend._execute_checked).
+        # Core build round 1 (R1-A5): and the prepared extrinsic must carry the permitted genesis.
+        return self._execute_checked(intent, netuid=netuid, signer=signer, proxy_for=proxy_for, checked_call=checked_call,
+                                     expected_genesis=permit.genesis_hash)
 
 
 @dataclass
@@ -806,7 +1036,15 @@ class FakeNullChain(FakeChain):
             "signer_address": signer.ss58_address,
             "origin": origin,
             "proxy_type": WEIGHTS_PROXY_TYPE if proxy_for else None,
-            "call": {"module": "SubtensorModule", "function": function},
+            # code round 2026-11-30: the call as roa.common.plancall.describe() gives it for a real plan
+            # (fix pass 2: with its arguments)
+            "call": {
+                "module": "SubtensorModule",
+                "function": function,
+                "proxy": {"real": proxy_for, "proxy_type": WEIGHTS_PROXY_TYPE} if proxy_for else None,
+                "args": fake_call_args(function, netuid, [uid for uid, _unit in pairs], [unit for _uid, unit in pairs],
+                                       version_key),
+            },
             "commit_reveal": self.commit_reveal,
             "raw_u16": True,
             "chain_uids": [uid for uid, _unit in pairs],
@@ -824,11 +1062,18 @@ class FakeNullChain(FakeChain):
         signer: Any,
         proxy_for: Optional[str],
         permit: WritePermit,
+        checked_call: Optional[dict] = None,
     ) -> dict:
         require_permit(permit, ACTION_SET_WEIGHTS, chain_genesis_hash=self.genesis)
         plan = self.plan_raw_weights(
             netuid=netuid, uids=uids, units=units, version_key=version_key, signer=signer, proxy_for=proxy_for
         )
+        # Fix pass 1 (review H2): as the SDK backend, a checked call that is not the call planned now is refused
+        # before anything is signed (None = a caller of the fake that checked nothing: not compared).
+        if checked_call is not None:
+            changed = sent_call_problems(checked_call, plan.get("call"))
+            if changed:
+                raise PlanChangedAtSend(changed)
         if not plan["ok"]:
             raise FakeChainError(plan["violations"][0].split(":")[0], plan["violations"][0])
         signer.sign(b"fake-chain raw weights extrinsic")  # a key that cannot sign fails here

@@ -1,11 +1,5 @@
 # ROA v3 incentive mechanism, as built
 
-> **Rule source.** The rules in force are the signed v4 finals published on roa.network
-> (document set v4 final, approved by the Owner, 2026-12-16): document 09 (Incentive
-> Mechanism Specification) and document 00 (Index and Canonical Numbers). Where this
-> page and the signed v4 text differ, the signed text governs. This page describes what
-> the code in this repository does; the signed text is the rule.
-
 > **v3.1 alignment (2026-11-13, seat "v3.1 code align to docs").** The code now follows document 09
 > (v3.1) and document 00. Where this page still describes the v3 pool model (floor/supply/demand
 > pools 10/55/35, a member cap of 5% or 5 equal shares, a 30-day fade, the emission tax withheld
@@ -19,7 +13,7 @@
 > max(5%, 1.5/n)), probation USD 50 a day, q = min(1, (m - 50)/40), te = 10% of the PAID credit,
 > everything else burned; a job is credited once, when its 72-hour hold ends. Admission is the
 > **Entrant** (economy/admission.py); judge panels follow the job's size (judges/panel.py); the
-> escrow contract follows doc 17 s4.3 (contracts/escrow).
+> escrow contract follows doc 17 s4.3 (contracts/escrow). See memory/r99/code/BUILD-NOTES.md s31.
 
 This paper describes what the code in this repository does. It is not a promise of any
 return. Numbers marked "launch proposal" are proposals for the owner to confirm; they

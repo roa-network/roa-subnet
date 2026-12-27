@@ -38,9 +38,12 @@ def test_start_help_and_usage_errors() -> None:
 
 
 def test_start_validator_on_an_unfilled_network_says_what_is_missing_and_connects_to_nothing() -> None:
+    # Code round 2026-11-30: --network test reads test-615.json (netuid 615 filled in), so what is still
+    # missing there is the validator hotkey and the oversight address, not the netuid.
     result = start("validator", "--network=test", "--inputs", "/nonexistent", "--day", "2026-11-13")
     assert result.returncode == 1
-    assert "configuration is not complete" in result.stdout and "netuid" in result.stdout
+    assert "configuration is not complete" in result.stdout and "validator_hotkey" in result.stdout
+    assert "netuid (the subnet is not registered yet)" not in result.stdout
 
 
 def test_start_miner_on_mainnet_before_registration_warns_and_stops() -> None:

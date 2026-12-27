@@ -11,7 +11,7 @@ recovery phrase, an operator's identity or a private note.
 
 from __future__ import annotations
 
-from typing import Annotated, Any, Literal, Optional
+from typing import Annotated, Literal, Optional
 
 from pydantic import (
     AfterValidator,
@@ -74,29 +74,6 @@ class SignedFormModel(RoaModel):
     trailer: list[str] = []
 
 
-class OathSignatureModel(RoaModel):
-    """The published Oath record (Constitution 3.2): `published_oath_record()` output / `oath_signature`.
-
-    An empty object (no record on file) is allowed by the Citizen field below, so documents
-    written before the record existed still validate.
-    """
-
-    format: Literal["ROA-FORM/1"]
-    form: Literal["F-02"]
-    netuid: Uid
-    hotkey: Ss58
-    uid: Uid
-    key_type: KeyType
-    block: NonNegative
-    time: UtcTime
-    text_sha256: Sha256Hex
-    signature: SignatureHex
-    constitution_sha256: Sha256Hex
-    oath_sha256: Sha256Hex
-    commitment_block: Optional[NonNegative] = None
-    recheck_anchor: Optional[list[str]] = None
-
-
 class CitizenPublicModel(RoaModel):
     """One row of the public Citizen Registry (Law 1, section 1.6)."""
 
@@ -109,19 +86,6 @@ class CitizenPublicModel(RoaModel):
     has_vote: bool
     suspended: bool
     form_hashes: dict[str, Sha256Hex]
-    #: The public Oath record (Constitution 3.2): the signed Form F-02 text record.
-    #: Optional so that published documents written before it still validate;
-    #: `{}` = no record on file (an old document, or a member who has not sworn v4).
-    oath_signature: OathSignatureModel | dict[str, Any] = {}
-
-    @model_validator(mode="after")
-    def _empty_or_valid_oath_signature(self) -> "CitizenPublicModel":
-        sig = self.oath_signature
-        if isinstance(sig, dict) and sig:
-            # a non-empty record must be a valid Oath record (the union's dict branch must not
-            # let an untyped, malformed record through: audit D1-4)
-            raise ValueError("oath_signature must be a valid Oath record or an empty object")
-        return self
 
 
 class DecisionNoticeModel(RoaModel):

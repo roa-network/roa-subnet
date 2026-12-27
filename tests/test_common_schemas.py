@@ -229,3 +229,32 @@ def test_validated_documents_cannot_be_changed():
     )
     with pytest.raises(ValidationError):
         vector.version_key = 1
+
+
+def test_citizen_oath_signature_is_typed_and_old_documents_still_validate():
+    # audit D1-4: the published Oath record is a typed object, not an untyped dict; an empty
+    # object (no record on file) still validates old documents.
+    chain, registry = new_world()
+    key, decision = admit(chain, registry, 5)
+    rows = registry.public_list(T0.date())
+    # the admitted citizen carries the published record (published_oath_record shape)
+    real = rows[0]["oath_signature"]
+    assert real["format"] == "ROA-FORM/1" and real["form"] == "F-02"
+    schemas.CitizenPublicModel.model_validate(rows[0])  # the real record validates as the typed model
+    # an empty object (no record on file) still validates an old document
+    old = dict(rows[0], oath_signature={})
+    schemas.CitizenPublicModel.model_validate(old)
+    sig = dict(real)
+    sig = {
+        "format": "ROA-FORM/1", "form": "F-02", "netuid": NETUID, "hotkey": key.ss58_address,
+        "uid": 5, "key_type": "sr25519", "block": 1, "time": "2026-12-27T00:00:00Z",
+        "text_sha256": digest("text"), "signature": "0x" + "0" * 128,
+        "constitution_sha256": digest("constitution"), "oath_sha256": digest("oath"),
+        "commitment_block": 1, "recheck_anchor": None,
+    }
+    model = schemas.CitizenPublicModel.model_validate(dict(rows[0], oath_signature=sig))
+    assert model.oath_signature.format == "ROA-FORM/1"
+    # a malformed non-empty record is refused (the dict branch must not let it through)
+    _refused(schemas.CitizenPublicModel, rows[0], oath_signature={"oops": 1})
+    _refused(schemas.CitizenPublicModel, rows[0], oath_signature=dict(sig, signature="0x1234"))
+    _refused(schemas.CitizenPublicModel, rows[0], oath_signature=dict(sig, form="F-01-A"))

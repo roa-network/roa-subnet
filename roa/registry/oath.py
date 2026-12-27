@@ -693,6 +693,7 @@ def verify_published_oath(
     constitution_in_force: str,
     chain: Any = None,
     hotkey_of_uid: Optional[Callable[[int], Optional[str]]] = None,
+    require_current: bool = True,
 ) -> None:
     """Re-check a published Oath record (what anyone can do from the public files). Raises FormError.
 
@@ -701,6 +702,11 @@ def verify_published_oath(
     signature block is good for the text, the hotkey and the UID; and, with ``chain``, that the
     commitment at ``commitment_block`` is the Oath hash inside the window around ``block``.
     Without ``chain`` the signature alone is checked.
+
+    With ``require_current=False`` an old record is checked against the Constitution it names
+    (``constitution_sha256``) instead of refusing it: historical documents are never edited and
+    will still be re-read (Constitution 15.8; audit D1-6). The record must still name a
+    SHA-256 hash, and the text and Oath hash are rebuilt from the Constitution it names.
     """
     if not isinstance(record, dict):
         raise FormError("the published Oath record must be an object")
@@ -718,13 +724,28 @@ def verify_published_oath(
     constitution_sha = record["constitution_sha256"]
     if not is_sha256_hex(constitution_sha):
         raise FormError("the Constitution hash in the record is not a SHA-256 hash")
-    if constitution_sha != constitution_in_force:
+    if require_current and constitution_sha != constitution_in_force:
         raise FormError("the published Oath record names another Constitution")
-    text = build_f02(constitution_sha)
-    if record["text_sha256"] != sha256_hex(text.encode("utf-8")):
-        raise FormError("the text hash in the record is not the hash of the Oath text")
-    if record["oath_sha256"] != oath_hash(constitution_sha):
-        raise FormError("the Oath hash in the record is not the hash of the Oath text")
+    if require_current:
+        text = build_f02(constitution_sha)
+        if record["text_sha256"] != sha256_hex(text.encode("utf-8")):
+            raise FormError("the text hash in the record is not the hash of the Oath text")
+        if record["oath_sha256"] != oath_hash(constitution_sha):
+            raise FormError("the Oath hash in the record is not the hash of the Oath text")
+    else:
+        # a historical record: the text version is the one whose rebuild hashes to text_sha256
+        from .forms import OATH_VERSION_V3, OATH_VERSION_V2
+
+        matched = None
+        for version in (OATH_VERSION, OATH_VERSION_V3, OATH_VERSION_V2):
+            text = build_f02(constitution_sha, version=version)
+            if (record["text_sha256"] == sha256_hex(text.encode("utf-8"))
+                    and record["oath_sha256"] == oath_hash(constitution_sha, version=version)):
+                matched = text
+                break
+        if matched is None:
+            raise FormError("the text hash in the record is not the hash of the Oath text")
+        text = matched
     if not isinstance(record["uid"], int) or isinstance(record["uid"], bool):
         raise FormError("the published Oath record's uid is not a whole number")
     if not isinstance(record["block"], int) or isinstance(record["block"], bool):

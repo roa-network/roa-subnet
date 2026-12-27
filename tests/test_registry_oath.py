@@ -285,3 +285,37 @@ def test_oaths_document_refuses_bad_inputs():
     b = dict(record, uid=5, hotkey="5" + "B" * 47)
     document = oaths_document([b, a], netuid=NETUID, day=day)
     assert [row["hotkey"] for row in document["oaths"]] == [a["hotkey"], b["hotkey"]]
+
+
+def test_verify_published_oath_can_check_an_old_constitution_record_when_asked():
+    # audit D1-6: a historical record (v3 text, its own Constitution) is checked with
+    # require_current=False; the default still refuses it as not current.
+    from core_helpers import signed
+    from roa.registry.forms import build_f02, oath_lines
+    from roa.registry.oath import oath_hash, published_oath_record, verify_published_oath
+
+    chain, _ = new_world()
+    key = throwaway_keypair()
+    chain.register(5, key.ss58_address)
+    swear(chain, key)
+    form = oath_form(chain, key, 5)
+    check = verify_oath(form, netuid=NETUID, constitution_in_force=CONSTITUTION, chain=chain)
+    record = published_oath_record(form, check, netuid=NETUID)
+    old_constitution = digest("an older constitution")
+    old_text = build_f02(old_constitution, version="v3")
+    old_form = signed(old_text, key, "F-02", 5, chain)
+    old_block = old_form.signatures[0]
+    old = dict(record, constitution_sha256=old_constitution,
+               text_sha256=sha256_hex(old_text.encode("utf-8")),
+               oath_sha256=oath_hash(old_constitution, version="v3"),
+               signature=old_block.signature, time=old_block.time,
+               key_type=old_block.key_type)
+    # default: refused as not current
+    with pytest.raises(FormError):
+        verify_published_oath(old, netuid=NETUID, constitution_in_force=CONSTITUTION)
+    # require_current=False rebuilds the v3 text from the named Constitution and verifies the signature
+    verify_published_oath(old, netuid=NETUID, constitution_in_force=CONSTITUTION, require_current=False)
+    # a tampered historical record is still refused
+    with pytest.raises(FormError):
+        verify_published_oath(dict(old, text_sha256=digest("changed")), netuid=NETUID,
+                              constitution_in_force=CONSTITUTION, require_current=False)

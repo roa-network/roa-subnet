@@ -174,7 +174,8 @@ block). The Registry stores it on the citizen (`oath_signature`) and publishes i
 `members.json` (schema `roa.oaths/1`, one `oath_signature` object per member; a member who has not
 sworn the v4 Oath has no entry) — built with `roa.registry.oath.oaths_document`. `members.json`
 itself stays at its six fields. A member re-checks its own record with
-`roa.registry.oath.verify_published_oath`.
+`roa.registry.oath.verify_published_oath` (the default checks the record against the Constitution
+in force; `require_current=False` checks an older record against the Constitution it names).
 
 The on-chain `set_commitment` carrying the SHA-256 hash of the Oath text stays as the record's
 time anchor (`commitment_block` in the published record).

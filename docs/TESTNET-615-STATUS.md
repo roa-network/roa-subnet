@@ -24,6 +24,7 @@ Testnet 615 is open for registration and practice. Our first funded run on 615 i
 - Any hotkey on testnet 615 that previously committed the superseded **v2 or v3** Oath hash is marked `"retake needed"` (not scored) by `roa/registry/oath.py` (`read_oath_status` / `classify_oath_commitment`) and is refused as current by `verify_oath`.
 - **Retake = one `set_commitment`** from your hotkey carrying the SHA-256 hash of the v4 Oath text (`roa.registry.oath.oath_commitment_info`).
 - On 615 the Oath is optional for practice and required before any scored work. Note: `roa/economy` scoring/payout code does not read or enforce the Oath commitment yet; enforcement is not wired yet.
+- Judges v4 behaviour to know on the Entrant lane (recorded in the gate-2 audit): a failing local judge makes the Entrant item **wait** (the panel is the local judge plus two tier-A judges); and a three-seat panel whose marks spread more than 25 points is re-panelled with two added tier-S judges (median of five, one flag re-panels, two flags hold).
 - If your hotkey has 0 test TAO for the fee, claim test TAO from the public faucet: https://taoswap.org/testnet-faucet. We do not send test TAO.
 
 ## Corrections applied in this release
@@ -44,7 +45,7 @@ We read issues every 2 hours. Test TAO has no value; nothing here concerns mainn
 - The v3 Acceptance is published in commit bcb23f0 and replaces the earlier text (no tithe, no Keeper veto). A form signed on the older text is not accepted; generate F-03 again from v3 and sign it.
 - Links between UIDs are declared in the ROA-MEMBER/1 declaration (docs/MEMBERS.md and Laws 1.3).
 - The Oath is v4. Its on-chain record is one set_commitment from your hotkey whose Sha256 is the hash of the v4 Oath text; the block and position go in your declaration.
-- Testnet 615 only. These documents are the signed v4 finals, in force from validation day; test TAO has no value.
+- Testnet 615 only. This status page and the signed documents it names (doc 05 Constitution, doc 07 Laws, doc 08 Declaration, doc 09 Incentive Mechanism spec — the v4 finals) are in force from validation day; test TAO has no value.
 
 ## Update 24 Dec 2026: validation start is set; records go to GitHub issues
 

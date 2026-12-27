@@ -224,3 +224,25 @@ def test_verify_published_oath_chain_path_checks_the_commitment_block():
     no_block = {k: v for k, v in record.items() if k != "commitment_block"}
     with pytest.raises(FormError):
         verify_published_oath(no_block, netuid=NETUID, constitution_in_force=CONSTITUTION, chain=chain)
+
+
+def test_oaths_document_carries_the_published_records_sorted_by_uid():
+    from roa.registry.oath import OATHS_SCHEMA, oaths_document, published_oath_record
+
+    chain, _ = new_world()
+    key = throwaway_keypair()
+    chain.register(5, key.ss58_address)
+    swear(chain, key)
+    form = oath_form(chain, key, 5)
+    check = verify_oath(form, netuid=NETUID, constitution_in_force=CONSTITUTION, chain=chain)
+    record = published_oath_record(form, check, netuid=NETUID)
+    other = dict(record, uid=2, hotkey=throwaway_keypair().ss58_address)
+    document = oaths_document([record, other], netuid=NETUID, day="2026-12-27")
+    assert document["schema"] == OATHS_SCHEMA
+    assert document["netuid"] == NETUID and document["day"] == "2026-12-27"
+    assert [row["uid"] for row in document["oaths"]] == [2, 5]
+    assert oaths_document([], netuid=NETUID, day="2026-12-27")["oaths"] == []
+    with pytest.raises(FormError):
+        oaths_document([dict(record, netuid=NETUID + 1)], netuid=NETUID, day="2026-12-27")
+    with pytest.raises(FormError):
+        oaths_document([dict(record, form="F-01-A")], netuid=NETUID, day="2026-12-27")

@@ -767,3 +767,30 @@ def verify_published_oath(
             raise FormError("no Oath commitment for this record inside the window")
         if entry.block != commitment_block:
             raise FormError("the Oath commitment found is not at the commitment block the record names")
+
+
+OATHS_SCHEMA = "roa.oaths/1"
+
+
+def oaths_document(records: Sequence[dict], *, netuid: int, day: str) -> dict:
+    """The testnet record tree's ``oaths.json``: the published Oath records, one per member.
+
+    Written beside ``members.json`` (``docs/MEMBERS.md``: "The Oath record"). Each entry is the
+    ``oath_signature`` object of ``published_oath_record`` (or of ``Registry.public_list``); a
+    member that has not sworn the v4 Oath has no entry. ``members.json`` keeps its six fields.
+    """
+    if not isinstance(netuid, int) or isinstance(netuid, bool):
+        raise FormError("the netuid of the Oath record file is not a whole number")
+    if not isinstance(day, str) or not day:
+        raise FormError("the day of the Oath record file is not a date")
+    rows = []
+    for record in records:
+        if not isinstance(record, dict):
+            raise FormError("an Oath record must be an object")
+        if record.get("format") != "ROA-FORM/1" or record.get("form") != "F-02":
+            raise FormError("an Oath record must be a Form F-02 record")
+        if record.get("netuid") != netuid:
+            raise FormError("an Oath record is for another subnet")
+        rows.append(dict(record))
+    rows.sort(key=lambda row: (row.get("uid", 0), row.get("hotkey", "")))
+    return {"schema": OATHS_SCHEMA, "netuid": netuid, "day": day, "oaths": rows}

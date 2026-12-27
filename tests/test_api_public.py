@@ -84,6 +84,7 @@ def world(tmp_path):
     citizens = [
         {"citizen_number": row["rank"], "hotkey": row["hotkey"], "uid": row["uid"], "oath_block": 9_400_000 + row["rank"], "operator_pseudonym": f"op-{row['rank']:03d}",
          "founder_run": row["founder_run"], "has_vote": True, "suspended": False, "form_hashes": {"F-02": "44" * 32},
+         "oath_signature": {"format": "ROA-FORM/1", "form": "F-02", "uid": row["uid"], "hotkey": row["hotkey"]},
          "operator_id": "PRIVATE-OPERATOR", "email": "PRIVATE-EMAIL"}
         for row in gazette["ranking"]
     ]

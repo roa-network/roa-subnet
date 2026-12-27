@@ -11,7 +11,7 @@ recovery phrase, an operator's identity or a private note.
 
 from __future__ import annotations
 
-from typing import Annotated, Literal, Optional
+from typing import Annotated, Any, Literal, Optional
 
 from pydantic import (
     AfterValidator,
@@ -86,6 +86,9 @@ class CitizenPublicModel(RoaModel):
     has_vote: bool
     suspended: bool
     form_hashes: dict[str, Sha256Hex]
+    #: The public Oath record (Constitution 3.2): the signed Form F-02 text record.
+    #: Optional so that published documents written before it still validate.
+    oath_signature: dict[str, Any] = {}
 
 
 class DecisionNoticeModel(RoaModel):

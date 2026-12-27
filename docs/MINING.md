@@ -216,10 +216,13 @@ python -m roa.economy record-verify --bundle monthly-record-bundle.json --owner 
 - **The Oath (v4).** The code in `roa/registry/forms.py` builds the `v4` Oath text, the signed
   Constitution v4 Annex B: line 4 reads "I will obey the Constitution in force, whose hash is shown on the
   status page, and the laws made under it." Swearing or retaking the Oath is **one `set_commitment`** from your
-  hotkey carrying the SHA-256 hash of the v4 Oath text. Older `v2` and `v3` Oath commitments on
-  testnet 615 are marked `"retake needed"` (not scored) and must be retaken with one
-  `set_commitment` before scored work. On testnet 615 the Oath is optional for practice;
-  `roa/economy` payout code does not read or enforce the Oath commitment yet.
+  hotkey carrying the SHA-256 hash of the v4 Oath text, **and** Form F-02, the same text signed with
+  your hotkey (Constitution 3.2: a signature of its own key on the published text, entered in the
+  public record). The Registry publishes that signature in `oath_signature` (its public list).
+  Older `v2` and `v3` Oath commitments on testnet 615 are marked `"retake needed"` (not scored) and
+  must be retaken with one `set_commitment` plus a v4 Form F-02 before scored work. On testnet 615
+  the Oath is optional for practice; `roa/economy` payout code does not read or enforce the Oath
+  commitment yet.
 
 ## 10. Limits said plainly
 

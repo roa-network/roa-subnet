@@ -51,8 +51,11 @@ def _no_signature_check(monkeypatch):
 
 def f02(constitution: str, signed_block: int, hotkey: str = HK, uid: int = UID, version: str | None = None):
     """Form F-02 for the Constitution, signed (in the test's terms) at signed_block."""
-    signature = SimpleNamespace(hotkey=hotkey, uid=uid, block=signed_block, key_type="sr25519")
     text = O.build_f02(constitution) if version is None else O.build_f02(constitution, version=version)
+    signature = SimpleNamespace(
+        hotkey=hotkey, uid=uid, block=signed_block, key_type="sr25519", netuid=NET,
+        time="2026-11-20T09:00:00Z", text_sha256=h(text), signature="00" * 64,
+    )
     return SimpleNamespace(
         form_id=O.F02,
         signatures=[signature],
@@ -399,3 +402,21 @@ def test_the_registry_records_the_block_named_in_the_signed_oath(registry):
     send_ballot(chain)  # 1210: votes again before the renewal is recorded
     registry.renew_oath(f02(CONST_B, 1210), SimpleNamespace(text="", sha256=h("f03-b")), chain=chain, now=LATER)
     assert citizen.oath_block == 1210  # the block named in the newly signed Oath
+
+
+def test_oath_renewal_replaces_the_published_oath_record(registry):
+    chain = new_chain()
+    send_oath(chain, CONST_A)
+    decision = registry.apply(application(f02(CONST_A, 1000)), chain=chain, now=NOW)
+    citizen = registry.citizens[decision.citizen_number]
+    first_record = dict(citizen.oath_signature)
+    assert first_record["oath_sha256"] == O.oath_hash(CONST_A)
+    chain.advance(100)
+    send_ballot(chain)
+    new_constitution_b(registry)
+    chain.advance(100)
+    send_oath(chain, CONST_B)  # 1200: the renewal
+    registry.renew_oath(f02(CONST_B, 1200), SimpleNamespace(text="", sha256=h("f03-b")), chain=chain, now=LATER)
+    assert citizen.oath_signature != first_record
+    assert citizen.oath_signature["oath_sha256"] == O.oath_hash(CONST_B)
+    assert citizen.oath_signature["constitution_sha256"] == CONST_B

@@ -41,6 +41,7 @@ CITIZEN_FIELDS = (
     "has_vote",
     "suspended",
     "form_hashes",
+    "oath_signature",
 )
 SCORE_FIELDS = ("hotkey", "v", "c", "d", "s", "factor", "q", "rest_day")
 RANKING_FIELDS = (

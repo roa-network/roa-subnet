@@ -95,7 +95,7 @@ def test_the_public_list_never_shows_who_the_operator_is():
     assert len(rows) == 1
     assert set(rows[0]) == {
         "citizen_number", "hotkey", "uid", "oath_block", "operator_pseudonym",
-        "founder_run", "has_vote", "suspended", "form_hashes",
+        "founder_run", "has_vote", "suspended", "form_hashes", "oath_signature",
     }
     assert "CONFIDENTIAL-OPERATOR-REF-9" not in json.dumps(rows)
     assert "CONFIDENTIAL-OPERATOR-REF-9" in json.dumps(registry.to_dict())
@@ -923,3 +923,42 @@ def test_legal_bar_ends_every_citizen_of_the_operator():
     assert registry.by_hotkey(b.ss58_address).status == STATUS_LEGAL_BAR
     assert registry.by_hotkey(c.ss58_address).is_active
     assert "For a legal bar: not stated: the law forbids stating it." in revocations[0].notice_text
+
+
+# ----------------------------------------------------------------------------
+# The published Oath record (Constitution 3.2: the F-02 signature in the public record)
+# ----------------------------------------------------------------------------
+
+
+def test_admission_records_the_oath_signature():
+    from roa.registry.oath import oath_hash
+
+    chain, registry = new_world()
+    admit(chain, registry, 5)
+    citizen = registry.public_list(TODAY)[0]
+    record = citizen["oath_signature"]
+    assert record["format"] == "ROA-FORM/1" and record["form"] == "F-02"
+    assert record["uid"] == 5 and record["hotkey"] == citizen["hotkey"]
+    assert record["oath_sha256"] == oath_hash(DOCS.constitution.sha256)
+    assert record["signature"] and record["text_sha256"]
+
+
+def test_public_list_carries_the_oath_signature_and_no_operator_id():
+    chain, registry = new_world()
+    admit(chain, registry, 5, operator_id="CONFIDENTIAL-OPERATOR-REF-9")
+    rows = registry.public_list(TODAY)
+    assert rows[0]["oath_signature"]["uid"] == 5
+    assert "CONFIDENTIAL-OPERATOR-REF-9" not in json.dumps(rows)
+
+
+def test_old_registry_rows_load_with_empty_oath_signature():
+    from roa.registry.store import Citizen
+
+    row = {
+        "number": 1, "hotkey": "5C9xAphjtFrsVFpeihUWn5Zb7ukQoxSPuqRLcaYNZQW6AXLA", "uid": 5,
+        "key_type": "sr25519", "oath_block": 10, "oath_position": 0,
+        "oath_time": "2026-12-01T00:00:00Z", "constitution_sha256": "22" * 32,
+        "operator_pseudonym": "op", "operator_id": "x",
+    }
+    citizen = Citizen(**row)
+    assert citizen.oath_signature == {}

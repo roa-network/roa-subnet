@@ -164,3 +164,16 @@ and published with every epoch's evidence file. Each entry holds **exactly** the
   }
 ]
 ```
+
+## The Oath record (`oath_signature`, `oaths.json`)
+
+Constitution 3.2: a citizen swears the Oath "by a signature of its own key on the published text,
+entered in the public record". Form F-02 is that signature (the six Oath lines with a signature
+block). The Registry stores it on the citizen (`oath_signature`) and publishes it in
+`Registry.public_list()`; on testnet 615 the Clerk will write the same records to `oaths.json` beside
+`members.json` (one `oath_signature` object per member; **planned — not built yet**). `members.json`
+itself stays at its six fields. A member re-checks its own record with
+`roa.registry.oath.verify_published_oath`.
+
+The on-chain `set_commitment` carrying the SHA-256 hash of the Oath text stays as the record's
+time anchor (`commitment_block` in the published record).

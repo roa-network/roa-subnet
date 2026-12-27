@@ -86,6 +86,7 @@ from .forms import (
     OATH_VERSION_V3,
     OATH_VERSION_V4,
     FormError,
+    SignatureBlock,
     SignedForm,
     build_f02,
     oath_lines,
@@ -642,3 +643,127 @@ def verify_oath(
         commitment_block=commitment_block,
         recheck_anchor=tied.get("anchor"),
     )
+
+
+# ----------------------------------------------------------------------------
+# The published Oath record (Constitution 3.2: the signature entered in the public record)
+# ----------------------------------------------------------------------------
+
+
+def published_oath_record(
+    form: SignedForm,
+    check: OathCheck,
+    *,
+    netuid: int,
+) -> dict:
+    """The public Oath record of one citizen: the F-02 signature entered in the public record.
+
+    Constitution 3.2: a citizen swears the Oath "by a signature of its own key on the published
+    text, entered in the public record". Form F-02 is that signature (the six Oath lines with its
+    signature block); this record is what the Registry publishes for it. The on-chain
+    ``set_commitment`` (``commitment_block``) stays as the time anchor.
+    """
+    if form.form_id != F02:
+        raise FormError("this is not Form F-02")
+    if len(form.signatures) != 1:
+        raise FormError("Form F-02 carries exactly one signature block")
+    block = form.signatures[0]
+    return {
+        "format": "ROA-FORM/1",
+        "form": "F-02",
+        "netuid": block.netuid,
+        "hotkey": block.hotkey,
+        "uid": block.uid,
+        "key_type": block.key_type,
+        "block": block.block,
+        "time": block.time,
+        "text_sha256": block.text_sha256,
+        "signature": block.signature,
+        "constitution_sha256": check.constitution_sha256,
+        "oath_sha256": check.oath_sha256,
+        "commitment_block": check.commitment_block,
+        "recheck_anchor": list(check.recheck_anchor) if check.recheck_anchor else None,
+    }
+
+
+def verify_published_oath(
+    record: Any,
+    *,
+    netuid: int,
+    constitution_in_force: str,
+    chain: Any = None,
+    hotkey_of_uid: Optional[Callable[[int], Optional[str]]] = None,
+) -> None:
+    """Re-check a published Oath record (what anyone can do from the public files). Raises FormError.
+
+    Checks the shape; the signed text (rebuilt from the named Constitution and the six v4 lines)
+    hashes to ``text_sha256``; ``oath_sha256`` is the Oath hash of the Constitution in force; the
+    signature block is good for the text, the hotkey and the UID; and, with ``chain``, that the
+    commitment at ``commitment_block`` is the Oath hash inside the window around ``block``.
+    Without ``chain`` the signature alone is checked.
+    """
+    if not isinstance(record, dict):
+        raise FormError("the published Oath record must be an object")
+    required = (
+        "format", "form", "netuid", "hotkey", "uid", "key_type", "block", "time",
+        "text_sha256", "signature", "constitution_sha256", "oath_sha256",
+    )
+    missing = [k for k in required if k not in record]
+    if missing:
+        raise FormError("the published Oath record is missing: " + ", ".join(missing))
+    if record["format"] != "ROA-FORM/1" or record["form"] != "F-02":
+        raise FormError("the published Oath record is not a Form F-02 record")
+    if record["netuid"] != netuid:
+        raise FormError("the published Oath record is for another subnet")
+    constitution_sha = record["constitution_sha256"]
+    if not is_sha256_hex(constitution_sha):
+        raise FormError("the Constitution hash in the record is not a SHA-256 hash")
+    if constitution_sha != constitution_in_force:
+        raise FormError("the published Oath record names another Constitution")
+    text = build_f02(constitution_sha)
+    if record["text_sha256"] != sha256_hex(text.encode("utf-8")):
+        raise FormError("the text hash in the record is not the hash of the Oath text")
+    if record["oath_sha256"] != oath_hash(constitution_sha):
+        raise FormError("the Oath hash in the record is not the hash of the Oath text")
+    if not isinstance(record["uid"], int) or isinstance(record["uid"], bool):
+        raise FormError("the published Oath record's uid is not a whole number")
+    if not isinstance(record["block"], int) or isinstance(record["block"], bool):
+        raise FormError("the published Oath record's block is not a whole number")
+    for key in ("hotkey", "key_type", "time", "signature", "text_sha256", "oath_sha256"):
+        if not isinstance(record[key], str):
+            raise FormError(f"the published Oath record's {key} is not text")
+    block = SignatureBlock(
+        form=record["form"],
+        netuid=record["netuid"],
+        hotkey=record["hotkey"],
+        uid=record["uid"],
+        key_type=record["key_type"],
+        block=record["block"],
+        time=record["time"],
+        text_sha256=record["text_sha256"],
+        signature=record["signature"],
+    )
+    verify_block(text, block, expected_netuid=netuid, hotkey_of_uid=
+                 hotkey_of_uid if hotkey_of_uid is not None
+                 else (lambda uid: record["hotkey"] if uid == record["uid"] else None))
+    if chain is not None:
+        commitment_block = record.get("commitment_block")
+        if not isinstance(commitment_block, int) or isinstance(commitment_block, bool):
+            raise FormError("the published Oath record names no commitment block")
+        first = max(0, record["block"] - OATH_WINDOW_BEFORE)
+        last = min(_finalised_head(chain), record["block"] + OATH_WINDOW_AFTER)
+        if last < first:
+            raise FormError("the Oath window is below the finalised head")
+        if not first <= commitment_block <= last:
+            raise FormError("the commitment block is outside the Oath window")
+        anchor = record.get("recheck_anchor")
+        if anchor is not None:
+            anchor = tuple(anchor) if isinstance(anchor, (list, tuple)) else None
+        entry = find_oath_commitment(
+            chain, netuid=netuid, hotkey=record["hotkey"], oath_sha256=record["oath_sha256"],
+            first_block=first, last_block=last, anchor=anchor,
+        )
+        if entry is None:
+            raise FormError("no Oath commitment for this record inside the window")
+        if entry.block != commitment_block:
+            raise FormError("the Oath commitment found is not at the commitment block the record names")

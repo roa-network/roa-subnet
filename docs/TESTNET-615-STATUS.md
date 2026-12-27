@@ -22,7 +22,7 @@ Testnet 615 is open for registration and practice. Our first funded run on 615 i
 ## #4 Which Oath, and is it needed on 615
 - The current Oath is **v4** (`OATH_VERSION = "v4"` in `roa/registry/forms.py`), the signed Constitution v4 Annex B text: line 4 names the Constitution in force, its hash is shown on the status page (no hash in the text); line 6 is unchanged. The v4 Oath hash is the same for every Constitution. A v2 or v3 commitment is marked `"retake needed"` and is not scored.
 - Any hotkey on testnet 615 that previously committed the superseded **v2 or v3** Oath hash is marked `"retake needed"` (not scored) by `roa/registry/oath.py` (`read_oath_status` / `classify_oath_commitment`) and is refused as current by `verify_oath`.
-- **Retake = one `set_commitment`** from your hotkey carrying the SHA-256 hash of the v4 Oath text (`roa.registry.oath.oath_commitment_info`).
+- **Retake = one `set_commitment`** from your hotkey carrying the SHA-256 hash of the v4 Oath text (`roa.registry.oath.oath_commitment_info`), **and Form F-02**, the same text signed with your hotkey (Constitution 3.2: a signature of its own key on the published text, entered in the public record). The Registry publishes that signature in the citizen record (`oath_signature`).
 - On 615 the Oath is optional for practice and required before any scored work. Note: `roa/economy` scoring/payout code does not read or enforce the Oath commitment yet; enforcement is not wired yet.
 - Judges v4 behaviour to know on the Entrant lane (recorded in the gate-2 audit): a failing local judge makes the Entrant item **wait** (the panel is the local judge plus two tier-A judges); and a three-seat panel whose marks spread more than 25 points is re-panelled with two added tier-S judges (median of five, one flag re-panels, two flags hold).
 - If your hotkey has 0 test TAO for the fee, claim test TAO from the public faucet: https://taoswap.org/testnet-faucet. We do not send test TAO.
@@ -41,7 +41,7 @@ We read issues every 2 hours. Test TAO has no value; nothing here concerns mainn
 - Our own validator test on 615 is complete: the validator's weights step was run end to end on 615 (one weights write accepted; a write outside the delegated scope refused), and the validator hotkey is now published in config/networks/test-615.json. Note: the validator's full weight-vector preview awaits the first 615 publish day (a declared caveat).
 
 ## #6 Where signed forms go, and which Acceptance (7 Dec 2026)
-- Paste your signed F-01-A, F-03 and your ROA-MEMBER/1 declaration on the issue. Nothing is sent anywhere else.
+- Paste your signed F-02 (the Oath record), F-01-A, F-03 and your ROA-MEMBER/1 declaration on the issue. Nothing is sent anywhere else.
 - The v3 Acceptance is published in commit bcb23f0 and replaces the earlier text (no tithe, no Keeper veto). A form signed on the older text is not accepted; generate F-03 again from v3 and sign it.
 - Links between UIDs are declared in the ROA-MEMBER/1 declaration (docs/MEMBERS.md and Laws 1.3).
 - The Oath is v4. Its on-chain record is one set_commitment from your hotkey whose Sha256 is the hash of the v4 Oath text; the block and position go in your declaration.

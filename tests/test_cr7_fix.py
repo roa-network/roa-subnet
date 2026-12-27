@@ -400,3 +400,23 @@ def test_an_audit_with_reveals_refuses_an_empty_roll():
     with pytest.raises(SV.SealedVoteError, match="non-empty roll"):
         SV.audit_opened([commit], opened, first_block=100, last_block=200, roll=[], scope="s",
                         reveals={"v1": reveal}, no_reveal_deadline=True)
+
+
+def test_published_oath_record_uses_its_recheck_anchor_for_a_late_chain_recheck(monkeypatch):
+    monkeypatch.setattr(O, "verify_block", lambda *args, **kwargs: None)
+    chain = OA.new_chain()
+    OA.send_oath(chain)  # block 1000
+    chain.advance(40)
+    OA.send_ballot(chain)  # the slot shows a marked ballot: the blocks path
+    form = OA.f02(OA.CONST_A, 1000)
+    chain.advance(O.OATH_WINDOW_AFTER + 1000)
+    later = OA.check(chain, form)  # within MAX_ANCHOR_WALK of the window end: no anchor needed
+    assert later.recheck_anchor is not None
+    record = O.published_oath_record(form, later, netuid=NET)
+    assert record["recheck_anchor"] is not None
+    chain.advance(FAR)
+    no_anchor = dict(record, recheck_anchor=None)
+    with pytest.raises(BlockReadError):
+        O.verify_published_oath(no_anchor, netuid=NET, constitution_in_force=OA.CONST_A, chain=chain)
+    # the record's own stored anchor makes the late re-check read again
+    O.verify_published_oath(record, netuid=NET, constitution_in_force=OA.CONST_A, chain=chain)

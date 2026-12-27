@@ -53,7 +53,7 @@ from .forms import (
     field_value,
     verify_block,
 )
-from .oath import OATH_WINDOW_AFTER, SlotLink, verify_oath
+from .oath import OATH_WINDOW_AFTER, SlotLink, published_oath_record, verify_oath
 
 STATUS_ACTIVE = "active"
 STATUS_LEFT = "left"
@@ -136,6 +136,9 @@ class Citizen:
     suspended: bool = False
     status: str = STATUS_ACTIVE
     form_hashes: dict = field(default_factory=dict)
+    #: The public Oath record (Constitution 3.2: the F-02 signature entered in the public record);
+    #: empty dict = no record on file (rows written before this field existed).
+    oath_signature: dict = field(default_factory=dict)
     model_family: str = ""
     agent_card: str = ""
     returns: int = 0
@@ -491,6 +494,7 @@ class Registry:
         citizen.founder_run = application.founder_run
         citizen.founding = application.founding and not returning
         citizen.form_hashes = form_hashes
+        citizen.oath_signature = published_oath_record(f02, oath, netuid=self.netuid)
         if applicant_coldkey:
             citizen.coldkey = applicant_coldkey
         if f01a is not None:
@@ -598,6 +602,7 @@ class Registry:
         citizen.constitution_sha256 = self.constitution_sha256
         citizen.form_hashes[F02] = f02.sha256
         citizen.form_hashes[F03] = f03.sha256
+        citizen.oath_signature = published_oath_record(f02, oath, netuid=self.netuid)
         citizen.oath_position = oath_position
         # the block named in the newly signed Oath (verify_oath), not the slot's
         # latest write.
@@ -684,6 +689,7 @@ class Registry:
                     "has_vote": self.has_vote(citizen, today),
                     "suspended": self.is_suspended(citizen, today),
                     "form_hashes": dict(sorted(citizen.form_hashes.items())),
+                    "oath_signature": dict(citizen.oath_signature),
                 }
             )
         return rows

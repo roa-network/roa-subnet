@@ -133,3 +133,94 @@ def test_oath_stays_provable_after_the_slot_was_replaced():
     fallback = verify_oath(form, netuid=NETUID, constitution_in_force=CONSTITUTION, chain=chain,
                            links=[wrong])
     assert fallback.proven_by == "blocks"
+
+
+# ----------------------------------------------------------------------------
+# The published Oath record (Constitution 3.2: the signature entered in the public record)
+# ----------------------------------------------------------------------------
+
+
+def test_v4_oath_hash_is_a_fixed_value():
+    # v4 Annex B names no hash in the text, so the v4 Oath hash is the same for every Constitution.
+    assert oath_hash(CONSTITUTION) == "fbb399e7f133d762871cf4b0b05d8475364cf8ba49aa3846e427c0b9b2eeec86"
+    assert oath_hash(digest("another constitution")) == "fbb399e7f133d762871cf4b0b05d8475364cf8ba49aa3846e427c0b9b2eeec86"
+
+
+def test_published_oath_record_shape_and_hash():
+    from roa.registry.oath import published_oath_record
+
+    chain, _ = new_world()
+    key = throwaway_keypair()
+    chain.register(5, key.ss58_address)
+    swear(chain, key)
+    form = oath_form(chain, key, 5)
+    check = verify_oath(form, netuid=NETUID, constitution_in_force=CONSTITUTION, chain=chain)
+    record = published_oath_record(form, check, netuid=NETUID)
+    assert record["format"] == "ROA-FORM/1" and record["form"] == "F-02"
+    assert record["hotkey"] == key.ss58_address and record["uid"] == 5
+    assert record["text_sha256"] == form.sha256
+    assert record["oath_sha256"] == oath_hash(CONSTITUTION)
+    assert record["constitution_sha256"] == CONSTITUTION
+    assert record["signature"] == form.signatures[0].signature
+    assert record["block"] == form.signatures[0].block
+
+
+def test_verify_published_oath_accepts_the_record_with_and_without_chain():
+    from roa.registry.oath import published_oath_record, verify_published_oath
+
+    chain, _ = new_world()
+    key = throwaway_keypair()
+    chain.register(5, key.ss58_address)
+    swear(chain, key)
+    form = oath_form(chain, key, 5)
+    check = verify_oath(form, netuid=NETUID, constitution_in_force=CONSTITUTION, chain=chain)
+    record = published_oath_record(form, check, netuid=NETUID)
+    verify_published_oath(record, netuid=NETUID, constitution_in_force=CONSTITUTION)
+    verify_published_oath(record, netuid=NETUID, constitution_in_force=CONSTITUTION, chain=chain,
+                          hotkey_of_uid=lambda uid: key.ss58_address if uid == 5 else None)
+
+
+def test_verify_published_oath_refuses_a_changed_text_or_other_constitution_or_hotkey():
+    from roa.registry.oath import published_oath_record, verify_published_oath
+
+    chain, _ = new_world()
+    key = throwaway_keypair()
+    chain.register(5, key.ss58_address)
+    swear(chain, key)
+    form = oath_form(chain, key, 5)
+    check = verify_oath(form, netuid=NETUID, constitution_in_force=CONSTITUTION, chain=chain)
+    record = published_oath_record(form, check, netuid=NETUID)
+
+    changed = dict(record, text_sha256=digest("changed text"))
+    with pytest.raises(FormError):
+        verify_published_oath(changed, netuid=NETUID, constitution_in_force=CONSTITUTION)
+    other = dict(record, constitution_sha256=digest("another constitution"))
+    with pytest.raises(FormError):
+        verify_published_oath(other, netuid=NETUID, constitution_in_force=CONSTITUTION)
+    other_key = dict(record, hotkey=throwaway_keypair().ss58_address)
+    with pytest.raises(FormError):
+        verify_published_oath(other_key, netuid=NETUID, constitution_in_force=CONSTITUTION)
+    missing = {k: v for k, v in record.items() if k != "signature"}
+    with pytest.raises(FormError):
+        verify_published_oath(missing, netuid=NETUID, constitution_in_force=CONSTITUTION)
+
+
+def test_verify_published_oath_chain_path_checks_the_commitment_block():
+    from roa.registry.oath import published_oath_record, verify_published_oath
+
+    chain, _ = new_world()
+    key = throwaway_keypair()
+    chain.register(5, key.ss58_address)
+    swear(chain, key)
+    form = oath_form(chain, key, 5)
+    check = verify_oath(form, netuid=NETUID, constitution_in_force=CONSTITUTION, chain=chain)
+    record = published_oath_record(form, check, netuid=NETUID)
+    verify_published_oath(record, netuid=NETUID, constitution_in_force=CONSTITUTION, chain=chain)
+    # a record naming a block that is not where the commitment was found is refused
+    wrong_block = dict(record, commitment_block=(record["commitment_block"] or 0) + 1)
+    with pytest.raises(FormError):
+        verify_published_oath(wrong_block, netuid=NETUID, constitution_in_force=CONSTITUTION, chain=chain)
+    # no commitment block named -> refused on the chain path
+    no_block = {k: v for k, v in record.items() if k != "commitment_block"}
+    with pytest.raises(FormError):
+        verify_published_oath(no_block, netuid=NETUID, constitution_in_force=CONSTITUTION, chain=chain)

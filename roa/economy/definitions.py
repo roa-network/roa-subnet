@@ -18,7 +18,7 @@ J2 (a). Every seeded task names a requester; the requester accepts (or silence a
         without a requester is refused (True: ruled required).
 J3 (a). A judge call whose job's own paid judge fee covers it is booked in the fee lane, outside
         the day and month caps (per-call and per-job caps still bind). See roa.judges.budget.
-J4 (a). The six categories are the closed list; a category opens on its checklist by a signed
+J4 (a). The seven categories are the closed list; a category opens on its checklist by a signed
         decision (a ROA-CATEGORIES/1 record from the category signer). It fails closed: with no
         signed decision EVERY category is closed (Q1: nothing opens until one
         signed decision opens it; the interim Council signer signs data, research, evaluation
@@ -231,7 +231,7 @@ def two_keys_ok(how: str | None, accepted_bp: int | None, mark_bp: int | None, g
 # ---------------------------------------------------------------- J4 / J7 categories
 
 #: J4 (a): the closed list (item 25). Version is part of the name.
-CATEGORIES = ("data/1", "text/1", "code/1", "research/1", "evaluation/1", "translation/1")
+CATEGORIES = ("data/1", "text/1", "code/1", "research/1", "evaluation/1", "translation/1", "marketing/1")
 #: J4 (a): code/1 needs, on top of the four checklist items, a written sandbox security review
 CODE_CATEGORY = "code/1"
 #: Q1: the four launch categories the interim Council signer signs (data, research, evaluation,

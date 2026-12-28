@@ -1411,7 +1411,7 @@ class _StoreFileLock:
                             lock_pid = os.getpid()
                             open_completed = True
                         except Exception as exc:  # noqa: BLE001 - fail closed on any lock error
-                            err = GateRefused(
+                            err: Optional[GateRefused] = GateRefused(
                                 f"durable gate store lock failed ({_format_safe_io_error(exc, lock_path.name)})"
                             )
                             if fd is not None:
@@ -1584,7 +1584,7 @@ class _StoreFileLock:
                                 )
                     finally:
                         try:
-                            rel_primary = (
+                            rel_primary: Optional[BaseException] = (
                                 unlock_interrupt
                                 if (unlock_interrupt is not None and isinstance(exc, Exception))
                                 else exc
@@ -1628,6 +1628,12 @@ class _StoreFileLock:
                                     set.add(_DEFERRED_TRANSIENT_LOCK_FDS, fd)
                                 else:
                                     _DEFERRED_TRANSIENT_LOCK_FDS.add(fd)
+                            # Break exc -> __traceback__ -> frame -> local reference cycle so
+                            # callers/GateVerifier handles drop refcount to 0 immediately.
+                            rel_primary = None
+                            unlock_interrupt = None
+                err = None
+                pre_exc = None
             raise
 
     def _exit_backstop(

@@ -7,23 +7,25 @@ What the contract does, said plainly (doc 17 s4.3):
     fund        an invited payer (any payer once the pauser has opened the contract to all) funds a
                 job under its own reference and names the drawn Supplier. The job id is
                 keccak256(abi.encode(payer, ref)), so no one else can take or block it. The value
-                must be a whole rao (10^9 wei) and must fit under the ceiling on everything held for
-                running jobs (max_held: values, deposits and bonds; an admission check made at funding,
-                so a deposit or a bond posted later may take held above it); the deadline lies at least
-                MIN_DELIVERY (24 hours) and at most MAX_DELIVERY (90 days) ahead; neither party may be
-                a role key, the current Treasury, a proposed one until its apply window ends, or the
-                contract itself. Each party's
-                count of open jobs (open_jobs) goes up by one until the job is Settled or Refunded. The fee rate, the deposit
-                due, the dispute fee and the Treasury address are fixed for the job now: a later
+                must be a whole rao (10^9 wei) of at least MIN_CONTRACT_CALL_VALUE (500 rao = 5e11
+                wei, the Bittensor EVM contract-target call floor) and must fit under the ceiling on
+                everything held for running jobs (max_held: values, deposits and bonds; an admission
+                check made at funding, so a deposit or a bond posted later may take held above it);
+                the deadline lies at least MIN_DELIVERY (24 hours) and at most MAX_DELIVERY (90 days)
+                ahead; neither party may be a role key, the current Treasury, a proposed one until
+                its apply window ends, or the contract itself. Each party's count of open jobs
+                (open_jobs) goes up by one until the job is Settled or Refunded. The fee rate, the
+                deposit due (0 or >= MIN_CONTRACT_CALL_VALUE), the dispute fee (>=
+                MIN_CONTRACT_CALL_VALUE) and the Treasury address are fixed for the job now: a later
                 change never applies to it.
     deposit     above the deposit threshold the Supplier adds a delivery deposit of 2% of V,
-                rounded down to a whole rao but at least one rao, by the deadline and before it may
-                deliver (CN-JB15).
+                rounded down to a whole rao (which must clear MIN_CONTRACT_CALL_VALUE), by the
+                deadline and before it may deliver (CN-JB15).
     deliver     the Supplier posts a non-zero delivery hash by the deadline.
     the payer accepts, or rejects with its stated share (0/25/50/75%)
                 and a bond equal to the dispute fee (5% of V rounded down to a whole rao, at
-                least the minimum, which is a non-zero whole rao of at most MAX_MIN_DISPUTE_FEE);
-                silence is acceptance.
+                least the minimum, which is a whole rao in [MIN_CONTRACT_CALL_VALUE,
+                MAX_MIN_DISPUTE_FEE]); silence is acceptance.
     dispute     the Supplier may state its share (25-100%) within 48 hours (default 100%). The
                 dispute key (held by the dispute key holder) signs ONE released share (0/25/50/75/100%)
                 as an EIP-712 typed message that anyone may submit (the holder never sends a
@@ -88,6 +90,7 @@ DEPOSIT_BP = 200  # the delivery deposit: 2% of V, above the threshold
 DISPUTE_FEE_BP = 500  # the dispute fee: 5% of V, at least the minimum
 MAX_MIN_DISPUTE_FEE = 10**18  # the minimum dispute fee is at most 1 TAO (a constant)
 RAO = 1_000_000_000  # TAO moves in whole rao (10^9 wei) on the Bittensor EVM
+MIN_CONTRACT_CALL_VALUE = 500_000_000_000  # 500 rao: Bittensor EVM contract-target value floor
 SHARES = (0, 25, 50, 75, 100)
 PAYER_SHARES = (0, 25, 50, 75)
 SUPPLIER_SHARES = (25, 50, 75, 100)
@@ -127,7 +130,7 @@ ERRORS = (
     "NotDisputeKey", "Paused", "NotInvited", "OverCap", "JobExists", "NoValue", "BadDeadline", "BadState", "NotPayer", "NotSupplier",
     "NoDepositDue", "DepositMissing", "ZeroHash", "WrongValue", "TooLate", "NotYet", "AnswerChanged", "BadShare",
     "AlreadySet", "NothingPending", "NothingToWithdraw", "Reentry", "SendFailed", "BadSignature", "VerdictExpired",
-    "DisputeKeyNotEoa",
+    "DisputeKeyNotEoa", "BelowMinCallValue",
 )  # fmt: skip
 
 
@@ -325,9 +328,10 @@ class EscrowModel:
         _need(self.address not in roles, "SameAddress")
         # R6: the dispute key only signs and ecrecover never returns a contract, so an address that
         # holds code at deployment is refused (the contract reads disputeKey_.code.length)
-        _need(roles[2] not in {_norm(a) for a in has_code}, "DisputeKeyNotEoa")
+        self.has_code: set[str] = {_norm(a) for a in has_code}
+        _need(roles[2] not in self.has_code, "DisputeKeyNotEoa")
         _need(MIN_FEE_BP <= fee_bp <= HARD_MAX_FEE_BP, "BadFee")
-        self._check_min_dispute_fee(min_dispute_fee)
+        self._check_amounts(deposit_threshold, min_dispute_fee, max_held)
         self.pauser, self.treasury_key, self.dispute_key, self.treasury = roles
         self.fee_bp = fee_bp
         self.deposit_threshold, self.min_dispute_fee, self.max_held = deposit_threshold, min_dispute_fee, max_held
@@ -357,6 +361,7 @@ class EscrowModel:
         _need(self.open_to_all or sender in self.invited, "NotInvited")
         _need(value != 0, "NoValue")
         _need(value % RAO == 0, "NotWholeRao")
+        _need(value >= MIN_CONTRACT_CALL_VALUE, "BelowMinCallValue")
         _need(self.held + value <= self.max_held, "OverCap")
         _need(supplier != ZERO, "ZeroAddress")
         _need(supplier != sender, "SameAddress")
@@ -367,8 +372,12 @@ class EscrowModel:
         _need(now + MIN_DELIVERY <= deliver_by <= now + MAX_DELIVERY, "BadDeadline")
         job_id = job_id_of(sender, ref)
         _need(job_id not in self.jobs, "JobExists")
-        deposit_due = max(whole_rao(value * DEPOSIT_BP // BP), RAO) if value > self.deposit_threshold else 0
+        deposit_due = 0
+        if value > self.deposit_threshold:
+            deposit_due = whole_rao(value * DEPOSIT_BP // BP)
+            _need(deposit_due >= MIN_CONTRACT_CALL_VALUE, "BelowMinCallValue")
         dispute_fee = max(whole_rao(value * DISPUTE_FEE_BP // BP), self.min_dispute_fee)
+        _need(dispute_fee >= MIN_CONTRACT_CALL_VALUE, "BelowMinCallValue")
         self.jobs[job_id] = Job(sender, supplier, self.treasury, value, self.fee_bp, deposit_due, dispute_fee, deliver_by)
         for who in (sender, supplier):
             self.open_jobs[who] = self.open_jobs.get(who, 0) + 1
@@ -383,6 +392,7 @@ class EscrowModel:
         _need(job.deposit_due != 0, "NoDepositDue")
         _need(job.deposit == 0, "AlreadySet")
         _need(value == job.deposit_due, "WrongValue")
+        _need(value >= MIN_CONTRACT_CALL_VALUE, "BelowMinCallValue")
         job.deposit = value
         self.held += value
         self.balance += value
@@ -407,6 +417,7 @@ class EscrowModel:
         _need(now <= job.review_ends, "TooLate")
         _need(payer_share in PAYER_SHARES, "BadShare")
         _need(value == job.dispute_fee, "WrongValue")
+        _need(value >= MIN_CONTRACT_CALL_VALUE, "BelowMinCallValue")
         job.payer_share, job.bond = payer_share, value
         job.answer_by, job.dispute_ends, job.state = now + ANSWER, now + DISPUTE, DISPUTED
         self.held += value
@@ -476,12 +487,16 @@ class EscrowModel:
         out["expired"] = 1
         return out
 
-    def withdraw(self, sender: str, accept: bool = True) -> int:
+    def withdraw(self, sender: str, accept: bool = True, contract_floor: bool = False) -> int:
         """Sends whole rao; the sub-rao rest stays credited. accept=False = a receiver that refuses
-        (the whole call reverts with SendFailed and nothing changes)."""
+        (the whole call reverts with SendFailed and nothing changes). contract_floor=True models a
+        chain where internal value calls to a code-bearing recipient below MIN_CONTRACT_CALL_VALUE
+        fail (reverting with SendFailed with credits preserved); EOA recipients are unaffected."""
         sender = _norm(sender)
         amount = whole_rao(self.credits.get(sender, 0))
         _need(amount != 0, "NothingToWithdraw")
+        if contract_floor and sender in self.has_code:
+            _need(amount >= MIN_CONTRACT_CALL_VALUE, "SendFailed")
         _need(accept, "SendFailed")
         self.credits[sender] -= amount
         self.owed -= amount
@@ -563,7 +578,7 @@ class EscrowModel:
 
     def propose_amounts(self, sender: str, deposit_threshold: int, min_dispute_fee: int, max_held: int, now: int) -> None:
         _need(_norm(sender) == self.treasury_key, "NotTreasuryKey")
-        self._check_min_dispute_fee(min_dispute_fee)
+        self._check_amounts(deposit_threshold, min_dispute_fee, max_held)
         self.pending_amounts = (deposit_threshold, min_dispute_fee, max_held, now + NOTICE)
 
     def cancel_amounts(self, sender: str) -> None:
@@ -577,6 +592,7 @@ class EscrowModel:
         threshold, min_fee, max_held, eta = self.pending_amounts
         _need(now >= eta, "NotYet")
         _need(now <= eta + APPLY_WINDOW, "TooLate")
+        self._check_amounts(threshold, min_fee, max_held)
         self.deposit_threshold, self.min_dispute_fee, self.max_held = threshold, min_fee, max_held
         self.pending_amounts = None  # the pending values are cleared
 
@@ -637,9 +653,12 @@ class EscrowModel:
         return all(self.treasury not in (j.payer, j.supplier) for j in self.jobs.values() if j.state in LIVE)
 
     @staticmethod
-    def _check_min_dispute_fee(amount: int) -> None:
-        _need(0 < amount <= MAX_MIN_DISPUTE_FEE, "BadAmount")
-        _need(amount % RAO == 0, "NotWholeRao")
+    def _check_amounts(deposit_threshold: int, min_dispute_fee: int, max_held: int) -> None:
+        _need(min_dispute_fee % RAO == 0, "NotWholeRao")
+        _need(MIN_CONTRACT_CALL_VALUE <= min_dispute_fee <= MAX_MIN_DISPUTE_FEE, "BadAmount")
+        min_deposit_threshold = MIN_CONTRACT_CALL_VALUE * BP // DEPOSIT_BP - RAO
+        _need(deposit_threshold >= min_deposit_threshold, "BadAmount")
+        _need(max_held == 0 or max_held >= MIN_CONTRACT_CALL_VALUE, "BadAmount")
 
     def _job(self, job_id: str, state: int) -> Job:
         job = self.jobs.get(job_id)

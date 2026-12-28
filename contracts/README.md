@@ -53,6 +53,18 @@ Draft. Not for publication while it is a draft. It has been reviewed with static
   Foundry file, and one first-ballot test that an identical ballot sent twice in the same block counts
   once. No executable Solidity line and no type string changed:
   `src/RoaEscrow.sol` is byte-identical to pass 7.
+- **RAO-FLOOR-ADAPT** (98 Foundry tests, 72 Python parity tests; PROPOSED, NOT DEPLOYED, SCOPED RE-AUDIT REQUIRED):
+  kept native `RAO = 1_000_000_000` (1e9 wei) and added `MIN_CONTRACT_CALL_VALUE = 500_000_000_000`
+  (500 rao = 5e11 wei) to match the Bittensor EVM (testnet 945 / Finney 964) contract-target call
+  value floor. Enforced across all payable transitions (`fund`, `postDeposit`, `reject`), with
+  fund-time deposit/dispute invariants (`depositDue == 0 || depositDue >= MIN_CONTRACT_CALL_VALUE`,
+  `disputeFee >= MIN_CONTRACT_CALL_VALUE`), safe amount governance in `constructor`, `proposeAmounts`
+  and `applyAmounts` (`minDisputeFee` whole rao in `[500 rao, 1 TAO]`, `depositThreshold >= 24,999 rao`,
+  `maxHeld == 0 || maxHeld >= 500 rao`), 35th error `BelowMinCallValue`, and EOA/contract-recipient
+  withdrawal tests. Built and tested in lane with Foundry 1.5.1, solc 0.8.24 and via_ir: 98 of 98
+  Foundry tests passed; runtime 11,546 bytes (`PUSH0` 136, `TLOAD`/`TSTORE`/`MCOPY` 0); Python
+  parity test 72 of 72 passed. Slither and target-chain (945/964) lifecycle + scoped re-audit are
+  required before any deployment.
 
 ## Which contract platform
 
@@ -86,18 +98,18 @@ and one Supplier.
 
 | Function | Who | What it does |
 |---|---|---|
-| `fund(ref, supplier, deliverBy)` | an invited payer (any payer once the contract is open to all), with the job value V | Opens the job. The job id is `jobIdOf(payer, ref)` = keccak256(abi.encode(payer, ref)), so another account cannot take or block a payer's reference; a reference is used once. V must be a whole rao and fit under the ceiling on everything held for running jobs. `deliverBy` must lie at least 24 hours and at most 90 days ahead: a shorter deadline would let a payer make an on-chain no-show to order against a Supplier. Neither the payer nor the Supplier may be the pauser, the Treasury key, the dispute key, the current Treasury address, a proposed Treasury address until its proposal's apply window ends, or the contract itself (`RoleAsParty`). The payer's and the Supplier's counts of open jobs (`openJobs`) each go up by one until the job is settled or refunded. The fee rate, the deposit due, the dispute fee and the Treasury address are fixed for the job at this moment. |
-| `postDeposit(jobId)` | the Supplier | Only when V is above the deposit threshold: the Supplier posts exactly 2% of V, rounded down to a whole rao but never less than one rao, by `deliverBy`. |
+| `fund(ref, supplier, deliverBy)` | an invited payer (any payer once the contract is open to all), with the job value V | Opens the job. The job id is `jobIdOf(payer, ref)` = keccak256(abi.encode(payer, ref)), so another account cannot take or block a payer's reference; a reference is used once. V must be a whole rao of at least `MIN_CONTRACT_CALL_VALUE` (500 rao = 5e11 wei) and fit under the ceiling on everything held for running jobs. `deliverBy` must lie at least 24 hours and at most 90 days ahead: a shorter deadline would let a payer make an on-chain no-show to order against a Supplier. Neither the payer nor the Supplier may be the pauser, the Treasury key, the dispute key, the current Treasury address, a proposed Treasury address until its proposal's apply window ends, or the contract itself (`RoleAsParty`). The payer's and the Supplier's counts of open jobs (`openJobs`) each go up by one until the job is settled or refunded. The fee rate, the deposit due (0 or at least `MIN_CONTRACT_CALL_VALUE`), the dispute fee (at least `MIN_CONTRACT_CALL_VALUE`) and the Treasury address are fixed for the job at this moment; any sub-floor deposit or dispute fee is refused at funding (`BelowMinCallValue`). |
+| `postDeposit(jobId)` | the Supplier | Only when V is above the deposit threshold: the Supplier posts exactly 2% of V, rounded down to a whole rao (always at least `MIN_CONTRACT_CALL_VALUE` = 500 rao under safe threshold governance, with no 2% clamping), by `deliverBy`. |
 | `deliver(jobId, deliveryHash)` | the Supplier, by `deliverBy` (the deadline second included) | Records a non-zero hash of the delivery; needs the deposit if one is due. Starts the 72-hour review. |
 | `accept(jobId)` | the payer, within the review | Sets the released share to 100%; anyone then calls `settle`. |
 | (silence) | anyone calls `settle` after the review | Silence is acceptance: 100% is released. |
-| `reject(jobId, payerShare)` | the payer, within the review | States the share the payer thinks fair (0, 25, 50 or 75%) and posts the dispute fee as a bond: 5% of V rounded down to a whole rao, never below the minimum dispute fee. Opens a 48-hour answer window and a 7-day dispute window. |
+| `reject(jobId, payerShare)` | the payer, within the review | States the share the payer thinks fair (0, 25, 50 or 75%) and posts the dispute fee as a bond: 5% of V rounded down to a whole rao, never below the minimum dispute fee (which is at least `MIN_CONTRACT_CALL_VALUE` = 500 rao). Opens a 48-hour answer window and a 7-day dispute window. |
 | `answer(jobId, supplierShare)` | the Supplier, within 48 hours, once | States 25, 50, 75 or 100%. A Supplier that does not answer counts as 100%. |
 | `resolve(jobId, share, answeredSeen, deadline, signature)` | anyone (a relayer pays the fee), carrying a verdict the dispute key signed; within 7 days of the rejection, once | The dispute key holder signs the verdict as EIP-712 typed data `Verdict(jobId, payer, supplier, value, share, answeredSeen, deadline)` for this contract on this chain (`verdictDigest`, `domainSeparator`: name "RoaEscrow", version "1", chain id, contract address) and never sends a transaction. `resolve` reads the payer, the Supplier and the value from the job's storage, never from the caller, so a verdict signed over other terms is refused with `NotDisputeKey`; `value` is the job value V in wei only, without the deposit, the dispute bond or the dispute fee. Sets one released share: 0, 25, 50, 75 or 100%. Only after the Supplier has answered or its answer window has closed. `answeredSeen` states whether the key saw an answer when it read the job; if an answer has landed since (for example in the same block, ahead of the verdict), the verdict is refused with `AnswerChanged` and the holder signs again (the same share). Refused also after its deadline (`VerdictExpired`), with a signature that is not 65 bytes, has an s in the upper half (the malleable twin), a v other than 27 or 28 or recovers no address (`BadSignature`), and when the dispute key did not sign these terms for this contract and chain (`NotDisputeKey`). A signed verdict works once: the job then leaves `Disputed`, and a job id is never used again. `Resolved` records whether the Supplier had answered. The first valid verdict submitted is final. A verdict that was signed but is not on the chain by its deadline and within the dispute window does not exist for the contract: `expireDispute` applies. |
 | `settle(jobId)` | anyone | Credits everyone in one call (below). `Settled` carries `closedBy`: `Accepted`, `Silence` or `Verdict` here. |
 | `refundNoShow(jobId)` | anyone, after `deliverBy` with no delivery | The payer gets V and the Supplier's deposit (`Refunded`; the job records `closedBy = NoShow`). |
 | `expireDispute(jobId)` | anyone, after the 7-day dispute window with no verdict | Releases the uncontested part: the smaller of the payer's stated share and the Supplier's (100 when it did not answer), settled like a verdict with the Treasury fee on the released part and the deposit back to the Supplier; the payer's bond goes back whole and no dispute fee is charged. Emits `DisputeExpired` and then `Settled`; the job and `Settled` record `closedBy = Expiry` under the job id: an expiry is never a verdict, also when several jobs are closed in one transaction. A payer that stated 0 gets V and its bond back (nothing was uncontested). |
-| `withdraw()` | anyone with a credit | Sends the caller's credit in whole rao. The only function that sends money. |
+| `withdraw()` | anyone with a credit | Sends the caller's credit in whole rao. The only function that sends money. Plain EOA recipients withdraw from 1 rao; if the target chain enforces `MIN_CONTRACT_CALL_VALUE` on internal calls to code-bearing recipients, a sub-floor contract withdrawal reverts cleanly (`SendFailed`) with credits preserved until accumulated credits reach 500 rao. |
 | `setInvited(payer, on)`, `openToAllPayers()` | the pauser | Keeps the list of invited payers; opens the contract to all payers once and for good (there is no way back). Taking an invitation back stops new jobs of that payer only. |
 
 **Operating rule for verdicts.** The dispute key holder only signs: the
@@ -175,29 +187,42 @@ dispute, so that a dispute rarely reaches its expiry.
   and never more: if that is less than its part of the dispute fee, the shortfall is not collected.
   The dispute fee goes to the Treasury address recorded for the job (document 00 lists dispute fees
   as a Treasury inflow, CN-TR8). With no verdict (`expireDispute`) no dispute fee is charged.
-- **The minimum dispute fee** is a non-zero whole rao of at most 1 TAO (`MAX_MIN_DISPUTE_FEE`, a
-  constant): the holder of the Treasury key cannot raise the minimum above 1 TAO. The
+- **The minimum dispute fee** is a whole rao of at least `MIN_CONTRACT_CALL_VALUE` (500 rao =
+  5e11 wei) and at most 1 TAO (`MAX_MIN_DISPUTE_FEE`, a constant): the holder of the Treasury key
+  cannot lower the minimum below the contract-call floor or raise it above 1 TAO. The
   dispute fee of a job is the greater of that minimum and 5% of V, so a large job's dispute fee is
   above 1 TAO (10 TAO on a 200 TAO job), and on a very small job the minimum may exceed V.
-- **Whole rao.** TAO has 18 decimals in the EVM but moves on the chain in whole rao (10^9 wei).
-  The contract refuses a job value that is not a whole rao; the deposit and the dispute fee are
-  rounded down to whole rao (the deposit never below one rao when it is due); the minimum dispute fee
-  must be a non-zero whole rao. A credit may carry a part smaller than one rao (a 10% fee of an odd
-  amount, or a quarter of a one-rao job, for example): `withdraw()` sends the whole rao and the smaller rest
-  stays credited, and still counted, until later credits make it a whole rao (a rest of less than one
-  rao per address; after a job, fewer than 3 rao in all). A rest that never becomes whole stays in the
-  contract for ever.
+- **Whole rao and contract-call floor.** TAO has 18 decimals in the EVM but moves on the chain in
+  whole rao (`RAO = 10^9` wei), and Bittensor EVM (testnet 945 and Finney 964) refuses value-bearing
+  calls to a contract/precompile target below `MIN_CONTRACT_CALL_VALUE = 500_000_000_000` wei
+  (500 rao). The contract keeps native `RAO = 10^9` wei and enforces `MIN_CONTRACT_CALL_VALUE` on
+  every payable transition (`fund`, `postDeposit`, `reject`) and via fund-time invariants
+  (`depositDue == 0 || depositDue >= 500 rao`, `disputeFee >= 500 rao`). Safe amount governance
+  requires `depositThreshold >= 24,999 rao` (`(MIN_CONTRACT_CALL_VALUE * BP) / DEPOSIT_BP - RAO`),
+  so every whole-rao job above the threshold naturally clears 500 rao at exact 2% without clamping
+  and with no unfundable dead zone; `minDisputeFee` must be a whole rao in `[500 rao, 1 TAO]`;
+  `maxHeld` must be `0` (handover stop) or `>= 500 rao`. A credit may carry a part smaller than one
+  rao (a 10% fee of an odd amount, or a quarter of an odd-rao job, for example): `withdraw()` sends
+  the whole rao and the smaller rest stays credited, and still counted, until later credits make it
+  a whole rao (for EOA recipients, a rest of less than one rao per address; after a job, fewer than
+  3 rao in all). Plain EOA transfers are unaffected by the 500-rao contract-target floor, so an EOA
+  can withdraw any credit `>= 1 rao`. For code-bearing contract recipients, target-chain testing
+  confirms whether internal calls below 500 rao succeed or revert; if they fail on-chain, `withdraw()`
+  reverts atomically (`SendFailed`) with all credits preserved until accumulated credits reach
+  500 rao (a residue of up to `< 500 rao` per contract recipient). A rest that never becomes
+  withdrawable stays in the contract for ever.
 - **The ceiling on the value held.** `fund` refuses a job that would take `held` above `maxHeld`.
   `held` counts everything held for running jobs: their values, deposits and dispute bonds,
   including finished jobs nobody has closed yet. A deposit or a dispute bond posted later on a funded
-  job may take it above the ceiling, by at most that job's deposit (2% of V, at least one rao) plus
-  its dispute fee (5% of V, or the minimum dispute fee when that is larger); over all running jobs,
-  by the sum of these. Where the minimum dispute fee governs many small jobs, that sum can be a
-  multiple of the ceiling: with invited payers only, just known payers can do this. The ceiling is an
-  admission check: it may be lowered below what is held (a handover sets it to 0), and `held` then
-  stands above it until jobs close. Credits not yet withdrawn are not counted, so the balance can
-  stand well above the ceiling until the parties (the Treasury above all) withdraw. The ceiling is
-  set at deployment and changed like the other amounts.
+  job may take it above the ceiling, by at most that job's deposit (2% of V, clearing
+  `MIN_CONTRACT_CALL_VALUE` whenever due) plus its dispute fee (5% of V, or the minimum dispute fee
+  when that is larger); over all running jobs, by the sum of these. Where the minimum dispute fee
+  governs many small jobs, that sum can be a multiple of the ceiling: with invited payers only, just
+  known payers can do this. The ceiling is an admission check: it may be lowered to 0 (handover stop)
+  or any value `>= MIN_CONTRACT_CALL_VALUE` (positive values below 500 rao are refused as unusable),
+  and `held` may stand above it until jobs close. Credits not yet withdrawn are not counted, so the
+  balance can stand well above the ceiling until the parties (the Treasury above all) withdraw. The
+  ceiling is set at deployment and changed like the other amounts.
 - **Books.** `held` is the money of jobs still running, `owed` the credits not yet withdrawn.
   The balance always equals `held + owed`, except for TAO sent to the contract without a call (on
   this chain also a plain transfer to the contract's mirror account), which stays there, owed to no
@@ -219,7 +244,7 @@ job (blocked). A former Treasury may be a party of new jobs.
 | Address | Can do | Cannot do |
 |---|---|---|
 | The pauser | `pause()` / `unpause()`: stop and restart new jobs; `setInvited` / `openToAllPayers`: keep the list of invited payers and open the contract to all, once and for good | Touch any job already funded: deposits, deliveries, verdicts, settlements, refunds and withdrawals all continue while paused or after an invitation is taken back; be a job party |
-| The Treasury key (CN-TR4) | Propose a new Treasury address (never the current one), a new fee rate, and the three amounts (deposit threshold, minimum dispute fee, ceiling); every amounts proposal restates all three. Each applies only after 14 days of notice (a fee change also waits for the end of the 90 days since the last change), and only within the 7 days after that; anyone may then apply it. After those 7 days the proposal has lapsed and needs a fresh one. A new proposal replaces the pending one and restarts its notice. Withdraw a pending proposal (`cancelTreasury`, `cancelFee`, `cancelAmounts`); a withdrawal never moves the 90-day fee period, and it is certain only before the eta (from the eta anyone may apply first). A ceiling of 0 stops new jobs after the notice | Move or take any money; change a job already funded; take the fee above 15% or below 5%; set a minimum dispute fee above 1 TAO; name a role key, the current Treasury, the contract itself or a payer or Supplier of an open job as the Treasury; be a job party |
+| The Treasury key (CN-TR4) | Propose a new Treasury address (never the current one), a new fee rate, and the three amounts (deposit threshold >= 24,999 rao, minimum dispute fee whole rao in [500 rao, 1 TAO], ceiling 0 or >= 500 rao); every amounts proposal restates all three. Each applies only after 14 days of notice (a fee change also waits for the end of the 90 days since the last change), and only within the 7 days after that; anyone may then apply it. After those 7 days the proposal has lapsed and needs a fresh one. A new proposal replaces the pending one and restarts its notice. Withdraw a pending proposal (`cancelTreasury`, `cancelFee`, `cancelAmounts`); a withdrawal never moves the 90-day fee period, and it is certain only before the eta (from the eta anyone may apply first). A ceiling of 0 stops new jobs after the notice | Move or take any money; change a job already funded; take the fee above 15% or below 5%; set a minimum dispute fee below 500 rao or above 1 TAO, a deposit threshold below 24,999 rao, or a positive ceiling below 500 rao; name a role key, the current Treasury, the contract itself or a payer or Supplier of an open job as the Treasury; be a job party |
 | The dispute key, held by the dispute key holder (one person, on a hardware key, named only by role) | Sign verdicts (EIP-712 messages that anyone may submit); per disputed job the first valid one submitted takes effect, once, and the holder never signs two shares for one job. The key is an account without code; it never sends a transaction and holds no TAO | Move money or choose a recipient; it has no power over a settlement or a refund beyond anyone's (anyone may call `settle` and the timeouts, and their outcome is fixed; a 0% verdict does return the whole value to the payer); act before the Supplier's answer window has closed (unless the Supplier has answered) or after the 7-day dispute window; be a job party |
 | The Treasury | Receive the Treasury fee and the dispute fees of jobs funded while it was the Treasury; withdraw them | Anything else; be a party of a new job while it is the current Treasury, or a proposed one until the proposal's apply window ends; become the Treasury while it is a party of an open job |
 
@@ -273,10 +298,12 @@ A no-show counts against a Supplier only when the on-chain deadline matches the 
 
 ### Tests
 
-- `escrow/test/RoaEscrow.t.sol` (90 tests): the nine original cases, one test or more per fix of
-  review passes 1 to 7, rao rounding tests, six fuzz tests (the verdict payout, the no-verdict payout,
-  the pauser's calls, 65 random signature bytes, any other key or any one changed term, and any changed
-  payer, Supplier or value), a seeded
+- `escrow/test/RoaEscrow.t.sol` (98 tests): the nine original cases, one test or more per fix of
+  review passes 1 to 7, rao rounding tests, 8 RAO-FLOOR-ADAPT tests (sub-floor/boundary `fund`,
+  fund-time deposit/dispute invariants, safe amount governance, `postDeposit`/`reject` floor guards,
+  EOA-recipient and accepting/floor-enforcing contract-recipient withdrawals), six fuzz tests (the
+  verdict payout, the no-verdict payout, the pauser's calls, 65 random signature bytes, any other key
+  or any one changed term, and any changed payer, Supplier or value), a seeded
   300-step random walk with two payers and two Suppliers that also calls `setInvited`,
   `openToAllPayers`, `pause`, `unpause` and the Treasury's propose, cancel and apply, and after every
   step checks the books, the credits, the exact open-job count of each party, and that neither the
@@ -291,15 +318,13 @@ A no-show counts against a Supplier only when the on-chain deadline matches the 
   value for the digest from the escrow's storage with `vm.load` (slot 16, checked against `getJob`, so
   that an expected revert still applies to `resolve` itself). After `vm.warp`
   the tests read the clock with `vm.getBlockTimestamp()` and the chain id with `vm.getChainId()`
-  (via_ir may keep old values). Pass 7's 90 tests passed 90 of 90 (see Status). Pass 8 changes
-  comments only in this file (the R6 fuzz test now states that its changed job id was never funded, so
-  its terms change with it).
+  (via_ir may keep old values). RAO-FLOOR-ADAPT's 98 tests passed 98 of 98 (see Status).
 - `roa/contracts/escrow_model.py` and `tests/test_v31_contract_escrow.py` (Python model and parity
-  test): the same 16 constants, the same 34 error names in the same order, the same `Close` names, the
+  test): the same 17 constants, the same 35 error names in the same order, the same `Close` names, the
   same EIP-712 type strings, the same rules (with a pure-Python secp256k1 recovery for the signed
-  verdict), the model's own Treasury walk, and a check that the Foundry file has 90 tests. Pass 7: 66
-  passed, whole suite 1936 passed, in three runs. Pass 8 changes only this file's docstring and one
-  comment (66 tests); with the first-ballot test fx15 the whole suite is expected at 1937. [A] NOT RUN.
+  verdict), the model's own Treasury walk, EOA/contract-recipient withdrawal checks (with and without
+  simulated chain floor), and a check that the Foundry file has 98 tests. RAO-FLOOR-ADAPT: 72 of 72
+  passed in lane verification.
 - `foundry.toml` pins the fuzz runs (256) and seed, so that a fuzz run can be repeated exactly.
 
 ### Deployment parameters
@@ -307,10 +332,12 @@ A no-show counts against a Supplier only when the on-chain deadline matches the 
 `new RoaEscrow(pauser, treasuryKey, disputeKey, treasury, feeBp, depositThreshold, minDisputeFee, maxHeld)`
 
 - `feeBp`: 1000 (10%) at launch.
-- `depositThreshold`: the deposit threshold in wei (the USD 100 equivalent, set and published).
-- `minDisputeFee`: the minimum dispute fee in wei, a non-zero whole rao of at most 1 TAO (the USD 1
-  equivalent).
-- `maxHeld`: the ceiling on everything held for running jobs, in wei, raised in published steps.
+- `depositThreshold`: the deposit threshold in wei (`max(USD 100 equivalent, 24,999 rao)`, set and
+  published; constructor refuses values below `24,999 rao` = `24,999,000,000,000` wei).
+- `minDisputeFee`: the minimum dispute fee in wei, a whole rao in `[MIN_CONTRACT_CALL_VALUE, 1 TAO]`
+  (`max(USD 1 equivalent, 500 rao)`).
+- `maxHeld`: the ceiling on everything held for running jobs, in wei (`0` or `>= 500 rao`), raised
+  in published steps.
 - The four addresses are EVM (H160) accounts. [A] how each is held and signs on the Bittensor EVM is
   confirmed in the local-chain trial. The dispute key only signs typed data; it never sends a
   transaction and its address holds no TAO.
@@ -379,9 +406,15 @@ A no-show counts against a Supplier only when the on-chain deadline matches the 
    to finalize it. Document 34 keeps its key-handover condition and its condition that a qualified
    UAE lawyer confirms the governing law in writing before the rail opens.
 4. Testnet (chain 945) only after a new decision: deploy with the published addresses and amounts,
-   invite the test payers, run full job cycles, publish the address and the bytecode hash (only the
-   hash of the bytecode that passed the trial).
-5. Mainnet (chain 964) only on the owner's decision.
+   invite the test payers, run full job cycles — including sub-floor rejection (`< 500 rao`), exact
+   500-rao funding, a deposit-bearing job (`>= 25,000 rao` with `>= 500 rao` `postDeposit`), a
+   dispute (`reject` with `>= 500 rao` bond, `answer`, EIP-712 `resolve`, `settle`), and withdrawals
+   to both funded EOA recipients (sub-floor `< 500 rao` and above-floor `>= 500 rao`) and funded
+   code-bearing contract recipients (sub-floor `< 500 rao` and above-floor `>= 500 rao`, confirming
+   whether internal calls enforce the floor and verifying credit preservation on revert) — then
+   complete scoped re-audit and publish the address and the bytecode hash (only the hash of the
+   bytecode that passed the trial and re-audit).
+5. Mainnet (chain 964) only on the owner's separate GO after testnet 945 lifecycle and scoped re-audit.
 
 ### Runbook notes
 

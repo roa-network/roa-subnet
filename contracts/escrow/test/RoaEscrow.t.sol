@@ -90,6 +90,33 @@ contract Batcher {
     }
 }
 
+/// A contract recipient that accepts any TAO transfer (tests contract-recipient withdrawals).
+contract ContractRecipient {
+    receive() external payable {}
+
+    function pull(RoaEscrow escrow) external {
+        escrow.withdraw();
+    }
+}
+
+/// A contract recipient that refuses value calls below a floor (models a chain enforcing
+/// MIN_CONTRACT_CALL_VALUE on internal contract-target value calls).
+contract FloorContractRecipient {
+    uint256 public immutable floor;
+
+    constructor(uint256 floor_) {
+        floor = floor_;
+    }
+
+    receive() external payable {
+        if (msg.value < floor) revert("OutOfFund");
+    }
+
+    function pull(RoaEscrow escrow) external {
+        escrow.withdraw();
+    }
+}
+
 contract RoaEscrowTest is Test {
     using stdStorage for StdStorage; // One test writes an openJobs entry
 
@@ -110,6 +137,8 @@ contract RoaEscrowTest is Test {
     bytes32 constant REF = bytes32(uint256(1));
     bytes32 constant HASH = keccak256("delivery");
     uint256 constant RAO = 1_000_000_000;
+    uint256 constant FLOOR = 500_000_000_000; // MIN_CONTRACT_CALL_VALUE = 500 rao
+    uint256 constant MIN_DEPOSIT_THRESHOLD = 24_999 * RAO; // smallest threshold with zero dead zone
     uint256 constant CAP = 1_000 ether;
     uint256 constant WALK6_STEPS = 400;
     // The seed was chosen by replaying this walk's rules off line (that replay gave 8 applied proposals,
@@ -451,9 +480,13 @@ contract RoaEscrowTest is Test {
         escrow.fund{value: RAO - 1}(REF, supplier, uint64(vm.getBlockTimestamp() + 1 days));
         vm.expectRevert(RoaEscrow.NotWholeRao.selector);
         escrow.fund{value: 1 ether + 1}(REF, supplier, uint64(vm.getBlockTimestamp() + 1 days));
-        escrow.fund{value: RAO}(REF, supplier, uint64(vm.getBlockTimestamp() + 1 days)); // one rao is the smallest job
+        vm.expectRevert(RoaEscrow.BelowMinCallValue.selector);
+        escrow.fund{value: RAO}(REF, supplier, uint64(vm.getBlockTimestamp() + 1 days));
+        vm.expectRevert(RoaEscrow.BelowMinCallValue.selector);
+        escrow.fund{value: FLOOR - RAO}(REF, supplier, uint64(vm.getBlockTimestamp() + 1 days));
+        escrow.fund{value: FLOOR}(REF, supplier, uint64(vm.getBlockTimestamp() + 1 days)); // 500 rao is the smallest job
         vm.stopPrank();
-        assertEq(escrow.held(), RAO);
+        assertEq(escrow.held(), FLOOR);
         _assertBooks();
     }
 
@@ -483,16 +516,20 @@ contract RoaEscrowTest is Test {
     function test_O1_MinDisputeFeeMustBeWholeRaoAndNonZero() public {
         vm.expectRevert(RoaEscrow.BadAmount.selector);
         new RoaEscrow(pauser, treasuryKey, disputeKey, treasury, 1000, 100 ether, 0, CAP);
+        vm.expectRevert(RoaEscrow.BadAmount.selector);
+        new RoaEscrow(pauser, treasuryKey, disputeKey, treasury, 1000, 100 ether, FLOOR - RAO, CAP);
         vm.expectRevert(RoaEscrow.NotWholeRao.selector);
         new RoaEscrow(pauser, treasuryKey, disputeKey, treasury, 1000, 100 ether, 0.1 ether + 1, CAP);
         vm.startPrank(treasuryKey);
         vm.expectRevert(RoaEscrow.BadAmount.selector);
         escrow.proposeAmounts(100 ether, 0, CAP);
+        vm.expectRevert(RoaEscrow.BadAmount.selector);
+        escrow.proposeAmounts(100 ether, RAO, CAP);
         vm.expectRevert(RoaEscrow.NotWholeRao.selector);
         escrow.proposeAmounts(100 ether, RAO + 1, CAP);
-        escrow.proposeAmounts(100 ether, RAO, CAP);
+        escrow.proposeAmounts(100 ether, FLOOR, CAP);
         vm.stopPrank();
-        assertEq(escrow.pendingMinDisputeFee(), RAO);
+        assertEq(escrow.pendingMinDisputeFee(), FLOOR);
     }
 
     function test_O1_WithdrawSendsWholeRaoAndKeepsTheRest() public {
@@ -528,7 +565,7 @@ contract RoaEscrowTest is Test {
         uint256 verdictSeed,
         bool supplierAnswers
     ) public {
-        uint256 value = bound(raoUnits, 1, 400_000_000_000) * RAO; // 1 rao to 400 TAO
+        uint256 value = bound(raoUnits, 500, 400_000_000_000) * RAO; // 500 rao to 400 TAO
         bytes32 jobId = _fund(value);
         RoaEscrow.Job memory job = escrow.getJob(jobId);
         if (job.depositDue != 0) {
@@ -757,7 +794,7 @@ contract RoaEscrowTest is Test {
     function test_O3_JobIdIsKeyedToThePayer() public {
         uint64 deliverBy = uint64(vm.getBlockTimestamp() + 1 days);
         vm.prank(payer2); // someone else uses the same reference first
-        bytes32 other = escrow.fund{value: RAO}(REF, supplier, deliverBy);
+        bytes32 other = escrow.fund{value: FLOOR}(REF, supplier, deliverBy);
         vm.prank(payer);
         bytes32 mine = escrow.fund{value: 10 ether}(REF, supplier, deliverBy);
         assertTrue(mine != other);
@@ -797,11 +834,11 @@ contract RoaEscrowTest is Test {
         assertEq(escrow.held(), CAP);
         vm.prank(payer);
         vm.expectRevert(RoaEscrow.OverCap.selector);
-        escrow.fund{value: RAO}(bytes32(uint256(3)), supplier, deliverBy);
+        escrow.fund{value: FLOOR}(bytes32(uint256(3)), supplier, deliverBy);
         vm.warp(vm.getBlockTimestamp() + 1 days + 1);
         escrow.refundNoShow(first); // money leaves, room comes back
         vm.prank(payer);
-        escrow.fund{value: RAO}(bytes32(uint256(3)), supplier, uint64(vm.getBlockTimestamp() + 1 days));
+        escrow.fund{value: FLOOR}(bytes32(uint256(3)), supplier, uint64(vm.getBlockTimestamp() + 1 days));
         _assertBooks();
     }
 
@@ -1510,7 +1547,7 @@ contract RoaEscrowTest is Test {
         uint256 supplierSeed,
         bool supplierAnswers
     ) public {
-        uint256 value = bound(raoUnits, 1, 400_000_000_000) * RAO; // 1 rao to 400 TAO
+        uint256 value = bound(raoUnits, 500, 400_000_000_000) * RAO; // 500 rao to 400 TAO
         bytes32 jobId = _fund(value);
         RoaEscrow.Job memory job = escrow.getJob(jobId);
         if (job.depositDue != 0) {
@@ -1548,23 +1585,24 @@ contract RoaEscrowTest is Test {
     }
 
     function test_CQ1_NoVerdictOnAOneRaoJob() public {
-        bytes32 jobId = _fund(RAO); // the smallest job; the minimum dispute fee (0.1 TAO) is the bond
+        bytes32 jobId = _fund(501 * RAO); // smallest odd-rao job above the floor; min dispute fee (0.1 TAO) is the bond
         _deliver(jobId);
         _reject(jobId, 75);
         vm.warp(vm.getBlockTimestamp() + 7 days + 1);
         escrow.expireDispute(jobId);
-        // released 0.75 rao, fee 0.075 rao: the credits carry sub-rao rests; the total is exact in wei
-        assertEq(escrow.credits(supplier), 675_000_000);
-        assertEq(escrow.credits(treasury), 75_000_000);
-        assertEq(escrow.credits(payer), 250_000_000 + 0.1 ether);
+        // released 375.75 rao, fee 37.575 rao: credits carry sub-rao rests; total is exact in wei
+        assertEq(escrow.credits(supplier), 338 * RAO + 175_000_000);
+        assertEq(escrow.credits(treasury), 37 * RAO + 575_000_000);
+        assertEq(escrow.credits(payer), 125 * RAO + 250_000_000 + 0.1 ether);
         _assertBooks();
-        vm.prank(payer);
-        escrow.withdraw();
-        assertEq(escrow.credits(payer), 250_000_000); // the bond went back; the sub-rao rest stays credited
+        _withdrawAll();
+        assertEq(escrow.credits(supplier), 175_000_000);
+        assertEq(escrow.credits(treasury), 575_000_000);
+        assertEq(escrow.credits(payer), 250_000_000);
         vm.prank(supplier);
         vm.expectRevert(RoaEscrow.NothingToWithdraw.selector);
         escrow.withdraw();
-        assertEq(escrow.owed(), RAO); // the three rests add up to the one rao of the job
+        assertEq(escrow.owed(), RAO); // the three sub-rao rests add up to exactly one rao
         assertEq(address(escrow).balance, RAO);
         _assertBooks();
     }
@@ -1701,30 +1739,30 @@ contract RoaEscrowTest is Test {
     }
 
     function test_R3_DepositDueIsAtLeastOneRaoAboveTheThreshold() public {
-        // threshold 0: every job is above it
-        RoaEscrow low = new RoaEscrow(pauser, treasuryKey, disputeKey, treasury, 1000, 0, 0.1 ether, CAP);
+        // lowest safe threshold (24,999 rao): every job >= 25,000 rao clears the 500-rao deposit floor at 2%
+        RoaEscrow low = new RoaEscrow(pauser, treasuryKey, disputeKey, treasury, 1000, MIN_DEPOSIT_THRESHOLD, 0.1 ether, CAP);
         vm.prank(pauser);
         low.setInvited(payer, true);
         uint64 deliverBy = uint64(vm.getBlockTimestamp() + 1 days);
-        uint256[4] memory values = [RAO, 49 * RAO, 50 * RAO, 100 * RAO];
-        uint256[4] memory due = [RAO, RAO, RAO, 2 * RAO]; // 2% rounds down to 0 below 50 rao: one rao is due instead
+        uint256[4] memory values = [24_999 * RAO, 25_000 * RAO, 25_049 * RAO, 25_050 * RAO];
+        uint256[4] memory due = [uint256(0), 500 * RAO, 500 * RAO, 501 * RAO]; // exact 2% rounded down to whole rao, >= FLOOR
         for (uint256 i = 0; i < 4; i++) {
             vm.prank(payer);
             bytes32 id = low.fund{value: values[i]}(bytes32(i), supplier, deliverBy);
             assertEq(low.getJob(id).depositDue, due[i]);
         }
-        bytes32 jobId = low.jobIdOf(payer, bytes32(uint256(0))); // the 1-rao job
+        bytes32 jobId = low.jobIdOf(payer, bytes32(uint256(1))); // the 25,000-rao job
         vm.prank(supplier);
         vm.expectRevert(RoaEscrow.DepositMissing.selector);
         low.deliver(jobId, HASH); // no delivery without the deposit
         vm.prank(supplier);
-        low.postDeposit{value: RAO}(jobId);
+        low.postDeposit{value: FLOOR}(jobId);
         vm.prank(supplier);
         low.deliver(jobId, HASH);
         vm.prank(payer);
         low.accept(jobId);
         low.settle(jobId);
-        assertEq(low.credits(supplier), 900_000_000 + RAO); // 0.9 rao for the work and the 1 rao deposit back
+        assertEq(low.credits(supplier), 22_500 * RAO + FLOOR); // 90% of 25,000 rao plus 500 rao deposit back
         assertEq(address(low).balance, low.held() + low.owed());
     }
 
@@ -2021,24 +2059,24 @@ contract RoaEscrowTest is Test {
     }
 
     function test_R4_07_OneRaoDepositThroughADisputeExpiry() public {
-        RoaEscrow low = new RoaEscrow(pauser, treasuryKey, disputeKey, treasury, 1000, 0, 0.1 ether, CAP);
+        RoaEscrow low = new RoaEscrow(pauser, treasuryKey, disputeKey, treasury, 1000, MIN_DEPOSIT_THRESHOLD, 0.1 ether, CAP);
         vm.prank(pauser);
         low.setInvited(payer, true);
         vm.prank(payer);
-        bytes32 jobId = low.fund{value: RAO}(REF, supplier, uint64(vm.getBlockTimestamp() + 1 days));
-        assertEq(low.getJob(jobId).depositDue, RAO);
+        bytes32 jobId = low.fund{value: 25_001 * RAO}(REF, supplier, uint64(vm.getBlockTimestamp() + 1 days));
+        assertEq(low.getJob(jobId).depositDue, FLOOR);
         vm.prank(supplier);
-        low.postDeposit{value: RAO}(jobId);
+        low.postDeposit{value: FLOOR}(jobId);
         vm.prank(supplier);
         low.deliver(jobId, HASH);
         vm.prank(payer);
         low.reject{value: 0.1 ether}(jobId, 75);
         vm.warp(vm.getBlockTimestamp() + 7 days + 1);
         low.expireDispute(jobId);
-        // released 0.75 rao less the 0.075 rao fee, plus the 1 rao deposit back; the bond back whole
-        assertEq(low.credits(supplier), 675_000_000 + RAO);
-        assertEq(low.credits(treasury), 75_000_000);
-        assertEq(low.credits(payer), 250_000_000 + 0.1 ether);
+        // released 18,750.75 rao less 1,875.075 rao fee, plus 500 rao deposit back; bond back whole
+        assertEq(low.credits(supplier), 16_875 * RAO + 675_000_000 + FLOOR);
+        assertEq(low.credits(treasury), 1_875 * RAO + 75_000_000);
+        assertEq(low.credits(payer), 6_250 * RAO + 250_000_000 + 0.1 ether);
         assertEq(uint256(low.getJob(jobId).closedBy), uint256(RoaEscrow.Close.Expiry));
         assertEq(low.held(), 0);
         assertEq(low.owed() % RAO, 0);
@@ -2081,7 +2119,7 @@ contract RoaEscrowTest is Test {
             } else if (!opened && !invitedNow) {
                 vm.expectRevert(RoaEscrow.NotInvited.selector);
             }
-            escrow.fund{value: RAO}(bytes32(uint256(100 + i)), supplier, deliverBy);
+            escrow.fund{value: FLOOR}(bytes32(uint256(100 + i)), supplier, deliverBy);
         }
         // the job funded first runs to its end whatever the pauser did
         _deliver(jobId);
@@ -2276,7 +2314,7 @@ contract RoaEscrowTest is Test {
         // of a small job; while that job is open, X cannot be proposed. No money is at risk.
         address x = address(0xBEEF);
         vm.prank(payer2);
-        bytes32 blocker = escrow.fund{value: RAO}(REF, x, uint64(vm.getBlockTimestamp() + 90 days));
+        bytes32 blocker = escrow.fund{value: FLOOR}(REF, x, uint64(vm.getBlockTimestamp() + 90 days));
         vm.prank(treasuryKey);
         vm.expectRevert(RoaEscrow.RoleAsParty.selector);
         escrow.proposeTreasury(x);
@@ -2285,7 +2323,7 @@ contract RoaEscrowTest is Test {
         escrow.pause();
         vm.prank(payer2);
         vm.expectRevert(RoaEscrow.Paused.selector);
-        escrow.fund{value: RAO}(bytes32(uint256(2)), x, uint64(vm.getBlockTimestamp() + 90 days));
+        escrow.fund{value: FLOOR}(bytes32(uint256(2)), x, uint64(vm.getBlockTimestamp() + 90 days));
         vm.warp(uint256(escrow.getJob(blocker).deliverBy) + 1);
         escrow.refundNoShow(blocker);
         assertEq(escrow.openJobs(x), 0);
@@ -2295,7 +2333,7 @@ contract RoaEscrowTest is Test {
         escrow.unpause();
         vm.prank(payer2); // once proposed, X cannot be named until the proposal is applied or lapses
         vm.expectRevert(RoaEscrow.RoleAsParty.selector);
-        escrow.fund{value: RAO}(bytes32(uint256(2)), x, uint64(vm.getBlockTimestamp() + 1 days));
+        escrow.fund{value: FLOOR}(bytes32(uint256(2)), x, uint64(vm.getBlockTimestamp() + 1 days));
         vm.warp(escrow.pendingTreasuryEta());
         escrow.applyTreasury();
         assertEq(escrow.treasury(), x);
@@ -2308,20 +2346,20 @@ contract RoaEscrowTest is Test {
         escrow.pause(); // 1. pause, and wait until PausedSet is on the chain
         vm.prank(payer2);
         vm.expectRevert(RoaEscrow.Paused.selector);
-        escrow.fund{value: RAO}(REF, x, uint64(vm.getBlockTimestamp() + 1 days));
+        escrow.fund{value: FLOOR}(REF, x, uint64(vm.getBlockTimestamp() + 1 days));
         vm.prank(treasuryKey);
         escrow.proposeTreasury(x); // 2. propose, and wait until TreasuryProposed is on the chain
         vm.prank(pauser);
         escrow.unpause(); // 3. unpause
         vm.prank(payer2);
         vm.expectRevert(RoaEscrow.RoleAsParty.selector);
-        escrow.fund{value: RAO}(REF, x, uint64(vm.getBlockTimestamp() + 1 days));
+        escrow.fund{value: FLOOR}(REF, x, uint64(vm.getBlockTimestamp() + 1 days));
         vm.warp(escrow.pendingTreasuryEta());
         escrow.applyTreasury();
         assertEq(escrow.treasury(), x);
         vm.prank(payer2);
         vm.expectRevert(RoaEscrow.RoleAsParty.selector);
-        escrow.fund{value: RAO}(REF, x, uint64(vm.getBlockTimestamp() + 1 days)); // now as the current Treasury
+        escrow.fund{value: FLOOR}(REF, x, uint64(vm.getBlockTimestamp() + 1 days)); // now as the current Treasury
     }
 
     // ------------------------------------------------------------------ verdict signature and Treasury walk checks
@@ -2771,5 +2809,324 @@ contract RoaEscrowTest is Test {
         escrow.resolve(unknown, 50, false, deadline, zeroTerms);
         _resolve(jobId, 50, false); // the funded job is untouched and still resolves
         assertEq(uint256(escrow.getJob(jobId).share), 50);
+    }
+
+    // ------------------------------------------------------------------ RAO-FLOOR-ADAPT (MIN_CONTRACT_CALL_VALUE = 500 rao)
+
+    /// RAO stays 1e9 and MIN_CONTRACT_CALL_VALUE is 5e11 (500 rao). Sub-floor fund calls revert
+    /// (NotWholeRao for non-whole-rao, BelowMinCallValue for whole rao < 500 rao), while an exact
+    /// 500-rao job funds, delivers, accepts, settles, and pays out cleanly.
+    function test_Floor_01_ConstantAndSubFloorFundBoundary() public {
+        assertEq(escrow.RAO(), 1_000_000_000);
+        assertEq(escrow.MIN_CONTRACT_CALL_VALUE(), 500_000_000_000);
+        uint64 deliverBy = uint64(vm.getBlockTimestamp() + 1 days);
+        vm.startPrank(payer);
+        vm.expectRevert(RoaEscrow.NoValue.selector);
+        escrow.fund{value: 0}(REF, supplier, deliverBy);
+        vm.expectRevert(RoaEscrow.NotWholeRao.selector);
+        escrow.fund{value: FLOOR - 1}(REF, supplier, deliverBy); // 499,999,999,999 wei
+        vm.expectRevert(RoaEscrow.BelowMinCallValue.selector);
+        escrow.fund{value: RAO}(REF, supplier, deliverBy); // 1 rao
+        vm.expectRevert(RoaEscrow.BelowMinCallValue.selector);
+        escrow.fund{value: 100 * RAO}(REF, supplier, deliverBy); // 100 rao (S5 failing value)
+        vm.expectRevert(RoaEscrow.BelowMinCallValue.selector);
+        escrow.fund{value: FLOOR - RAO}(REF, supplier, deliverBy); // 499 rao
+        bytes32 jobId = escrow.fund{value: FLOOR}(REF, supplier, deliverBy); // 500 rao clears the floor
+        vm.stopPrank();
+        assertEq(escrow.getJob(jobId).value, FLOOR);
+        assertEq(escrow.getJob(jobId).depositDue, 0);
+        assertGe(escrow.getJob(jobId).disputeFee, FLOOR);
+        _deliver(jobId);
+        _accept(jobId);
+        escrow.settle(jobId);
+        assertEq(escrow.credits(supplier), 450 * RAO);
+        assertEq(escrow.credits(treasury), 50 * RAO);
+        _assertBooks();
+    }
+
+    /// Safe depositThreshold governance and fund-time deposit invariant: constructor and
+    /// proposeAmounts refuse depositThreshold < 24,999 rao (preventing a dead zone where 2% falls
+    /// below 500 rao), while preserving exact 2% rounding without clamping; fund() also enforces the
+    /// depositDue floor directly as defense in depth.
+    function test_Floor_02_DepositInvariantAndSafeThresholdGovernance() public {
+        vm.expectRevert(RoaEscrow.BadAmount.selector);
+        new RoaEscrow(pauser, treasuryKey, disputeKey, treasury, 1000, 0, FLOOR, CAP);
+        vm.expectRevert(RoaEscrow.BadAmount.selector);
+        new RoaEscrow(pauser, treasuryKey, disputeKey, treasury, 1000, MIN_DEPOSIT_THRESHOLD - 1, FLOOR, CAP);
+        vm.startPrank(treasuryKey);
+        vm.expectRevert(RoaEscrow.BadAmount.selector);
+        escrow.proposeAmounts(0, FLOOR, CAP);
+        vm.expectRevert(RoaEscrow.BadAmount.selector);
+        escrow.proposeAmounts(MIN_DEPOSIT_THRESHOLD - 1, FLOOR, CAP);
+        escrow.proposeAmounts(MIN_DEPOSIT_THRESHOLD, FLOOR, CAP);
+        vm.stopPrank();
+        vm.warp(escrow.pendingAmountsEta());
+        escrow.applyAmounts();
+        assertEq(escrow.depositThreshold(), MIN_DEPOSIT_THRESHOLD);
+        uint64 deliverBy = uint64(vm.getBlockTimestamp() + 1 days);
+        vm.prank(payer);
+        bytes32 below = escrow.fund{value: 24_999 * RAO}(bytes32(uint256(1)), supplier, deliverBy);
+        assertEq(escrow.getJob(below).depositDue, 0);
+        vm.prank(payer);
+        bytes32 atEdge = escrow.fund{value: 25_000 * RAO}(bytes32(uint256(2)), supplier, deliverBy);
+        assertEq(escrow.getJob(atEdge).depositDue, FLOOR);
+        vm.prank(supplier);
+        escrow.postDeposit{value: FLOOR}(atEdge);
+        // Defense in depth in fund(): force depositThreshold = 0 in storage to prove fund() refuses a sub-floor 2% deposit
+        stdstore.target(address(escrow)).sig("depositThreshold()").checked_write(uint256(0));
+        assertEq(escrow.depositThreshold(), 0);
+        vm.prank(payer);
+        vm.expectRevert(RoaEscrow.BelowMinCallValue.selector);
+        escrow.fund{value: 24_999 * RAO}(bytes32(uint256(3)), supplier, deliverBy); // 2% = 499 rao < FLOOR
+        vm.prank(payer);
+        bytes32 ok = escrow.fund{value: 25_000 * RAO}(bytes32(uint256(4)), supplier, deliverBy); // 2% = 500 rao
+        assertEq(escrow.getJob(ok).depositDue, FLOOR);
+        _assertBooks();
+    }
+
+    /// Safe minDisputeFee governance and fund-time disputeFee invariant: minDisputeFee must be a whole
+    /// rao in [MIN_CONTRACT_CALL_VALUE, MAX_MIN_DISPUTE_FEE], guaranteeing every job's reject() bond
+    /// clears the floor; fund() also enforces disputeFee >= FLOOR as defense in depth.
+    function test_Floor_03_DisputeFeeInvariantAndRejectFloor() public {
+        vm.expectRevert(RoaEscrow.NotWholeRao.selector);
+        new RoaEscrow(pauser, treasuryKey, disputeKey, treasury, 1000, 100 ether, FLOOR - 1, CAP);
+        vm.expectRevert(RoaEscrow.NotWholeRao.selector);
+        new RoaEscrow(pauser, treasuryKey, disputeKey, treasury, 1000, 100 ether, FLOOR + 1, CAP);
+        vm.expectRevert(RoaEscrow.BadAmount.selector);
+        new RoaEscrow(pauser, treasuryKey, disputeKey, treasury, 1000, 100 ether, FLOOR - RAO, CAP);
+        RoaEscrow minFeeEscrow = new RoaEscrow(pauser, treasuryKey, disputeKey, treasury, 1000, MIN_DEPOSIT_THRESHOLD, FLOOR, CAP);
+        vm.prank(pauser);
+        minFeeEscrow.setInvited(payer, true);
+        uint64 deliverBy = uint64(vm.getBlockTimestamp() + 1 days);
+        // 500-rao job: 5% = 25 rao, governed by minDisputeFee = 500 rao; full dispute works at the exact floor
+        vm.prank(payer);
+        bytes32 jobId = minFeeEscrow.fund{value: FLOOR}(REF, supplier, deliverBy);
+        assertEq(minFeeEscrow.getJob(jobId).disputeFee, FLOOR);
+        vm.prank(supplier);
+        minFeeEscrow.deliver(jobId, HASH);
+        vm.prank(payer);
+        minFeeEscrow.reject{value: FLOOR}(jobId, 25);
+        vm.prank(supplier);
+        minFeeEscrow.answer(jobId, 75);
+        uint256 deadline = vm.getBlockTimestamp() + 1 days;
+        bytes memory sig = _signDigest(DISPUTE_PK, _digest(minFeeEscrow, jobId, 50, true, deadline));
+        vm.prank(relayer);
+        minFeeEscrow.resolve(jobId, 50, true, deadline, sig);
+        minFeeEscrow.settle(jobId);
+        // 50% released = 250 rao, fee = 25 rao, supplier gets 225 rao before dispute split;
+        // equal distance (25 vs 75 from 50) -> 250 rao each; supplier capped at 225 rao
+        assertEq(minFeeEscrow.credits(supplier), 0);
+        assertEq(minFeeEscrow.credits(payer), 250 * RAO + 250 * RAO);
+        assertEq(minFeeEscrow.credits(treasury), 25 * RAO + 250 * RAO + 225 * RAO);
+        assertEq(address(minFeeEscrow).balance, minFeeEscrow.held() + minFeeEscrow.owed());
+        // Defense in depth in fund(): force minDisputeFee = 100 rao in storage -> fund() refuses 500-rao job
+        stdstore.target(address(minFeeEscrow)).sig("minDisputeFee()").checked_write(uint256(100 * RAO));
+        vm.prank(payer);
+        vm.expectRevert(RoaEscrow.BelowMinCallValue.selector);
+        minFeeEscrow.fund{value: FLOOR}(bytes32(uint256(2)), supplier, deliverBy); // max(25, 100) < 500 rao
+        vm.prank(payer);
+        bytes32 bigEnough = minFeeEscrow.fund{value: 10_000 * RAO}(bytes32(uint256(3)), supplier, deliverBy); // 5% = 500 rao
+        assertEq(minFeeEscrow.getJob(bigEnough).disputeFee, FLOOR);
+    }
+
+    /// Safe maxHeld governance: 0 is allowed (handover / stop new jobs), positive values below
+    /// MIN_CONTRACT_CALL_VALUE are refused, and applyAmounts re-checks all three bounds.
+    function test_Floor_04_SafeMaxHeldGovernanceAndApplyAmountsCheck() public {
+        vm.expectRevert(RoaEscrow.BadAmount.selector);
+        new RoaEscrow(pauser, treasuryKey, disputeKey, treasury, 1000, 100 ether, FLOOR, 1);
+        vm.expectRevert(RoaEscrow.BadAmount.selector);
+        new RoaEscrow(pauser, treasuryKey, disputeKey, treasury, 1000, 100 ether, FLOOR, FLOOR - 1);
+        // maxHeld = 0 (handover) and maxHeld = FLOOR are both valid
+        RoaEscrow zeroCap = new RoaEscrow(pauser, treasuryKey, disputeKey, treasury, 1000, 100 ether, FLOOR, 0);
+        vm.prank(pauser);
+        zeroCap.setInvited(payer, true);
+        vm.prank(payer);
+        vm.expectRevert(RoaEscrow.OverCap.selector);
+        zeroCap.fund{value: FLOOR}(REF, supplier, uint64(vm.getBlockTimestamp() + 1 days));
+        RoaEscrow floorCap = new RoaEscrow(pauser, treasuryKey, disputeKey, treasury, 1000, 100 ether, FLOOR, FLOOR);
+        assertEq(floorCap.maxHeld(), FLOOR);
+        vm.startPrank(treasuryKey);
+        vm.expectRevert(RoaEscrow.BadAmount.selector);
+        escrow.proposeAmounts(100 ether, FLOOR, RAO);
+        vm.expectRevert(RoaEscrow.BadAmount.selector);
+        escrow.proposeAmounts(100 ether, FLOOR, FLOOR - 1);
+        escrow.proposeAmounts(100 ether, FLOOR, 0);
+        vm.stopPrank();
+        vm.warp(escrow.pendingAmountsEta());
+        // Defense in depth in applyAmounts(): corrupt pendingMaxHeld to a sub-floor positive value
+        stdstore.target(address(escrow)).sig("pendingMaxHeld()").checked_write(uint256(100 * RAO));
+        vm.expectRevert(RoaEscrow.BadAmount.selector);
+        escrow.applyAmounts();
+        stdstore.target(address(escrow)).sig("pendingMaxHeld()").checked_write(uint256(0));
+        escrow.applyAmounts();
+        assertEq(escrow.maxHeld(), 0);
+    }
+
+    /// Every payable transition (postDeposit and reject) rejects sub-floor calls: mismatched values
+    /// revert WrongValue, and even if storage were forced below FLOOR, postDeposit and reject still
+    /// revert BelowMinCallValue.
+    function test_Floor_05_PayableTransitionsPostDepositAndRejectEnforceFloor() public {
+        bytes32 jobId = _fund(200 ether); // depositDue = 4 ether, disputeFee = 10 ether
+        vm.prank(supplier);
+        vm.expectRevert(RoaEscrow.WrongValue.selector);
+        escrow.postDeposit{value: 100 * RAO}(jobId);
+        // Force job.depositDue (slot base + 5) to 499 rao to reach postDeposit's BelowMinCallValue guard
+        uint256 base = uint256(keccak256(abi.encode(jobId, JOBS_SLOT)));
+        vm.store(address(escrow), bytes32(base + 5), bytes32(uint256(FLOOR - RAO)));
+        assertEq(escrow.getJob(jobId).depositDue, FLOOR - RAO);
+        vm.prank(supplier);
+        vm.expectRevert(RoaEscrow.BelowMinCallValue.selector);
+        escrow.postDeposit{value: FLOOR - RAO}(jobId);
+        // Restore depositDue = 4 ether, post deposit and deliver, then test reject's guard
+        vm.store(address(escrow), bytes32(base + 5), bytes32(uint256(4 ether)));
+        vm.prank(supplier);
+        escrow.postDeposit{value: 4 ether}(jobId);
+        _deliver(jobId);
+        vm.prank(payer);
+        vm.expectRevert(RoaEscrow.WrongValue.selector);
+        escrow.reject{value: 100 * RAO}(jobId, 25);
+        // Force job.disputeFee (slot base + 7) to 499 rao to reach reject's BelowMinCallValue guard
+        vm.store(address(escrow), bytes32(base + 7), bytes32(uint256(FLOOR - RAO)));
+        assertEq(escrow.getJob(jobId).disputeFee, FLOOR - RAO);
+        vm.prank(payer);
+        vm.expectRevert(RoaEscrow.BelowMinCallValue.selector);
+        escrow.reject{value: FLOOR - RAO}(jobId, 25);
+        // Restore disputeFee = 10 ether and verify normal reject works
+        vm.store(address(escrow), bytes32(base + 7), bytes32(uint256(10 ether)));
+        _reject(jobId, 25);
+        assertEq(escrow.getJob(jobId).bond, 10 ether);
+        _assertBooks();
+    }
+
+    /// Plain EOA recipients withdraw both sub-floor whole-rao credits (e.g. 450 rao / 50 rao from a
+    /// 500-rao job) and floor-clearing credits cleanly.
+    function test_Floor_06_EoaRecipientWithdrawsSubFloorAndAboveFloor() public {
+        assertEq(supplier.code.length, 0);
+        assertEq(treasury.code.length, 0);
+        bytes32 small = _fund(FLOOR); // 500 rao -> 450 rao to Supplier, 50 rao to Treasury (both < FLOOR)
+        _deliver(small);
+        _accept(small);
+        escrow.settle(small);
+        uint256 supBefore = supplier.balance;
+        uint256 treBefore = treasury.balance;
+        vm.prank(supplier);
+        escrow.withdraw();
+        vm.prank(treasury);
+        escrow.withdraw();
+        assertEq(supplier.balance - supBefore, 450 * RAO);
+        assertEq(treasury.balance - treBefore, 50 * RAO);
+        assertEq(escrow.credits(supplier), 0);
+        assertEq(escrow.credits(treasury), 0);
+        // Also verify above-floor EOA withdrawal
+        vm.prank(payer);
+        bytes32 big = escrow.fund{value: 10 ether}(bytes32(uint256(2)), supplier, uint64(vm.getBlockTimestamp() + 1 days));
+        _deliver(big);
+        _accept(big);
+        escrow.settle(big);
+        supBefore = supplier.balance;
+        treBefore = treasury.balance;
+        vm.prank(supplier);
+        escrow.withdraw();
+        vm.prank(treasury);
+        escrow.withdraw();
+        assertEq(supplier.balance - supBefore, 9 ether);
+        assertEq(treasury.balance - treBefore, 1 ether);
+        _assertBooks();
+    }
+
+    /// Accepting contract recipients (code.length > 0) withdraw both floor-clearing and sub-floor
+    /// credits cleanly on local EVM.
+    function test_Floor_07_ContractRecipientWithdrawsAboveAndBelowFloor() public {
+        ContractRecipient supContract = new ContractRecipient();
+        ContractRecipient treContract = new ContractRecipient();
+        assertGt(address(supContract).code.length, 0);
+        assertGt(address(treContract).code.length, 0);
+        RoaEscrow cEscrow = new RoaEscrow(pauser, treasuryKey, disputeKey, address(treContract), 1000, 100 ether, 0.1 ether, CAP);
+        vm.prank(pauser);
+        cEscrow.setInvited(payer, true);
+        uint64 deliverBy = uint64(vm.getBlockTimestamp() + 1 days);
+        // Floor-clearing withdrawal to contract Supplier and contract Treasury
+        vm.prank(payer);
+        bytes32 big = cEscrow.fund{value: 1 ether}(bytes32(uint256(1)), address(supContract), deliverBy);
+        vm.prank(address(supContract));
+        cEscrow.deliver(big, HASH);
+        vm.prank(payer);
+        cEscrow.accept(big);
+        cEscrow.settle(big);
+        supContract.pull(cEscrow);
+        treContract.pull(cEscrow);
+        assertEq(address(supContract).balance, 0.9 ether);
+        assertEq(address(treContract).balance, 0.1 ether);
+        // Sub-floor whole-rao withdrawal (450 rao / 50 rao) to accepting contracts on local EVM
+        vm.prank(payer);
+        bytes32 small = cEscrow.fund{value: FLOOR}(bytes32(uint256(2)), address(supContract), deliverBy);
+        vm.prank(address(supContract));
+        cEscrow.deliver(small, HASH);
+        vm.prank(payer);
+        cEscrow.accept(small);
+        cEscrow.settle(small);
+        supContract.pull(cEscrow);
+        treContract.pull(cEscrow);
+        assertEq(address(supContract).balance, 0.9 ether + 450 * RAO);
+        assertEq(address(treContract).balance, 0.1 ether + 50 * RAO);
+        assertEq(cEscrow.owed(), 0);
+        assertEq(address(cEscrow).balance, 0);
+    }
+
+    /// If the target chain enforces MIN_CONTRACT_CALL_VALUE on internal calls to code-bearing
+    /// recipients, a sub-floor withdrawal reverts cleanly (SendFailed) with all credits preserved,
+    /// and succeeds once accumulated credits reach MIN_CONTRACT_CALL_VALUE.
+    function test_Floor_08_FloorEnforcingContractRecipientPreservesCreditUntilAccumulated() public {
+        FloorContractRecipient supContract = new FloorContractRecipient(FLOOR);
+        FloorContractRecipient treContract = new FloorContractRecipient(FLOOR);
+        RoaEscrow cEscrow = new RoaEscrow(pauser, treasuryKey, disputeKey, address(treContract), 1000, 100 ether, 0.1 ether, CAP);
+        vm.prank(pauser);
+        cEscrow.setInvited(payer, true);
+        uint64 deliverBy = uint64(vm.getBlockTimestamp() + 1 days);
+        // Job 1: 500 rao -> 450 rao to Supplier, 50 rao to Treasury (both < FLOOR)
+        vm.prank(payer);
+        bytes32 j1 = cEscrow.fund{value: FLOOR}(bytes32(uint256(1)), address(supContract), deliverBy);
+        vm.prank(address(supContract));
+        cEscrow.deliver(j1, HASH);
+        vm.prank(payer);
+        cEscrow.accept(j1);
+        cEscrow.settle(j1);
+        vm.expectRevert(RoaEscrow.SendFailed.selector);
+        supContract.pull(cEscrow);
+        vm.expectRevert(RoaEscrow.SendFailed.selector);
+        treContract.pull(cEscrow);
+        // Credits and accounting are completely preserved on revert
+        assertEq(cEscrow.credits(address(supContract)), 450 * RAO);
+        assertEq(cEscrow.credits(address(treContract)), 50 * RAO);
+        assertEq(cEscrow.owed(), FLOOR);
+        assertEq(address(cEscrow).balance, FLOOR);
+        // Jobs 2..10: Supplier crosses 500 rao at job 2 (900 rao); Treasury crosses 500 rao at job 10 (500 rao)
+        for (uint256 i = 2; i <= 10; i++) {
+            vm.prank(payer);
+            bytes32 j = cEscrow.fund{value: FLOOR}(bytes32(i), address(supContract), deliverBy);
+            vm.prank(address(supContract));
+            cEscrow.deliver(j, HASH);
+            vm.prank(payer);
+            cEscrow.accept(j);
+            cEscrow.settle(j);
+            if (i == 2) {
+                supContract.pull(cEscrow); // 900 rao >= FLOOR succeeds
+                assertEq(address(supContract).balance, 900 * RAO);
+                assertEq(cEscrow.credits(address(supContract)), 0);
+            }
+            if (i < 10) {
+                vm.expectRevert(RoaEscrow.SendFailed.selector);
+                treContract.pull(cEscrow);
+                assertEq(cEscrow.credits(address(treContract)), i * 50 * RAO);
+            }
+        }
+        // At job 10: Treasury reaches 500 rao == FLOOR, Supplier has 8 * 450 = 3,600 rao -> both succeed
+        treContract.pull(cEscrow);
+        supContract.pull(cEscrow);
+        assertEq(address(treContract).balance, FLOOR);
+        assertEq(address(supContract).balance, 4_500 * RAO);
+        assertEq(cEscrow.owed(), 0);
+        assertEq(address(cEscrow).balance, 0);
+        assertTrue(cEscrow.solvent());
     }
 }

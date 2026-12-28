@@ -54,6 +54,8 @@ FOUNDRY = ROOT / "contracts" / "escrow" / "test" / "RoaEscrow.t.sol"
 UNIT = {"": 1, "days": 86_400, "hours": 3_600}
 E = 10**18
 R = M.RAO
+F = M.MIN_CONTRACT_CALL_VALUE
+MIN_THRESH = 24_999 * R
 T0 = 1_000_000
 DAY = 86_400
 
@@ -122,13 +124,14 @@ def _resolve(model: M.EscrowModel, job: str, share: int, seen: bool, now: int, p
 def test_contract_numbers_match_the_model_and_the_papers() -> None:
     found = {name: int(number.replace("_", "")) * UNIT[unit] for name, number, unit in re.findall(r"constant (\w+) = ([0-9_]+)\s*(days|hours)?;", _source())}
     names = ("BP", "HARD_MAX_FEE_BP", "MIN_FEE_BP", "MAX_FEE_STEP_BP", "FEE_STEP_PERIOD", "NOTICE", "APPLY_WINDOW", "REVIEW",
-             "ANSWER", "DISPUTE", "MIN_DELIVERY", "MAX_DELIVERY", "DEPOSIT_BP", "DISPUTE_FEE_BP", "MAX_MIN_DISPUTE_FEE", "RAO")  # fmt: skip
-    assert set(found) == set(names)  # 16 constants, no more, no fewer
+             "ANSWER", "DISPUTE", "MIN_DELIVERY", "MAX_DELIVERY", "DEPOSIT_BP", "DISPUTE_FEE_BP", "MAX_MIN_DISPUTE_FEE", "RAO",
+             "MIN_CONTRACT_CALL_VALUE")  # fmt: skip
+    assert set(found) == set(names)  # 17 constants, no more, no fewer
     for name in names:
         assert found[name] == getattr(M, name), name
     assert (M.HARD_MAX_FEE_BP, M.MIN_FEE_BP, M.MAX_FEE_STEP_BP) == (1500, 500, 250)  # C17: 15% ceiling, 5-15%, 2.5 points
     assert (M.NOTICE, M.APPLY_WINDOW, M.REVIEW, M.ANSWER, M.DISPUTE) == (14 * DAY, 7 * DAY, 72 * 3_600, 48 * 3_600, 7 * DAY)
-    assert (M.MIN_DELIVERY, M.MAX_DELIVERY, M.RAO) == (DAY, 90 * DAY, 10**9)
+    assert (M.MIN_DELIVERY, M.MAX_DELIVERY, M.RAO, M.MIN_CONTRACT_CALL_VALUE) == (DAY, 90 * DAY, 10**9, 500 * 10**9)
     assert (M.DEPOSIT_BP, M.DISPUTE_FEE_BP, M.SHARES) == (200, 500, (0, 25, 50, 75, 100))
     assert M.MAX_MIN_DISPUTE_FEE == 10**18  # the minimum dispute fee is at most 1 TAO
 
@@ -141,7 +144,7 @@ def test_contract_shape_no_owner_no_upgrade_one_send() -> None:
     functions = set(re.findall(r"function (\w+)\(", source))
     assert set(M.FUNCTIONS) <= functions
     errors = re.findall(r"error (\w+)\(\);", source)
-    assert len(errors) == 34 and tuple(errors) == M.ERRORS  # same names, same order
+    assert len(errors) == 35 and tuple(errors) == M.ERRORS  # same names, same order
     for banned in ("selfdestruct", "delegatecall", "onlyOwner", "owner()", "upgradeTo", "initialize(", "multisig", "treasurySafe", "NotSafe"):
         assert banned not in source, banned
     assert source.count(".call{value:") == 1 and "function withdraw() external nonReentrant" in source
@@ -162,7 +165,7 @@ def test_contract_shape_no_owner_no_upgrade_one_send() -> None:
     assert re.search(r"\|\| \(pendingTreasury != address\(0\) && block\.timestamp <= pendingTreasuryEta \+ APPLY_WINDOW\s+&& who == pendingTreasury\)", source)  # pending Treasury role check
     foundry = FOUNDRY.read_text(encoding="utf-8")
     assert foundry.startswith("// SPDX-License-Identifier: Apache-2.0")  # the licence rule covers the tests too
-    assert len(re.findall(r"function test\w*\(", foundry)) == 90  # 90 Foundry escrow tests
+    assert len(re.findall(r"function test\w*\(", foundry)) == 98  # 98 Foundry escrow tests
     assert "block.timestamp" not in foundry  # after vm.warp the tests read vm.getBlockTimestamp() (via_ir)
     assert foundry.count("assertGt(w.hit[") == 4  # the Treasury walk asserts that each path ran
     assert "vm.getChainId(), // Never block.chainid" in foundry and "uint256 home = vm.getChainId();" in foundry  # the digest and the chain test
@@ -205,13 +208,25 @@ def test_constructor_needs_four_distinct_addresses_a_fee_in_bounds_and_a_whole_r
             _model(fee_bp=bad)
     with pytest.raises(M.Revert, match="BadAmount"):
         _model(min_dispute_fee=0)
+    with pytest.raises(M.Revert, match="BadAmount"):
+        _model(min_dispute_fee=F - R)
     with pytest.raises(M.Revert, match="NotWholeRao"):
         _model(min_dispute_fee=E // 10 + 1)
+    with pytest.raises(M.Revert, match="NotWholeRao"):
+        _model(min_dispute_fee=F - 1)
     with pytest.raises(M.Revert, match="BadAmount"):
         _model(min_dispute_fee=M.MAX_MIN_DISPUTE_FEE + R)  # the constant upper bound
+    with pytest.raises(M.Revert, match="BadAmount"):
+        _model(deposit_threshold=0)
+    with pytest.raises(M.Revert, match="BadAmount"):
+        _model(deposit_threshold=MIN_THRESH - 1)
+    with pytest.raises(M.Revert, match="BadAmount"):
+        _model(max_held=1)
+    with pytest.raises(M.Revert, match="BadAmount"):
+        _model(max_held=F - 1)
     _model(min_dispute_fee=M.MAX_MIN_DISPUTE_FEE)
     _model(fee_bp=500)
-    _model(fee_bp=1500, deposit_threshold=0, max_held=0)
+    _model(fee_bp=1500, deposit_threshold=MIN_THRESH, min_dispute_fee=F, max_held=0)
 
 
 def test_role_addresses_can_never_be_parties() -> None:
@@ -277,6 +292,10 @@ def test_fund_takes_whole_rao_under_the_cap_with_a_deadline_between_a_day_and_90
         model.fund(PAYER, _ref(1), SUP, T0 + DAY, 0, T0)
     with pytest.raises(M.Revert, match="NotWholeRao"):
         model.fund(PAYER, _ref(1), SUP, T0 + DAY, E + 1, T0)
+    with pytest.raises(M.Revert, match="BelowMinCallValue"):
+        model.fund(PAYER, _ref(1), SUP, T0 + DAY, R, T0)
+    with pytest.raises(M.Revert, match="BelowMinCallValue"):
+        model.fund(PAYER, _ref(1), SUP, T0 + DAY, F - R, T0)
     with pytest.raises(M.Revert, match="OverCap"):
         model.fund(PAYER, _ref(1), SUP, T0 + DAY, 10 * E + R, T0)
     for bad in (T0, T0 + 1, T0 + M.MIN_DELIVERY - 1, T0 + M.MAX_DELIVERY + 1):
@@ -284,7 +303,7 @@ def test_fund_takes_whole_rao_under_the_cap_with_a_deadline_between_a_day_and_90
             model.fund(PAYER, _ref(1), SUP, bad, E, T0)
     model.fund(PAYER, _ref(1), SUP, T0 + M.MAX_DELIVERY, 10 * E, T0)  # exactly at the cap and the limit
     with pytest.raises(M.Revert, match="OverCap"):
-        model.fund(PAYER, _ref(2), SUP, T0 + DAY, R, T0)
+        model.fund(PAYER, _ref(2), SUP, T0 + DAY, F, T0)
     model.pause(PAUSER)
     with pytest.raises(M.Revert, match="Paused"):
         model.fund(PAYER, _ref(2), SUP, T0 + DAY, 0, T0)  # Paused is checked first
@@ -319,7 +338,7 @@ def test_deposit_and_dispute_fee_are_whole_rao() -> None:
     assert model.jobs[job].dispute_fee == 5 * E + R  # 5% = 5 TAO + 1.85 rao -> 5 TAO + 1 rao
     with pytest.raises(M.Revert, match="WrongValue"):
         model.post_deposit(SUP, job, 2 * E + 74 * R // 100, T0)
-    small = model.fund(PAYER, _ref(2), SUP, T0 + DAY, R, T0)
+    small = model.fund(PAYER, _ref(2), SUP, T0 + DAY, F, T0)
     assert model.jobs[small].deposit_due == 0 and model.jobs[small].dispute_fee == E // 10  # the minimum governs
 
 
@@ -538,7 +557,7 @@ def test_no_verdict_releases_the_smaller_stated_share(payer_share, answer, share
 
 def test_no_verdict_on_odd_rao_jobs_keeps_the_books_exact() -> None:
     model = _model()
-    for i, value in enumerate((R, 3 * R, 21 * R, 1007 * R)):
+    for i, value in enumerate((501 * R, 503 * R, 521 * R, 1007 * R)):
         job = model.fund(PAYER, _ref(100 + i), SUP, T0 + DAY, value, T0)
         model.deliver(SUP, job, HASH, T0)
         model.reject(PAYER, job, 75, model.jobs[job].dispute_fee, T0 + 1)
@@ -580,17 +599,17 @@ def test_only_invited_payers_fund_until_the_contract_is_opened_to_all() -> None:
 
 
 def test_deposit_due_is_at_least_one_rao_above_the_threshold() -> None:
-    model = _model(deposit_threshold=0)  # every job is above the threshold
-    for i, (value, due) in enumerate(((R, R), (49 * R, R), (50 * R, R), (100 * R, 2 * R))):
+    model = _model(deposit_threshold=MIN_THRESH)  # lowest safe threshold (24,999 rao)
+    for i, (value, due) in enumerate(((24_999 * R, 0), (25_000 * R, 500 * R), (25_049 * R, 500 * R), (25_050 * R, 501 * R))):
         job = model.fund(PAYER, _ref(i), SUP, T0 + DAY, value, T0)
-        assert model.jobs[job].deposit_due == due  # 2% rounds down to 0 below 50 rao: one rao instead
-    job = M.job_id_of(PAYER, _ref(0))
+        assert model.jobs[job].deposit_due == due  # exact 2% rounded down to whole rao, always >= 500 rao
+    job = M.job_id_of(PAYER, _ref(1))
     with pytest.raises(M.Revert, match="DepositMissing"):
         model.deliver(SUP, job, HASH, T0)
-    model.post_deposit(SUP, job, R, T0)
+    model.post_deposit(SUP, job, F, T0)
     model.deliver(SUP, job, HASH, T0)
     model.accept(PAYER, job, T0 + 1)
-    assert model.settle(ANYONE, job, T0 + 2)["supplier"] == 9 * R // 10 + R and model.books_exact()
+    assert model.settle(ANYONE, job, T0 + 2)["supplier"] == 22_500 * R + F and model.books_exact()
 
 
 def test_losing_supplier_pays_only_out_of_what_the_job_pays_it() -> None:
@@ -652,10 +671,16 @@ def test_amounts_change_with_notice_clear_their_pending_values_and_never_touch_a
     funded = model.fund(PAYER, _ref(1), SUP, T0 + DAY, 10 * E, T0)
     with pytest.raises(M.Revert, match="BadAmount"):
         model.propose_amounts(TKEY, 50 * E, 0, 30 * E, T0)
+    with pytest.raises(M.Revert, match="BadAmount"):
+        model.propose_amounts(TKEY, 50 * E, F - R, 30 * E, T0)  # below the contract-call floor
     with pytest.raises(M.Revert, match="NotWholeRao"):
         model.propose_amounts(TKEY, 50 * E, R + 1, 30 * E, T0)  # under the 1 TAO cap, not whole rao
     with pytest.raises(M.Revert, match="BadAmount"):
         model.propose_amounts(TKEY, 50 * E, M.MAX_MIN_DISPUTE_FEE + R, 30 * E, T0)  # the constant upper bound
+    with pytest.raises(M.Revert, match="BadAmount"):
+        model.propose_amounts(TKEY, MIN_THRESH - 1, F, 30 * E, T0)  # threshold below safe floor
+    with pytest.raises(M.Revert, match="BadAmount"):
+        model.propose_amounts(TKEY, 50 * E, F, F - 1, T0)  # positive maxHeld below floor
     model.propose_amounts(TKEY, 5 * E, E, 30 * E, T0)
     with pytest.raises(M.Revert, match="NotYet"):
         model.apply_amounts(ANYONE, T0 + M.NOTICE - 1)
@@ -806,7 +831,7 @@ def test_random_walk_keeps_the_books_exact_and_never_pays_a_stranger() -> None:
     treasuries = {TREASURY}
     jobs: list[str] = []
     now = T0
-    values = (R, 1000 * R + 7 * R, E, 10 * E + 3 * R, 100 * E + 37 * R, 150 * E)
+    values = (F, 1000 * R + 7 * R, E, 10 * E + 3 * R, 100 * E + 37 * R, 150 * E)
     for step in range(600):
         now += rng.randint(0, 40_000)
         job = rng.choice(jobs) if jobs and rng.random() < 0.9 else _ref(rng.randint(10_000, 10_010))
@@ -870,7 +895,7 @@ def test_random_walk_keeps_the_books_exact_and_never_pays_a_stranger() -> None:
                     model.apply_fee(ANYONE, now)
             else:
                 if model.pending_amounts is None:
-                    model.propose_amounts(TKEY, rng.choice((0, 50 * E, 100 * E)), rng.choice((E // 10, R)), rng.choice((200 * E, 500 * E)), now)
+                    model.propose_amounts(TKEY, rng.choice((MIN_THRESH, 50 * E, 100 * E)), rng.choice((E // 10, F)), rng.choice((200 * E, 500 * E)), now)
                 elif rng.random() < 0.2:
                     model.cancel_amounts(TKEY)
                 else:
@@ -997,7 +1022,7 @@ def test_pauser_calls_never_touch_a_funded_job() -> None:
                 stopped = False
             expected = "Paused" if stopped else ("NotInvited" if not (opened or invited) else None)
             try:
-                model.fund(PAYER, _ref(100 + i), SUP, T0 + DAY, R, T0)
+                model.fund(PAYER, _ref(100 + i), SUP, T0 + DAY, F, T0)
                 got = None
             except M.Revert as error:
                 got = error.name
@@ -1129,18 +1154,18 @@ def test_malformed_or_malleable_signatures_are_refused() -> None:
 def test_naming_the_intended_treasury_as_a_supplier_delays_the_change() -> None:
     """Known and accepted: the runbook changes the Treasury as pause, propose, unpause."""
     model = _model()
-    blocker = model.fund(PAYER2, _ref(1), NEW_TREASURY, T0 + M.MAX_DELIVERY, R, T0)
+    blocker = model.fund(PAYER2, _ref(1), NEW_TREASURY, T0 + M.MAX_DELIVERY, F, T0)
     with pytest.raises(M.Revert, match="RoleAsParty"):
         model.propose_treasury(TKEY, NEW_TREASURY, T0)
     model.pause(PAUSER)
     with pytest.raises(M.Revert, match="Paused"):
-        model.fund(PAYER2, _ref(2), NEW_TREASURY, T0 + DAY, R, T0)
+        model.fund(PAYER2, _ref(2), NEW_TREASURY, T0 + DAY, F, T0)
     end = T0 + M.MAX_DELIVERY + 1
     model.refund_no_show(ANYONE, blocker, end)
     model.propose_treasury(TKEY, NEW_TREASURY, end)
     model.unpause(PAUSER)
     with pytest.raises(M.Revert, match="RoleAsParty"):
-        model.fund(PAYER2, _ref(2), NEW_TREASURY, end + DAY, R, end)
+        model.fund(PAYER2, _ref(2), NEW_TREASURY, end + DAY, F, end)
     model.apply_treasury(ANYONE, end + M.NOTICE)
     assert model.treasury == NEW_TREASURY and model.books_exact()
 
@@ -1390,3 +1415,149 @@ def test_a_verdict_for_a_job_id_never_funded_is_refused() -> None:
     zero = _sign(DISPUTE_PK, model.verdict_digest(unknown, 50, False, deadline))
     with pytest.raises(M.Revert, match="BadState"):
         model.resolve(ANYONE, unknown, 50, False, deadline, zero, after)
+
+
+# ---------------------------------------------------------------------- RAO-FLOOR-ADAPT
+
+
+def test_sub_floor_fund_reverts_and_floor_clears() -> None:
+    model = _model()
+    with pytest.raises(M.Revert, match="NoValue"):
+        model.fund(PAYER, _ref(1), SUP, T0 + DAY, 0, T0)
+    with pytest.raises(M.Revert, match="NotWholeRao"):
+        model.fund(PAYER, _ref(1), SUP, T0 + DAY, F - 1, T0)  # 499,999,999,999 wei
+    for sub in (R, 100 * R, F - R):
+        with pytest.raises(M.Revert, match="BelowMinCallValue"):
+            model.fund(PAYER, _ref(1), SUP, T0 + DAY, sub, T0)
+    job = model.fund(PAYER, _ref(1), SUP, T0 + DAY, F, T0)
+    assert model.jobs[job].value == F and model.jobs[job].deposit_due == 0
+    model.deliver(SUP, job, HASH, T0)
+    model.accept(PAYER, job, T0 + 1)
+    model.settle(ANYONE, job, T0 + 2)
+    assert model.credits == {SUP: 450 * R, TREASURY: 50 * R} and model.books_exact()
+
+
+def test_fund_time_deposit_invariant_and_safe_threshold_governance() -> None:
+    for bad in (0, 100 * R, MIN_THRESH - 1):
+        with pytest.raises(M.Revert, match="BadAmount"):
+            _model(deposit_threshold=bad)
+    model = _model(deposit_threshold=MIN_THRESH, min_dispute_fee=F)
+    below = model.fund(PAYER, _ref(1), SUP, T0 + DAY, 24_999 * R, T0)
+    assert model.jobs[below].deposit_due == 0
+    edge = model.fund(PAYER, _ref(2), SUP, T0 + DAY, 25_000 * R, T0)
+    assert model.jobs[edge].deposit_due == F
+    model.post_deposit(SUP, edge, F, T0)
+    # Defense in depth in fund(): forcing deposit_threshold below safe floor still blocks sub-floor 2% deposits
+    model.deposit_threshold = 0
+    with pytest.raises(M.Revert, match="BelowMinCallValue"):
+        model.fund(PAYER, _ref(3), SUP, T0 + DAY, 24_999 * R, T0)
+    ok = model.fund(PAYER, _ref(4), SUP, T0 + DAY, 25_000 * R, T0)
+    assert model.jobs[ok].deposit_due == F and model.books_exact()
+
+
+def test_fund_time_dispute_fee_invariant_and_safe_min_fee_governance() -> None:
+    for bad in (0, R, 100 * R, F - R, M.MAX_MIN_DISPUTE_FEE + R):
+        with pytest.raises(M.Revert, match="BadAmount"):
+            _model(min_dispute_fee=bad)
+    for bad in (F - 1, F + 1):
+        with pytest.raises(M.Revert, match="NotWholeRao"):
+            _model(min_dispute_fee=bad)
+    model = _model(deposit_threshold=MIN_THRESH, min_dispute_fee=F)
+    job = model.fund(PAYER, _ref(1), SUP, T0 + DAY, F, T0)
+    assert model.jobs[job].dispute_fee == F
+    model.deliver(SUP, job, HASH, T0)
+    model.reject(PAYER, job, 25, F, T0 + 1)
+    model.answer(SUP, job, 75, T0 + 2)
+    _resolve(model, job, 50, True, T0 + 3)
+    model.settle(ANYONE, job, T0 + 4)
+    assert model.books_exact()
+    # Defense in depth in fund(): forcing min_dispute_fee below F blocks sub-floor disputeFee
+    model.min_dispute_fee = 100 * R
+    with pytest.raises(M.Revert, match="BelowMinCallValue"):
+        model.fund(PAYER, _ref(2), SUP, T0 + DAY, F, T0)
+    big = model.fund(PAYER, _ref(3), SUP, T0 + DAY, 10_000 * R, T0)
+    assert model.jobs[big].dispute_fee == F and model.books_exact()
+
+
+def test_safe_max_held_governance_and_apply_amounts_recheck() -> None:
+    for bad in (1, R, F - 1):
+        with pytest.raises(M.Revert, match="BadAmount"):
+            _model(max_held=bad)
+    zero_cap = _model(max_held=0)
+    with pytest.raises(M.Revert, match="OverCap"):
+        zero_cap.fund(PAYER, _ref(1), SUP, T0 + DAY, F, T0)
+    model = _model()
+    model.propose_amounts(TKEY, MIN_THRESH, F, 0, T0)
+    # Defense in depth in apply_amounts(): corrupted pending amounts revert
+    model.pending_amounts = (MIN_THRESH, F, 100 * R, T0 + M.NOTICE)
+    with pytest.raises(M.Revert, match="BadAmount"):
+        model.apply_amounts(ANYONE, T0 + M.NOTICE)
+    model.pending_amounts = (MIN_THRESH, F, 0, T0 + M.NOTICE)
+    model.apply_amounts(ANYONE, T0 + M.NOTICE)
+    assert model.max_held == 0
+
+
+def test_post_deposit_and_reject_enforce_floor() -> None:
+    model = _model()
+    job = model.fund(PAYER, _ref(1), SUP, T0 + DAY, 200 * E, T0)
+    with pytest.raises(M.Revert, match="WrongValue"):
+        model.post_deposit(SUP, job, 100 * R, T0)
+    model.jobs[job].deposit_due = F - R  # defense in depth
+    with pytest.raises(M.Revert, match="BelowMinCallValue"):
+        model.post_deposit(SUP, job, F - R, T0)
+    model.jobs[job].deposit_due = 4 * E
+    model.post_deposit(SUP, job, 4 * E, T0)
+    model.deliver(SUP, job, HASH, T0)
+    with pytest.raises(M.Revert, match="WrongValue"):
+        model.reject(PAYER, job, 25, 100 * R, T0 + 1)
+    model.jobs[job].dispute_fee = F - R  # defense in depth
+    with pytest.raises(M.Revert, match="BelowMinCallValue"):
+        model.reject(PAYER, job, 25, F - R, T0 + 1)
+    model.jobs[job].dispute_fee = 10 * E
+    model.reject(PAYER, job, 25, 10 * E, T0 + 1)
+    assert model.books_exact()
+
+
+def test_eoa_and_contract_recipient_withdrawals_with_and_without_chain_floor() -> None:
+    # EOA recipients withdraw sub-floor whole-rao credits even when contract_floor=True
+    eoa_model = _model()
+    job = _delivered(eoa_model, value=F)
+    eoa_model.accept(PAYER, job, T0 + 1)
+    eoa_model.settle(ANYONE, job, T0 + 2)
+    assert eoa_model.withdraw(SUP, contract_floor=True) == 450 * R
+    assert eoa_model.withdraw(TREASURY, contract_floor=True) == 50 * R
+    assert eoa_model.owed == 0 and eoa_model.books_exact()
+
+    # Accepting contract recipients withdraw above-floor and sub-floor on local EVM (contract_floor=False)
+    c_model = _model(has_code=(SUP, TREASURY))
+    big = _delivered(c_model, value=E, ref=1)
+    c_model.accept(PAYER, big, T0 + 1)
+    c_model.settle(ANYONE, big, T0 + 2)
+    assert c_model.withdraw(SUP, contract_floor=True) == 9 * E // 10
+    assert c_model.withdraw(TREASURY, contract_floor=True) == E // 10
+    small = _delivered(c_model, value=F, ref=2)
+    c_model.accept(PAYER, small, T0 + 1)
+    c_model.settle(ANYONE, small, T0 + 2)
+    assert c_model.withdraw(SUP, contract_floor=False) == 450 * R
+    assert c_model.withdraw(TREASURY, contract_floor=False) == 50 * R
+
+    # Under contract_floor=True, sub-floor contract withdrawals revert SendFailed preserving credits
+    # until accumulated credits reach MIN_CONTRACT_CALL_VALUE
+    f_model = _model(has_code=(SUP, TREASURY))
+    for i in range(1, 11):
+        j = _delivered(f_model, value=F, ref=i)
+        f_model.accept(PAYER, j, T0 + 1)
+        f_model.settle(ANYONE, j, T0 + 2)
+        if i == 1:
+            with pytest.raises(M.Revert, match="SendFailed"):
+                f_model.withdraw(SUP, contract_floor=True)
+            assert f_model.credits[SUP] == 450 * R
+        if i == 2:
+            assert f_model.withdraw(SUP, contract_floor=True) == 900 * R
+        if i < 10:
+            with pytest.raises(M.Revert, match="SendFailed"):
+                f_model.withdraw(TREASURY, contract_floor=True)
+            assert f_model.credits[TREASURY] == i * 50 * R
+    assert f_model.withdraw(TREASURY, contract_floor=True) == F
+    assert f_model.withdraw(SUP, contract_floor=True) == 3_600 * R
+    assert f_model.owed == 0 and f_model.books_exact()

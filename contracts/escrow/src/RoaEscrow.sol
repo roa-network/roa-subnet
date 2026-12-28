@@ -6,7 +6,8 @@ pragma solidity 0.8.24;
 /// opened the contract to all, any payer) funds a job under its own reference and names the drawn
 /// Supplier; the job id is keccak256(payer, reference), so no one else can take or block it. The
 /// delivery deadline lies at least 24 hours and at most 90 days ahead. Above the deposit threshold the
-/// Supplier adds a delivery deposit (2% of the value, at least one rao) by the deadline, before it
+/// Supplier adds a delivery deposit (2% of the value, rounded down to whole rao, which must clear
+/// MIN_CONTRACT_CALL_VALUE) by the deadline, before it
 /// delivers a hash. The payer accepts or rejects within 72 hours; silence is acceptance.
 /// A rejected job is resolved by a verdict of the dispute key: a typed message (EIP-712) that the
 /// dispute key holder signs and anyone may submit (the holder never sends a transaction and
@@ -42,8 +43,10 @@ pragma solidity 0.8.24;
 /// Supplier of a job still open is refused, so the current Treasury is never a party of an open job
 /// (a former Treasury may be a party of new jobs). Replacing a key means a new contract at a new
 /// address.
-/// On the Bittensor EVM, TAO has 18 decimals but moves in whole rao (10^9 wei): the contract takes
-/// only whole-rao amounts and sends only whole rao; the sub-rao rest of a credit stays credited.
+/// On the Bittensor EVM, TAO has 18 decimals but moves in whole rao (10^9 wei), and value-bearing
+/// calls to a contract target must carry at least MIN_CONTRACT_CALL_VALUE (500 rao = 5 x 10^11 wei):
+/// the contract takes only whole-rao amounts of at least MIN_CONTRACT_CALL_VALUE on payable transitions
+/// and sends only whole rao; the sub-rao rest of a credit stays credited.
 /// Money leaves by pull payment; withdraw() is the one place that sends.
 contract RoaEscrow {
     uint256 public constant BP = 10_000;
@@ -62,6 +65,7 @@ contract RoaEscrow {
     uint256 public constant DISPUTE_FEE_BP = 500;
     uint256 public constant MAX_MIN_DISPUTE_FEE = 1_000_000_000_000_000_000; // 1 TAO in wei
     uint256 public constant RAO = 1_000_000_000;
+    uint256 public constant MIN_CONTRACT_CALL_VALUE = 500_000_000_000; // 500 rao: Bittensor EVM contract-target value floor
 
     // EIP-712: the dispute key signs its verdict as typed data; anyone submits it. The
     // payer, the Supplier and the value are part of the signed message, so the holder's device shows
@@ -234,6 +238,7 @@ contract RoaEscrow {
     error BadSignature();
     error VerdictExpired();
     error DisputeKeyNotEoa();
+    error BelowMinCallValue();
 
     modifier nonReentrant() {
         if (locked != 1) revert Reentry();
@@ -243,8 +248,11 @@ contract RoaEscrow {
     }
 
     /// @notice The three role keys and the Treasury address must be four different, non-zero
-    /// addresses. Amounts are in wei; the minimum dispute fee must be a non-zero whole rao of at most
-    /// MAX_MIN_DISPUTE_FEE. The contract starts closed to payers that are not invited. The dispute key
+    /// addresses. Amounts are in wei: minDisputeFee must be a whole rao in
+    /// [MIN_CONTRACT_CALL_VALUE, MAX_MIN_DISPUTE_FEE]; depositThreshold must be at least
+    /// (MIN_CONTRACT_CALL_VALUE * BP) / DEPOSIT_BP - RAO (24,999 rao), so every whole-rao job above it
+    /// has a 2% deposit clearing MIN_CONTRACT_CALL_VALUE; maxHeld must be 0 or at least
+    /// MIN_CONTRACT_CALL_VALUE. The contract starts closed to payers that are not invited. The dispute key
     /// must be an account without code (DisputeKeyNotEoa): it only signs, and ecrecover never returns a
     /// contract, so a dispute key with code could never resolve a dispute. An address that holds code at
     /// deployment is refused; one that gets code later is not, so the deploy checklist reads it as well.
@@ -271,7 +279,7 @@ contract RoaEscrow {
         ) revert SameAddress();
         if (disputeKey_.code.length != 0) revert DisputeKeyNotEoa(); // the dispute key only signs
         if (feeBp_ < MIN_FEE_BP || feeBp_ > HARD_MAX_FEE_BP) revert BadFee();
-        _checkMinDisputeFee(minDisputeFee_);
+        _checkAmounts(depositThreshold_, minDisputeFee_, maxHeld_);
         pauser = pauser_;
         treasuryKey = treasuryKey_;
         disputeKey = disputeKey_;
@@ -293,16 +301,18 @@ contract RoaEscrow {
     }
 
     /// @notice Fund a job under the caller's reference; returns the job id. Until the contract is
-    /// opened to all, the caller must be an invited payer. The value must be a whole rao and must fit
-    /// under the ceiling on everything held for running jobs; the deadline must lie at least
-    /// MIN_DELIVERY and at most MAX_DELIVERY ahead; neither party may be a role key, the current Treasury
-    /// address, a proposed one until its apply window ends, or the contract itself. The fee rate, the
-    /// deposit due, the dispute fee and the Treasury address are fixed for the job now.
+    /// opened to all, the caller must be an invited payer. The value must be a whole rao of at least
+    /// MIN_CONTRACT_CALL_VALUE and must fit under the ceiling on everything held for running jobs; the
+    /// deadline must lie at least MIN_DELIVERY and at most MAX_DELIVERY ahead; neither party may be a
+    /// role key, the current Treasury address, a proposed one until its apply window ends, or the
+    /// contract itself. The fee rate, the deposit due (0 or at least MIN_CONTRACT_CALL_VALUE), the
+    /// dispute fee (at least MIN_CONTRACT_CALL_VALUE) and the Treasury address are fixed for the job now.
     function fund(bytes32 ref, address supplier, uint64 deliverBy) external payable returns (bytes32 jobId) {
         if (paused) revert Paused();
         if (!openToAll && !invited[msg.sender]) revert NotInvited();
         if (msg.value == 0) revert NoValue();
         if (msg.value % RAO != 0) revert NotWholeRao();
+        if (msg.value < MIN_CONTRACT_CALL_VALUE) revert BelowMinCallValue();
         if (held + msg.value > maxHeld) revert OverCap();
         if (supplier == address(0)) revert ZeroAddress();
         if (supplier == msg.sender) revert SameAddress();
@@ -316,10 +326,11 @@ contract RoaEscrow {
         uint256 depositDue = 0;
         if (msg.value > depositThreshold) {
             depositDue = _wholeRao((msg.value * DEPOSIT_BP) / BP);
-            if (depositDue == 0) depositDue = RAO; // above the threshold a deposit is always due: at least one rao
+            if (depositDue < MIN_CONTRACT_CALL_VALUE) revert BelowMinCallValue();
         }
         uint256 disputeFee = _wholeRao((msg.value * DISPUTE_FEE_BP) / BP);
         if (disputeFee < minDisputeFee) disputeFee = minDisputeFee;
+        if (disputeFee < MIN_CONTRACT_CALL_VALUE) revert BelowMinCallValue();
         job.payer = msg.sender;
         job.supplier = supplier;
         job.treasury = treasury;
@@ -343,6 +354,7 @@ contract RoaEscrow {
         if (job.depositDue == 0) revert NoDepositDue();
         if (job.deposit != 0) revert AlreadySet();
         if (msg.value != job.depositDue) revert WrongValue();
+        if (msg.value < MIN_CONTRACT_CALL_VALUE) revert BelowMinCallValue(); // defense in depth: fund guarantees depositDue >= MIN_CONTRACT_CALL_VALUE
         job.deposit = msg.value;
         held += msg.value;
         emit DepositPosted(jobId, msg.value);
@@ -376,6 +388,7 @@ contract RoaEscrow {
         if (block.timestamp > job.reviewEnds) revert TooLate();
         if (payerShare != 0 && payerShare != 25 && payerShare != 50 && payerShare != 75) revert BadShare();
         if (msg.value != job.disputeFee) revert WrongValue();
+        if (msg.value < MIN_CONTRACT_CALL_VALUE) revert BelowMinCallValue(); // defense in depth: fund guarantees disputeFee >= MIN_CONTRACT_CALL_VALUE
         job.payerShare = payerShare;
         job.bond = msg.value;
         job.answerBy = uint64(block.timestamp + ANSWER);
@@ -505,7 +518,10 @@ contract RoaEscrow {
     }
 
     /// @notice Sends the caller's credit in whole rao; a sub-rao rest stays credited (and counted in
-    /// owed) until further credits make it a whole rao.
+    /// owed) until further credits make it a whole rao. Plain EOA recipients can withdraw from 1 rao;
+    /// if the chain enforces MIN_CONTRACT_CALL_VALUE on internal value calls to contract recipients,
+    /// a sub-floor withdrawal reverts cleanly with credits preserved until accumulated credits reach
+    /// MIN_CONTRACT_CALL_VALUE.
     function withdraw() external nonReentrant {
         uint256 amount = _wholeRao(credits[msg.sender]);
         if (amount == 0) revert NothingToWithdraw();
@@ -630,14 +646,16 @@ contract RoaEscrow {
         pendingFeeEta = 0;
     }
 
-    /// @notice Propose the deposit threshold, the minimum dispute fee (a non-zero whole rao of at
-    /// most MAX_MIN_DISPUTE_FEE) and the ceiling on everything held for running jobs (values,
-    /// deposits and bonds), all in wei; all three are restated in every proposal; they apply to jobs
-    /// funded after the change. The ceiling is an admission check made when a job is funded: a deposit
-    /// or a dispute bond posted later on a funded job may take what is held above it.
+    /// @notice Propose the deposit threshold (at least (MIN_CONTRACT_CALL_VALUE * BP) / DEPOSIT_BP - RAO,
+    /// i.e. 24,999 rao, so every whole-rao job above it has a 2% deposit clearing MIN_CONTRACT_CALL_VALUE),
+    /// the minimum dispute fee (a whole rao in [MIN_CONTRACT_CALL_VALUE, MAX_MIN_DISPUTE_FEE]) and the
+    /// ceiling on everything held for running jobs (0 or at least MIN_CONTRACT_CALL_VALUE), all in wei;
+    /// all three are restated in every proposal; they apply to jobs funded after the change. The ceiling
+    /// is an admission check made when a job is funded: a deposit or a dispute bond posted later on a
+    /// funded job may take what is held above it.
     function proposeAmounts(uint256 newDepositThreshold, uint256 newMinDisputeFee, uint256 newMaxHeld) external {
         if (msg.sender != treasuryKey) revert NotTreasuryKey();
-        _checkMinDisputeFee(newMinDisputeFee);
+        _checkAmounts(newDepositThreshold, newMinDisputeFee, newMaxHeld);
         pendingThreshold = newDepositThreshold;
         pendingMinDisputeFee = newMinDisputeFee;
         pendingMaxHeld = newMaxHeld;
@@ -659,6 +677,7 @@ contract RoaEscrow {
         if (pendingAmountsEta == 0) revert NothingPending();
         if (block.timestamp < pendingAmountsEta) revert NotYet();
         if (block.timestamp > pendingAmountsEta + APPLY_WINDOW) revert TooLate();
+        _checkAmounts(pendingThreshold, pendingMinDisputeFee, pendingMaxHeld); // defense in depth
         depositThreshold = pendingThreshold;
         minDisputeFee = pendingMinDisputeFee;
         maxHeld = pendingMaxHeld;
@@ -786,8 +805,17 @@ contract RoaEscrow {
         if (signer == address(0)) revert BadSignature();
     }
 
-    function _checkMinDisputeFee(uint256 amount) private pure {
-        if (amount == 0 || amount > MAX_MIN_DISPUTE_FEE) revert BadAmount();
-        if (amount % RAO != 0) revert NotWholeRao();
+    /// @dev Safe amount governance for constructor, proposeAmounts and applyAmounts:
+    /// - minDisputeFee must be a whole rao in [MIN_CONTRACT_CALL_VALUE, MAX_MIN_DISPUTE_FEE], so every
+    ///   job's disputeFee clears the Bittensor EVM contract-call floor.
+    /// - depositThreshold must be at least (MIN_CONTRACT_CALL_VALUE * BP) / DEPOSIT_BP - RAO (24,999 rao),
+    ///   so every whole-rao job above it has a 2% depositDue >= MIN_CONTRACT_CALL_VALUE without clamping.
+    /// - maxHeld must be 0 (handover / stop new jobs) or at least MIN_CONTRACT_CALL_VALUE.
+    function _checkAmounts(uint256 depositThreshold_, uint256 minDisputeFee_, uint256 maxHeld_) private pure {
+        if (minDisputeFee_ % RAO != 0) revert NotWholeRao();
+        if (minDisputeFee_ < MIN_CONTRACT_CALL_VALUE || minDisputeFee_ > MAX_MIN_DISPUTE_FEE) revert BadAmount();
+        uint256 minDepositThreshold = (MIN_CONTRACT_CALL_VALUE * BP) / DEPOSIT_BP - RAO;
+        if (depositThreshold_ < minDepositThreshold) revert BadAmount();
+        if (maxHeld_ != 0 && maxHeld_ < MIN_CONTRACT_CALL_VALUE) revert BadAmount();
     }
 }

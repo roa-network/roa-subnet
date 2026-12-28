@@ -657,17 +657,17 @@ def test_mustfail_r1ab_2b_concurrent_close_waits_until_flock_released(
     handle = base_cls(path=target_path)
     assert handle._owner_fd is not None
 
-    real_release = G._release_owner_lock
+    real_release = G._release_owner_lock_closer
     in_release = threading.Event()
     allow_release = threading.Event()
     t2_returned = threading.Event()
 
-    def paused_release(fd, owner_pid=None):
+    def paused_release(closer, owner_pid=None):
         in_release.set()
         allow_release.wait(timeout=3.0)
-        return real_release(fd, owner_pid)
+        return real_release(closer, owner_pid)
 
-    monkeypatch.setattr(G, "_release_owner_lock", paused_release)
+    monkeypatch.setattr(G, "_release_owner_lock_closer", paused_release)
 
     t1 = threading.Thread(target=handle.close, daemon=True)
 
@@ -678,7 +678,7 @@ def test_mustfail_r1ab_2b_concurrent_close_waits_until_flock_released(
     t2 = threading.Thread(target=run_t2, daemon=True)
     try:
         t1.start()
-        assert in_release.wait(timeout=2.0), "first close() did not reach _release_owner_lock"
+        assert in_release.wait(timeout=2.0), "first close() did not reach _release_owner_lock_closer"
         t2.start()
         # Give Thread 2 time to hit the fast-path check; on r1ab it MUST NOT return yet!
         returned_early = t2_returned.wait(timeout=0.15)
@@ -687,9 +687,11 @@ def test_mustfail_r1ab_2b_concurrent_close_waits_until_flock_released(
         t2.join(timeout=3.0)
     finally:
         allow_release.set()
-        t1.join(timeout=3.0)
-        t2.join(timeout=3.0)
-        monkeypatch.setattr(G, "_release_owner_lock", real_release)
+        if t1.ident is not None:
+            t1.join(timeout=3.0)
+        if t2.ident is not None:
+            t2.join(timeout=3.0)
+        monkeypatch.setattr(G, "_release_owner_lock_closer", real_release)
 
     assert not t1.is_alive() and not t2.is_alive()
     assert returned_early is False, "concurrent close() returned while flock release was still in flight"

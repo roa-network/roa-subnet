@@ -3365,6 +3365,26 @@ def _sanitize_reconcile_entry(entry: Any) -> dict[str, Any]:
     return cleaned
 
 
+class _TrackStoreLockHeld:
+    """Zero-allocation context manager tracking active main-lock ownership on a FenceStore
+    without touching propagating exceptions (safe for frozen/slots exceptions)."""
+
+    __slots__ = ("_store",)
+
+    def __init__(self, store: "FenceStore") -> None:
+        self._store = store
+
+    def __enter__(self) -> None:
+        if self._store._path is not None:
+            self._store._save_lock_held += 1
+            self._store._save_lock_seq += 1
+
+    def __exit__(self, _exc_type: Any, _exc: Any, _tb: Any) -> bool:
+        if self._store._path is not None:
+            self._store._save_lock_held -= 1
+        return False
+
+
 class FenceStore:
     """Fix round 1i (R1H-M1 / K-H1 / K-H2 / R1H-L1 / R1H-L2, CD-P-2295 / CD-P-2299..2302): durable local fence
     outside backups storing admitted one-key stops, spent stop hashes with two-key clearing record proofs,
@@ -3386,6 +3406,8 @@ class FenceStore:
         self._owner_closer: Optional[_OneShotCloser] = None
         self._owner_acquiring: bool = False
         self._owner_releasing: bool = False
+        self._save_lock_held: int = 0
+        self._save_lock_seq: int = 0
         self._closed: bool = False
         self._attached_verifier: Any = None
         if self._path is not None:
@@ -3725,7 +3747,7 @@ class FenceStore:
         if self._path is None:
             self._durability_uncertain = False
             return
-        with _store_file_lock(self._path):
+        with _store_file_lock(self._path), _TrackStoreLockHeld(self):
             self._read_raw()
             try:
                 _fsync_path_and_parent(self._path)
@@ -4024,7 +4046,7 @@ class FenceStore:
             if commit_guard is not None
             else None
         )
-        with _store_file_lock(self._path):
+        with _store_file_lock(self._path), _TrackStoreLockHeld(self):
             if not _journal_present(jpath):
                 return
             raw = self._read_raw()
@@ -4454,7 +4476,7 @@ class FenceStore:
         except TypeError:
             raise GateRefused("save_retired_proof requires explicit verified_spent evidence") from None
         self._check_owner_process()
-        with _store_file_lock(self._path):
+        with _store_file_lock(self._path), _TrackStoreLockHeld(self):
             with _store_file_lock(_stop_journal_path(self._path) if self._path is not None else None):
                 raw = dict(self._read_raw())
                 routes = raw.get("routes", {})
@@ -4669,7 +4691,7 @@ class FenceStore:
             ):
                 raise GateRefused("invalid previous retired proof record for local fence store")
         self._check_owner_process()
-        with _store_file_lock(self._path):
+        with _store_file_lock(self._path), _TrackStoreLockHeld(self):
             raw = dict(self._read_raw())
             existing = self._parse_retired_proofs(raw.get("retired_proofs", {}))
             cur = existing.get(route_id)
@@ -4817,7 +4839,7 @@ class FenceStore:
         if not isinstance(route_id, str) or not route_id:
             raise GateRefused("invalid route id for retired proof backup cleanup")
         self._check_owner_process()
-        with _store_file_lock(self._path):
+        with _store_file_lock(self._path), _TrackStoreLockHeld(self):
             raw = dict(self._read_raw())
             prev_backup = dict(raw.get("retired_proofs_prev", {}))
             if route_id not in prev_backup:
@@ -4847,7 +4869,7 @@ class FenceStore:
         if not isinstance(enforcer_id, str) or not enforcer_id:
             raise GateRefused("invalid enforcer_id for local fence store")
         self._check_owner_process()
-        with _store_file_lock(self._path):
+        with _store_file_lock(self._path), _TrackStoreLockHeld(self):
             raw = dict(self._read_raw())
             bound_eid = raw.get("enforcer_id")
             if bound_eid is not None and bound_eid != enforcer_id:
@@ -4876,7 +4898,7 @@ class FenceStore:
         if enforcer_id is not None and (not isinstance(enforcer_id, str) or not enforcer_id):
             raise GateRefused("invalid enforcer_id for local fence store")
         self._check_owner_process()
-        with _store_file_lock(self._path):
+        with _store_file_lock(self._path), _TrackStoreLockHeld(self):
             raw = dict(self._read_raw())
             if enforcer_id is not None:
                 bound_eid = raw.get("enforcer_id")
@@ -4907,7 +4929,7 @@ class FenceStore:
         if enforcer_id is not None and (not isinstance(enforcer_id, str) or not enforcer_id):
             raise GateRefused("invalid enforcer_id for local fence store")
         self._check_owner_process()
-        with _store_file_lock(self._path):
+        with _store_file_lock(self._path), _TrackStoreLockHeld(self):
             raw = dict(self._read_raw())
             if enforcer_id is not None:
                 bound_eid = raw.get("enforcer_id")
@@ -4924,7 +4946,7 @@ class FenceStore:
         applying stops."""
         cleaned = _sanitize_reconcile_entry(entry)
         self._check_owner_process()
-        with _store_file_lock(self._path):
+        with _store_file_lock(self._path), _TrackStoreLockHeld(self):
             raw = dict(self._read_raw())
             rlog = list(raw.get("reconcile_log", []))
             rlog.append(cleaned)
@@ -5082,7 +5104,7 @@ class FenceStore:
                 "a commit_guard context manager for mutual exclusion with the commit"
             )
         self._check_owner_process()
-        with _store_file_lock(self._path):
+        with _store_file_lock(self._path), _TrackStoreLockHeld(self):
             if stale_check is not None and stale_check():
                 if stale_out is not None:
                     stale_out.append(True)
@@ -7142,6 +7164,23 @@ class GateVerifier:
         use_pins = self.pins if pins is None else pins
         loaded = self._fence_store.load_all()
         durable_log = self._fence_store.load_reconcile_log()
+        retired_loader = getattr(self._fence_store, "load_retired_proofs", None)
+        retired_proofs_raw = retired_loader() if callable(retired_loader) else {}
+        if not isinstance(retired_proofs_raw, Mapping):
+            _LOG.warning("gate_rv rejected retired_proof (route=%s, reason=%s)", "<store>", "invalid_mapping")
+            raise GateRefused("persisted retired_proofs mapping is not readable")
+        retired_proofs: dict[str, Record] = {}
+        for r_id, ret_rec in retired_proofs_raw.items():
+            safe_route = r_id if isinstance(r_id, str) and r_id else "<invalid>"
+            if (not isinstance(r_id, str) or not r_id or not isinstance(ret_rec, Record)
+                    or ret_rec.kind != "retire" or ret_rec.route_id != r_id or record_problems(ret_rec)):
+                _LOG.warning("gate_rv rejected retired_proof (route=%s, reason=%s)", safe_route, "invalid_record")
+                raise GateRefused("persisted retired proof is not a valid gate retire record")
+            ret_signers = self._signers(ret_rec, use_pins.admitted_two_key_slot_of)
+            if not use_pins.distinct() or set(ret_signers) != {"A", "B"}:
+                _LOG.warning("gate_rv rejected retired_proof (route=%s, reason=%s)", safe_route, "invalid_signature")
+                raise GateRefused("persisted retired proof lacks valid two-key gate signatures")
+            retired_proofs[r_id] = ret_rec
         verified_legacy: dict[str, dict[str, Record]] = {}
         for route_id, (fence, spent, pending, spent_proofs, _uncommitted) in loaded.items():
             for digest, admitted in fence.items():
@@ -7189,23 +7228,6 @@ class GateVerifier:
                 raise GateRefused("journaled one-key stop has no valid pinned gate signature")
             if jrec.signer_slot is not None and jrec.signer_slot not in signers:
                 raise GateRefused("journaled one-key stop signer slot mismatch")
-        retired_loader = getattr(self._fence_store, "load_retired_proofs", None)
-        retired_proofs_raw = retired_loader() if callable(retired_loader) else {}
-        if not isinstance(retired_proofs_raw, Mapping):
-            _LOG.warning("gate_rv rejected retired_proof (route=%s, reason=%s)", "<store>", "invalid_mapping")
-            raise GateRefused("persisted retired_proofs mapping is not readable")
-        retired_proofs: dict[str, Record] = {}
-        for r_id, ret_rec in retired_proofs_raw.items():
-            safe_route = r_id if isinstance(r_id, str) and r_id else "<invalid>"
-            if (not isinstance(r_id, str) or not r_id or not isinstance(ret_rec, Record)
-                    or ret_rec.kind != "retire" or ret_rec.route_id != r_id or record_problems(ret_rec)):
-                _LOG.warning("gate_rv rejected retired_proof (route=%s, reason=%s)", safe_route, "invalid_record")
-                raise GateRefused("persisted retired proof is not a valid gate retire record")
-            ret_signers = self._signers(ret_rec, use_pins.admitted_two_key_slot_of)
-            if not use_pins.distinct() or set(ret_signers) != {"A", "B"}:
-                _LOG.warning("gate_rv rejected retired_proof (route=%s, reason=%s)", safe_route, "invalid_signature")
-                raise GateRefused("persisted retired proof lacks valid two-key gate signatures")
-            retired_proofs[r_id] = ret_rec
         if verified_legacy_out is not None:
             verified_legacy_out.update(verified_legacy)
         return loaded, durable_log, journal_entries, retired_proofs
@@ -7675,6 +7697,7 @@ class GateVerifier:
                     eff_verified_proofs_by_route = {}
                     eff_v_legacy = {}
                 if not is_stale:
+                    pre_lock_seq = getattr(self._fence_store, "_save_lock_seq", 0)
                     try:
                         save_kwargs: dict[str, Any] = {
                             "cleared_pending_versions": cur_snap["cleared_pending_versions"],
@@ -7705,6 +7728,21 @@ class GateVerifier:
                             **save_kwargs,
                         )
                     except Exception as exc:  # noqa: BLE001 - keep in-memory stop, freeze value acts until recovered
+                        # Intra-verifier lock contention: this same FenceStore instance held its
+                        # main store lock during our wait (e.g. concurrent complete_clear /
+                        # retire_route / reconcile in _write_raw or fsync). Like transient
+                        # _stop_lock contention, keep the stop active in memory + side journal
+                        # without latching store-wide _fence_error (which would abort our own
+                        # in-flight _PolicyCommitGuard commit).
+                        if (
+                            isinstance(exc, GateRefused)
+                            and str(exc) == "store lock busy"
+                            and (
+                                getattr(self._fence_store, "_save_lock_held", 0) > 0
+                                or getattr(self._fence_store, "_save_lock_seq", 0) != pre_lock_seq
+                            )
+                        ):
+                            return False, set()
                         self._latch_fence_error(
                             _format_safe_io_error(
                                 exc, self._store_basename(self._fence_store, "<fence_store>")

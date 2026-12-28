@@ -386,14 +386,18 @@ def real_gateway(folder, monkeypatch, *, keys_only=True):
     calls the real function with what serve handed it.
     Returns (seen, argv, pins): argv lacks --models / --models-sha256 (a test adds them, or not)."""
     import test_judges_v10 as v10
-    from _ops_util import fake_env, make_schedule
+    from _ops_util import make_schedule
     from roa.judges import gateway, keyfiles
 
     raw = v10._raw_schedule()
     schedule = make_schedule(mutate=lambda r: (r.clear(), r.update(json.loads(json.dumps(raw, default=str)))))
     pins = v10._write_pinned(folder, raw, schedule)
     keys = v10._key_dir(folder, schedule)
-    for name in [*fake_env(schedule), "ROA_JUDGE_SCHEDULE", "ROA_DRAND_RELAYS"]:
+    for name in (
+        keyfiles.config_names(schedule)
+        | keyfiles.credential_names(schedule)
+        | {"ROA_JUDGE_SCHEDULE", "ROA_DRAND_RELAYS", keyfiles.MODELS_FILE_ENV}
+    ):
         monkeypatch.delenv(name, raising=False)  # no ambient address, key or model: the files are the only source
     monkeypatch.setenv(keyfiles.KEYS_DIR_ENV, keys)
     seen: dict = {}

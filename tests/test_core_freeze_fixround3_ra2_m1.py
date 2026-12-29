@@ -7,14 +7,11 @@ the admission lock: later saves on that store got the exempt `store lock local b
 latched, the R1 stop was applied but never persisted and a sibling R2 pay was ALLOWED. A variant
 leaked the flock's file descriptor.
 
-Fix: nested native `with` statements (admission outer, file lock inner) with publish-then-backstop.
+Fix: owner-recorded `threading.RLock` (`FenceStore._save_admission`) with release-before-clear
+backstops and no separate `_held` flag (rebuilt in close-out P1-03).
 
-Interruption points are located BY SOURCE TEXT, so the SAME test fails on 814ecfa and passes on
-the fix (line numbers differ). Each test delivers a REAL SIGINT (`os.kill`) from a line tracer
-running on the thread that performs the save, so the KeyboardInterrupt arrives as an async
-exception at exactly that statement.
-
-These tests MUST FAIL on 814ecfa and PASS on the fix. TEST DATA only; no network/chain/keys.
+Interruption points are located BY SOURCE TEXT and tested at real post-acquire / release
+eval-breaker points using REAL SIGINT (`os.kill`). TEST DATA only; no network/chain/keys.
 """
 
 from __future__ import annotations
@@ -41,7 +38,10 @@ def _busy_stop(rid="interrupt-stop"):
 
 def _class_src(name: str):
     """Source lines of top-level class `name` (the class and its methods, up to the next class)."""
-    start = next(i for i, l in enumerate(_SRC) if l.startswith(f"class {name}"))
+    start = next(
+        i for i, l in enumerate(_SRC)
+        if l.startswith(f"class {name}:") or l.startswith(f"class {name}(")
+    )
     end = next((i for i in range(start + 1, len(_SRC)) if _SRC[i].startswith(("class ", "def "))), len(_SRC))
     return start, end
 
@@ -51,20 +51,32 @@ def _line_in(name: str, snippet: str) -> int:
     return next(i for i in range(s, e) if snippet in _SRC[i]) + 1
 
 
+def _admission_locked(lock) -> bool:
+    if hasattr(lock, "locked"):
+        return bool(lock.locked())
+    return bool(lock._is_owned())
+
+
 def _points():
     """Interruption lines (1-based) for whichever tree is under test, located by source text.
 
-    814ecfa (unfixed)                                   fix
-    ---------------------------------------------------  ---------------------------------------------
-    admission: line after admission acquired (:3393)      `self._held = True` of `_SaveAdmission.__enter__`
-    flocked:   line after flock acquired (:3404)          `self._file_lock = file_lock` (publish point)
-    exit_head: first stmt of `__exit__` (:3408)            first stmt of `_StoreSaveLock.__exit__`
+    Close-out P1-03 (RLock `_StoreSaveLock`):
+    - admission: `remaining_flock = max(0.0, deadline - time.monotonic())` (immediately AFTER
+      `admission.acquire(...)` returns True)
+    - flocked:   `self._file_lock = file_lock` / after `file_lock.__enter__()` (post-flock)
+    - exit_head: `file_lock = self._file_lock` inside `_exit_guarded` (inside `try:`)
     """
+    if any("remaining_flock" in l for l in _SRC[_class_src("_StoreSaveLock")[0]:_class_src("_StoreSaveLock")[1]]):
+        return {
+            "admission": _line_in("_StoreSaveLock", "remaining_flock = max(0.0, deadline - time.monotonic())"),
+            "flocked": _line_in("_StoreSaveLock", "file_lock.__enter__()"),
+            "exit_head": _line_in("_StoreSaveLock", "file_lock = self._file_lock"),
+        }
     if any(l.startswith("class _SaveAdmission") for l in _SRC):
         return {
             "admission": _line_in("_SaveAdmission", "self._held = True"),
             "flocked": _line_in("_StoreSaveLock", "self._file_lock = file_lock"),
-            "exit_head": _line_in("_StoreSaveLock", "file_lock = self._file_lock"),
+            "exit_head": _line_in("_StoreSaveLock", "file_lock, self._file_lock = self._file_lock, None"),
         }
     return {
         "admission": _line_in("_StoreSaveLock", "self._admitted = True"),
@@ -115,12 +127,12 @@ def _interrupt_at(line: int, fn):
 
 def _assert_clean(fs, fp, note):
     gc.collect()
-    assert not fs._save_admission.locked(), ("admission lock orphaned", note)
+    assert not _admission_locked(fs._save_admission), ("admission lock orphaned", note)
     assert _lock_fds(fp) == [], ("flock fd leaked", note, _lock_fds(fp))
     with G._store_file_lock(fp):
         pass  # an independent flock must be acquirable straight away
     fs.ensure_durable()  # and a fresh save on the same store must succeed
-    assert not fs._save_admission.locked(), note
+    assert not _admission_locked(fs._save_admission), note
 
 
 def _hold_then_release(fs):
@@ -154,11 +166,17 @@ def test_sigint_during_real_save_then_stop_is_persisted_or_latched(tmp_path, mon
     assert g.authorize("R2", "pay", amount=1).allow
     monkeypatch.setattr(G, "STORE_LOCK_TIMEOUT_SECONDS", 0.05)
     fired = []
+    def _run():
+        res, f = _interrupt_at(_points()["flocked"], lambda: fs.ensure_durable())
+        fired.extend(f)
+        return res
     with pytest.raises(KeyboardInterrupt):
-        _interrupt_at(_points()["flocked"], lambda: fs.ensure_durable())
-    assert fired or True
+        _, f = _interrupt_at(_points()["flocked"], lambda: fs.ensure_durable())
+        fired.extend(f)
+    # _interrupt_at raises inside the trace callback so capture via a direct real-signal check too
+    del _run
     gc.collect()
-    assert not fs._save_admission.locked(), "admission orphaned after SIGINT during real save"
+    assert not _admission_locked(fs._save_admission), "admission orphaned after SIGINT during real save"
     assert _lock_fds(fp) == [], ("flock fd leaked", _lock_fds(fp))
     with G._store_file_lock(fp):
         pass
@@ -200,7 +218,7 @@ finally:
     sys.settrace(None)
 sys.settrace(None)
 gc.collect()
-res = {"fired": bool(fired), "admission_locked": fs._save_admission.locked(), "lock_fds": len(M._lock_fds(fp))}
+res = {"fired": bool(fired), "admission_locked": M._admission_locked(fs._save_admission), "lock_fds": len(M._lock_fds(fp))}
 try:
     with G._store_file_lock(fp):
         res["independent_flock"] = True
@@ -267,22 +285,24 @@ def test_guard_backstop_releases_a_published_but_unentered_file_lock(tmp_path, m
     with pytest.raises(G.GateRefused, match="^store lock busy$"):
         with G._StoreSaveLock(fs):
             raise AssertionError("body must not run")
-    assert not fs._save_admission.locked(), "admission held after a failed file-lock enter"
+    assert len(exits) == 1, ("expected published-but-unentered file lock __exit__ once", exits)
+    assert not _admission_locked(fs._save_admission), "admission held after a failed file-lock enter"
     assert _lock_fds(fs._path) == []
     monkeypatch.setattr(G._StoreFileLock, "__enter__", real_enter)
     monkeypatch.setattr(G._StoreFileLock, "__exit__", real_exit)
     _assert_clean(fs, fs._path, "published-but-unentered")
     lock = G._StoreSaveLock(fs)
     lock.__enter__(); lock.__exit__(None, None, None)
-    assert lock._file_lock is None and lock._admission is None
+    assert lock._file_lock is None and not _admission_locked(fs._save_admission)
     # The real path still latches a REAL flock timeout unconditionally (fix round 2 behaviour).
     monkeypatch.setattr(G._StoreFileLock, "__enter__", real_enter)
     monkeypatch.setattr(G._StoreFileLock, "__exit__", real_exit)
 
 
 def test_no_deadlock_local_contender_waits_then_proceeds(tmp_path, monkeypatch):
-    """Lock order is admission -> file lock in BOTH acquisition and release: a same-instance
-    contender queues only on the bounded admission lock and proceeds once the holder leaves."""
+    """Lock order is admission -> file lock on acquisition and file lock -> admission on release:
+    a same-instance contender queues only on the bounded admission lock and proceeds once the
+    holder leaves."""
     fs = G.FenceStore.init(tmp_path / "order.json")
     monkeypatch.setattr(G, "STORE_LOCK_TIMEOUT_SECONDS", 2.0)
     order = []

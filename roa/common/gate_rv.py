@@ -121,6 +121,12 @@ frozen core design (part 2, 2.5; part 4, MF-58 and the Gate RV items (i) to (xi)
       `save_retired_proof()`, or `compact_stop_journal()` commits under strict main -> journal lock order;
       replayed on startup/reload and compacted once saved in the main `FenceStore`), and returns
       `Outcome(applied=True, ..., persisted=False)`.
+      **CO-M1 class rule:** ANY stop that is active in memory but not confirmed in the main `FenceStore` — on any
+      route, live or after a restart — refuses value acts store-wide. Every producer records it through the one
+      helper `_note_unsaved_stop()` (the only writer of `_unsaved_stop_routes` / unsaved `uncommitted_stops`),
+      and `_memory_denial()` reads the one predicate `_has_any_unsaved_stop()` (route flag OR an uncommitted digest
+      that is neither spent nor in the main-store witness `persisted_stops`). The hold ends only when the stop is
+      persisted to the main store (see `docs/GATE-RV-DESIGN.md` §5 items 1 and 8).
       **Caller operator rule (Decision 2; full operator contract, fork/copy restrictions, local-POSIX requirement,
       verified-evidence rules, and retirement guarantees are recorded in `docs/GATE-RV-DESIGN.md`):** callers MUST
       keep any stop whose `submit()` returns `persisted=False` and **re-send the stop until `persisted=True`**
@@ -2283,6 +2289,48 @@ def _release_store_owner_slot(store: Any, *, clear_pid_when_none: bool = True) -
                 store._owner_closer = None
 
 
+_CLOSE_DEADLINE_TLS = threading.local()
+
+
+def _close_store_owner_bounded(
+    store: Any,
+    *,
+    clear_pid_when_none: bool,
+    timeout: float,
+    raise_on_timeout: bool,
+) -> None:
+    """Close-out GPT-N1: acquire `_FORK_LOCK` with a bounded timeout before releasing a store's
+    single-owner slot so an orphaned `_FORK_LOCK` never hangs `close()` or `__del__()`. The
+    caller has already marked the store handle `_closed = True` (fail-closed); on timeout we keep
+    the owner slot untouched (never racing fork or releasing unsynchronized), log at ERROR, and
+    raise `GateRefused` when `raise_on_timeout` is True."""
+    fork_lock = globals().get("_FORK_LOCK")
+    if fork_lock is None:
+        _release_store_owner_slot(store, clear_pid_when_none=clear_pid_when_none)
+        return
+    fork_acquired: Any = False
+    try:
+        try:
+            fork_acquired = fork_lock.acquire(timeout=max(0.0, float(timeout)))
+            if not fork_acquired:
+                store_path = getattr(store, "_path", None)
+                store_name = store_path.name if isinstance(store_path, Path) else "<store>"
+                _LOG.error(
+                    "gate_rv store close timed out waiting on _FORK_LOCK (store=%s); handle marked closed",
+                    store_name,
+                )
+                if raise_on_timeout:
+                    raise GateRefused("store close failed: _FORK_LOCK busy") from None
+                return
+            _release_store_owner_slot(store, clear_pid_when_none=clear_pid_when_none)
+        finally:
+            if fork_acquired:
+                fork_acquired = fork_lock.release()
+    finally:
+        if fork_acquired:
+            fork_acquired = fork_lock.release()
+
+
 def _release_owner_lock(fd: Optional[int], owner_pid: Optional[int] = None) -> None:
     """Release an acquired single-owner flock fd safely (including during interpreter shutdown).
     r1w-b / r1x / r1bb / r1bc / r1bd (M4): fork-safe — requires a confirmed matching `owner_pid`
@@ -2746,18 +2794,23 @@ class VersionStore:
         """Release the single-owner flock synchronized with fork (only in the confirmed owning PID;
         never LOCK_UN from a forked child) and mark this handle closed. Skips _FORK_LOCK only when
         no acquisition is in flight, no owner fd is held, and no release is in flight on this
-        handle (checked in that order so publication/release transitions cannot be missed)."""
+        handle (checked in that order so publication/release transitions cannot be missed). Uses a
+        bounded `_FORK_LOCK` wait so an orphaned `_FORK_LOCK` fails closed within the deadline
+        instead of hanging."""
         self._closed = True
         self._attached_verifier = None
         if not self._owner_acquiring and self._owner_fd is None and not self._owner_releasing:
             self._owner_pid = None
             return
-        fork_lock = globals().get("_FORK_LOCK")
-        if fork_lock is not None:
-            with fork_lock:
-                _release_store_owner_slot(self, clear_pid_when_none=True)
-        else:
-            _release_store_owner_slot(self, clear_pid_when_none=True)
+        shared_deadline = getattr(_CLOSE_DEADLINE_TLS, "deadline", None)
+        timeout = (
+            max(0.0, shared_deadline - time.monotonic())
+            if shared_deadline is not None
+            else max(0.0, float(STORE_LOCK_TIMEOUT_SECONDS))
+        )
+        _close_store_owner_bounded(
+            self, clear_pid_when_none=True, timeout=timeout, raise_on_timeout=True
+        )
 
     def __copy__(self) -> Any:
         raise GateRefused("version store handles cannot be copied or pickled")
@@ -2791,12 +2844,10 @@ class VersionStore:
             and not getattr(self, "_owner_releasing", False)
         ):
             return
-        fork_lock = globals().get("_FORK_LOCK")
-        if fork_lock is not None:
-            with fork_lock:
-                _release_store_owner_slot(self, clear_pid_when_none=False)
-        else:
-            _release_store_owner_slot(self, clear_pid_when_none=False)
+        timeout = min(0.1, max(0.0, float(STORE_LOCK_TIMEOUT_SECONDS)))
+        _close_store_owner_bounded(
+            self, clear_pid_when_none=False, timeout=timeout, raise_on_timeout=False
+        )
 
     @property
     def path(self) -> Optional[Path]:
@@ -3365,117 +3416,99 @@ def _sanitize_reconcile_entry(entry: Any) -> dict[str, Any]:
     return cleaned
 
 
+class _StoreSaveLockLocalBusy(GateRefused):
+    """Close-out P1-07: typed refusal raised ONLY when `_StoreSaveLock` times out on the
+    per-store local admission RLock. Matched with `isinstance` in the save_route error handler
+    so neither external `"store lock busy"`, orphaned-lock refusals, nor any unrelated
+    `GateRefused("store lock local busy")` can take the local-busy exemption."""
+
+
 class _StoreSaveLock:
-    """Fix round 2 (RA-M1): bounded LOCAL admission lock around the main store file lock.
+    """Close-out P1-03 / P1-07 / P1-08 / P1-09: bounded local admission RLock around the main
+    store file lock, sharing one `STORE_LOCK_TIMEOUT_SECONDS` deadline across admission + flock.
 
-    Same-instance contenders are serialised here, so local-vs-external contention is decided
-    AT ACQUISITION TIME instead of being inferred later from a counter sampled in an error
-    handler: a contender that cannot be admitted within the bounded budget gets its own
-    `GateRefused("store lock local busy")`, while every failure of the main flock itself
-    (real timeout, fork-lock timeout, any other error) propagates unchanged so callers latch
-    it unconditionally. The admission lock is held across main flock acquisition AND release.
-    Class-based so a propagating exception is never wrapped or mutated.
+    Ownership comes solely from `FenceStore._save_admission` (a `threading.RLock`), whose C
+    implementation records the owning thread atomically inside `acquire()` and rejects any
+    non-owner release. There is no separate `_held` flag:
+    - If the current thread already owns `_save_admission` at `__enter__` (re-entry or prior
+      same-thread orphan), `__enter__` raises a non-exempt `GateRefused("store save lock orphaned")`
+      without re-entering or releasing the existing hold, so callers latch `_fence_error`.
+    - Cross-thread local contention within the shared deadline raises the typed
+      `_StoreSaveLockLocalBusy("store lock local busy")` without touching the main flock.
+    - `_release_all()` acts only when this thread owns `_save_admission`. It exits `self._file_lock`
+      first, clears `self._file_lock` only AFTER `file_lock.__exit__` returns, and releases
+      `_save_admission` last — never clearing a lock reference before releasing it and never
+      releasing another thread's admission lock.
+    - `__exit__` does not unpublish `self._file_lock` before delegating and uses single-line
+      `try: return ...` to place post-`RESUME` instructions inside the exception table.
 
-    Fix round 3 (RA2-M1): interruption safety by PUBLISH-THEN-BACKSTOP.
-    `__enter__` publishes the admission guard on `self` BEFORE it is acquired, then runs a native
-    `try/except` in which it calls `admission.__enter__()`, publishes the file lock on `self` and
-    calls `file_lock.__enter__()`; the `except` releases whatever was published and re-raises the
-    original exception unchanged. So an async exception (a real SIGINT) landing between a
-    successful acquire and the next statement still finds the guard on `self` and it is released.
-    `__exit__` is a native `try/finally`: the `try` releases the file lock through its own
-    `__exit__` first, and the `finally` runs the `_release_all()` backstop, which releases any
-    file lock still published and then the admission lock. Each release tolerates a lock that was
-    in fact never taken (`_SaveAdmission.release` swallows the `RuntimeError` of releasing an
-    unheld lock; `_StoreFileLock.__exit__` is a no-op when never entered) and is idempotent.
-    Nothing is released when `__enter__` returns, so both locks stay held across the body until
-    `__exit__`, as fix round 2 requires. Lock order is admission -> file lock on acquisition and
-    the reverse on release; the admission lock is never taken while the file lock is held (no
-    deadlock)."""
+    Residual async-signal window (pure Python): an async signal at offset-0 `RESUME` of
+    `_StoreSaveLock.__exit__` can still escape before `__exit__`'s `try:` table begins and leave
+    the admission/flock held. That state stays strictly fail-closed: any unsaved stop freezes value
+    acts store-wide (`_memory_denial`), cross-thread contenders fail within the bounded deadline,
+    and a subsequent same-thread save raises non-exempt `"store save lock orphaned"`."""
 
-    __slots__ = ("_store", "_admission", "_file_lock")
+    __slots__ = ("_store", "_file_lock")
 
     def __init__(self, store: "FenceStore") -> None:
         self._store = store
-        self._admission: Optional[_SaveAdmission] = None
         self._file_lock: Optional[_StoreFileLock] = None
 
     def __enter__(self) -> None:
         if self._store._path is None:
             return
-        # Published BEFORE acquire: a SIGINT right after `acquire` succeeds (before the next
-        # statement) still finds the admission on `self`, and the native `try/finally` below
-        # (registered before anything else runs) releases it when `__enter__` does not complete.
-        admission = _SaveAdmission(self._store._save_admission)
-        self._admission = admission
+        admission = self._store._save_admission
+        if admission._is_owned():
+            raise GateRefused("store save lock orphaned") from None
+        deadline = time.monotonic() + max(0.0, float(STORE_LOCK_TIMEOUT_SECONDS))
         try:
-            admission.__enter__()
-            # Published BEFORE `_StoreFileLock.__enter__`: a SIGINT after the flock is taken
-            # finds the lock object on `self` and the `finally` releases it (no-op if never entered).
-            file_lock = _store_file_lock(self._store._path)
+            remaining_adm = max(0.0, deadline - time.monotonic())
+            if not admission.acquire(timeout=remaining_adm):
+                raise _StoreSaveLockLocalBusy("store lock local busy") from None
+            remaining_flock = max(0.0, deadline - time.monotonic())
+            file_lock = _store_file_lock(self._store._path, timeout=remaining_flock)
             self._file_lock = file_lock
             file_lock.__enter__()
         except BaseException:
-            # `__enter__` did not complete: undo whatever was published, then propagate the
-            # original exception unchanged (busy -> distinct local-busy; real timeout -> latches).
             self._release_all()
             raise
 
-    def __exit__(self, _exc_type: Any, _exc: Any, _tb: Any) -> bool:
-        # Native `try/finally`: registered before anything else runs, so an interrupt anywhere in
-        # the release still attempts the remaining releases. File lock first, then admission.
+    def _exit_guarded(self, _exc_type: Any, _exc: Any, _tb: Any) -> bool:
         try:
-            file_lock, self._file_lock = self._file_lock, None
+            file_lock = self._file_lock
             if file_lock is not None:
-                return bool(file_lock.__exit__(_exc_type, _exc, _tb))
+                res = bool(file_lock.__exit__(_exc_type, _exc, _tb))
+                self._file_lock = None
+                return res
             return False
         finally:
             self._release_all()
 
-    def _release_all(self) -> None:
-        """Backstop release of whatever is still published. Never raises; idempotent."""
-        file_lock, self._file_lock = self._file_lock, None
-        if file_lock is not None:
-            try:
-                file_lock.__exit__(None, None, None)
-            except BaseException:
-                pass
-        admission, self._admission = self._admission, None
-        if admission is not None:
-            admission.release()
-
-
-class _SaveAdmission:
-    """Fix round 3 (RA2-M1): bounded, interrupt-safe holder for the per-store save admission lock.
-
-    `_held` is published BEFORE `acquire`, so an interrupt between a successful acquire and the
-    next statement still finds `_held=True` and `release()` frees the lock. `release()` tolerates
-    a lock that was in fact never taken (swallows the `RuntimeError` of releasing an unheld
-    lock) so it is always safe as a backstop."""
-
-    __slots__ = ("_lock", "_held")
-
-    def __init__(self, lock: Any) -> None:
-        self._lock = lock
-        self._held = False
-
-    def __enter__(self) -> "_SaveAdmission":
-        self._held = True
-        if not self._lock.acquire(timeout=max(0.0, float(STORE_LOCK_TIMEOUT_SECONDS))):
-            self._held = False
-            raise GateRefused("store lock local busy") from None
-        return self
-
     def __exit__(self, _exc_type: Any, _exc: Any, _tb: Any) -> bool:
-        self.release()
-        return False
+        try: return self._exit_guarded(_exc_type, _exc, _tb)
+        finally:
+            self._release_all()
 
-    def release(self) -> None:
-        if self._held:
-            self._held = False
-            try:
-                self._lock.release()
-            except RuntimeError:
-                pass
+    def _release_all(self) -> None:
+        """Backstop release when the current thread owns `_save_admission`.
+
+        Does nothing unless `admission._is_owned()` is True. Exits `self._file_lock` first,
+        clears `self._file_lock` only after `__exit__` returns, and releases `_save_admission`
+        last. May propagate `BaseException` if interrupted mid-release while leaving unclosed
+        references intact for an outer `finally` backstop."""
+        if self._store._path is None:
+            return
+        admission = self._store._save_admission
+        if not admission._is_owned():
+            return
+        try:
+            file_lock = self._file_lock
+            if file_lock is not None:
+                file_lock.__exit__(None, None, None)
+                self._file_lock = None
+        finally:
+            if admission._is_owned():
+                admission.release()
 
 
 class FenceStore:
@@ -3499,7 +3532,7 @@ class FenceStore:
         self._owner_closer: Optional[_OneShotCloser] = None
         self._owner_acquiring: bool = False
         self._owner_releasing: bool = False
-        self._save_admission: Any = threading.Lock()
+        self._save_admission: Any = threading.RLock()
         self._closed: bool = False
         self._attached_verifier: Any = None
         if self._path is not None:
@@ -3700,18 +3733,23 @@ class FenceStore:
         """Release the single-owner flock synchronized with fork (only in the confirmed owning PID;
         never LOCK_UN from a forked child) and mark this handle closed. Skips _FORK_LOCK only when
         no acquisition is in flight, no owner fd is held, and no release is in flight on this
-        handle (checked in that order so publication/release transitions cannot be missed)."""
+        handle (checked in that order so publication/release transitions cannot be missed). Uses a
+        bounded `_FORK_LOCK` wait so an orphaned `_FORK_LOCK` fails closed within the deadline
+        instead of hanging."""
         self._closed = True
         self._attached_verifier = None
         if not self._owner_acquiring and self._owner_fd is None and not self._owner_releasing:
             self._owner_pid = None
             return
-        fork_lock = globals().get("_FORK_LOCK")
-        if fork_lock is not None:
-            with fork_lock:
-                _release_store_owner_slot(self, clear_pid_when_none=True)
-        else:
-            _release_store_owner_slot(self, clear_pid_when_none=True)
+        shared_deadline = getattr(_CLOSE_DEADLINE_TLS, "deadline", None)
+        timeout = (
+            max(0.0, shared_deadline - time.monotonic())
+            if shared_deadline is not None
+            else max(0.0, float(STORE_LOCK_TIMEOUT_SECONDS))
+        )
+        _close_store_owner_bounded(
+            self, clear_pid_when_none=True, timeout=timeout, raise_on_timeout=True
+        )
 
     def __copy__(self) -> Any:
         raise GateRefused("local fence store handles cannot be copied or pickled")
@@ -3745,12 +3783,10 @@ class FenceStore:
             and not getattr(self, "_owner_releasing", False)
         ):
             return
-        fork_lock = globals().get("_FORK_LOCK")
-        if fork_lock is not None:
-            with fork_lock:
-                _release_store_owner_slot(self, clear_pid_when_none=False)
-        else:
-            _release_store_owner_slot(self, clear_pid_when_none=False)
+        timeout = min(0.1, max(0.0, float(STORE_LOCK_TIMEOUT_SECONDS)))
+        _close_store_owner_bounded(
+            self, clear_pid_when_none=False, timeout=timeout, raise_on_timeout=False
+        )
 
     @property
     def path(self) -> Optional[Path]:
@@ -5461,6 +5497,7 @@ class _RouteState:
     unverified_spent_proofs: dict = field(default_factory=dict)  # spent hash -> proof awaiting own-node readback (r1w-b)
     pending_clear: dict = field(default_factory=dict)  # version -> (record, names)
     uncommitted_stops: set = field(default_factory=set)  # local stop hashes not yet committed at head (R1I-M1)
+    persisted_stops: set = field(default_factory=set)  # stop hashes confirmed saved to/loaded from main FenceStore (P1-02)
     completed_pending_clears: set = field(default_factory=set)  # pending_clear versions completed/pruned (r1p-L1)
     verified_legacy_demoted_proofs: dict = field(default_factory=dict)  # digest -> (pin_epoch, Record) (r1ap M3 / r1ar)
 
@@ -5650,29 +5687,44 @@ class GateVerifier:
                 self.observe_route(r)
 
     def close(self) -> None:
-        """r1w-P4 / r1az: release single-owner store locks held by this verifier's stores;
-        always attempts fence-store close even if version-store close fails, preserving the
-        first failure and attaching any second non-interrupt close error best-effort."""
+        """r1w-P4 / r1az / close-out GPT-N1: release single-owner store locks held by this
+        verifier's stores within one shared bounded deadline so an orphaned `_FORK_LOCK` fails
+        closed without hanging; always attempts fence-store close even if version-store close
+        fails, preserving the first failure and attaching any second non-interrupt close error
+        best-effort."""
         first_exc: Optional[BaseException] = None
-        v_close = getattr(self.versions, "close", None)
-        if callable(v_close):
-            try:
-                v_close()
-            except BaseException as exc:
-                first_exc = exc
-        if self._fence_store is not None:
-            f_close = getattr(self._fence_store, "close", None)
-            if callable(f_close):
+        prev_deadline = getattr(_CLOSE_DEADLINE_TLS, "deadline", None)
+        _CLOSE_DEADLINE_TLS.deadline = time.monotonic() + max(0.0, float(STORE_LOCK_TIMEOUT_SECONDS))
+        try:
+            v_close = getattr(self.versions, "close", None)
+            if callable(v_close):
                 try:
-                    f_close()
-                except (KeyboardInterrupt, SystemExit):
-                    raise
+                    v_close()
                 except BaseException as exc:
-                    if first_exc is None:
-                        first_exc = exc
-                    else:
-                        _attach_cleanup_exit_error(first_exc, exc, label="fence store close")
+                    first_exc = exc
+            if self._fence_store is not None:
+                f_close = getattr(self._fence_store, "close", None)
+                if callable(f_close):
+                    try:
+                        f_close()
+                    except (KeyboardInterrupt, SystemExit):
+                        raise
+                    except BaseException as exc:
+                        if first_exc is None:
+                            first_exc = exc
+                        else:
+                            _attach_cleanup_exit_error(first_exc, exc, label="fence store close")
+        finally:
+            if prev_deadline is None:
+                try:
+                    delattr(_CLOSE_DEADLINE_TLS, "deadline")
+                except AttributeError:
+                    pass
+            else:
+                _CLOSE_DEADLINE_TLS.deadline = prev_deadline
         if first_exc is not None:
+            if isinstance(first_exc, GateRefused) and "_FORK_LOCK busy" in str(first_exc):
+                self._latch_fence_error(str(first_exc))
             raise first_exc
 
     def __copy__(self) -> Any:
@@ -5721,13 +5773,27 @@ class GateVerifier:
 
         def __enter__(self) -> tuple[Pins, int]:
             if self._reload:
-                with self._verifier._policy_commit_lock:
-                    with self._verifier._policy_lock:
-                        self._verifier._policy_inflight += 1
-                        self._verifier._reload_inflight += 1
-                        pins_snap, epoch_snap = self._verifier._pin_state
-                        self._enter_epoch = epoch_snap
-                        self._entered = True
+                commit_lock = self._verifier._policy_commit_lock
+                commit_acquired: Any = False
+                try:
+                    try:
+                        commit_acquired = commit_lock.acquire(
+                            timeout=max(0.0, float(STORE_LOCK_TIMEOUT_SECONDS))
+                        )
+                        if not commit_acquired:
+                            raise GateRefused("policy commit lock busy") from None
+                        with self._verifier._policy_lock:
+                            self._verifier._policy_inflight += 1
+                            self._verifier._reload_inflight += 1
+                            pins_snap, epoch_snap = self._verifier._pin_state
+                            self._enter_epoch = epoch_snap
+                            self._entered = True
+                    finally:
+                        if commit_acquired:
+                            commit_acquired = commit_lock.release()
+                finally:
+                    if commit_acquired:
+                        commit_acquired = commit_lock.release()
             else:
                 with self._verifier._policy_lock:
                     self._verifier._policy_inflight += 1
@@ -5820,7 +5886,11 @@ class GateVerifier:
             published = False
             try:
                 try:
-                    commit_acquired = commit_lock.acquire()
+                    commit_acquired = commit_lock.acquire(
+                        timeout=max(0.0, float(STORE_LOCK_TIMEOUT_SECONDS))
+                    )
+                    if not commit_acquired:
+                        raise _PolicyAuthorityRevoked("policy commit lock busy") from None
                     with self._verifier._policy_lock:
                         cur_pins, cur_epoch = self._verifier._pin_state
                         if not (
@@ -7337,6 +7407,66 @@ class GateVerifier:
             if r_id == route_id and d not in spent
         ]
 
+    def _has_any_pending_stop(self) -> bool:
+        """Close-out P1-01: pure in-memory lock-free check (zero I/O) returning True iff any
+        route currently holds an unspent entry in `_pending_stops`."""
+        if not self._pending_stops:
+            return False
+        for r_id, d in list(self._pending_stops.keys()):
+            st = self._routes.get(r_id)
+            if st is None or d not in st.spent:
+                return True
+        return False
+
+    def _note_unsaved_stop(self, route_id: str, digest: str, *, track: bool = True) -> None:
+        """CO-M1 class fix: THE single producer-side recording point for "a one-key stop is active
+        in memory but is NOT yet confirmed in the main FenceStore".
+
+        Contract (docs/GATE-RV-DESIGN.md §5.1 "unsaved stop helper"):
+        - Call ONLY while holding `_stop_lock` (pure in-memory, zero I/O, never raises).
+        - Records the route store-wide unsaved (`_unsaved_stop_routes`: the set `_flush_unsaved_stops()`
+          persists to the main store and clears only after a confirmed save). No-op for the route flag
+          when no FenceStore is configured (nothing to persist).
+        - Marks `digest` in the route's `uncommitted_stops` unless `track=False` (caller does not track
+          head commits, i.e. the stop is complete once saved to main) or the digest is already spent.
+        - The caller stays responsible for installing the stop into `state.fence` and for bumping
+          `_stop_seq` / `_route_stop_seq`.
+        Every producer of an unsaved/uncommitted stop (drain, journal merge, reload merge, failed main
+        saves, `_submit_one_key` installs) MUST record through this helper. The only sanctioned direct
+        writes are (a) reload marking `uncommitted_stops` bits that came FROM the main store (by
+        definition already persisted) and reconcile's head-reflection bookkeeping for stops already in
+        main, and (b) `complete_clear` re-flagging a route whose stop sequence changed during its save
+        (digest-less re-persist hint; the stops themselves were already recorded here). Guarded by
+        `tests/test_core_com1_class_fix.py`.
+        """
+        if self._fence_store is not None:
+            self._unsaved_stop_routes.add(route_id)
+        if track:
+            st = self._routes.get(route_id)
+            if st is not None and digest not in st.spent:
+                st.uncommitted_stops.add(digest)
+
+    def _has_any_unsaved_stop(self) -> bool:
+        """CO-M1 class fix: pure in-memory lock-free predicate (zero I/O). True iff ANY route holds a
+        one-key stop that is active in memory but NOT confirmed in the main FenceStore, i.e.
+        `_unsaved_stop_routes` is non-empty, or (FenceStore configured) some route's
+        `uncommitted_stops` carries a digest that is neither spent nor in `persisted_stops` (the
+        main-store durability witness). Reading the witness directly means a stop rebuilt from the
+        side journal on reload — or any producer that forgot `_note_unsaved_stop()` — still freezes
+        value acts store-wide. Main-persisted-but-head-uncommitted stops keep their documented
+        route-local hold only."""
+        if self._unsaved_stop_routes:
+            return True
+        if self._fence_store is None:
+            return False
+        for st in list(self._routes.values()):
+            if not st.uncommitted_stops:
+                continue
+            for digest in list(st.uncommitted_stops):
+                if digest not in st.spent and digest not in st.persisted_stops:
+                    return True
+        return False
+
     def _has_drainable_pending_stops(self) -> bool:
         """r1ah: True if `_pending_stops` holds at least one entry not owned by an in-flight
         `_two_key_revoke` upgrade."""
@@ -7347,10 +7477,10 @@ class GateVerifier:
     def _drain_pending_stops_under_stop_lock(
         self, *, exclude_key: Optional[tuple[str, str]] = None
     ) -> bool:
-        """r1ag / r1ah: merge any lock-free `_pending_stops` into per-route `state.fence` +
-        `state.uncommitted_stops` while holding `_stop_lock`. Inserts into `state.fence`
-        BEFORE popping from `_pending_stops` so lock-free readers never observe a gap
-        (CPython 3.12 GIL). Skips `exclude_key` and `upgrade_in_flight` two-key entries."""
+        """r1ag / r1ah / close-out P1-02: merge any lock-free `_pending_stops` into per-route
+        `state.fence` + `state.uncommitted_stops` while holding `_stop_lock`. Sets durability
+        marks BEFORE installing `state.fence` and pops `_pending_stops` LAST so lock-free readers
+        never observe a gap and an interrupt can never drop durability marks."""
         if not self._pending_stops:
             return False
         merged_any = False
@@ -7369,16 +7499,12 @@ class GateVerifier:
                 base = self._base_of(st, rec_obj)
                 if base is not None and not self._widens(rec_obj, self._record_scope(base), base):
                     admitted = _Admitted(rec_obj, digest, True)
+            self._note_unsaved_stop(route_id, digest)
             if digest not in st.fence:
-                st.fence[digest] = admitted
-                st.uncommitted_stops.add(digest)
                 self._stop_seq += 1
                 self._route_stop_seq[route_id] = self._route_stop_seq.get(route_id, 0) + 1
-                self._unsaved_stop_routes.add(route_id)
+                st.fence[digest] = admitted
                 merged_any = True
-            else:
-                st.uncommitted_stops.add(digest)
-                self._unsaved_stop_routes.add(route_id)
             self._pending_stops.pop(key, None)
         return merged_any
 
@@ -7418,16 +7544,19 @@ class GateVerifier:
             return []
 
     def _merge_journal_stops_under_stop_lock(self, entries: Iterable[tuple[Record, str, bool]]) -> None:
-        """r1ag: pure in-memory merge of pre-verified side-journal entries under `_stop_lock`."""
+        """r1ag / close-out P1-02: pure in-memory merge of pre-verified side-journal entries under
+        `_stop_lock` (marks uncommitted before inserting into fence)."""
         for jrec, jdigest, jbk in entries:
             st = self._routes.setdefault(jrec.route_id, _RouteState())
             if jdigest in st.spent:
                 continue
             if jdigest not in st.fence:
-                st.fence[jdigest] = _Admitted(jrec, jdigest, jbk)
-                st.uncommitted_stops.add(jdigest)
+                # CO-M1 class fix (F2): a journal entry that is new to memory is by construction not
+                # confirmed in the main store -> record it through the one helper (store-wide hold + flush).
+                self._note_unsaved_stop(jrec.route_id, jdigest)
                 self._stop_seq += 1
                 self._route_stop_seq[jrec.route_id] = self._route_stop_seq.get(jrec.route_id, 0) + 1
+                st.fence[jdigest] = _Admitted(jrec, jdigest, jbk)
 
     def _snapshot_route_for_persist_under_stop_lock(
         self, route_id: str, state: _RouteState
@@ -7505,6 +7634,16 @@ class GateVerifier:
         CD-P-2295/2296/2300/2302). Serialized with `pins.setter` via `_policy_op_guard(reload=True)`
         so pins cannot change during verification, merge, or latch clearing, and any in-flight save or
         compaction loses spent/legacy authority while reload is in flight or after a failed reload."""
+        assert self._fence_store is not None
+        try:
+            self._load_fence_store_guarded(bind=bind)
+        except Exception as exc:  # noqa: BLE001 - e.g. policy commit lock busy on reload entry (P1-04)
+            err_msg = _format_safe_io_error(
+                exc, self._store_basename(self._fence_store, "<fence_store>")
+            )
+            self._latch_fence_error(err_msg, bump_epoch=True)
+
+    def _load_fence_store_guarded(self, *, bind: bool = True) -> None:
         assert self._fence_store is not None
         stop_seq_before = self._stop_seq
         with self._policy_op_guard(reload=True) as (pins_at_verify, epoch_at_verify):
@@ -7624,14 +7763,17 @@ class GateVerifier:
                         for digest in verified_spent:
                             state.fence.pop(digest, None)
                             state.uncommitted_stops.discard(digest)
+                            state.persisted_stops.discard(digest)
                         for ver in list(state.pending_clear):
                             p_rec, _p_names = state.pending_clear[ver]
                             if all(h in verified_spent for h in p_rec.cleared_one_key_ids):
                                 del state.pending_clear[ver]
                                 state.completed_pending_clears.add(ver)
                         for digest, admitted in fence.items():
-                            if digest not in verified_spent and digest not in state.fence:
-                                state.fence[digest] = admitted
+                            if digest not in verified_spent:
+                                state.persisted_stops.add(digest)
+                                if digest not in state.fence:
+                                    state.fence[digest] = admitted
                         for digest in uncommitted:
                             if digest in state.fence and digest not in verified_spent:
                                 state.uncommitted_stops.add(digest)
@@ -7670,11 +7812,15 @@ class GateVerifier:
                         state = self._routes.setdefault(jrec.route_id, _RouteState())
                         if jdigest in state.spent:
                             continue
-                        if jdigest not in state.fence:
-                            state.fence[jdigest] = _Admitted(jrec, jdigest, jbk)
                         loaded_route = loaded.get(jrec.route_id)
                         if loaded_route is None or jdigest not in loaded_route[0]:
-                            state.uncommitted_stops.add(jdigest)
+                            # CO-M1 class fix (F1): a verified journal-only stop (active in memory, NOT in the
+                            # main store) must keep the store-wide hold after a restart AND stay queued for
+                            # the next main-store flush. It was previously marked uncommitted only, so the
+                            # hold silently ended at the restart and the stop was never flushed to main.
+                            self._note_unsaved_stop(jrec.route_id, jdigest)
+                        if jdigest not in state.fence:
+                            state.fence[jdigest] = _Admitted(jrec, jdigest, jbk)
                     self.reconcile_log = durable_log
                     self._spent_readback_errors = spent_rb_errors
                     if self._stop_seq == stop_seq_before and not self._pending_stops:
@@ -7789,6 +7935,9 @@ class GateVerifier:
                     eff_verified_proofs_by_route = {}
                     eff_v_legacy = {}
                 if not is_stale:
+                    save_succeeded = False
+                    local_busy = False
+                    save_err_msg: Optional[str] = None
                     try:
                         save_kwargs: dict[str, Any] = {
                             "cleared_pending_versions": cur_snap["cleared_pending_versions"],
@@ -7818,19 +7967,31 @@ class GateVerifier:
                             cur_snap["uncommitted_stops"],
                             **save_kwargs,
                         )
-                    except Exception as exc:  # noqa: BLE001 - keep in-memory stop, freeze value acts until recovered
-                        # Fix round 2 (RA-M1): local-vs-external contention is decided at
-                        # ACQUISITION TIME by `_StoreSaveLock` (a same-instance contender gets the
-                        # distinct "store lock local busy"). A real flock timeout therefore always
-                        # reaches this latch; nothing is inferred from state sampled later.
-                        if isinstance(exc, GateRefused) and str(exc) == "store lock local busy":
-                            return False, set()
-                        self._latch_fence_error(
-                            _format_safe_io_error(
-                                exc, self._store_basename(self._fence_store, "<fence_store>")
-                            )
-                        )
+                        save_succeeded = True
+                    except _StoreSaveLockLocalBusy:
+                        # Close-out P1-07: typed local-busy refusal ONLY (spares commit authority;
+                        # P1-01 still freezes value acts store-wide while any stop is unsaved).
+                        local_busy = True
                         return False, set()
+                    except Exception as exc:  # noqa: BLE001 - keep in-memory stop, freeze value acts until recovered
+                        save_err_msg = _format_safe_io_error(
+                            exc, self._store_basename(self._fence_store, "<fence_store>")
+                        )
+                        self._latch_fence_error(save_err_msg)
+                        return False, set()
+                    except BaseException as exc:
+                        # Close-out P1-06: latch on BaseException (e.g. KeyboardInterrupt) before
+                        # re-raising so an interrupt inside save_route or its handler never skips latch.
+                        save_err_msg = _format_safe_io_error(
+                            exc, self._store_basename(self._fence_store, "<fence_store>")
+                        )
+                        raise
+                    finally:
+                        if not save_succeeded and not local_busy and self._fence_error is None:
+                            self._latch_fence_error(
+                                save_err_msg
+                                or f"{self._store_basename(self._fence_store, '<fence_store>')}: save_route interrupted"
+                            )
                     if stale_out:
                         is_stale = True
                 if is_stale:
@@ -7862,6 +8023,12 @@ class GateVerifier:
                     finally:
                         self._stop_lock.release()
                     continue
+                # Close-out P1-02: record confirmed main-store persisted digests ONLY after
+                # `save_route()` succeeded and was not stale.
+                if cur_snap["fence"]:
+                    st_p = self._routes.get(route_id)
+                    if st_p is not None:
+                        st_p.persisted_stops.update(cur_snap["fence"].keys())
                 if journal_errors:
                     # r1w-b: main FenceStore save succeeded while side-journal probe/read faulted;
                     # latch _journal_probe_error at ERROR level and keep return True (P6).
@@ -7965,10 +8132,11 @@ class GateVerifier:
         `_stop_lock` (taking `_stop_lock` only for brief in-memory drain/snapshot). Never clears an
         existing error latch and never removes or weakens any stop."""
         if self._fence_store is None:
-            if self._has_drainable_pending_stops():
+            if self._has_drainable_pending_stops() or self._unsaved_stop_routes:
                 if self._stop_lock.acquire(timeout=max(0.0, float(_STOP_LOCK_TIMEOUT_SECONDS))):
                     try:
                         self._drain_pending_stops_under_stop_lock()
+                        self._unsaved_stop_routes.clear()
                     finally:
                         self._stop_lock.release()
             return
@@ -8430,8 +8598,7 @@ class GateVerifier:
         if not persisted:
             if self._stop_lock.acquire(timeout=max(0.0, float(_STOP_LOCK_TIMEOUT_SECONDS))):
                 try:
-                    state.uncommitted_stops.add(digest)
-                    self._unsaved_stop_routes.add(record.route_id)
+                    self._note_unsaved_stop(record.route_id, digest)
                     self._stop_seq += 1
                     self._route_stop_seq[record.route_id] = self._route_stop_seq.get(record.route_id, 0) + 1
                 finally:
@@ -8471,8 +8638,7 @@ class GateVerifier:
                 if not persisted2:
                     if self._stop_lock.acquire(timeout=max(0.0, float(_STOP_LOCK_TIMEOUT_SECONDS))):
                         try:
-                            state.uncommitted_stops.add(digest)
-                            self._unsaved_stop_routes.add(record.route_id)
+                            self._note_unsaved_stop(record.route_id, digest)
                             self._stop_seq += 1
                             self._route_stop_seq[record.route_id] = (
                                 self._route_stop_seq.get(record.route_id, 0) + 1
@@ -8636,20 +8802,27 @@ class GateVerifier:
 
         if not self._stop_lock.acquire(timeout=max(0.0, float(_STOP_LOCK_TIMEOUT_SECONDS))):
             # Lock-free admission into `_pending_stops`: NEVER refuse a valid stop for a busy lock.
+            # Close-out P1-05 / N-03: also append to the crash-durable side stop journal (dedicated
+            # lock, does not acquire `_stop_lock`) so a stop admitted under contention or an
+            # orphaned `_stop_lock` survives a crash.
             st_cur = state if state is not None else self._routes.get(record.route_id)
             if st_cur is None or digest not in st_cur.fence:
                 self._pending_stops[key] = my_pending_obj or _Admitted(record, digest, base_known_pre)
+            journal_saved = self._append_unsaved_stop_journal_with_base(
+                record, digest, base_known_pre
+            )
             _LOG.error(
                 "gate_rv STOP NOT SAVED: stop lock busy; stop applied in memory as pending "
-                "(route=%s, kind=%s, digest=%s) — caller must re-send until persisted=True",
+                "(route=%s, kind=%s, digest=%s, journal_saved=%s) — caller must re-send until persisted=True",
                 record.route_id,
                 record.kind,
                 digest,
+                journal_saved,
             )
             return Outcome(
                 True,
                 f"STOP NOT SAVED: stop lock busy for route {record.route_id}; stop active in memory "
-                f"(pending) — caller must re-send until persisted=True",
+                f"(pending{'; saved to side stop journal only' if journal_saved else ''}) — caller must re-send until persisted=True",
                 head_committed=(False if track else None),
                 persisted=False,
             )
@@ -8690,8 +8863,7 @@ class GateVerifier:
                 if my_pending_obj is not None and admitted_cur is my_pending_obj:
                     # Another thread drained our brand-new pending stop into `state.fence` while
                     # we waited for `_stop_lock`: preserve the first-admission reason & persist it.
-                    if track:
-                        state.uncommitted_stops.add(digest)
+                    self._note_unsaved_stop(record.route_id, digest, track=track)
                     persist_snap = self._snapshot_route_for_persist_under_stop_lock(record.route_id, state)
                     route_seq_snap = self._route_stop_seq.get(record.route_id, 0)
                     need_persist = True
@@ -8706,6 +8878,8 @@ class GateVerifier:
                         )
                 else:
                     # Pure in-memory check only (ZERO syscalls under `_stop_lock`).
+                    # Close-out P1-02: require positive durability witness (`digest in state.persisted_stops`)
+                    # when a FenceStore is configured rather than trusting `state.fence` alone.
                     mem_uncertain = bool(
                         self._fence_store is not None
                         and getattr(self._fence_store, "_durability_uncertain", False)
@@ -8723,9 +8897,9 @@ class GateVerifier:
                         digest in state.uncommitted_stops
                         or fence_uncertain
                         or record.route_id in self._unsaved_stop_routes
+                        or (self._fence_store is not None and digest not in state.persisted_stops)
                     ):
-                        if track:
-                            state.uncommitted_stops.add(digest)
+                        self._note_unsaved_stop(record.route_id, digest, track=track)
                         persist_snap = self._snapshot_route_for_persist_under_stop_lock(record.route_id, state)
                         route_seq_snap = self._route_stop_seq.get(record.route_id, 0)
                         need_persist = True
@@ -8735,14 +8909,12 @@ class GateVerifier:
                         already_clean_duplicate = True
             elif record.kind == "revoke":
                 base_known = True
+                self._note_unsaved_stop(record.route_id, digest, track=track)
+                self._stop_seq += 1
+                self._route_stop_seq[record.route_id] = self._route_stop_seq.get(record.route_id, 0) + 1
                 state.fence[digest] = _Admitted(record, digest, True)
                 if our_pending_waiting:
                     self._pending_stops.pop(key, None)
-                if track:
-                    state.uncommitted_stops.add(digest)
-                self._stop_seq += 1
-                self._route_stop_seq[record.route_id] = self._route_stop_seq.get(record.route_id, 0) + 1
-                self._unsaved_stop_routes.add(record.route_id)
                 persist_snap = self._snapshot_route_for_persist_under_stop_lock(record.route_id, state)
                 route_seq_snap = self._route_stop_seq[record.route_id]
                 need_persist = True
@@ -8761,14 +8933,12 @@ class GateVerifier:
                 if base is None:
                     # CD-P-2297: a base still unknown: the route stays state not proved until a two-key record names it
                     base_known = False
+                    self._note_unsaved_stop(record.route_id, digest, track=track)
+                    self._stop_seq += 1
+                    self._route_stop_seq[record.route_id] = self._route_stop_seq.get(record.route_id, 0) + 1
                     state.fence[digest] = _Admitted(record, digest, False)
                     if our_pending_waiting:
                         self._pending_stops.pop(key, None)
-                    if track:
-                        state.uncommitted_stops.add(digest)
-                    self._stop_seq += 1
-                    self._route_stop_seq[record.route_id] = self._route_stop_seq.get(record.route_id, 0) + 1
-                    self._unsaved_stop_routes.add(record.route_id)
                     persist_snap = self._snapshot_route_for_persist_under_stop_lock(record.route_id, state)
                     route_seq_snap = self._route_stop_seq[record.route_id]
                     need_persist = True
@@ -8782,14 +8952,12 @@ class GateVerifier:
                     return Outcome(False, "a one-key record must be a strict removal against its base: refused")
                 else:
                     base_known = True
+                    self._note_unsaved_stop(record.route_id, digest, track=track)
+                    self._stop_seq += 1
+                    self._route_stop_seq[record.route_id] = self._route_stop_seq.get(record.route_id, 0) + 1
                     state.fence[digest] = _Admitted(record, digest, True)
                     if our_pending_waiting:
                         self._pending_stops.pop(key, None)
-                    if track:
-                        state.uncommitted_stops.add(digest)
-                    self._stop_seq += 1
-                    self._route_stop_seq[record.route_id] = self._route_stop_seq.get(record.route_id, 0) + 1
-                    self._unsaved_stop_routes.add(record.route_id)
                     persist_snap = self._snapshot_route_for_persist_under_stop_lock(record.route_id, state)
                     route_seq_snap = self._route_stop_seq[record.route_id]
                     need_persist = True
@@ -8839,8 +9007,7 @@ class GateVerifier:
                         if not persisted:
                             if self._stop_lock.acquire(timeout=max(0.0, float(_STOP_LOCK_TIMEOUT_SECONDS))):
                                 try:
-                                    state.uncommitted_stops.add(digest)
-                                    self._unsaved_stop_routes.add(record.route_id)
+                                    self._note_unsaved_stop(record.route_id, digest)
                                     self._stop_seq += 1
                                     self._route_stop_seq[record.route_id] = (
                                         self._route_stop_seq.get(record.route_id, 0) + 1
@@ -9349,6 +9516,7 @@ class GateVerifier:
                     state.spent_proofs[named] = record
                     state.spent_verified_epoch[named] = submit_epoch
                     state.uncommitted_stops.discard(named)
+                    state.persisted_stops.discard(named)
                     del state.fence[named]
                     fence_changed = True
             # R1I-L1 / r1u-4 / r1v-P3(a) / r1w-2,3: collect candidate superseded pending_clear versions
@@ -10268,20 +10436,23 @@ class GateVerifier:
                 self._pending_stops[pending_key] = _Admitted(record, digest, True)
             raise
         if not stop_lock_acquired:
-            # S1: never refuse a valid revoke for a busy lock; keep in lock-free pending stops as
-            # a plain drainable stop (`upgrade_in_flight=False`, clears nothing, ever) with retry
-            # instructions so caller persists the stop.
+            # S1 / close-out P1-05 / N-03: never refuse a valid revoke for a busy lock; keep in
+            # lock-free pending stops as a plain drainable stop (`upgrade_in_flight=False`, clears
+            # nothing, ever) and append to the side stop journal so it survives a crash.
             self._pending_stops[pending_key] = _Admitted(record, digest, True)
+            journal_saved = self._append_unsaved_stop_journal_with_base(record, digest, True)
             _LOG.error(
                 "gate_rv STOP NOT SAVED: stop lock busy during two-key revoke; stop applied in memory as pending "
-                "(route=%s, digest=%s) — caller must re-send until persisted=True",
+                "(route=%s, digest=%s, journal_saved=%s) — caller must re-send until persisted=True",
                 record.route_id,
                 digest,
+                journal_saved,
             )
             return Outcome(
                 True,
                 f"STOP NOT SAVED: stop lock busy for route {record.route_id}; stop active in memory "
-                f"(pending; two-key revoke kept as a stop; it clears nothing) — caller must re-send until persisted=True",
+                f"(pending{'; saved to side stop journal only' if journal_saved else ''}; "
+                f"two-key revoke kept as a stop; it clears nothing) — caller must re-send until persisted=True",
                 persisted=False,
             )
         pending: tuple = ()
@@ -10293,6 +10464,8 @@ class GateVerifier:
             # Upgrade BEFORE popping `_pending_stops`:
             # `state.top.kind == "revoke"` makes `_effective_scope` return None immediately with zero gap.
             top_signers_pair = (signers["A"], signers["B"])
+            if record.cleared_one_key_ids and self._fence_store is not None:
+                self._unsaved_two_key_pending_clears.add(pending_key)
             state.top = record
             state.top_signers = top_signers_pair
             state.history[digest] = record
@@ -10453,6 +10626,7 @@ class GateVerifier:
                 state.spent_proofs[digest] = record
                 state.spent_verified_epoch[digest] = clear_epoch
                 state.uncommitted_stops.discard(digest)
+                state.persisted_stops.discard(digest)
                 del state.fence[digest]
             # r1ah (M3): bump per-route clear generation BEFORE taking `persist_snap` so any
             # earlier pre-clear snapshot waiting outside `_stop_lock` sees a generation mismatch
@@ -10941,11 +11115,11 @@ class GateVerifier:
     # -- reconciliation & acts ---------------------------------------------------------------------------
 
     def _memory_denial(self, route_id: str) -> Optional[str]:
-        """r1al (M1): pure in-memory denial checks (zero filesystem/syscall/adapter I/O).
-        Checks restore/reconcile flags, latched store/readback errors, lock-free `_pending_stops`,
-        and route `uncommitted_stops` / `top` / `fence` (matching writers' fence/top-before-pop
-        order so active stops and revoked/retired tops refuse immediately without waiting on
-        stalled marker I/O)."""
+        """r1al (M1) / close-out P1-01: pure in-memory denial checks (zero filesystem/syscall/adapter
+        I/O). Checks restore/reconcile flags, latched store/readback errors, per-route lock-free
+        `_pending_stops`, store-wide unsaved stops (`_pending_stops` first, then
+        `_unsaved_stop_routes` — freezing value acts across every route while any stop is unsaved
+        without latching `_fence_error`), and route `uncommitted_stops` / `top` / `fence`."""
         if self._route_needs_reconcile(route_id):
             return f"this enforcer was restored or restarted and has not reconciled route {route_id} yet (CD-P-2299)"
         if self._fence_error:
@@ -10956,6 +11130,18 @@ class GateVerifier:
             return self._spent_readback_errors[route_id]
         if self._pending_for_route(route_id):
             return f"route {route_id} is frozen while a local one-key stop is pending persistence (CD-P-2295/2300)"
+        if self._has_any_pending_stop():
+            return (
+                "value acts are frozen store-wide while a local stop is pending persistence "
+                "(stop unsaved; stop lock busy/orphaned if persistent, restart required)"
+            )
+        # CO-M1 class fix: store-wide refusal for ANY route holding an unsaved/uncommitted stop that is
+        # not confirmed in the main store (not only the route asked about).
+        if self._has_any_unsaved_stop():
+            return (
+                "value acts are frozen store-wide while a local stop is unsaved on the main fence store "
+                "(stop unsaved; retry submit or restart if persistent)"
+            )
         state = self._routes.get(route_id)
         if state is not None:
             if state.uncommitted_stops:

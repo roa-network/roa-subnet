@@ -133,22 +133,24 @@ offline one-key stop never stalls indefinitely behind lock contention:
    (with `_StoreFileLock.__exit__` reading live `self._*` fields in `_exit_backstop`), but
    **not** CPython 3.11's offset-0 `RESUME` eval-breaker before the `try:` table begins.
    **Residual async-signal window & trace-model distinction:** without C-level signal masking,
-   pure Python retains irreducible async-signal boundaries — specifically: (1) CPython 3.11's
+   pure Python retains irreducible async-signal boundaries — specifically: (1) CPython's
    offset-0 function-entry `RESUME` eval-breaker on top-level exit/release entrypoints
-   (`_StoreFileLock.__exit__`, `_PolicyCommitGuard.__exit__`, and `_release_owner_lock_closer`
-   when called without an enclosing caller backstop; because Python's `with` statement never
-   retries `__exit__`, a signal at `__exit__` `RESUME` escapes before offset 2 and can leave the
-   fd/flock or commit lock held); (2) single-bytecode windows between a C
-   `acquire()`/`release()`/`os.open()`/`_acquire_owner_lock()` return and its immediate
-   `STORE_FAST`/`STORE_ATTR`; (3) between `self._attempted = True` and entering C
+   (`_StoreFileLock.__exit__`, `_StoreSaveLock.__exit__`, `_PolicyCommitGuard.__exit__`, and
+   `_release_owner_lock_closer` when called without an enclosing caller backstop; because Python's
+   `with` statement never retries `__exit__`, a signal at `__exit__` `RESUME` escapes before
+   offset 2 and can leave the fd/flock, admission lock, or commit lock held); (2) single-bytecode
+   windows between a C `acquire()`/`release()`/`os.open()`/`_acquire_owner_lock()` return and its
+   immediate `STORE_FAST`/`STORE_ATTR`; (3) between `self._attempted = True` and entering C
    `posix.close(fd)`; (4) between final attribute publication in `__enter__` and Python entering
    the `with` body; and (5) multiple nested async interrupts arriving inside successive `finally`
-   backstops themselves. These boundaries cannot be closed further in pure Python. Separately,
-   under synthetic `sys.settrace` `"line"` injection, CPython 3.11 emits standalone `NOP`
-   instructions for `try:` header lines that have no exception-table entry and no eval-breaker
-   check; real asynchronous signals cannot land on those `NOP` positions, so synthetic
-   line-trace-only faults on `try:` headers do not represent real signal windows (and not every
-   line-level trace position is claimed protected). Within a single process, each `GateVerifier` serializes its mutating non-stop
+   backstops themselves. These boundaries cannot be closed further in pure Python; every
+   resulting orphaned-lock outcome is strictly fail-closed and bounded (see §5 below).
+   Separately, CPython delivers pending real signals ONLY at eval-breaker checks (function-entry
+   `RESUME`, after a `CALL` returns, and at `JUMP_BACKWARD`), never on standalone `try:` header
+   `NOP`s or normal-path `finally` header lines that have no exception-table entry and no
+   eval-breaker check; synthetic line-tracer-only faults on `try:`/`finally` headers do not
+   represent real signal windows (and close-out/audit tests must inject real signals only at
+   reachable eval-breaker points or via opcode-level post-`CALL` / function-`call` tracing). Within a single process, each `GateVerifier` serializes its mutating non-stop
    operations (`retire_route()`, `submit()` for `open`/`widen`/`renew`/`retire` and uncontended
    two-key revokes, `reconcile()`, `recover_version_store()`, `complete_clear()`, and
    `observe_route()`) under a per-verifier `threading.Lock` (`_op_lock`)
@@ -237,14 +239,21 @@ offline one-key stop never stalls indefinitely behind lock contention:
    clearing-intent durability and logging at `ERROR` level when not durably saved), and an exact
    re-send of a fresh two-key revoke with an unsaved `pending_clear` verifies and retries
    persistence rather than returning `persisted=True` early; `'STOP NOT APPLIED'` is reserved
-   strictly for true non-admission (`applied=False`). Transient `_stop_lock` contention during
-   fence snapshot returns `persisted=False` without latching a store-wide `_fence_error`
-   (unrelated routes stay unaffected). **Conditional healing of main-store stop save errors
-   (L8, B-41c):** if a stop's main `FenceStore.save_route()` write fails (including `store lock
-   busy`), `_fence_error` latches store-wide across routes (strictly fail-closed while the stop
-   remains active in memory and appends to the side stop journal); it heals conditionally at the
-   next clean `_load_fence_store()` (during `reconcile()`, `submit()`, or `retire_route()`)
-   ONLY when `_stop_seq` is unchanged across the reload and `_pending_stops` is empty.
+   strictly for true non-admission (`applied=False`). Transient `_stop_lock` or local
+   save-admission contention returns `persisted=False` without latching a store-wide
+   `_fence_error` (preserving concurrent `complete_clear` commit authority) and ALSO appends the
+   stop to the crash-durable side stop journal (dedicated lock, never taking `_stop_lock`),
+   while `_memory_denial()` refuses value acts store-wide across all routes for as long as ANY
+   stop remains pending in `_pending_stops` or unsaved in `_unsaved_stop_routes` (close-out
+   P1-01; exit acts and offline stops remain open, and sibling routes reopen automatically as
+   soon as the unsaved stop persists cleanly; see §5). **Conditional healing of main-store stop
+   save errors (L8, B-41c):** if a stop's main `FenceStore.save_route()` write fails with any
+   non-local-busy `Exception` or `BaseException` (including external `store lock busy`, orphaned
+   save-lock refusal, or an async `KeyboardInterrupt` inside `save_route` or its error handler),
+   `_fence_error` latches store-wide across routes (strictly fail-closed while the stop remains
+   active in memory and appends to the side stop journal); it heals conditionally at the next
+   clean `_load_fence_store()` (during `reconcile()`, `submit()`, or `retire_route()`) ONLY when
+   `_stop_seq` is unchanged across the reload and `_pending_stops` is empty.
    Each route maintains a monotonic clear generation counter (`_route_clear_gen`)
    bumped under `_stop_lock` at `complete_clear()` and named clears/reloads; every snapshot
    records its generation and `_persist_fence_snapshot_with_prune()` re-checks it both before
@@ -558,3 +567,134 @@ offline one-key stop never stalls indefinitely behind lock contention:
    intact fence routes, or active watermarked routes. If post-rebind `submit()` refuses a
    malformed snapshot, reconcile remains required and the caller can retry `submit()` +
    `reconcile()` cleanly once the head is healthy.
+
+## 5. Save-Lock, Store-Wide Unsaved-Stop Hold & Bounded Lock Lifecycle (Close-Out)
+
+Because pure Python retains irreducible async-signal boundaries (see §2 "Residual async-signal
+window"), any lock can in principle be orphaned by an async signal at an entry/exit boundary.
+The close-out contract enforces fail-closed consequences and bounded waits across every lock:
+
+1. **Store-wide unsaved-stop hold (P1-01, CO-M1 class fix):** `_memory_denial(route_id)`
+   checks per-route `_pending_for_route(route_id)` FIRST (preserving per-route `"pending"` denial
+   wording), immediately thereafter store-wide `_pending_stops` (`_has_any_pending_stop()`), then
+   the store-wide unsaved predicate `_has_any_unsaved_stop()` (item 8): `_unsaved_stop_routes`
+   OR any route whose `uncommitted_stops` holds a digest that is neither spent nor in
+   `persisted_stops`. Whenever ANY stop on ANY route is pending, unsaved on the main `FenceStore`,
+   or uncommitted WITHOUT a main-store durability witness — LIVE or after a restart — value acts
+   are refused across ALL routes without latching `_fence_error`. Exit acts and offline one-key
+   stops stay open. The hold lifts only when the stop is actually persisted to the main
+   `FenceStore` (the next `_flush_unsaved_stops()` / `reconcile()` / `submit()` does this); sibling
+   routes then reopen automatically without operator intervention. A stop that IS in the main
+   store but not yet reflected in the committed head keeps its documented ROUTE-LOCAL hold only
+   (no new wrong refusal).
+2. **Durability-mark ordering & re-send durability witness (P1-02):** whenever a stop enters
+   `state.fence` (in `_submit_one_key()` and `_drain_pending_stops_under_stop_lock()`),
+   durability marks (`_unsaved_stop_routes`, `state.uncommitted_stops`, and sequence counters)
+   are updated BEFORE inserting into `state.fence`, and `_pending_stops.pop(key, None)` runs
+   LAST. In addition, `_RouteState.persisted_stops` records stop digests ONLY after a clean
+   `FenceStore.save_route()` return or main-store `_load_fence_store()` load (never from
+   journal-only entries). On duplicate re-send, `_submit_one_key()` refuses to take the
+   `already_clean_duplicate` (`persisted=True`) fast path unless the digest is in
+   `state.persisted_stops` (and neither uncommitted, unsaved, nor durability-uncertain),
+   ensuring an interrupted first submit can never cause a re-send to report `persisted=True`
+   without the stop on disk.
+3. **Owner-recorded `_StoreSaveLock`, typed local-busy exemption & shared deadline
+   (P1-03, P1-07, P1-08):** `FenceStore` serializes same-instance main-store saves under
+   `_StoreSaveLock`, backed by a `threading.RLock` (`FenceStore._save_admission`) as the single
+   atomic ownership record (no separate `_held` flag):
+   - **Shared deadline (P1-08):** `_StoreSaveLock.__enter__` computes ONE deadline
+     `time.monotonic() + STORE_LOCK_TIMEOUT_SECONDS` and passes the remaining budget to both
+     `_save_admission.acquire(timeout=...)` and `_store_file_lock(..., timeout=...)`, keeping
+     total wait bounded to ~2.0 s instead of ~4.0 s.
+   - **Typed local-busy exemption (P1-07):** a cross-thread admission timeout raises the typed
+     subclass `_StoreSaveLockLocalBusy("store lock local busy")`. `_persist_fence_snapshot_with_prune()`
+     matches ONLY `isinstance(exc, _StoreSaveLockLocalBusy)` (never string-matching `str(exc)`),
+     so an unrelated `GateRefused("store lock local busy")` or any external/orphan error always
+     latches `_fence_error`. The exemption spares commit authority only (it can no longer open
+     sibling value acts because of P1-01).
+   - **Non-exempt same-thread orphan/re-entry refusal (P1-03):** if `_save_admission._is_owned()`
+     is already True on `__enter__`, `_StoreSaveLock` raises non-exempt
+     `GateRefused("store save lock orphaned")` without re-entering or releasing the existing
+     hold, latching `_fence_error`.
+   - **Release-before-clear & owner-checked backstop (P1-03):** `_StoreSaveLock.__exit__` never
+     unpublishes `self._file_lock` before delegating and uses single-line `try: return ...` to
+     protect post-`RESUME` teardown. `_release_all()` acts ONLY when `_save_admission._is_owned()`
+     is True (so an interrupted cross-thread waiter can never release another thread's admission),
+     exits `self._file_lock` FIRST, clears `self._file_lock = None` only AFTER `__exit__`
+     returns, and releases `_save_admission` LAST.
+4. **Bounded `_policy_commit_lock` waits (P1-04, N-02):** both `_PolicyCommitGuard.__enter__`
+   and `_PolicyOpGuard.__enter__(reload=True)` acquire `_policy_commit_lock` with
+   `timeout=STORE_LOCK_TIMEOUT_SECONDS` (never blocking unboundedly). A commit-guard timeout
+   raises `_PolicyAuthorityRevoked("policy commit lock busy")` and releases `_StoreSaveLock`
+   cleanly; a reload timeout raises `GateRefused("policy commit lock busy")`, which
+   `_load_fence_store()` catches and latches into `_fence_error` with an epoch bump so
+   `reconcile()`, `retire_route()`, `complete_clear()`, and `submit()` fail closed within the
+   bounded timeout.
+5. **Bounded `close()` on orphaned `_FORK_LOCK` (GPT-N1):** `VersionStore.close()`,
+   `FenceStore.close()`, and `GateVerifier.close()` set `_closed = True` and clear
+   `_attached_verifier` immediately, then acquire `_FORK_LOCK` under a single shared
+   `STORE_LOCK_TIMEOUT_SECONDS` deadline (via thread-local deadline sharing in
+   `GateVerifier.close()`). If `_FORK_LOCK` is orphaned by another thread, `close()` leaves the
+   owner slot untouched (never racing `os.fork()`), logs at `ERROR`, latches `_fence_error` on
+   `GateVerifier.close()`, and raises `GateRefused("store close failed: _FORK_LOCK busy")` within
+   its deadline instead of hanging. `__del__()` uses a short bounded non-raising timeout so GC
+   never stalls.
+6. **`BaseException`/`finally` latch on `save_route` (P1-06):**
+   `_persist_fence_snapshot_with_prune()` wraps `save_route()` so any non-`_StoreSaveLockLocalBusy`
+   failure — including `KeyboardInterrupt`, `SystemExit`, or an interrupt inside the error
+   handler before `_latch_fence_error()` runs — latches `_fence_error` in `finally` before
+   re-raising the original `BaseException` (storing only a formatted error string so no frame
+   reference cycle retains handles across `del`).
+7. **Documented fail-closed orphan outcomes (P1-12, N-03):**
+   - **Orphaned `_stop_lock` (P1-05, N-03):** subsequent stops enter lock-free `_pending_stops`,
+     append to the crash-durable side stop journal (dedicated lock), and return
+     `Outcome(applied=True, persisted=False, reason="STOP NOT SAVED: ...")`; P1-01 freezes
+     value acts store-wide while exit acts and offline stops remain open. The restart rebuilds the
+     journal-only stop into `fence` + `uncommitted_stops` THROUGH `_note_unsaved_stop()` (item 8),
+     so the store-wide hold SURVIVES the restart and ends only when the stop is persisted to the
+     main `FenceStore` (CO-M1: previously the hold silently ended at the restart).
+   - **Orphaned `_StoreSaveLock` (offset-0 `__exit__` `RESUME`):** any unsaved stop freezes
+     value acts store-wide via P1-01; same-thread retry raises non-exempt `"store save lock
+     orphaned"` and latches `_fence_error`; cross-thread contenders fail within the bounded
+     deadline. Restart required to recover the orphaned lock.
+   - **Orphaned `_PolicyOpGuard` counters (`_policy_inflight` / `_reload_inflight` > 0):**
+     commit authority stays permanently revoked and pin changes refuse fail-closed until restart.
+   - **Orphaned `_FORK_LOCK`:** store file locks and `close()` fail closed within the bounded
+     deadline (`"store lock busy"` / `"store close failed: _FORK_LOCK busy"`); `os.fork()` from
+     another thread via `_at_fork_before` would block (fork is not on the stop or pay path).
+   - **Orphaned `_op_lock`:** mutating non-stop operations refuse fail-closed within
+     `_VERIFIER_OP_LOCK_TIMEOUT_SECONDS` (`"verifier operation in progress"`); stops, exits,
+     and `mark_restored()` do not take `_op_lock`.
+8. **One rule, one helper — unsaved-stop recording (CO-M1 class fix, 2026-12-29):** the class
+   F-A → RA-M1 → RA2-M1 → RA3-M1 → CO-M1 shared one shape: a producer recorded "a stop is active
+   in memory but not persisted" in one structure while the denial path read another. The rule is
+   now stated once and enforced structurally: **any unsaved/uncommitted stop anywhere ⇒ store-wide
+   refusal of value acts**, live and after reload.
+   - **Producer contract — `GateVerifier._note_unsaved_stop(route_id, digest, *, track=True)`:**
+     the ONLY writer of `_unsaved_stop_routes.add` and `uncommitted_stops.add` for unsaved stops.
+     Call it ONLY while holding `_stop_lock` (pure in-memory, zero I/O, never raises). It flags
+     the route store-wide unsaved (`_unsaved_stop_routes`, the set `_flush_unsaved_stops()`
+     persists and clears only after a confirmed `save_route()`; no-op when no `FenceStore` is
+     configured) and marks `digest` in the route's `uncommitted_stops` unless `track=False` (the
+     caller does not track head commits: the stop is complete once saved to main) or the digest is
+     spent. The caller still installs the stop into `state.fence` and bumps `_stop_seq` /
+     `_route_stop_seq`. Callers: `_drain_pending_stops_under_stop_lock`,
+     `_merge_journal_stops_under_stop_lock`, the journal merge in `_load_fence_store_guarded`
+     (journal-only = not in the loaded main fence), `_persist_stop_snapshot_outside_stop_lock`
+     (failed main save, incl. the post-head-commit re-save) and every `_submit_one_key` install /
+     re-persist branch. Sanctioned direct writes: reload marking `uncommitted_stops` bits that came
+     FROM the main store; reconcile's head-reflection bookkeeping for stops already in main;
+     `complete_clear` re-flagging a route whose stop sequence changed during its own save (a
+     digest-less re-persist hint). `tests/test_core_com1_class_fix.py` guards this by source scan.
+   - **Reader contract — `GateVerifier._has_any_unsaved_stop()`:** lock-free, zero I/O. True iff
+     `_unsaved_stop_routes` is non-empty, OR (FenceStore configured) some route's
+     `uncommitted_stops` carries a digest that is neither in `spent` nor in `persisted_stops` (the
+     P1-02 durability witness, set only by a clean `save_route()` or a main-store load, never by a
+     journal-only entry). Reading the witness directly means a stop rebuilt from the side journal
+     on reload — or any future producer that forgets the helper — still freezes value acts
+     store-wide. `_memory_denial()` uses this predicate (item 1).
+   - **Heal:** `_flush_unsaved_stops()` persists every flagged route; the route is unflagged only
+     after a confirmed save (sequence-guarded), which also adds the digest to `persisted_stops`.
+     A journal-only stop therefore heals exactly once it reaches the main `FenceStore`; compaction
+     may then drop the journal entry because the stop is in main (never because of raw unverified
+     `spent`).

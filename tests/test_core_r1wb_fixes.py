@@ -769,10 +769,16 @@ def test_mustfail_r1wb_5b_unverified_spent_preserves_journal_stop_through_unrela
     assert g.submit(r1_stop).applied is True
 
     # MUST-FAIL #2 on r1w: compact_stop_journal() must NOT delete S from .stopjournal on unverified raw spent!
-    assert jpath.is_file(), "unrelated R1 save/compaction unlinked .stopjournal holding unverified-spent stop S!"
-    journal_digests = [d for _r, d, _bk in fs.load_stop_journal()]
-    assert h1 in journal_digests, (
-        f"unrelated R1 save/compaction dropped unverified-spent stop S from .stopjournal: {journal_digests}"
+    # CO-M1 class fix (2026-12-29): the unrelated R1 save now also flushes the sibling route's
+    # journal-only stop into the MAIN fence store (the store-wide unsaved hold heals only through real
+    # main persistence), so the journal MAY be compacted here — but only because S reached the main
+    # fence. S must stay durable in at least one place; on r1w it was dropped from the journal on raw
+    # unverified spent while absent from main (fails).
+    _disk_now = json.loads(fp.read_text(encoding="utf-8"))
+    journal_digests = [d for _r, d, _bk in fs.load_stop_journal()] if jpath.is_file() else []
+    assert h1 in journal_digests or h1 in _disk_now["routes"]["R2"]["fence"], (
+        "unrelated R1 save/compaction dropped unverified-spent stop S from .stopjournal without saving it "
+        f"to the main fence: journal={journal_digests}"
     )
 
     # Step 4: Save on R2 itself (another one-key stop S2) must preserve S in disk fence (not drop via raw ex_spent)
@@ -880,11 +886,14 @@ def test_mustfail_r1wb_5b_fresh_restart_unrelated_compaction_preserves_unverifie
     r1_stop = rec(2, "revoke", scope(routes=("R1",), acts=()), keys=(KEY_A,), route="R1", rid="r1wb5b2-r1-stop")
     assert g2.submit(r1_stop).applied is True
 
-    # MUST-FAIL on r1w: .stopjournal MUST still hold S (h1) because clr_v2 failed readback!
-    assert jpath.is_file(), "unrelated R1 save/compaction unlinked .stopjournal holding unverified-spent stop S!"
-    journal_digests = [d for _r, d, _bk in fs2.load_stop_journal()]
-    assert h1 in journal_digests, (
-        f"unrelated R1 save/compaction dropped unverified-spent stop S from .stopjournal: {journal_digests}"
+    # MUST-FAIL on r1w: .stopjournal MUST still hold S (h1) because clr_v2 failed readback — or, since the
+    # CO-M1 class fix, S is in the MAIN fence store because the unrelated R1 save flushed the sibling
+    # route's journal-only stop. S dropped from the journal while absent from main is the r1w failure.
+    _disk_now = json.loads(fp.read_text(encoding="utf-8"))
+    journal_digests = [d for _r, d, _bk in fs2.load_stop_journal()] if jpath.is_file() else []
+    assert h1 in journal_digests or h1 in _disk_now["routes"]["R2"]["fence"], (
+        "unrelated R1 save/compaction dropped unverified-spent stop S from .stopjournal without saving it "
+        f"to the main fence: journal={journal_digests}"
     )
     assert g2.authorize("R2", "pay", amount=10).allow is False
     assert _exits_ok(g2, "R1") and _exits_ok(g2, "R2")

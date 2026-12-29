@@ -359,11 +359,16 @@ def test_mustfail_r1ah_2_uncontended_two_key_revoke_admits_before_public_or_head
             assert (time.monotonic() - t0) < 0.25
             _assert_six_exits_open(g, "R1")
             _assert_six_exits_open(g, "R2")
-            assert g.authorize("R2", "pay", amount=1).allow is True
+            # Close-out P1-01: while the R1 stop is pending persistence, value acts on sibling
+            # routes are refused store-wide without latching `_fence_error`.
+            dec_r2_while_pending = g.authorize("R2", "pay", amount=1)
+            assert dec_r2_while_pending.allow is False, dec_r2_while_pending
+            assert g._fence_error is None
             assert not rev_fut.done()
 
         out_rev = rev_fut.result()
         assert out_rev.applied is True and out_rev.persisted is True, f"unexpected outcome: {out_rev}"
+        assert g.authorize("R2", "pay", amount=1).allow is True
         assert g.authorize("R1", "pay", amount=1).allow is False
         assert g.effective_scope("R1") is None
         assert g._routes["R1"].top == rev_v2

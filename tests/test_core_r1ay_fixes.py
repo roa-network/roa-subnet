@@ -1253,7 +1253,10 @@ def test_mustfail_r1ay_verifier_stop_retire_clear_recovery_reconcile_reload(tmp_
             assert g._policy_inflight == 0 and not g._op_lock.locked()
         finally:
             res_3a2()
+        assert g._fence_error is not None  # Close-out P1-06: BaseException inside save_route latches
         fs.ensure_durable()
+        g._load_fence_store(bind=False)
+        assert g._fence_error is None
         assert g._routes["R1"].top == open2
         assert g.versions.highest("R1") == 3
 
@@ -1287,8 +1290,13 @@ def test_mustfail_r1ay_verifier_stop_retire_clear_recovery_reconcile_reload(tmp_
             assert g._policy_inflight == 0 and not g._op_lock.locked()
         finally:
             res_3b()
+        assert g._fence_error is not None  # Close-out P1-06: BaseException inside save_route latches
         fs.ensure_durable()
-        assert g.complete_clear("R1", 4) is True
+        g._load_fence_store(bind=False)
+        assert g._fence_error is None
+        assert 4 not in g._routes["R1"].pending_clear
+        assert 4 in g._routes["R1"].completed_pending_clears
+        assert h_s2 in g._routes["R1"].spent
 
         stop2b = rec(5, "revoke", scope(routes=("R1",), acts=()), keys=(KEY_A,), route="R1", rid="ay-gv-s2b")
         assert g.submit(stop2b).applied is True

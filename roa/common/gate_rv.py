@@ -3374,49 +3374,108 @@ class _StoreSaveLock:
     `GateRefused("store lock local busy")`, while every failure of the main flock itself
     (real timeout, fork-lock timeout, any other error) propagates unchanged so callers latch
     it unconditionally. The admission lock is held across main flock acquisition AND release.
-    Class-based so a propagating exception is never wrapped or mutated."""
+    Class-based so a propagating exception is never wrapped or mutated.
 
-    __slots__ = ("_store", "_admitted", "_file_lock")
+    Fix round 3 (RA2-M1): interruption safety by PUBLISH-THEN-BACKSTOP.
+    `__enter__` publishes the admission guard on `self` BEFORE it is acquired, then runs a native
+    `try/except` in which it calls `admission.__enter__()`, publishes the file lock on `self` and
+    calls `file_lock.__enter__()`; the `except` releases whatever was published and re-raises the
+    original exception unchanged. So an async exception (a real SIGINT) landing between a
+    successful acquire and the next statement still finds the guard on `self` and it is released.
+    `__exit__` is a native `try/finally`: the `try` releases the file lock through its own
+    `__exit__` first, and the `finally` runs the `_release_all()` backstop, which releases any
+    file lock still published and then the admission lock. Each release tolerates a lock that was
+    in fact never taken (`_SaveAdmission.release` swallows the `RuntimeError` of releasing an
+    unheld lock; `_StoreFileLock.__exit__` is a no-op when never entered) and is idempotent.
+    Nothing is released when `__enter__` returns, so both locks stay held across the body until
+    `__exit__`, as fix round 2 requires. Lock order is admission -> file lock on acquisition and
+    the reverse on release; the admission lock is never taken while the file lock is held (no
+    deadlock)."""
+
+    __slots__ = ("_store", "_admission", "_file_lock")
 
     def __init__(self, store: "FenceStore") -> None:
         self._store = store
-        self._admitted = False
+        self._admission: Optional[_SaveAdmission] = None
         self._file_lock: Optional[_StoreFileLock] = None
 
     def __enter__(self) -> None:
         if self._store._path is None:
             return
-        if not self._store._save_admission.acquire(
-            timeout=max(0.0, float(STORE_LOCK_TIMEOUT_SECONDS))
-        ):
-            raise GateRefused("store lock local busy") from None
-        self._admitted = True
+        # Published BEFORE acquire: a SIGINT right after `acquire` succeeds (before the next
+        # statement) still finds the admission on `self`, and the native `try/finally` below
+        # (registered before anything else runs) releases it when `__enter__` does not complete.
+        admission = _SaveAdmission(self._store._save_admission)
+        self._admission = admission
         try:
+            admission.__enter__()
+            # Published BEFORE `_StoreFileLock.__enter__`: a SIGINT after the flock is taken
+            # finds the lock object on `self` and the `finally` releases it (no-op if never entered).
             file_lock = _store_file_lock(self._store._path)
+            self._file_lock = file_lock
             file_lock.__enter__()
         except BaseException:
-            self._admitted = False
-            try:
-                self._store._save_admission.release()
-            except BaseException:
-                pass
+            # `__enter__` did not complete: undo whatever was published, then propagate the
+            # original exception unchanged (busy -> distinct local-busy; real timeout -> latches).
+            self._release_all()
             raise
-        self._file_lock = file_lock
 
     def __exit__(self, _exc_type: Any, _exc: Any, _tb: Any) -> bool:
+        # Native `try/finally`: registered before anything else runs, so an interrupt anywhere in
+        # the release still attempts the remaining releases. File lock first, then admission.
         try:
-            file_lock = self._file_lock
-            self._file_lock = None
+            file_lock, self._file_lock = self._file_lock, None
             if file_lock is not None:
                 return bool(file_lock.__exit__(_exc_type, _exc, _tb))
             return False
         finally:
-            if self._admitted:
-                self._admitted = False
-                try:
-                    self._store._save_admission.release()
-                except BaseException:
-                    pass
+            self._release_all()
+
+    def _release_all(self) -> None:
+        """Backstop release of whatever is still published. Never raises; idempotent."""
+        file_lock, self._file_lock = self._file_lock, None
+        if file_lock is not None:
+            try:
+                file_lock.__exit__(None, None, None)
+            except BaseException:
+                pass
+        admission, self._admission = self._admission, None
+        if admission is not None:
+            admission.release()
+
+
+class _SaveAdmission:
+    """Fix round 3 (RA2-M1): bounded, interrupt-safe holder for the per-store save admission lock.
+
+    `_held` is published BEFORE `acquire`, so an interrupt between a successful acquire and the
+    next statement still finds `_held=True` and `release()` frees the lock. `release()` tolerates
+    a lock that was in fact never taken (swallows the `RuntimeError` of releasing an unheld
+    lock) so it is always safe as a backstop."""
+
+    __slots__ = ("_lock", "_held")
+
+    def __init__(self, lock: Any) -> None:
+        self._lock = lock
+        self._held = False
+
+    def __enter__(self) -> "_SaveAdmission":
+        self._held = True
+        if not self._lock.acquire(timeout=max(0.0, float(STORE_LOCK_TIMEOUT_SECONDS))):
+            self._held = False
+            raise GateRefused("store lock local busy") from None
+        return self
+
+    def __exit__(self, _exc_type: Any, _exc: Any, _tb: Any) -> bool:
+        self.release()
+        return False
+
+    def release(self) -> None:
+        if self._held:
+            self._held = False
+            try:
+                self._lock.release()
+            except RuntimeError:
+                pass
 
 
 class FenceStore:

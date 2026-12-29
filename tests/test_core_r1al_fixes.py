@@ -995,6 +995,10 @@ def test_l6_retire_tail_busy_stop_lock_no_global_latch_and_sibling_payable(tmp_p
         assert "retry retire_route()" in out_tail.reason
         assert g._fence_error is None, f"busy tail stop lock MUST NOT latch global _fence_error: {g._fence_error}"
 
+        # Drop retired R2 from head normally so r1q M-1 anti-downgrade (1 < 2) does not reject the head
+        head.rv.pop("R2", None)
+        head.fh.pop("R2", None)
+
         # Sibling route R1 MUST stay payable!
         assert g.authorize("R1", "pay", amount=1).allow is True, "sibling R1 must stay payable"
         # Retired route R2 MUST fail closed for pay while 6 exits stay open

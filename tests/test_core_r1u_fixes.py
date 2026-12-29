@@ -9,8 +9,9 @@ behaviour, pass on r1u) plus controls:
 - Fix 3 (Fable L1 / r1u-4): `pending_clear` prune exit on the verified active two-key record
   path drops the non-active-signers check and prunes once every named hash is in `spent` or
   absent from `fence`/`uncommitted_stops` (keeping entries whose hash is still in `fence`).
-- Fix 4 (M2 / r1u-2): `recover_version_store()` calls `mark_restored()` immediately after
-  durable rebind succeeds and reports `'stores rebound'` on post-rebind reload/readback failures.
+- Fix 4 (M2 / r1u-2): `recover_version_store()` calls `mark_restored()` immediately BEFORE the
+  durable rebind is attempted (the r1w-1 P8 placement: it covers the post-replace fsync window),
+  and reports `'stores rebound'` on post-rebind reload/readback failures.
 - Fix 5 (M3 / r1u-3): `reconcile(None)` rechecks skipped `retired_dropped` routes against the
   final verified `post_head` snapshot in BOTH target-present and no-target branches, refusing
   and keeping `_reconcile_all_needed` if a retired route reappears in `rv` or has non-empty /
@@ -592,7 +593,7 @@ def test_control_r1u_3_fable_l1_pending_clear_with_active_fence_stop_is_kept(tmp
 
 
 # ---------------------------------------------------------------------------
-# Fix 4 (M2 / r1u-2): mark_restored right after rebind + 'stores rebound' message
+# Fix 4 (M2 / r1u-2): mark_restored BEFORE the durable rebind (r1w-1 P8 order) + 'stores rebound' message
 # ---------------------------------------------------------------------------
 
 
@@ -734,7 +735,7 @@ def test_mustfail_r1u_4_m2_post_rebind_reload_fault_marks_restored_and_reports_s
     out_recov = g2.recover_version_store(r1_v2)
     assert rebound_seen["done"] is True and rebound_seen["faulted"] is True
     assert out_recov.applied is False
-    assert len(mark_calls) >= 1, "M2 placement: mark_restored() MUST be called immediately after durable rebind succeeds"
+    assert len(mark_calls) >= 1, "M2 placement: mark_restored() MUST be called before the durable rebind is attempted (r1w-1 P8 order)"
     assert "stores rebound" in out_recov.reason, (
         f"M2: post-rebind reload failure must report 'stores rebound': {out_recov.reason!r}"
     )

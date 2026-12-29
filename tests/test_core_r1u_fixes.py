@@ -604,8 +604,8 @@ def test_mustfail_r1v_p9_fix4_post_rebind_reload_fault_forces_sibling_reconcile_
     Build the verifier with `require_reconcile=False`, fault the post-rebind reload once (via
     public `load_all`), then reload via `reconcile('R1')` and give sibling R2 a fresh two-key
     record above its recovery floor with a matching committed head.
-    - On r1t (no `mark_restored()` after rebind): sibling R2 is authorized WITHOUT reconcile!
-    - On r1u/r1v (`mark_restored()` called right after rebind): sibling R2 stays refused until
+    - On r1t (no `mark_restored()` during recovery): sibling R2 is authorized WITHOUT reconcile!
+    - With P8 (`mark_restored()` called before rebind): sibling R2 stays refused until
       `reconcile('R2')` succeeds, while all 6 exits remain open throughout."""
     g, public, head, vp, fp, _vs, _fs, _vdir, _fdir = _setup_open_r1_r2(tmp_path)
     del g
@@ -770,7 +770,7 @@ def test_mustfail_r1u_4_m2_post_rebind_spent_readback_fault_marks_restored_and_r
 ):
     """Fix 4 / M2 second branch placement test (MUST FAIL on r1t, PASS on r1u/r1v):
     If R1's spent-proof public readback fails ONLY on the post-rebind reload (via public `read`
-    wrapper, no private `_entries` poke), `mark_restored()` is still called right after rebind
+    wrapper, no private `_entries` poke), `mark_restored()` has already run before rebind
     and the refusal reason reports `'stores rebound'` and `'(reloads; may still refuse)'`."""
     g, public, head, vp, fp, _vs, _fs, _vdir, _fdir = _setup_open_r1_r2(tmp_path)
     # Create a spent stop on R1 (stop -> clear at v2)

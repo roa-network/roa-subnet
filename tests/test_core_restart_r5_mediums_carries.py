@@ -27,6 +27,8 @@ TEST DATA only; no network, no chain, no keys.
 
 from __future__ import annotations
 
+from contextlib import ExitStack
+
 import pytest
 
 from roa.common import gate_rv as G
@@ -54,7 +56,30 @@ def _track(obj, name, sink, when=None):
 # carry M1: reload order + zero writes on refusal
 # ---------------------------------------------------------------------------
 
-def _peer_write(g_b, head_b, peer_case):
+def test_external_busy_after_completed_local_lock_latches_fence_error(tmp_path, monkeypatch):
+    g, _, _, _, fp, _, fs, _, _ = _setup_open_r1_r2(tmp_path)
+    stop = rec(2, "revoke", scope(routes=("R1",), acts=()), keys=(KEY_A,), route="R1", rid="external-busy")
+    assert g.authorize("R2", "pay", amount=1).allow
+    monkeypatch.setattr(G, "STORE_LOCK_TIMEOUT_SECONDS", 0.05)
+    save = fs.save_route
+    holders = []
+    with ExitStack() as stack:
+        def save_under_external_lock(*args, **kwargs):
+            if not holders:
+                # A completed local acquisition during this save attempt is not evidence
+                # of current ownership. An independent flock now wins the main lock.
+                fs.ensure_durable()
+                holders.append(stack.enter_context(G._store_file_lock(fp)))
+            return save(*args, **kwargs)
+
+        monkeypatch.setattr(fs, "save_route", save_under_external_lock)
+        out = g.submit(stop)
+        assert holders and out.applied and not out.persisted, out
+        assert g._fence_error and "store lock busy" in g._fence_error, g._fence_error
+        assert not g.authorize("R2", "pay", amount=1).allow
+
+
+def _peer_write(g_b, head_b, peer_case, fp):
     if peer_case == "pending_clear":
         dummy = rec(2, "revoke", scope(routes=("R2",), acts=()), keys=(KEY_B,), route="R2", rid="m1o-dummy")
         rev_v2 = rec(
@@ -65,12 +90,19 @@ def _peer_write(g_b, head_b, peer_case):
         return out_b, 3, "pending_clear_present"
     head_b.fail_commit = True
     stop = rec(2, "revoke", scope(routes=("R2",), acts=()), keys=(KEY_A,), route="R2", rid=f"m1o-{peer_case}")
-    out_b = g_b.submit(stop)
+    if peer_case == "journal_only":
+        with G._store_file_lock(fp):
+            out_b = g_b.submit(stop)
+        assert out_b.persisted is False and out_b.head_committed is False, out_b
+        assert any(digest == G.record_hash(stop) for _, digest, _ in g_b._fence_store.load_stop_journal())
+    else:
+        out_b = g_b.submit(stop)
+        assert out_b.persisted is True and out_b.head_committed is False, out_b
     return out_b, 2, "active_stop_present"
 
 
 @pytest.mark.parametrize("peer_case", ["uncommitted_main", "journal_only", "pending_clear"])
-def test_r5_m1_retire_route_reloads_disk_before_refusing_and_writes_nothing(tmp_path, peer_case):
+def test_r5_m1_retire_route_reloads_disk_before_refusing_and_writes_nothing(tmp_path, peer_case, monkeypatch):
     g_a, public, head, vp, fp, vs_a, fs_a, _vdir, _fdir = _setup_open_r1_r2(tmp_path)
     head_b = _FaultHead(rv=dict(head.rv), fh={k: list(v) for k, v in head.fh.items()}, fresh=True)
     g_b = _mk_verifier(
@@ -78,7 +110,12 @@ def test_r5_m1_retire_route_reloads_disk_before_refusing_and_writes_nothing(tmp_
         versions=G.VersionStore(path=vp, exclusive_owner=False),
         fence_store=G.FenceStore(path=fp, exclusive_owner=False),
     )
-    out_b, ret_ver, expected = _peer_write(g_b, head_b, peer_case)
+    if peer_case == "journal_only":
+        monkeypatch.setattr(G, "STORE_LOCK_TIMEOUT_SECONDS", 0.05)
+        before = fp.read_bytes()
+    out_b, ret_ver, expected = _peer_write(g_b, head_b, peer_case, fp)
+    if peer_case == "journal_only":
+        assert fp.read_bytes() == before
     assert out_b.applied is True, out_b
     del g_b
 
@@ -94,6 +131,8 @@ def test_r5_m1_retire_route_reloads_disk_before_refusing_and_writes_nothing(tmp_
 
     calls: list[str] = []
     _track(g_a, "_load_fence_store", calls)
+    _track(g_a, "_read_verified_head_snapshot", calls)
+    _track(fs_a, "save_retired_proof", calls)
     writes: list[str] = []
     for n in ("retire_head_floor",):
         _track(vs_a, n, writes)
@@ -103,7 +142,8 @@ def test_r5_m1_retire_route_reloads_disk_before_refusing_and_writes_nothing(tmp_
     out = g_a.retire_route(ret_r2)
     assert out.applied is False, out
     assert expected in out.reason, out.reason
-    assert calls.count("_load_fence_store") == 1, calls
+    # A fallback reload after a rejected proof write is too late.
+    assert calls == ["_load_fence_store"], calls
     assert writes == [], f"refused retire must make no durable writes: {writes}"
     assert vs_a.retired_floor("R2") == 0
     assert "R2" not in fs_a.load_retired_proofs()
@@ -120,6 +160,10 @@ def test_r5_m1_retire_route_transient_lock_busy_heals_on_plain_retry(tmp_path):
     ret_r2 = rec(2, "retire", scope(routes=("R2",), acts=()), keys=(KEY_A, KEY_B), route="R2", rid="m1h-ret")
     public.publish(ret_r2)
 
+    calls = []
+    _track(g_a, "_load_fence_store", calls)
+    _track(g_a, "_read_verified_head_snapshot", calls)
+    _track(fs_a, "save_retired_proof", calls)
     orig = G._StoreFileLock.__enter__
     n = {"i": 0}
 
@@ -136,14 +180,18 @@ def test_r5_m1_retire_route_transient_lock_busy_heals_on_plain_retry(tmp_path):
         G._StoreFileLock.__enter__ = orig
     assert out.applied is False and "active_stop_check_unavailable" in out.reason, out
     assert vs_a.retired_floor("R2") == 0
+    assert calls == ["_load_fence_store"], calls
+    calls.clear()
     # Retry with NO reconcile() in between.
     out2 = g_a.retire_route(ret_r2)
     assert out2.applied is True, out2
     assert vs_a.retired_floor("R2") == 2
+    assert calls[0] == "_load_fence_store", calls
+    assert calls.index("_read_verified_head_snapshot") < calls.index("save_retired_proof"), calls
 
 
 # ---------------------------------------------------------------------------
-# carry M2: mark_restored() sits AFTER durable rebind and BEFORE the post-rebind reload
+# carry M2: mark_restored() sits BEFORE durable rebind and BEFORE the post-rebind reload
 # ---------------------------------------------------------------------------
 
 def test_r5_m2_mark_restored_is_called_before_durable_rebind_and_before_post_rebind_reload(tmp_path, monkeypatch):

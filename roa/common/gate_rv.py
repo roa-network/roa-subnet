@@ -3377,7 +3377,6 @@ class _TrackStoreLockHeld:
     def __enter__(self) -> None:
         if self._store._path is not None:
             self._store._save_lock_held += 1
-            self._store._save_lock_seq += 1
 
     def __exit__(self, _exc_type: Any, _exc: Any, _tb: Any) -> bool:
         if self._store._path is not None:
@@ -3407,7 +3406,6 @@ class FenceStore:
         self._owner_acquiring: bool = False
         self._owner_releasing: bool = False
         self._save_lock_held: int = 0
-        self._save_lock_seq: int = 0
         self._closed: bool = False
         self._attached_verifier: Any = None
         if self._path is not None:
@@ -7697,7 +7695,6 @@ class GateVerifier:
                     eff_verified_proofs_by_route = {}
                     eff_v_legacy = {}
                 if not is_stale:
-                    pre_lock_seq = getattr(self._fence_store, "_save_lock_seq", 0)
                     try:
                         save_kwargs: dict[str, Any] = {
                             "cleared_pending_versions": cur_snap["cleared_pending_versions"],
@@ -7728,19 +7725,13 @@ class GateVerifier:
                             **save_kwargs,
                         )
                     except Exception as exc:  # noqa: BLE001 - keep in-memory stop, freeze value acts until recovered
-                        # Intra-verifier lock contention: this same FenceStore instance held its
-                        # main store lock during our wait (e.g. concurrent complete_clear /
-                        # retire_route / reconcile in _write_raw or fsync). Like transient
-                        # _stop_lock contention, keep the stop active in memory + side journal
-                        # without latching store-wide _fence_error (which would abort our own
-                        # in-flight _PolicyCommitGuard commit).
+                        # Exempt only a main lock still held by this FenceStore (e.g. our
+                        # in-flight _PolicyCommitGuard commit). A completed local acquisition
+                        # may have handed off to an external holder; latch ambiguous busy errors.
                         if (
                             isinstance(exc, GateRefused)
                             and str(exc) == "store lock busy"
-                            and (
-                                getattr(self._fence_store, "_save_lock_held", 0) > 0
-                                or getattr(self._fence_store, "_save_lock_seq", 0) != pre_lock_seq
-                            )
+                            and getattr(self._fence_store, "_save_lock_held", 0) > 0
                         ):
                             return False, set()
                         self._latch_fence_error(

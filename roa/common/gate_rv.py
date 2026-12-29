@@ -3365,23 +3365,58 @@ def _sanitize_reconcile_entry(entry: Any) -> dict[str, Any]:
     return cleaned
 
 
-class _TrackStoreLockHeld:
-    """Zero-allocation context manager tracking active main-lock ownership on a FenceStore
-    without touching propagating exceptions (safe for frozen/slots exceptions)."""
+class _StoreSaveLock:
+    """Fix round 2 (RA-M1): bounded LOCAL admission lock around the main store file lock.
 
-    __slots__ = ("_store",)
+    Same-instance contenders are serialised here, so local-vs-external contention is decided
+    AT ACQUISITION TIME instead of being inferred later from a counter sampled in an error
+    handler: a contender that cannot be admitted within the bounded budget gets its own
+    `GateRefused("store lock local busy")`, while every failure of the main flock itself
+    (real timeout, fork-lock timeout, any other error) propagates unchanged so callers latch
+    it unconditionally. The admission lock is held across main flock acquisition AND release.
+    Class-based so a propagating exception is never wrapped or mutated."""
+
+    __slots__ = ("_store", "_admitted", "_file_lock")
 
     def __init__(self, store: "FenceStore") -> None:
         self._store = store
+        self._admitted = False
+        self._file_lock: Optional[_StoreFileLock] = None
 
     def __enter__(self) -> None:
-        if self._store._path is not None:
-            self._store._save_lock_held += 1
+        if self._store._path is None:
+            return
+        if not self._store._save_admission.acquire(
+            timeout=max(0.0, float(STORE_LOCK_TIMEOUT_SECONDS))
+        ):
+            raise GateRefused("store lock local busy") from None
+        self._admitted = True
+        try:
+            file_lock = _store_file_lock(self._store._path)
+            file_lock.__enter__()
+        except BaseException:
+            self._admitted = False
+            try:
+                self._store._save_admission.release()
+            except BaseException:
+                pass
+            raise
+        self._file_lock = file_lock
 
     def __exit__(self, _exc_type: Any, _exc: Any, _tb: Any) -> bool:
-        if self._store._path is not None:
-            self._store._save_lock_held -= 1
-        return False
+        try:
+            file_lock = self._file_lock
+            self._file_lock = None
+            if file_lock is not None:
+                return bool(file_lock.__exit__(_exc_type, _exc, _tb))
+            return False
+        finally:
+            if self._admitted:
+                self._admitted = False
+                try:
+                    self._store._save_admission.release()
+                except BaseException:
+                    pass
 
 
 class FenceStore:
@@ -3405,7 +3440,7 @@ class FenceStore:
         self._owner_closer: Optional[_OneShotCloser] = None
         self._owner_acquiring: bool = False
         self._owner_releasing: bool = False
-        self._save_lock_held: int = 0
+        self._save_admission: Any = threading.Lock()
         self._closed: bool = False
         self._attached_verifier: Any = None
         if self._path is not None:
@@ -3745,7 +3780,7 @@ class FenceStore:
         if self._path is None:
             self._durability_uncertain = False
             return
-        with _store_file_lock(self._path), _TrackStoreLockHeld(self):
+        with _StoreSaveLock(self):
             self._read_raw()
             try:
                 _fsync_path_and_parent(self._path)
@@ -4044,7 +4079,7 @@ class FenceStore:
             if commit_guard is not None
             else None
         )
-        with _store_file_lock(self._path), _TrackStoreLockHeld(self):
+        with _StoreSaveLock(self):
             if not _journal_present(jpath):
                 return
             raw = self._read_raw()
@@ -4474,7 +4509,7 @@ class FenceStore:
         except TypeError:
             raise GateRefused("save_retired_proof requires explicit verified_spent evidence") from None
         self._check_owner_process()
-        with _store_file_lock(self._path), _TrackStoreLockHeld(self):
+        with _StoreSaveLock(self):
             with _store_file_lock(_stop_journal_path(self._path) if self._path is not None else None):
                 raw = dict(self._read_raw())
                 routes = raw.get("routes", {})
@@ -4689,7 +4724,7 @@ class FenceStore:
             ):
                 raise GateRefused("invalid previous retired proof record for local fence store")
         self._check_owner_process()
-        with _store_file_lock(self._path), _TrackStoreLockHeld(self):
+        with _StoreSaveLock(self):
             raw = dict(self._read_raw())
             existing = self._parse_retired_proofs(raw.get("retired_proofs", {}))
             cur = existing.get(route_id)
@@ -4837,7 +4872,7 @@ class FenceStore:
         if not isinstance(route_id, str) or not route_id:
             raise GateRefused("invalid route id for retired proof backup cleanup")
         self._check_owner_process()
-        with _store_file_lock(self._path), _TrackStoreLockHeld(self):
+        with _StoreSaveLock(self):
             raw = dict(self._read_raw())
             prev_backup = dict(raw.get("retired_proofs_prev", {}))
             if route_id not in prev_backup:
@@ -4867,7 +4902,7 @@ class FenceStore:
         if not isinstance(enforcer_id, str) or not enforcer_id:
             raise GateRefused("invalid enforcer_id for local fence store")
         self._check_owner_process()
-        with _store_file_lock(self._path), _TrackStoreLockHeld(self):
+        with _StoreSaveLock(self):
             raw = dict(self._read_raw())
             bound_eid = raw.get("enforcer_id")
             if bound_eid is not None and bound_eid != enforcer_id:
@@ -4896,7 +4931,7 @@ class FenceStore:
         if enforcer_id is not None and (not isinstance(enforcer_id, str) or not enforcer_id):
             raise GateRefused("invalid enforcer_id for local fence store")
         self._check_owner_process()
-        with _store_file_lock(self._path), _TrackStoreLockHeld(self):
+        with _StoreSaveLock(self):
             raw = dict(self._read_raw())
             if enforcer_id is not None:
                 bound_eid = raw.get("enforcer_id")
@@ -4927,7 +4962,7 @@ class FenceStore:
         if enforcer_id is not None and (not isinstance(enforcer_id, str) or not enforcer_id):
             raise GateRefused("invalid enforcer_id for local fence store")
         self._check_owner_process()
-        with _store_file_lock(self._path), _TrackStoreLockHeld(self):
+        with _StoreSaveLock(self):
             raw = dict(self._read_raw())
             if enforcer_id is not None:
                 bound_eid = raw.get("enforcer_id")
@@ -4944,7 +4979,7 @@ class FenceStore:
         applying stops."""
         cleaned = _sanitize_reconcile_entry(entry)
         self._check_owner_process()
-        with _store_file_lock(self._path), _TrackStoreLockHeld(self):
+        with _StoreSaveLock(self):
             raw = dict(self._read_raw())
             rlog = list(raw.get("reconcile_log", []))
             rlog.append(cleaned)
@@ -5102,7 +5137,7 @@ class FenceStore:
                 "a commit_guard context manager for mutual exclusion with the commit"
             )
         self._check_owner_process()
-        with _store_file_lock(self._path), _TrackStoreLockHeld(self):
+        with _StoreSaveLock(self):
             if stale_check is not None and stale_check():
                 if stale_out is not None:
                     stale_out.append(True)
@@ -7725,14 +7760,11 @@ class GateVerifier:
                             **save_kwargs,
                         )
                     except Exception as exc:  # noqa: BLE001 - keep in-memory stop, freeze value acts until recovered
-                        # Exempt only a main lock still held by this FenceStore (e.g. our
-                        # in-flight _PolicyCommitGuard commit). A completed local acquisition
-                        # may have handed off to an external holder; latch ambiguous busy errors.
-                        if (
-                            isinstance(exc, GateRefused)
-                            and str(exc) == "store lock busy"
-                            and getattr(self._fence_store, "_save_lock_held", 0) > 0
-                        ):
+                        # Fix round 2 (RA-M1): local-vs-external contention is decided at
+                        # ACQUISITION TIME by `_StoreSaveLock` (a same-instance contender gets the
+                        # distinct "store lock local busy"). A real flock timeout therefore always
+                        # reaches this latch; nothing is inferred from state sampled later.
+                        if isinstance(exc, GateRefused) and str(exc) == "store lock local busy":
                             return False, set()
                         self._latch_fence_error(
                             _format_safe_io_error(

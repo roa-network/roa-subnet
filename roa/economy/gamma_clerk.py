@@ -195,6 +195,192 @@ SIG_HEX = re.compile(r"[0-9a-f]{128}")  # an sr25519 signature: 64 bytes, lower-
 PERSON_DECISIONS = ("verdict_stands",)
 Q_OVER, Q_NOT_LISTED, Q_CLOSE = "spend-over-index", "spend-not-allowlisted", "close-nonzero"
 
+# Release 605 protocol "mining" service guard (opentensor/subtensor @3b0401d066,
+# pallets/subtensor/src/subnets/gamma.rs:get_mining_gamma_service_account_id &
+# record_mining_gamma_burn; runtime/src/lib.rs: SubtensorPalletId, SS58Prefix).
+_BASE58 = "123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz"
+SS58_PREFIX = 42  # generic Substrate / Bittensor SS58 prefix (runtime/src/lib.rs: SS58Prefix)
+SUBTENSOR_PALLET_ID = b"subtensr"  # runtime/src/lib.rs: SubtensorPalletId = PalletId(*b"subtensr")
+PROTOCOL_MINING_SUB_ACCOUNT = b"mining"  # gamma.rs: into_sub_account_truncating(b"mining")
+_PALLET_TYPE_ID = b"modl"  # frame_support::PalletId TypeId::TYPE_ID
+
+
+def _b58encode(data: bytes) -> str:
+    num = int.from_bytes(data, "big")
+    out: list[str] = []
+    while num:
+        num, rem = divmod(num, 58)
+        out.append(_BASE58[rem])
+    lead = len(data) - len(data.lstrip(b"\x00"))
+    return "1" * lead + "".join(reversed(out))
+
+
+def _b58decode(text: Any) -> bytes | None:
+    if not isinstance(text, str) or not text or len(text) > 64:
+        return None
+    num = 0
+    for ch in text:
+        digit = _BASE58.find(ch)
+        if digit < 0:
+            return None
+        num = num * 58 + digit
+    lead = len(text) - len(text.lstrip("1"))
+    body = num.to_bytes((num.bit_length() + 7) // 8, "big") if num else b""
+    return b"\x00" * lead + body
+
+
+def _derive_pallet_sub_account_id(
+    pallet_id: bytes = SUBTENSOR_PALLET_ID,
+    sub: bytes = PROTOCOL_MINING_SUB_ACCOUNT,
+) -> bytes:
+    """Derive a 32-byte Substrate AccountId32 identically to FRAME
+    `PalletId(pallet_id).into_sub_account_truncating(sub)`.
+
+    In `sp_runtime::traits::AccountIdConversion`, `try_into_sub_account` SCALE-encodes
+    `(PalletId::TYPE_ID, pallet_id, sub)` — where `TYPE_ID = b"modl"` (4 bytes),
+    `pallet_id` is `[u8; 8]`, and fixed byte-array literals such as `b"mining"`
+    (`&[u8; 6]`) SCALE-encode as raw bytes with no compact length prefix — then decodes
+    `AccountId32` via `TrailingZeroInput` (no hashing; truncated/zero-padded to 32 bytes).
+    """
+    if len(pallet_id) != 8:
+        raise ValueError("Substrate PalletId must be exactly 8 bytes")
+    return (_PALLET_TYPE_ID + pallet_id + sub)[:32].ljust(32, b"\x00")
+
+
+def _ss58_encode_account_id(account_id: bytes, prefix: int = SS58_PREFIX) -> str:
+    """SS58-encode a 32-byte AccountId32 using pure Python (hashlib blake2b-512)."""
+    if len(account_id) != 32:
+        raise ValueError("AccountId32 must be exactly 32 bytes")
+    if not (0 <= prefix < 16384):
+        raise ValueError("SS58 prefix out of range")
+    if prefix < 64:
+        pre = bytes([prefix])
+    else:
+        pre = bytes([((prefix & 0x00FC) >> 2) | 0x40, (prefix >> 8) | ((prefix & 0x0003) << 6)])
+    payload = pre + account_id
+    checksum = hashlib.blake2b(b"SS58PRE" + payload, digest_size=64).digest()[:2]
+    return _b58encode(payload + checksum)
+
+
+def _ss58_decode_account_id(address: Any) -> bytes | None:
+    """Decode a valid SS58 account address to its raw 32-byte AccountId32, or None."""
+    raw = _b58decode(address)
+    if not raw:
+        return None
+    first = raw[0]
+    if first < 64:
+        size = 1
+    elif first < 128 and len(raw) > 1:
+        size = 2
+    else:
+        return None
+    if len(raw) != size + 32 + 2:
+        return None
+    check = hashlib.blake2b(b"SS58PRE" + raw[:-2], digest_size=64).digest()[:2]
+    return raw[size:-2] if check == raw[-2:] else None
+
+
+PROTOCOL_MINING_ACCOUNT_ID: bytes = _derive_pallet_sub_account_id()
+PROTOCOL_MINING_SERVICE_SS58: str = _ss58_encode_account_id(
+    PROTOCOL_MINING_ACCOUNT_ID, SS58_PREFIX
+)
+
+
+def _is_protocol_mining_service(service: str) -> bool:
+    """True iff `service` is the Release-605 protocol mining gamma service account.
+
+    Derivation: `SubtensorPalletId::into_sub_account_truncating(b"mining")`
+    (`b"modl" + b"subtensr" + b"mining"` right-padded with zero bytes to 32 bytes,
+    SS58-encoded with prefix 42).  We compare the validated 32-byte AccountId32 so
+    any valid SS58 prefix encoding of the exact same protocol account matches, while
+    any invalid, non-SS58 or different account returns False (fail-closed).
+
+    Unpaired `GammaSpent` policy (documented decision):
+    - Paired case (same-block `GammaMinted` followed by `GammaSpent` at this service
+      for the same `(netuid, hotkey, gamma)`): ignore BOTH events — no deposits change
+      (avoiding both Q_NOT_LISTED/flag noise and alpha-backing dilution on existing
+      deposits), no quarantine, no flag, no freeze, no `spent_idx`/`spends` entry.
+    - Unpaired `GammaSpent` at this service (no matching mint in the block, e.g.
+      partial delivery or window boundary): ALSO skip (no deposits change, no
+      quarantine, no flag, no freeze).  Justification: this service is a known
+      deterministic protocol system account (`modl*`), never an ROA publisher; on
+      chain, `record_mining_gamma_burn` never mutates `GammaDeposits` and only emits
+      best-effort accounting of an already-burned registration/commitment fee, never
+      an ROA publisher credit.  Freezing the payer on an unpaired mining spend would
+      therefore be a false positive.  The owner's fail-closed rule applies to unknown
+      and non-protocol services, which still quarantine, flag, and freeze on
+      over-balance exactly as before.
+    """
+    if not isinstance(service, str) or not service:
+        return False
+    if service == PROTOCOL_MINING_SERVICE_SS58:
+        return True
+    return _ss58_decode_account_id(service) == PROTOCOL_MINING_ACCOUNT_ID
+
+
+def _protocol_mining_skip_keys(pending: list[tuple[str, dict]], net: int) -> set[str]:
+    """Return event keys in `pending` (already index-sorted and deduplicated) to skip
+    under the Release-605 protocol mining guard.
+
+    Each `GammaSpent` whose `service` matches `_is_protocol_mining_service` is skipped.
+    If an unmatched preceding `GammaMinted` in the same block matches `(netuid, hotkey,
+    gamma)` (with `daily_spend_cap is None` when present, and matching `phase` when both
+    events carry one), the closest preceding match (LIFO) is also skipped as its pair.
+    An intervening non-mining spend, move or close on the same hotkey clears earlier
+    candidate mints so a mining spend cannot pair across an already-consumed deposit.
+    """
+    skip: set[str] = set()
+    open_mints: dict[tuple[str, int], list[tuple[str, Any]]] = {}
+    for key, ev in pending:
+        name = ev.get("name")
+        f = ev.get("fields")
+        if not isinstance(f, dict) or f.get("netuid") != net:
+            continue
+        if name == EV_MINT:
+            hk = f.get("hotkey")
+            gamma = f.get("gamma")
+            if isinstance(hk, str) and gamma is not None and f.get("daily_spend_cap") is None:
+                try:
+                    g = int(gamma)
+                except (TypeError, ValueError):
+                    continue
+                open_mints.setdefault((hk, g), []).append((key, ev.get("phase")))
+        elif name == EV_SPENT:
+            svc = f.get("service")
+            hk = f.get("hotkey")
+            amt = f.get("amount")
+            if _is_protocol_mining_service(svc):
+                skip.add(key)
+                if isinstance(hk, str) and amt is not None:
+                    try:
+                        g = int(amt)
+                    except (TypeError, ValueError):
+                        continue
+                    stack = open_mints.get((hk, g))
+                    if stack:
+                        sp_phase = ev.get("phase")
+                        for i in range(len(stack) - 1, -1, -1):
+                            m_key, m_phase = stack[i]
+                            if m_phase is not None and sp_phase is not None and m_phase != sp_phase:
+                                continue
+                            skip.add(m_key)
+                            del stack[i]
+                            break
+            elif isinstance(hk, str):
+                for k in [k for k in open_mints if k[0] == hk]:
+                    del open_mints[k]
+        elif name == EV_MOVE:
+            origin = f.get("origin")
+            if isinstance(origin, str):
+                for k in [k for k in open_mints if k[0] == origin]:
+                    del open_mints[k]
+        elif name == EV_CLOSED:
+            hk = f.get("hotkey")
+            if isinstance(hk, str):
+                for k in [k for k in open_mints if k[0] == hk]:
+                    del open_mints[k]
+    return skip
+
 
 class ClerkError(Exception):
     """Refused operation (never a chain action)."""
@@ -508,7 +694,7 @@ class GammaClerk:
             for k, v in (("open_fees", {}), ("cancelled_credit", 0), ("cancelled_backing", 0),
                          ("rounding_alpha", 0), ("payout_leftover_alpha", 0),
                          ("quarantine", {}), ("flagged_hotkeys", {}), ("person_records", {}),
-                         ("tempo_seconds", TEMPO_SECONDS)):
+                         ("tempo_seconds", TEMPO_SECONDS), ("protocol_mining_skipped", 0)):
                 self.s.setdefault(k, v)
             for j in self.s["jobs"].values():  # a job stored before R13
                 for k, v in (("lead_value", j["value"]), ("lead_backing", j["backing"]),
@@ -580,6 +766,7 @@ class GammaClerk:
             # never deleted, kept through a restart and through rebuild()
             "quarantine": {},
             "flagged_hotkeys": {},  # hotkey -> first reason (a flag is not a freeze)
+            "protocol_mining_skipped": 0,  # Release-605 protocol mining events skipped by guard
         }
 
     # ------------------------------------------------------------------ admin
@@ -629,7 +816,8 @@ class GammaClerk:
         Each block is applied in its own durable step (copy -> apply -> commit), so a
         crash mid-block leaves the previous committed state.  Stops on a gap.
         """
-        report = {"blocks": 0, "stopped": None}
+        report = {"blocks": 0, "stopped": None,
+                  "protocol_mining_skipped": self.s.get("protocol_mining_skipped", 0)}
         if self.s["frozen_all"]:
             report["stopped"] = "frozen:" + self.s["frozen_all"]
             return report
@@ -655,6 +843,7 @@ class GammaClerk:
             if s["frozen_all"]:
                 report["stopped"] = "frozen:" + s["frozen_all"]
                 break
+        report["protocol_mining_skipped"] = self.s.get("protocol_mining_skipped", 0)
         return report
 
     def _apply_block(self, s: dict, n: int, h: str, evs: list[dict]) -> None:
@@ -662,11 +851,20 @@ class GammaClerk:
         net = s["netuid"]
         pubs = set(s["publishers"])
         removal = False
+        pending: list[tuple[str, dict]] = []
+        seen_in_block: set[str] = set()
         for ev in sorted(evs, key=lambda e: e["index"]):
             key = f"{h}:{ev['index']}"
-            if key in applied:
+            if key in applied or key in seen_in_block:
                 continue  # double delivery: applied once
+            seen_in_block.add(key)
+            pending.append((key, ev))
+        skip_mining = _protocol_mining_skip_keys(pending, net)
+        for key, ev in pending:
             applied.add(key)
+            if key in skip_mining:
+                s["protocol_mining_skipped"] = s.get("protocol_mining_skipped", 0) + 1
+                continue
             name, f = ev["name"], ev.get("fields", {})
             if name == EV_REMOVED and f.get("netuid") == net:
                 removal = True
@@ -763,7 +961,8 @@ class GammaClerk:
         """Reconcile the index against chain state at the last indexed finalized block."""
         n = self.s["next_block"] - 1
         if n < self.s["enable_block"]:
-            return {"ok": True, "block": None}
+            return {"ok": True, "block": None,
+                    "protocol_mining_skipped": self.s.get("protocol_mining_skipped", 0)}
         h = self.reader.finalized_hash(n)
         if h is None:
             return {"ok": False, "block": n, "bad": ["gap"]}  # nothing to reconcile against
@@ -795,7 +994,8 @@ class GammaClerk:
         s["checkpoint"] = {"block": n, "hash": h, "genesis": s["genesis"],
                            "counter": ctr, "totals": totals}
         self.s = s
-        return {"ok": not bad, "block": n, "bad": bad}
+        return {"ok": not bad, "block": n, "bad": bad,
+                "protocol_mining_skipped": s.get("protocol_mining_skipped", 0)}
 
     def rebuild(self) -> dict:
         """Rebuild the index from the enable block (frozen hotkeys clear only if it reconciles).
@@ -817,7 +1017,8 @@ class GammaClerk:
         base = self.s
         s = copy.deepcopy(self.s)
         s.update({"next_block": s["enable_block"], "applied": [], "deposits": {},
-                  "spent_idx": {}, "dust_alpha": 0, "frozen_hotkeys": {}})
+                  "spent_idx": {}, "dust_alpha": 0, "frozen_hotkeys": {},
+                  "protocol_mining_skipped": 0})
         s.pop("_replay_diff", None)
         if s["frozen_all"] and not s["frozen_all"].startswith("network-removed"):
             s["frozen_all"] = None
